@@ -1,0 +1,35 @@
+// Equilíbrio do elenco: partidas IA x IA entre todos os pares, com os três estilos.
+// Mostra a taxa de vitória de cada classe, os combos fluidos que a IA fechou e a mobilidade.
+// uso: node tools/equilibrio.mjs [partidas por par = 2] [--nivel dificil]
+import { loadSim, playMatch } from '../tests/harness.mjs';
+
+const S = loadSim();
+const args = process.argv.slice(2);
+const N = Number(args.find(a => /^\d+$/.test(a)) || 2);
+const level = (args.indexOf('--nivel') >= 0 && args[args.indexOf('--nivel') + 1]) || 'normal';
+const roster = Object.keys(S.CHARS), styles = ['aggressive', 'defensive', 'chaotic'];
+const FIN = new Set(['LC', 'LCF', 'LCD', 'LCU', 'LCB', 'KC', 'KCF', 'KCD', 'KCU', 'KCB']);
+const wins = {}, games = {}, fins = {}, mob = { airdash: 0, wallJump: 0 };
+for (const id of roster) { wins[id] = 0; games[id] = 0; fins[id] = 0; }
+let matches = 0;
+for (const p1 of roster) for (const p2 of roster) {
+  if (p1 === p2) continue;
+  for (let k = 0; k < N; k++) {
+    const r = playMatch(S, {
+      p1, p2, s1: styles[k % 3], s2: styles[(k + 1) % 3], l1: level, l2: level, seed: 300 + k * 17 + p1.length * 5 + p2.length * 3,
+      onFrame: (M) => {
+        for (const e of M.events) {
+          if (mob[e.type] !== undefined) mob[e.type]++;
+          if (e.type === 'move' && FIN.has(e.id)) fins[e.char]++;
+        }
+      },
+    });
+    games[p1]++; games[p2]++; matches++;
+    if (r.winner >= 0) wins[[p1, p2][r.winner]]++;
+  }
+}
+console.log(`${matches} partidas (nível ${level})`);
+for (const id of roster) {
+  console.log(`  ${id.padEnd(7)} vitórias ${String(Math.round(wins[id] / games[id] * 100)).padStart(3)}%   combos fluidos por partida ${(fins[id] / games[id]).toFixed(1)}`);
+}
+console.log(`mobilidade por partida: dash no ar ${(mob.airdash / matches).toFixed(1)}  pulo na parede ${(mob.wallJump / matches).toFixed(1)}`);

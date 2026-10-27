@@ -1,0 +1,57 @@
+// 4. Punhos de Lava — pesado e lento, manoplas, agarrões, chão em brasa e armadura de super.
+'use strict';
+
+CHAR_DEFS.lava = {
+  id: 'lava',
+  name: 'Punhos de Lava',
+  short: 'LAVA',
+  glyph: '炎',
+  desc: 'Pesado e lento. Agarrões, armadura de super e socos que deixam o chão em brasa.',
+  stats: {
+    hp: 1030, walkF: 222, walkB: 192, run: 540,
+    dashV: 950, dashF: 16, dashInv: [2, 7], bdashV: 770, bdashF: 18, bdashInv: [1, 8],
+    jumpV: 1330, jump2V: 1060, jumpX: 290, airAccel: 2070, airMax: 310, jumpPre: 6,
+    gravity: 3800, fallMax: 1850, maxJumps: 2, weight: 1.3,
+    airDashes: 1, airDashV: 960, airDashF: 16, wallJumpX: 600,
+  },
+  rig: { scale: 1.1, lw: 20, tw: 25, hr: 23, weapon: 'gauntlet' },
+  look: {
+    accent: '#ff6a1a', ghost: '#ffb066', tint: '#ff7a3a', glowRGB: '255,140,60',
+    pumpArms: true,
+    acc: { type: 'sash', color: '#ff6a1a', tails: [{ n: 8, len: 58, w0: 11, w1: 3 }, { n: 7, len: 46, w0: 8, w1: 2, off: 4 }] },
+  },
+  poses: {
+    ready: { hip: [-4, -70], ln: 12, hd: 6, hF: [40, -14], hB: [22, -2], fF: [42, 0], fB: [-42, 0], glow: 0.3 },
+    guard: { hip: [-6, -70], ln: 8, hd: 10, hF: [30, -36], hB: [24, -22], fF: [42, 0], fB: [-42, 0], glow: 0.3 },
+    run: { hip: [8, -78], ln: 26, hd: -8, hF: [-24, 30], hB: [34, 6] },
+    jabWind: { hip: [-6, -70], ln: 8, hd: 4, hF: [24, -6], hB: [24, -4], fF: [42, 0], fB: [-42, 0] },
+    jab: { hip: [10, -70], ln: 18, hd: 0, hF: [80, -14], hB: [20, -6], fF: [50, 0], fB: [-40, 0], glow: 0.5 },
+    crossWind: { hip: [-10, -70], ln: 0, hd: 4, hF: [36, -16], hB: [-14, -4], fF: [42, 0], fB: [-42, 0] },
+    cross: { hip: [14, -68], ln: 22, hd: 2, hF: [22, -4], hB: [82, -10], fF: [52, 0], fB: [-40, 0], glow: 0.6 },
+    hayWind: { hip: [-16, -72], ln: -12, hd: 6, hF: [30, -20], hB: [-42, -16], fF: [44, 0], fB: [-44, 0], glow: 0.9 },
+    haymaker: { hip: [24, -64], ln: 30, hd: 0, hF: [10, 10], hB: [90, -8], fF: [66, 0], fB: [-48, 0], glow: 1 },
+    shoulder: { hip: [22, -64], ln: 36, hd: 12, hF: [44, 6], hB: [34, 22], fF: [62, 0], fB: [-52, 0], glow: 0.9 },
+    upperWind: { hip: [-4, -52], ln: 30, hd: 8, hF: [30, 40], hB: [20, 10], fF: [44, 0], fB: [-44, 0], glow: 1 },
+    uppercut: { hip: [8, -84], ln: -12, hd: -14, hF: [46, -76], hB: [10, 10], fF: [40, 0], fB: [-36, 0], glow: 1 },
+    upperMid: { hip: [10, -76], ln: 6, hd: -6, hF: [62, -30], hB: [14, 10], fF: [44, 0], fB: [-38, 0], glow: 1 },
+    knee: { hip: [6, -88], ln: -8, hd: 0, hF: [40, -10], hB: [24, 0], fF: [44, -60], fB: [-12, 0] },
+    stompUp: { hip: [0, -88], ln: -6, hd: 0, hF: [36, -20], hB: [10, -20], fF: [36, -96], fB: [-12, 0], glow: 0.8 },
+    stompDown: { hip: [6, -58], ln: 20, hd: 10, hF: [40, 10], hB: [16, 16], fF: [56, 0], fB: [-44, 0], glow: 1 },
+    grabReach: { hip: [14, -68], ln: 24, hd: 0, hF: [76, -6], hB: [70, 10], fF: [56, 0], fB: [-42, 0], glow: 0.6 },
+    liftOver: { hip: [0, -86], ln: -14, hd: -10, hF: [30, -86], hB: [20, -82], fF: [34, 0], fB: [-34, 0], glow: 0.8 },
+    slamDown: { hip: [10, -50], ln: 52, hd: 10, hF: [72, 50], hB: [62, 56], fF: [50, 0], fB: [-46, 0], glow: 1 },
+    groundPunch: { hip: [4, -44], ln: 58, hd: 10, hF: [56, 68], hB: [10, 40], fF: [40, 0], fB: [-44, 0], glow: 1 },
+    meteor: { hip: [0, -88], ln: 46, hd: 20, hF: [46, 62], hB: [-20, 20], fF: [-10, -40], fB: [-30, -20], glow: 1 },
+    airJab: { hip: [0, -88], ln: 10, hd: 0, hF: [80, 0], hB: [20, 4], fF: [26, -36], fB: [-12, -14], glow: 0.6 },
+    airKnee: { hip: [0, -88], ln: -10, hd: 0, hF: [30, 0], hB: [10, 10], fF: [40, -66], fB: [-10, -10] },
+    flex: { hip: [0, -86], ln: -4, hd: -12, hF: [36, -72], hB: [-36, -72], fF: [30, 0], fB: [-30, 0], glow: 1 },
+  },
+  anims: {
+    land: { k: [[0, { p: 'stompDown', sq: 0.84 }], [3, { sq: 0.96 }], [12, { p: 'ready', sq: 1 }, 'sine']], blend: 1 },
+    intro: {
+      k: [[0, { p: 'ready', glow: 0.2 }], [24, { p: 'flex', glow: 0.6 }, 'o'], [56, { p: 'flex', glow: 1 }], [70, { p: 'groundPunch', glow: 1 }, 'snap'], [100, { p: 'groundPunch' }], [140, 'ready', 'sine']],
+      blend: 1,
+    },
+    victory: { k: [[0, 'ready'], [14, { p: 'flex' }, 'back'], [80, { p: 'flex', hd: -16 }]], blend: 3 },
+  },
+};

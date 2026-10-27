@@ -1,0 +1,56 @@
+// 3. Ceifador de Sangue — foice com corrente: puxa de longe, cortes giratórios, rouba vida ao acertar.
+'use strict';
+
+CHAR_DEFS.reaper = {
+  id: 'reaper',
+  name: 'Ceifador de Sangue',
+  short: 'CEIFADOR',
+  glyph: '血',
+  desc: 'Foice com corrente. Puxa de longe, corta girando e rouba vida a cada acerto.',
+  stats: {
+    hp: 970, walkF: 270, walkB: 222, run: 672,
+    dashV: 1080, dashF: 16, dashInv: [2, 9], bdashV: 946, bdashF: 18, bdashInv: [1, 11],
+    jumpV: 1340, jump2V: 1140, jumpX: 335, airAccel: 2530, airMax: 370, jumpPre: 4,
+    gravity: 3450, fallMax: 1700, maxJumps: 2, weight: 1,
+    airDashes: 1, airDashV: 1020, airDashF: 15, wallJumpX: 640,
+  },
+  rig: { scale: 1.04, lw: 15, tw: 16, hr: 21, weapon: 'scythe', spearLen: 150 },
+  look: {
+    accent: '#c8102e', ghost: '#ff5a6e', tint: '#8a1020', glowRGB: '255,60,80',
+    pumpArms: false,
+    acc: { type: 'hood', color: '#b3122a', tails: [{ n: 10, len: 88, w0: 15, w1: 4 }, { n: 8, len: 62, w0: 9, w1: 2, off: 6 }] },
+  },
+  poses: {
+    ready: { hip: [-6, -74], ln: 18, hd: 8, hF: [24, 28], hB: [-24, 36], fF: [36, 0], fB: [-38, 0], spear: 1, sa: -62, sg: 34, sb: -1 },
+    guard: { hip: [-8, -74], ln: 6, hd: 4, hF: [36, -24], hB: [-20, 30], fF: [34, 0], fB: [-38, 0], spear: 1, sa: -96, sg: 74, sb: -1 },
+    run: { hip: [6, -80], ln: 28, hd: -6, hF: [-14, 30], spear: 1, sa: 160, sg: 40, sb: -1 },
+    rWindBack: { hip: [-10, -74], ln: 4, hd: 4, hF: [-4, 6], hB: [-24, 30], fF: [38, 0], fB: [-38, 0], spear: 1, sa: -150, sg: 40, sb: -1 },
+    rSlash: { hip: [14, -70], ln: 22, hd: -4, hF: [62, 6], hB: [-30, 24], fF: [56, 0], fB: [-42, 0], spear: 1, sa: 8, sg: 40, sb: -1 },
+    rLow: { hip: [-6, -56], ln: 30, hd: -6, hF: [40, 40], hB: [-24, 40], fF: [44, 0], fB: [-46, 0], spear: 1, sa: 20, sg: 40, sb: -1 },
+    rBack: { hip: [10, -72], ln: 12, hd: -6, hF: [50, -30], hB: [-26, 26], fF: [52, 0], fB: [-44, 0], spear: 1, sa: -70, sg: 40, sb: -1 },
+    rChopHigh: { hip: [-8, -84], ln: -14, hd: -6, hF: [6, -60], hB: [-20, 10], fF: [32, 0], fB: [-36, 0], spear: 1, sa: -120, sg: 40, sb: -1 },
+    rChop: { hip: [16, -60], ln: 34, hd: 4, hF: [60, 26], hB: [-30, 30], fF: [60, 0], fB: [-48, 0], spear: 1, sa: 50, sg: 40, sb: -1 },
+    rUpperMid: { hip: [12, -74], ln: 10, hd: -6, hF: [56, -20], hB: [-24, 26], fF: [52, 0], fB: [-40, 0], spear: 1, sa: -40, sg: 44, sb: -1 },
+    rUpper: { hip: [8, -80], ln: -8, hd: -10, hF: [44, -56], hB: [-20, 24], fF: [44, 0], fB: [-40, 0], spear: 1, sa: -84, sg: 50, sb: -1 },
+    rSpin: { hip: [0, -78], ln: 6, hd: 0, hF: [54, -10], hB: [-46, 0], fF: [30, 0], fB: [-30, 0], spear: 1, sa: 0, sg: 26, sb: -1 },
+    rSweepLow: { hip: [0, -46], ln: 34, hd: -8, hF: [58, 38], hB: [-24, 44], fF: [44, 0], fB: [-56, 0], spear: 1, sa: 4, sg: 40, sb: -1 },
+    rThrow: { hip: [12, -72], ln: 16, hd: -4, hF: [66, -10], hB: [-30, 26], fF: [54, 0], fB: [-42, 0], spear: 0 },
+    rPull: { hip: [-16, -74], ln: -14, hd: 6, hF: [12, 18], hB: [-30, 20], fF: [44, 0], fB: [-36, 0], spear: 0 },
+    rAirWind: { hip: [0, -88], ln: -10, hd: 0, hF: [0, -30], hB: [-30, 10], fF: [22, -40], fB: [-10, -20], spear: 1, sa: -140, sg: 40, sb: -1 },
+    rAirSlash: { hip: [0, -88], ln: 16, hd: 4, hF: [56, 16], hB: [-30, 10], fF: [24, -36], fB: [-12, -16], spear: 1, sa: 30, sg: 40, sb: -1 },
+    rDive: { hip: [0, -88], ln: 40, hd: 18, hF: [40, 40], hB: [-20, 10], fF: [-10, -40], fB: [-30, -30], spear: 1, sa: 84, sg: 40, sb: -1 },
+    rTaunt: { hip: [0, -86], ln: -6, hd: -18, hF: [20, -60], hB: [-30, 30], fF: [20, 0], fB: [-20, 0], spear: 1, sa: -95, sg: 60, sb: -1 },
+  },
+  anims: {
+    land: { k: [[0, { p: 'rLow', sq: 0.86 }], [3, { sq: 0.97 }], [10, { p: 'ready', sq: 1 }, 'sine']], blend: 1 },
+    jump: { k: [[0, 'rLow'], [5, { p: 'jumpRise', hF: [10, 20], sa: -110 }, 'o'], [18, {}]], blend: 1 },
+    jumpB: { k: [[0, 'rLow'], [5, { p: 'jumpRise', hF: [10, 20], sa: -110, ln: -14 }, 'o'], [18, {}]], blend: 1 },
+    fall: { k: [[0, { p: 'jumpRise', hF: [10, 20], sa: -110 }], [12, { p: 'jumpFall', hF: [24, 24], sa: -80 }, 'sine']], blend: 5 },
+    dash: { k: [[0, 'ready'], [3, { p: 'run', gh: 1, ln: 34, hip: [12, -72] }, 'o'], [11, { gh: 0.9 }], [16, { p: 'ready', gh: 0 }, 'sine']], blend: 2 },
+    intro: {
+      k: [[0, { p: 'rTaunt', vis: 1 }], [26, { p: 'rTaunt', hd: -26 }], [44, { p: 'rWindBack' }, 'o'], [60, { p: 'rSlash' }, 'snap'], [90, { p: 'rSlash' }], [140, 'ready', 'sine']],
+      blend: 1,
+    },
+    victory: { k: [[0, 'ready'], [14, { p: 'rTaunt' }, 'o'], [80, { p: 'rTaunt', hd: -24 }]], blend: 3 },
+  },
+};

@@ -82,7 +82,45 @@ const golpes2 = (arg) => {
   `;
 };
 
+// motor 3.0 forçado no elenco (node tools/shot.mjs motor3 --motor 3): capa de teste no ceifador,
+// giro da foice (chicote pelo corpo), golpe recebido, lançamento e nocaute quadro a quadro
+const capa = `
+    CHARS.reaper.look.cloth = [{ type: 'cape', cols: 4, rows: 9, w: 40, len: 120, color: '#5a0d16', edge: '#2a0509', tatter: 0.6, wind: 260 }];
+    const reset = (a, b, dist) => { GAME.reset(a, b, 'lava'); const [A, B] = GAME.G.M.fighters; A.x = -dist / 2; B.x = dist / 2; GAME.run(14); HUD.ann.length = 0; return [A, B]; };
+    const near = (A, z = 2.2, n = 1, bits = 0) => { for (let i = 0; i < n; i++) { Camera.over = { x: A.x + A.face * 30, y: A.y - 105, z, w: 1 }; GAME.run(1, bits); } };
+    let [A, B] = reset('reaper', 'wind', 380); near(A, 2.2, 40); shot('parado');
+    near(A, 2.2, 10, IN.RIGHT); shot('andando');
+    near(A, 2.2, 2, IN.RIGHT); near(A, 2.2, 2); near(A, 2.2, 2, IN.RIGHT); near(A, 2.2, 3, IN.RIGHT); shot('arrancada');
+    near(A, 2.2, 12, IN.RIGHT); shot('correndo'); near(A, 2.2, 6); shot('freada');
+    [A, B] = reset('reaper', 'wind', 380); near(A, 2.2, 1, IN.UP); near(A, 2.2, 10); shot('pulo'); near(A, 2.2, 14); shot('caindo');
+    [A, B] = reset('reaper', 'wind', 200); startMove(GAME.G.M, A, 'H', 0); near(A, 2, 10); shot('ceifada preparo'); near(A, 2, 6); shot('ceifada impacto');
+    [A, B] = reset('wind', 'reaper', 140); GAME.run(1, IN.HEAVY); near(B, 2, 15); shot('apanhando'); near(B, 2, 10); shot('apanhando +10');
+    [A, B] = reset('wind', 'reaper', 120); B.hp = 20; GAME.run(1, IN.HEAVY | IN.RIGHT); near(B, 1.6, 30); shot('K.O. +30'); near(B, 1.6, 60); shot('caído');
+`;
+const motor3 = `
+    CHARS.reaper.look.cloth = [{ type: 'cape', cols: 4, rows: 9, w: 40, len: 120, color: '#5a0d16', edge: '#2a0509', tatter: 0.6, wind: 260 }];
+    const reset = (a, b, dist) => { GAME.reset(a, b, 'lava'); const [A, B] = GAME.G.M.fighters; A.x = -dist / 2; B.x = dist / 2; GAME.run(14); HUD.ann.length = 0; return [A, B]; };
+    let [A, B] = reset('reaper', 'wind', 360);
+    GAME.run(30); shot('parado (capa)');
+    GAME.run(2, IN.RIGHT); GAME.run(2); GAME.run(2, IN.RIGHT); GAME.run(3, IN.RIGHT); shot('arrancada (inclina para trás)');
+    GAME.run(12, IN.RIGHT); shot('correndo: capa aberta');
+    GAME.run(8); shot('freada');
+    [A, B] = reset('reaper', 'wind', 200);
+    startMove(GAME.G.M, A, 'HF', 0);
+    for (let f = 0; f <= 32; f += 4) { shot('foice giratória f' + f); GAME.run(4); }
+    [A, B] = reset('reaper', 'wind', 150);
+    startMove(GAME.G.M, A, 'H', 0);
+    for (let f = 0; f <= 28; f += 4) { shot('ceifada f' + f); GAME.run(4); }
+    [A, B] = reset('wind', 'reaper', 140);
+    GAME.run(1, IN.HEAVY); GAME.run(15); shot('vento acerta o ceifador'); GAME.run(5); shot('apanhando +5'); GAME.run(8); shot('apanhando +13');
+    [A, B] = reset('wind', 'reaper', 120);
+    GAME.run(1, IN.HEAVY | IN.UP); for (let i = 0; i < 5; i++) { GAME.run(10); shot('lançado +' + (i * 10 + 10)); }
+    [A, B] = reset('wind', 'reaper', 120); B.hp = 20;
+    GAME.run(1, IN.HEAVY | IN.RIGHT); for (let i = 0; i < 5; i++) { GAME.run(14); shot('K.O. +' + (i * 14 + 14)); }
+`;
+
 export default {
+  motor3, capa,
   golpes2,
   mv,
   loco,

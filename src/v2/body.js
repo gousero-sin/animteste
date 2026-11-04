@@ -41,7 +41,8 @@ const V2_TELEPORT = 140;     // o alvo pulou mais que isso num quadro: arrasta o
 class ActiveBody {
   constructor(R) {
     this.R = R;
-    this.staff = ['bo', 'spear', 'scythe', 'shakujo'].includes(R.weapon) ? R.spearLen : 0;
+    this.staff = LONG_WEAPONS.has(R.weapon) ? R.spearLen : 0;
+    this.sm = R.staffMass || STAFF_MASS; // massa de cada ponta do bastão
     this.bo = R.weapon === 'bo';
     // pontas do bastão: s0 (de trás) e s1 (da frente)
     this.nodes = this.staff ? ['s0', 's1'] : [];
@@ -72,7 +73,7 @@ class ActiveBody {
     if (j === 's1') return T.tip || T.hF;
     return T[j];
   }
-  mass(j) { return j[0] === 's' ? STAFF_MASS : V2_MASS[j]; }
+  mass(j) { return j[0] === 's' ? this.sm : V2_MASS[j]; }
 
   reset(T) {
     for (const j of this.names) {
@@ -254,7 +255,7 @@ class ActiveBody {
     const t = along / this.staff;
     const A = this.p.s0, B = this.p.s1, H = this.p[hand];
     const qx = A[0] + (B[0] - A[0]) * t, qy = A[1] + (B[1] - A[1]) * t;
-    const wH = 1 / V2_MASS[hand], wA = 1 / STAFF_MASS, wB = 1 / STAFF_MASS;
+    const wH = 1 / V2_MASS[hand], wA = 1 / this.sm, wB = 1 / this.sm;
     const W = wH + (1 - t) * (1 - t) * wA + t * t * wB;
     const lx = (H[0] - qx) / W, ly = (H[1] - qy) / W;
     H[0] -= wH * lx; H[1] -= wH * ly;
@@ -464,6 +465,11 @@ class FighterViewV2 extends FighterView {
     if (!ice) this.planter.update(F, T, this.body, this.R);
     this.body.step(F, T, !frozen && !ice);
     const S = this.body.skel(T, this.shakeX);
+    // lâmina ou flecha curta da pose: vai na mão física, com a direção e o comprimento da pose
+    if (T.swTip && T.swBase) {
+      const h = Math.hypot(T.swBase[0] - T.hB[0], T.swBase[1] - T.hB[1]) < 1 ? S.hB : S.hF;
+      S.swBase = h; S.swTip = [h[0] + T.swTip[0] - T.swBase[0], h[1] + T.swTip[1] - T.swBase[1]];
+    }
     if (this.chains) this.chains.step(F, T, S, !frozen && !ice, this.shakeX);
     this.Sprev = this.S;
     const trailTo = F.st === 'attack' || F.st === 'cine' ? 1 : (C.anims[F.anim] || {}).trail || TRAIL_LOCO;

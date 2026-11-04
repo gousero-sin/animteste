@@ -18,6 +18,7 @@ const out = args[1] && !args[1].startsWith('--') ? args[1] : path.join(root, 'ou
 const portrait = args.includes('--portrait');
 const cols = Number(opt('--cols', 3));
 const scale = Number(opt('--scale', 0.5));
+const motor = opt('--motor', null); // força um motor de vista (ex.: --motor 3) no elenco inteiro
 const scenarios = (await import('./scenarios.mjs')).default;
 const sName = name.split(':')[0], sArg = name.slice(sName.length + 1) || undefined;
 const body = typeof scenarios[sName] === 'function' ? scenarios[sName](...(sArg ? sArg.split(':') : [])) : scenarios[sName];
@@ -30,7 +31,7 @@ const page = await browser.newPage(portrait
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto('file://' + path.join(root, 'index.html') + '?manual=1' + (args.includes('--debug') ? '&debug=1' : ''));
+await page.goto('file://' + path.join(root, 'index.html') + '?manual=1' + (args.includes('--debug') ? '&debug=1' : '') + (motor ? '&motor=' + motor : ''));
 await page.waitForFunction(() => window.GAME);
 const data = await page.evaluate(async ({ body, cols, scale }) => {
   const frames = [];

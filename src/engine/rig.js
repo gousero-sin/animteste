@@ -13,6 +13,9 @@ function makeRig(o = {}) {
     weapon: o.weapon || null,
     spearLen: (o.spearLen || 0) * s,
     swordLen: (o.swordLen || 104) * s,
+    // motor 2.0/3.0: massa do bastão (por ponta) e configuração livre da arma (ex.: marionete)
+    staffMass: o.staffMass || 0.5,
+    weaponCfg: o.weaponCfg || null,
   };
 }
 
@@ -40,8 +43,10 @@ const RI = {
   fFx: PX['fF.0'], fFy: PX['fF.1'], fBx: PX['fB.0'], fBy: PX['fB.1'],
   sF: PX.sF, sB: PX.sB, kF: PX.kF, kB: PX.kB,
   sa: PX.sa, sg: PX.sg, sb: PX.sb, sbw: PX.sbw, spear: PX.spear, sw: PX.sw, swa: PX.swa, turn: PX.turn,
-  cl: PX.cl, ca: PX.ca, bl: PX.bl, ba: PX.ba,
+  cl: PX.cl, ca: PX.ca, bl: PX.bl, ba: PX.ba, pl: PX.pl, pa: PX.pa,
 };
+// armas longas (lança, foice, bo, shakujō, arco, ōdachi): ponta de trás → ponta da frente pelos parâmetros sa/sg/sb
+const LONG_WEAPONS = new Set(['spear', 'scythe', 'bo', 'shakujo', 'bow', 'odachi']);
 // abaixo deste comprimento a corrente está solta (sem ponta na pose: só a física a desenha)
 const CHAIN_ON = 12;
 
@@ -65,7 +70,7 @@ function solvePose(P, R, X, Y, faceIn) {
     return [X + face * (hx + rx * cr - ry * sr), Y + (hy + rx * sr + ry * cr) * sq];
   };
   let spear = null;
-  if ((R.weapon === 'spear' || R.weapon === 'scythe' || R.weapon === 'bo' || R.weapon === 'shakujo') && P[RI.spear] > 0.5) {
+  if (LONG_WEAPONS.has(R.weapon) && P[RI.spear] > 0.5) {
     const a = P[RI.sa] * DEG, ux = Math.cos(a), uy = Math.sin(a), sg = P[RI.sg] * s;
     const bx = hFx - ux * sg, by = hFy - uy * sg;
     spear = [bx, by, bx + ux * R.spearLen, by + uy * R.spearLen];
@@ -92,6 +97,18 @@ function solvePose(P, R, X, Y, faceIn) {
     S.swBase = W(aF[2], aF[3]);
     S.swTip = W(aF[2] + Math.cos(a) * len, aF[3] + Math.sin(a) * len);
   }
+  // marionete (motor 3.0): o boneco fica a pl/pa da mão da frente; com pl 0 ele só pende da física
+  if (R.weapon === 'puppet' && P[RI.pl] > 0.5) {
+    const a = P[RI.pa] * DEG, l = P[RI.pl] * s;
+    S.puppet = W(aF[2] + Math.cos(a) * l, aF[3] + Math.sin(a) * l);
+  }
+  // arco: a mão da frente segura o arco e a de trás pode empunhar uma flecha (golpes de estocada);
+  // ōdachi: a mão de trás pode empunhar a bainha (saya) como arma curta
+  if ((R.weapon === 'bow' || R.weapon === 'odachi') && P[RI.sw] > 0.01) {
+    const a = P[RI.swa] * DEG, len = R.swordLen * P[RI.sw];
+    S.swBase = W(aB[2], aB[3]);
+    S.swTip = W(aB[2] + Math.cos(a) * len, aB[3] + Math.sin(a) * len); S.arrow = S.swTip;
+  }
   // correntes esticadas: o gancho sai da mão da frente (butt → tip) e a bola de ferro da de trás
   // (swBase → swTip), no comprimento e ângulo da pose; os golpes usam os apelidos hook e ball
   if (R.weapon === 'chains') {
@@ -107,9 +124,9 @@ function solvePose(P, R, X, Y, faceIn) {
   return S;
 }
 
-const SKEL_JOINTS = ['hip', 'neck', 'sh', 'head', 'eF', 'hF', 'eB', 'hB', 'kF', 'fF', 'kB', 'fB', 'butt', 'tip', 'swBase', 'swTip'];
+const SKEL_JOINTS = ['hip', 'neck', 'sh', 'head', 'eF', 'hF', 'eB', 'hB', 'kF', 'fF', 'kB', 'fB', 'butt', 'tip', 'swBase', 'swTip', 'puppet'];
 // curvas desenhadas pelo motor 2.0 (bambu que verga, correntes): interpoladas ponto a ponto
-const SKEL_CURVES = ['staffPts', 'chainF', 'chainB', 'chainX'];
+const SKEL_CURVES = ['staffPts', 'chainF', 'chainB', 'chainX', 'strings'];
 
 // interpolação entre dois esqueletos (renderização entre passos da simulação)
 function lerpSkel(a, b, t) {

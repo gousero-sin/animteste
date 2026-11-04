@@ -171,6 +171,45 @@ acertos, as pontas se chamam `hook` e `ball`.
 
 ---
 
+## 4b. Motor 3.0 (lutadores com `engine: 3`): corpo em cadeia, pano e boneco de pano
+
+Tudo do motor 2.0 continua valendo (poses são alvos, bastão com peso, pés plantados, hitboxes da
+pose). O 3.0 (`src/v3/`) acrescenta:
+
+- **Corpo em cadeia** (`src/v3/body.js`, `ChainBody`): cada osso mira a pose **no referencial do
+  osso-pai real** (quadril → tronco → ombro → cotovelo → mão → arma). O movimento corre pelo corpo
+  como um chicote: antecipação, chicoteada e continuação acontecem sozinhas. No **impacto** do golpe
+  (da 1ª janela ativa até 1 quadro depois da última) a mira volta a ser no mundo (`V3_IMPACT_CHAIN`),
+  então a pose bate na hora e onde as hitboxes estão. Em pé e parado/andando as pernas miram no
+  mundo (os pés não deslizam).
+- **Boneco de pano parcial**: golpe recebido amolece só as juntas num raio de 95 do impacto
+  (`jt[j]`, recupera 0.032/quadro); atordoado em pé, braços/cabeça/pernas ganham 32% da gravidade
+  (caem e balançam); lançado/nocauteado é pano por inteiro, com **cotovelos e joelhos** que só
+  dobram para o lado da pose.
+- **Recuo no próprio golpe**: quando o golpe acerta, a arma e o braço do atacante recuam um pouco
+  (`view.recoil`, chamado por `present.js`).
+- **Inclinação por aceleração** (`stepLean`): arranca inclinado para trás, freia para a frente (só
+  no desenho).
+- **Tecido** (`src/v3/cloth.js`, `Cloth`): `look.cloth = [{ type: 'cape'|'waist'|'strip', cols, rows,
+  w, len, color, edge, line, sheen, tatter (franjas 0..1), flare (abre para baixo), wind, lift, grav,
+  back, layer: 'back'|'front', bone: ['kF','fF'] (strip), at }]`. Malha verlet presa ao corpo
+  físico, com vento contrário ao deslocamento, esvoaça com a aceleração, não entra no tronco (fica
+  atrás) nem no chão. Desenhada por `drawCloth` antes do corpo (`layer: 'back'`) ou depois (`front`).
+- **Rastros largos** (`drawSmears`): leque na cor `look.smearRGB` (padrão `glowRGB`) com miolo
+  branco, nas armas (`tip`, `swTip`, `puppet`), mãos e pés, só quando a ponta chicoteia de verdade
+  (velocidade relativa ao quadril acima de 520 u/s). `look.smear: 0..1` regula a força.
+- **Aparelho próprio** (`look.attach(view) → { step(F, T, S, live, shakeX), hit?(e, dmg), recoil?(e) }`):
+  pendura qualquer coisa no corpo físico (a marionete, por exemplo); o desenho vai nos ganchos
+  `look.drawBack / drawBody / drawFront` como no 2.0.
+- **Armas novas no rig**: `odachi` (arma longa pelos parâmetros `sa/sg/sb/sbw/spear` + bainha curta na
+  mão de trás por `sw/swa`) e `puppet` (`pl`/`pa`: distância e ângulo do boneco em relação à mão da
+  frente; `pl` 0 = pendurado só pela física; nos acertos a junta se chama `puppet`). O bastão aceita
+  `rig.staffMass` (peso por ponta) e `rig.weaponCfg` (configuração livre).
+- `?motor=3` na URL (ou `--motor 3` no `tools/shot.mjs`) força o 3.0 no elenco inteiro, para comparar.
+  Cenários: `motor3` e `capa`.
+
+---
+
 ## 5. Antes da verificação — tudo isto precisa estar pronto
 
 - [ ] Os **49 golpes** existem e todos têm `name` em português.

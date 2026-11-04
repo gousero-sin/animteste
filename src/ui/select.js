@@ -421,12 +421,12 @@ const SelectScreen = {
       ctx.lineWidth = sel ? Math.max(3, 5 * K) : 2;
       ctx.strokeStyle = sel ? '#ffffff' : 'rgba(255,255,255,0.14)';
       ctx.strokeRect(x, y, cw, ch);
-      // selo do motor 2.0 (corpo com física)
-      if (C && C.engine === 2) {
+      // selo do motor (2.0: corpo com física; 3.0: corpo em cadeia, pano e boneco de pano)
+      if (C && C.engine >= 2) {
         const bs = Math.max(11, ch * 0.13);
-        ctx.fillStyle = '#ffe14d';
+        ctx.fillStyle = C.engine >= 3 ? '#ff6a4d' : '#ffe14d';
         ctx.fillRect(x + 3, y + 3, bs * 2.3, bs * 1.25);
-        UI.text(ctx, '2.0', x + 3 + bs * 1.15, y + 3 + bs * 0.66, bs, INK, { align: 'center' });
+        UI.text(ctx, `${C.engine}.0`, x + 3 + bs * 1.15, y + 3 + bs * 0.66, bs, INK, { align: 'center' });
       }
       if (locked || (s === 1 && sel)) {
         const tag = locked ? 'J1' : this.mode === 'cpu' ? 'CPU' : this.mode === 'training' ? 'BONECO' : 'J2';

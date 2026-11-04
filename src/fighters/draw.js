@@ -799,6 +799,8 @@ function drawFighter(ctx, view, S, env) {
     }
   }
   drawAccessoryTails(ctx, view);
+  // motor 3.0: tecidos de trás e rastros largos de movimento
+  if (view.drawBehind) view.drawBehind(ctx, S, env);
   const W = C.R.weapon;
   if (W === 'gauntlet') drawGauntlet(ctx, S.eB, S.hB, S.R, P[PX.glow], view.t, true);
   // camadas próprias do personagem: atrás do corpo, sobre o corpo e na frente do braço da frente
@@ -818,6 +820,7 @@ function drawFighter(ctx, view, S, env) {
   drawFigure(ctx, S, col, vis);
   if (look.robe) { drawSleeve(ctx, S, 'eB', 'hB', look.robe); drawRobe(ctx, S, look.robe); }
   drawAccessoryWrap(ctx, S, view);
+  if (view.drawOver) view.drawOver(ctx, S, env);
   if (look.drawBody) look.drawBody(ctx, S, view, env);
   if (W === 'spear') drawSpear(ctx, S, view);
   else if (W === 'scythe') drawScythe(ctx, S, view);

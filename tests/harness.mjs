@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function simFiles() {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const all = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-  const presentation = /src\/(fx|audio|ui|v2)\/|fighters\/(view|draw|draw-[a-z]+|ragdoll)\.js|engine\/(camera|display|stage|render)\.js|main\.js/;
+  const presentation = /src\/(fx|audio|ui|v2|v3)\/|fighters\/(view|draw|draw-[a-z]+|ragdoll)\.js|engine\/(camera|display|stage|render)\.js|main\.js/;
   return all.filter(f => !presentation.test(f));
 }
 

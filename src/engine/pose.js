@@ -17,6 +17,10 @@ const PARAMS = [
   // correntes (Carcereiro do Inferno): comprimento e ângulo da corrente da mão da frente (gancho)
   // e da mão de trás (bola de ferro); comprimento 0 = corrente solta, só física
   'cl', 'ca', 'bl', 'ba',
+  // arco (Arqueiro das Almas): corda puxada até a mão de trás (0 solta, 1 armada, com a flecha)
+  'nk',
+  // marionete (motor 3.0): distância e ângulo do boneco em relação à mão da frente (0 = pendurado, só física)
+  'pl', 'pa',
 ];
 const NP = PARAMS.length;
 const PX = {};
@@ -24,7 +28,7 @@ PARAMS.forEach((n, i) => { PX[n] = i; });
 const IS_HOLD = new Uint8Array(NP);
 ['sF', 'sB', 'kF', 'kB'].forEach(n => { IS_HOLD[PX[n]] = 1; });
 const IS_WRAP = new Uint8Array(NP);
-['rot', 'sa', 'swa', 'ca', 'ba'].forEach(n => { IS_WRAP[PX[n]] = 1; });
+['rot', 'sa', 'swa', 'ca', 'ba', 'pa'].forEach(n => { IS_WRAP[PX[n]] = 1; });
 
 const POSE_DEFAULT = {
   rot: 0, sq: 1, hip: [0, -88], ln: 4, hd: 0,
@@ -33,7 +37,7 @@ const POSE_DEFAULT = {
   sa: -80, sg: 100, sb: 40, sbw: 0, spear: 0,
   sw: 0, swa: -60,
   glow: 0, zap: 0, gh: 0, tint: 0, vis: 1, bz: 0, aux: 0, turn: 0,
-  cl: 0, ca: 0, bl: 0, ba: 0,
+  cl: 0, ca: 0, bl: 0, ba: 0, nk: 0, pl: 0, pa: 90,
 };
 
 // ---------- biblioteca compartilhada (reaproveitada de src/poses.js da animação) ----------

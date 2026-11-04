@@ -192,8 +192,9 @@ const Present = {
     dv.impulse(e, e.dmg);
     if (e.dmg >= 22) dv.addWound(e.px, e.py, e.dmg);
     const av = G.views[e.slot];
-    if (!e.proj && ['spear', 'scythe', 'dagger', 'ice'].includes(av.R.weapon)) av.weaponBlood = 1;
+    if (!e.proj && ['spear', 'scythe', 'dagger', 'ice', 'chains', 'bow'].includes(av.R.weapon)) av.weaponBlood = 1;
     if (!e.proj && av.staffHit) av.staffHit(e);
+    if (!e.proj && av.recoil) av.recoil(e);
     dv.hitShake = e.stop + 2;
     dv.hitAmp = 3 + big * 3 + e.dmg / 30;
     Camera.shake(4 + e.dmg / 9 + big * 4, 0.28 + big * 0.06);

@@ -400,7 +400,7 @@ function rnAttach(view) {
           setNode(B, 's0', pom, [0, 0]);
           setNode(B, 's1', [pom[0] + dx * L, pom[1] + dy * L], [0, 0]);
           // o clique da tsuba na boca da bainha (a cinemática do supremo tem o próprio)
-          if (!wasSheathed && F.st !== 'cine' && typeof Effects !== 'undefined') {
+          if (!wasSheathed && F.st !== 'cine' && F.hpMax && typeof Effects !== 'undefined') {
             Effects.spawn('impact', { p: belt, size: 18, spikes: 5, color: '255,255,255', life: 0.16 });
             Sound.sfx('sheathClick', 0.4);
           }
@@ -440,7 +440,7 @@ function rnAttach(view) {
           }
         }
         // saiu da bainha: um brilho na boca da bainha
-        if (wasSheathed && typeof Effects !== 'undefined') Effects.spawn('ring', { p: rnBelt(S, Fr), r0: 4, r1: 40, w: 3, color: '255,240,240', life: 0.16, alpha: 0.8 });
+        if (wasSheathed && F.hpMax && typeof Effects !== 'undefined') Effects.spawn('ring', { p: rnBelt(S, Fr), r0: 4, r1: 40, w: 3, color: '255,240,240', life: 0.16, alpha: 0.8 });
       }
       wasSheathed = false;
       prev = { ang, pivot: S.hF.slice(), off };

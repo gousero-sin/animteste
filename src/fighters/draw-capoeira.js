@@ -133,7 +133,7 @@ function cpDrawBeads(ctx, e, h, look, s) {
   const cx = h[0] - ux * 10 * s, cy = h[1] - uy * 10 * s;
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU;
-    ctx.fillStyle = look.beads[i % 3];
+    ctx.fillStyle = look.wristBeads[i % 3];
     circle(ctx, cx + nx * Math.cos(a) * 8.5 * s + ux * Math.sin(a) * 2.5 * s, cy + ny * Math.cos(a) * 8.5 * s + uy * Math.sin(a) * 2.5 * s, 2.3 * s);
     ctx.fill();
   }

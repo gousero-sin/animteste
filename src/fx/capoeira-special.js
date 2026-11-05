@@ -164,7 +164,7 @@ FXP.moves.cpX = (F, view) => {
 Object.assign(Supreme.extra, {
   // a cinemática começa: a roda fecha em volta dos dois, o berimbau chama
   cpRodaCall(e, G, A, D) {
-    for (const r of Effects.list) if (r.type === 'cpRoda') r.life = Math.min(r.life, Effects.time - r.t0 + 0.3);
+    for (const r of Effects.list) if (r.type === 'cpRoda' && r.closing === undefined) { r.closing = Effects.time - r.t0; r.life = Math.min(r.life, r.closing + 0.45); }
     const mid = (A.x + D.x) / 2;
     cpSpawnRoda(() => [mid, 0], () => !!(G.M.cine && G.M.cine.id === 'rodaMadrugada'), 5, 380);
     Sound.sfx('berimbau', 1); Sound.sfx('atabaque', 0.7);

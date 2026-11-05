@@ -27,7 +27,7 @@ CHAR_DEFS.capoeira = {
     acc: { type: 'sash', color: '#2f9e5b', tails: [{ n: 8, len: 54, w0: 7, w1: 3 }, { n: 7, len: 44, w0: 6, w1: 2.5, off: 4 }] },
     // calça de capoeira: pano branco; cordão verde e amarelo; faixa amarela na cabeça; contas nos pulsos
     pants: '#f3efe4', pantsShade: '#d9d2c2', pantsFold: 'rgba(70,62,48,0.34)', cord: ['#2f9e5b', '#ffcf3d'],
-    band: '#ffcf3d', bandDark: '#c99a16', beads: ['#2f9e5b', '#ffcf3d', '#f3efe4'], skin: '#0d0d10', dreads: '#2a1a12',
+    band: '#ffcf3d', bandDark: '#c99a16', wristBeads: ['#2f9e5b', '#ffcf3d', '#f3efe4'], skin: '#0d0d10', dreads: '#2a1a12',
     // barra da calça: dois panos presos nas canelas que esvoaçam nos chutes (motor 3.0)
     cloth: [
       { type: 'strip', bone: ['kB', 'fB'], at: 0.08, cols: 2, rows: 4, w: 20, len: 30, color: '#e8e2d2', edge: '#c9c1ae', line: 'rgba(70,62,48,0.3)', grav: 1300, wind: 90, lift: 0.3, flare: 0.2, layer: 'back', seed: 5 },

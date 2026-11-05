@@ -1,5 +1,6 @@
 import capoeiraScn from './scenarios-capoeira.mjs';
 // Cenários de captura (corpo JS executado na página; GAME.run(n, p1, p2) avança n quadros).
+import roninScn from './scenarios-ronin.mjs';
 // golpes de um personagem (node tools/shot.mjs golpes:reaper)
 const golpes = (ch, foe = 'storm', stage = 'temple') => `
     const one = (bits, label, dist, wait, pre) => {
@@ -122,6 +123,7 @@ const motor3 = `
 
 export default {
   ...capoeiraScn,
+  ...roninScn,
   motor3, capa,
   golpes2,
   mv,

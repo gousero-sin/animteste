@@ -521,3 +521,41 @@ test('roda da madrugada: o aú do supremo procura o oponente e conecta de média
     assert.ok(B.hpMax - B.hp >= 250, `${dist}: o supremo causou só ${B.hpMax - B.hp}`);
   }
 });
+
+// ---------- Rōnin da Lâmina Longa ----------
+test('passo da lua cortada: o rōnin atravessa o oponente sem acertar e o corte entra depois, pelas costas', () => {
+  const M = freshMatch('ronin', 'storm');
+  place(M, 200);
+  const [A, B] = M.fighters;
+  S.startMoveForTest(M, A, 'SF');
+  let hit = null, passed = -1;
+  for (let i = 0; i < 60 && !hit; i++) {
+    S.stepMatch(M, [0, 0]);
+    if (passed < 0 && A.x > B.x) passed = A.mf;
+    hit = M.events.find(e => e.type === 'hit' && e.slot === 0) || null;
+    if (hit) assert.ok(A.mf >= 20, `o corte só entra no fim do passo (acertou no quadro ${A.mf})`);
+  }
+  assert.ok(passed >= 0 && passed < 20, 'o rōnin deveria passar para o outro lado antes do corte');
+  assert.ok(hit, 'o corte atrasado deveria acertar');
+  assert.ok(A.x > B.x, 'no acerto o oponente fica atrás do rōnin');
+  assert.ok(B.hp < B.hpMax);
+});
+
+test('postura da bainha: atingido na janela, o rōnin responde com o iai; sem golpe, bate com o pomo', () => {
+  const M = freshMatch('ronin', 'storm');
+  place(M, 120);
+  const [A, B] = M.fighters;
+  S.startMoveForTest(M, A, 'SB');
+  const ev = runCollect(M, 50, 0, (i) => (i === 2 ? S.IN.LIGHT : 0));
+  assert.ok(ev.some(e => e.type === 'counterTeleport' && e.slot === 0), 'o golpe na postura deveria disparar o contra-golpe');
+  assert.ok(ev.some(e => e.type === 'move' && e.slot === 0 && e.id === 'SB2'), 'o contra-golpe é o iai');
+  assert.ok(ev.some(e => e.type === 'hit' && e.slot === 0), 'o iai do contra-golpe deveria acertar');
+  assert.equal(A.hp, A.hpMax, 'o contra-golpe não deixa o golpe do oponente entrar');
+  // ninguém ataca: no fim da postura ele bate com o pomo
+  const M2 = freshMatch('ronin', 'storm');
+  place(M2, 90);
+  S.startMoveForTest(M2, M2.fighters[0], 'SB');
+  const ev2 = runCollect(M2, 45, 0, 0);
+  assert.ok(!ev2.some(e => e.type === 'counterTeleport'), 'sem golpe não há contra-golpe');
+  assert.ok(ev2.some(e => e.type === 'hit' && e.slot === 0), 'sem golpe a postura termina com a pancada do pomo');
+});

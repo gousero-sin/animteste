@@ -1,7 +1,7 @@
 // Tela de título (com uma luta de demonstração ao fundo), opções e controles.
 'use strict';
 
-const ROSTER_ORDER = ['ice', 'storm', 'reaper', 'lava', 'ninja', 'monk', 'wind', 'exorcist', 'infernal', 'capoeira'];
+const ROSTER_ORDER = ['ice', 'storm', 'reaper', 'lava', 'ninja', 'monk', 'wind', 'exorcist', 'infernal', 'capoeira', 'ronin'];
 
 const TitleScreen = {
   enter() {

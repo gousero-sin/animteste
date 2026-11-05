@@ -122,7 +122,22 @@ const motor3 = `
     GAME.run(1, IN.HEAVY | IN.RIGHT); for (let i = 0; i < 5; i++) { GAME.run(14); shot('K.O. +' + (i * 14 + 14)); }
 `;
 
+// os três lutadores do motor 3.0 juntos: seleção com o elenco inteiro e lutas IA x IA entre eles (e o espelho)
+const trio = `
+    const press = (code, n = 2) => { dispatchEvent(new KeyboardEvent('keydown', { code })); GAME.frames(1); dispatchEvent(new KeyboardEvent('keyup', { code })); GAME.frames(n); };
+    GAME.screen('select', { mode: 'cpu' }); GAME.frames(90);
+    for (let i = 0; i < 9; i++) press('ArrowRight');
+    for (let k = 0; k < 3; k++) { if (k) press('ArrowRight'); GAME.frames(150); shot('seleção: ' + CHARS[ROSTER_ORDER[SelectScreen.curIndex()]].name); }
+    const pares = [['capoeira', 'ronin', 'temple'], ['ronin', 'puppeteer', 'storm'], ['puppeteer', 'capoeira', 'temple'], ['capoeira', 'infernal', 'lava'], ['ronin', 'reaper', 'lava'], ['puppeteer', 'storm', 'storm'],
+      ['capoeira', 'capoeira', 'temple'], ['ronin', 'ronin', 'storm'], ['puppeteer', 'puppeteer', 'temple']];
+    for (const [a, b, st] of pares) {
+      GAME.start({ p1: a, p2: b, stage: st, cpu: ['aggressive', 'chaotic'], skipIntro: true, seed: a.length * 7 + b.length });
+      for (let k = 0; k < 2; k++) { GAME.frames(230); shot(CHARS[a].short + ' x ' + CHARS[b].short + ' t' + (k + 1)); }
+    }
+`;
+
 export default {
+  trio,
   ...capoeiraScn,
   ...roninScn,
   ...puppeteerScn,

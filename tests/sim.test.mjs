@@ -474,3 +474,50 @@ test('puxão do grilhão traz o oponente preso de longe (não se bloqueia) e gol
   assert.ok(A2.st === 'hitstun' || A2.st === 'juggle', 'o oponente deveria acertar o carcereiro');
   assert.equal(B2.boundT, 0, 'golpear quem prendeu solta a corrente');
 });
+
+// ---------- Mestre da Ginga (capoeira): esquivas, vingativa e o supremo que procura o oponente ----------
+test('vingativa do mestre da ginga: esquiva, passa para as costas do oponente e derruba do outro lado', () => {
+  for (const dist of [100, 130, 160]) {
+    const M = freshMatch('capoeira', 'storm');
+    place(M, dist);
+    const [A, B] = M.fighters;
+    const ev = runCollect(M, 40, (i) => (i === 0 ? S.IN.SPECIAL | S.IN.LEFT : 0), 0);
+    assert.ok(ev.some(e => e.type === 'move' && e.id === 'SB'), `${dist}: ← especial deveria sair a vingativa`);
+    assert.ok(ev.some(e => e.type === 'hit' && e.slot === 0 && e.mv === 'SB'), `${dist}: a vingativa deveria acertar`);
+    assert.ok(B.x < A.x, `${dist}: o mestre deveria terminar do outro lado do oponente`);
+  }
+});
+
+test('negativa rasteira do mestre da ginga: abaixa invulnerável, o golpe passa e a varrida derruba', () => {
+  for (const dist of [90, 120]) {
+    const M = freshMatch('capoeira', 'storm');
+    place(M, dist);
+    const ev = runCollect(M, 40, (i) => (i === 0 ? S.IN.SPECIAL | S.IN.DOWN : 0), (i) => (i === 0 ? S.IN.LIGHT : 0));
+    assert.ok(!ev.some(e => e.type === 'hit' && e.slot === 1), `${dist}: o leve do oponente deveria passar pela negativa`);
+    assert.ok(ev.some(e => e.type === 'hit' && e.slot === 0 && e.mv === 'SD'), `${dist}: a varrida deveria acertar`);
+    assert.ok(['juggle', 'down'].includes(M.fighters[1].st), `${dist}: a varrida derruba`);
+  }
+});
+
+test('aú do mestre da ginga: o dash é uma esquiva (o leve que pega quem anda passa por ele)', () => {
+  const hitBy = (dash) => {
+    const M = freshMatch('capoeira', 'storm');
+    place(M, 260);
+    const ev = runCollect(M, 40, (i) => (dash ? ([0, 2].includes(i) ? S.IN.RIGHT : 0) : S.IN.RIGHT), (i) => (i === 2 ? S.IN.LIGHT : 0));
+    return ev.some(e => e.type === 'hit' && e.slot === 1);
+  };
+  assert.ok(hitBy(false), 'andando, o leve deveria acertar');
+  assert.ok(!hitBy(true), 'no aú, o leve deveria passar');
+});
+
+test('roda da madrugada: o aú do supremo procura o oponente e conecta de média distância', () => {
+  for (const dist of [140, 300, 420]) {
+    const M = freshMatch('capoeira', 'storm');
+    place(M, dist);
+    M.fighters[0].meter = 100;
+    const ev = runCollect(M, 420, (i) => (i === 0 ? S.IN.SUPER : 0), 0);
+    assert.ok(ev.some(e => e.type === 'cineStart' && e.slot === 0), `${dist}: o supremo deveria conectar`);
+    const B = M.fighters[1];
+    assert.ok(B.hpMax - B.hp >= 250, `${dist}: o supremo causou só ${B.hpMax - B.hp}`);
+  }
+});

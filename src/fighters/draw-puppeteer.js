@@ -24,16 +24,23 @@ const PP_TIE_SLACK = 1.05;        // folga de cada fio sobre a distância da pon
 // fios: junta do boneco → ponta da cruz (o comprimento sai da pose-alvo pendurada, com folga)
 const PP_STRINGS = [['head', 'B'], ['hF', 'A1'], ['hB', 'A2'], ['kF', 'M1'], ['kB', 'M2']];
 
-// posturas do boneco (parâmetro `aux` da pose do titereiro), em unidades de boneco inteiro (o rig
-// pequeno escala): pendurado (pés para baixo, cabeça caída), soco, mergulho (braços acima da cabeça:
-// gira de cabeça na direção do voo), estrela (braços e pernas abertos, gira) e chute
+// posturas do boneco (parâmetro `aux` da pose do titereiro, ou a postura do boneco deixado no palco
+// — DOIS CORPOS), em unidades de boneco inteiro (o rig pequeno escala): pendurado (pés para baixo,
+// cabeça caída), soco, mergulho (braços acima da cabeça: gira de cabeça na direção do voo), estrela
+// (braços e pernas abertos, gira), chute, de pé em guarda (sentinela), agachado (preparando o salto) e
+// abraço (braços à frente, agarrando)
 const PP_DOLL_POSES = [
   { hip: [0, -84], ln: 4, hd: 6, hF: [8, 52], hB: [-4, 54], fF: [8, -6], fB: [-8, -2] },
   { hip: [0, -84], ln: 14, hd: -4, hF: [62, -8], hB: [-26, 30], fF: [24, -10], fB: [-20, 0] },
   { hip: [0, -84], ln: 0, hd: -8, hF: [22, -68], hB: [8, -66], fF: [10, -2], fB: [-8, 2] },
   { hip: [0, -82], ln: 0, hd: 0, hF: [54, -48], hB: [-54, -48], fF: [42, 0], fB: [-42, 0] },
   { hip: [0, -84], ln: -14, hd: 2, hF: [10, 30], hB: [-20, 22], fF: [76, -58], fB: [-12, 0] },
+  { hip: [0, -82], ln: -4, hd: 4, hF: [30, -36], hB: [16, -30], fF: [22, 0], fB: [-22, 0] },
+  { hip: [0, -62], ln: 22, hd: 10, hF: [34, 6], hB: [12, 18], fF: [32, 0], fB: [-28, 0] },
+  { hip: [0, -80], ln: 12, hd: -4, hF: [58, -40], hB: [50, -26], fF: [16, -4], fB: [-22, 0] },
 ].map(p => poseFromObject(p));
+// o boneco de pé no palco tem o quadril a esta altura; agachado, desce os pés até o chão
+const PP_DOLL_CROUCH_DY = 12;
 
 // corpo do boneco: tônus constante e baixo (mole) que sobe quando a pose o estica; os membros sentem
 // a gravidade como os de um atordoado (o estado "fake" é hitstun). Os fios entram no próprio
@@ -121,8 +128,9 @@ function ppCross(S) {
 // a marionete inteira: aparelho preso ao corpo físico do titereiro
 class Marionette {
   // (criada antes de a vista receber C/R: o visual vem do próprio look e o rig do elenco)
-  constructor(look) {
+  constructor(look, view) {
     const cfg = look.puppet || {}, s = CHARS.puppeteer.R.s;
+    this.view = view;
     this.R = makeRig({ scale: (cfg.scale || 0.56) * s, lw: 8, tw: 9, hr: 14 });
     this.body = new DollBody(this.R);
     this.anchor = new DollAnchor((cfg.hang || 66) * s);
@@ -134,35 +142,42 @@ class Marionette {
 
   // T: esqueleto da pose do titereiro (alvos), S: esqueleto físico (onde a cruz está)
   step(F, T, S, live, shakeX) {
+    if (live) this.plant(F, T);
     const X = ppCross({ hF: [S.hF[0] - shakeX, S.hF[1]], eF: [S.eF[0] - shakeX, S.eF[1]], face: S.face });
     let pin = null;
     if (this.pinF) { pin = this.pinF(); if (!pin) this.pinF = null; }
+    this.pinned = !!pin;
+    // boneco no palco agachado: o quadril desce para os pés ficarem no chão
+    if (pin && pin.mode === 6) pin = Object.assign([pin[0], pin[1] + PP_DOLL_CROUCH_DY], { mode: pin.mode, face: pin.face, glow: pin.glow });
     const tgt = T.puppet || null;
     const A = this.anchor;
     A.step(X.c, tgt, pin, live, Math.sign(S.face) || 1);
-    // postura do boneco: pela pose (aux), de cabeça na direção do movimento quando é lançado
+    // postura do boneco: pela pose (aux), de cabeça na direção do movimento quando é lançado, ou a do
+    // boneco deixado no palco (que olha para o oponente, não para o titereiro)
     const aux = Math.round(T.P[PX.aux] || 0);
-    const mode = pin ? 2 : clamp(aux, 0, PP_DOLL_POSES.length - 1);
+    const mode = pin ? (pin.mode !== undefined ? pin.mode : 2) : clamp(aux, 0, PP_DOLL_POSES.length - 1);
+    const dollFace = pin && pin.face ? pin.face : S.face;
     if (live) {
       const want = PP_DOLL_POSES[mode];
-      blendPose(this.vec, want, mode === this.mode ? 0.22 : 0.35, this.vec);
+      blendPose(this.vec, want, mode === this.mode ? 0.22 : 0.45, this.vec);
       this.mode = mode;
-      const face = Math.sign(S.face) || 1;
+      const face = Math.sign(dollFace) || 1;
       let rotT = 0, w = 0;
       if (mode === 3) { this.spin += 32; rotT = this.spin; w = 1; }
       else {
         this.spin = Math.round(this.spin / 360) * 360;
         const sp = A.speed;
-        w = clamp((sp - 420) / 700, 0, 1) * (mode === 2 ? 1 : mode === 0 ? 0 : 0.5);
+        w = clamp((sp - 420) / 700, 0, 1) * (mode === 2 ? 1 : mode === 0 || mode >= 5 || pin ? 0 : 0.5);
         if (w > 0) rotT = Math.atan2(A.vx / sp * face, -A.vy / sp) / DEG;
         else rotT = this.spin;
       }
-      this.rot = lerp(this.rot, unwrapNear(rotT, this.rot), w > 0 ? 0.3 : 0.14);
+      // de pé no palco o boneco se apruma logo (vinha girando do voo)
+      this.rot = lerp(this.rot, unwrapNear(rotT, this.rot), w > 0 ? 0.3 : pin && mode >= 5 ? 0.45 : 0.14);
       // tônus: mole pendurado, duro quando a pose o estica ou quando voa preso
       this.body.k = approach(this.body.k, tgt || pin ? 1 : 0.35, 0.18);
-      this.glow = approach(this.glow, T.P[PX.glow], 0.1);
+      this.glow = approach(this.glow, pin && pin.glow !== undefined ? Math.max(pin.glow, T.P[PX.glow]) : T.P[PX.glow], 0.12);
     }
-    const P = this.vec, s = this.R.s, face = S.face;
+    const P = this.vec, s = this.R.s, face = pin && pin.face ? pin.face : S.face;
     P[PX.rot] = this.rot;
     // a pose do boneco com o quadril exatamente no ponto de onde ele pende
     const Td = solvePose(P, this.R, A.x - face * P[PX['hip.0']] * s, A.y - P[PX['hip.1']] * s, face);
@@ -181,6 +196,19 @@ class Marionette {
     S.dollGlow = this.glow;
   }
 
+  // DOIS CORPOS: nos golpes em que o boneco luta de longe o titereiro fica de pé regendo, quase
+  // parado, por muitos quadros; no corpo em cadeia do 3.0 as pernas (que miram a partir do tronco)
+  // e o quadril derivam devagar da pose. Os pés dele ficam plantados no palco: o quadril e os joelhos
+  // voltam para a pose (só o desvio; a cadeia dos braços e do tronco continua livre)
+  plant(F, T) {
+    const B = this.view && this.view.body;
+    if (!B || !B.ready || F.st !== 'attack' || F.y < -1) return;
+    const mv = CHARS.puppeteer.moves[F.mv];
+    if (!mv || !mv.ppRemote) return;
+    const dx = (T.hip[0] - B.p.hip[0]) * 0.35, dy = (T.hip[1] - B.p.hip[1]) * 0.35;
+    for (const j of ['hip', 'kF', 'kB']) { B.p[j][0] += dx; B.p[j][1] += dy; }
+  }
+
   // o titereiro apanhou: o boneco sacode nos fios
   hit(e, dmg) {
     const m = 200 + Math.min(dmg, 120) * 3;
@@ -191,7 +219,8 @@ class Marionette {
   recoil(e) {
     const A = this.anchor;
     if (Math.hypot(e.px - A.x, e.py - A.y) > 110) return; // foi o pé do titereiro, não o boneco
-    const m = 220 + Math.min(e.dmg || 30, 120) * 4;
+    // de pé no palco o boneco só estremece (não pode parecer que caiu)
+    const m = (220 + Math.min(e.dmg || 30, 120) * 4) * (this.pinned ? 0.35 : 1);
     this.body.jolt(e.px, e.py, -(e.dir || 1) * m * 0.5, -m * 0.2);
     A.px += (e.dir || 1) * 1.5;
   }
@@ -458,7 +487,7 @@ function drawMaskAndHat(ctx, S, look, t) {
 }
 
 Object.assign(CHAR_DEFS.puppeteer.look, {
-  attach() { return new Marionette(this); },
+  attach(view) { return new Marionette(this, view); },
   // sobre o corpo: casaca, luva de trás e a máscara com a cartola
   drawBody(ctx, S, view, env) {
     drawCoat(ctx, S, this);

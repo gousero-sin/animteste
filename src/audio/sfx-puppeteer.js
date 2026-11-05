@@ -1,5 +1,6 @@
 // Sons do Mestre das Marionetes: madeira (estalo seco e oco), lascas, fios (pinçado agudo que vibra),
-// fios cortados, o boneco-sombra correndo e a caixinha de música do teatro.
+// fios cortados, o boneco-sombra correndo, a caixinha de música do teatro e os sons de DOIS CORPOS:
+// o boneco pousando de pé no palco, a troca de lugar pelos fios e o fio esticado rente ao chão.
 'use strict';
 
 Object.assign(SFX, {
@@ -43,5 +44,25 @@ Object.assign(SFX, {
       const tt = t + i * 0.11;
       [1, 4.1, 6.3].forEach((m, k) => aTone(X, tt, { f: f * m, d: 0.9 - k * 0.3, peak: 0.12 * g / (1 + k * 1.5), a: 0.001, pan: (i - 1) * 0.3 }, X.sfx));
     });
+  },
+  // o boneco pousa de pé no palco: dois toques ocos de tamanco de madeira
+  plant(X, t, g) {
+    SFX.wood(X, t, 0.7 * g);
+    SFX.wood(X, t + 0.07, 0.45 * g);
+    aTone(X, t, { f: 220, f1: 140, ft: 0.08, d: 0.12, peak: 0.18 * g, a: 0.002, type: 'triangle' }, X.sfx);
+  },
+  // troca de lugar: o fio que zune de um lado ao outro (tom que sobe e desce) e o estalo dos dois corpos
+  swap(X, t, g) {
+    aTone(X, t, { f: 700, f1: 2400, ft: 0.08, d: 0.12, peak: 0.12 * g, a: 0.002 }, X.sfx);
+    aTone(X, t + 0.08, { f: 2400, f1: 600, ft: 0.1, d: 0.14, peak: 0.1 * g, a: 0.002 }, X.sfx);
+    aNoise(X, t, 0.16, { type: 'bandpass', f: 3000, f1: 900, ft: 0.15, q: 1.4, a: 0.004, peak: 0.22 * g, d: 0.14 }, X.sfx);
+    SFX.strings(X, t + 0.02, 0.7 * g);
+    SFX.wood(X, t + 0.16, 0.6 * g);
+  },
+  // fio esticado rente ao chão: o estalo grave da corda que tesa de uma vez
+  wireSnap(X, t, g) {
+    aNoise(X, t, 0.03, { type: 'bandpass', f: 2600, q: 2, a: 0.0003, peak: 0.4 * g, d: 0.03 }, X.sfx);
+    aTone(X, t, { f: 180, f1: 120, ft: 0.15, d: 0.3, peak: 0.2 * g, a: 0.001, type: 'triangle' }, X.sfx);
+    aTone(X, t, { f: 1250, f1: 1180, ft: 0.2, d: 0.28, peak: 0.08 * g, a: 0.001 }, X.sfx);
   },
 });

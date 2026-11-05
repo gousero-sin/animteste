@@ -2,7 +2,7 @@
 // fio, sobe pela frente até o alto, estala nas canelas e o titereiro recua; o boneco afunda o palco
 // à frente; o corpo inteiro gira com o boneco aberto em roda. Chutes do próprio titereiro: o chute da
 // casaca avançando, o crescente e o coice elegante de costas.
-// O combo fluido é o Ato Final: puxão, pirueta, martelo, estrela e o boneco arremessado que quica.
+// O combo fluido parado é a assinatura DOIS CORPOS: a pinça em pingue-pongue entre o titereiro e o boneco.
 'use strict';
 
 Object.assign(CHAR_DEFS.puppeteer.poses, ppPoses({
@@ -109,31 +109,50 @@ Object.assign(MOVES.puppeteer, {
     anim: [[0, 'ready'], [5, { p: 'ppChamber', turn: 0.5 }, 'i2'], [9, { p: 'ppBackKick', turn: 1, gh: 0.7 }, 'snap'], [14, { p: 'ppBackKick', turn: 1.15, gh: 0.3 }], [21, { p: 'ready', turn: 2, gh: 0 }, 'o'], [33, { p: 'ready', turn: 2 }, 'sine']],
     hits: [{ f: 9, n: 5, seg: PP_HEEL, pad: 20, dmg: 58, stun: 24, bstun: 15, kb: [560, 0], stop: 6, h: 'high', fx: 'hit', sfx: 'K', big: 1 }],
   },
-  // combo fluido: puxão, pirueta, revés, martelo do alto, estrela e o boneco arremessado que quica
-  LC: {
-    name: 'Ato Final', s: 4, a: 33, r: 15, multi: true,
+  // combo fluido (assinatura): pinça a dois corpos. O boneco salta por cima do oponente e fica atrás
+  // dele; o titereiro (com a cruz) e o boneco batem alternados dos dois lados, cada vez mais rápido —
+  // o oponente vai e volta entre os dois corpos — e fecham num aplauso: os dois juntos, que o lança
+  LC: ppMove({
+    name: 'Pinça a Dois Corpos', s: 3, a: 30, r: 18, multi: true,
     anim: [
-      [0, 'ready'], [2, 'ppJabW', 'o'], [4, { p: 'ppJab', gh: 0.7 }, 'snap'], [6, { p: 'ppTwirlW', gh: 0.2 }, 'o'], [8, { p: 'ppTwirl', gh: 0.8 }, 'snap'],
-      [10, { p: 'ppBackhandW', gh: 0.2 }, 'o'], [13, { p: 'ppBackhand', gh: 0.8 }, 'snap'], [15, { p: 'ppHammerW', gh: 0.2 }, 'o'],
-      [18, { p: 'ppHammer', hip: [8, -72], pl: 136, pa: 40, gh: 0.8 }, 'snap'], [21, { p: 'ppStarW', gh: 0.2 }, 'o'], [25, { p: 'ppStar', gh: 0.9 }, 'snap'], [28, 'ppStar'],
-      [30, { p: 'ppChargeW', gh: 0.2 }, 'o'], [33, { p: 'ppCharge', hip: [18, -70], gh: 1 }, 'snap'], [38, { p: 'ppCharge', gh: 0.4 }], [52, 'ready', 'sine'],
+      [0, 'ready'], [1, { p: 'ppJabW', gh: 0.2 }, 'o'], [3, { p: 'ppJab', gh: 0.7 }, 'snap'], [6, { p: 'ppConductA', gh: 0.2 }, 'o'], [9, { p: 'ppConductB' }, 'o'],
+      [11, { p: 'ppWhipW', gh: 0.2 }, 'o'], [13, { p: 'ppWhip', gh: 0.8 }, 'snap'], [16, { p: 'ppConductB' }, 'o'], [19, { p: 'ppWhipW', gh: 0.2 }, 'o'],
+      [21, { p: 'ppWhip', gh: 0.8 }, 'snap'], [23, { p: 'ppConductA' }, 'o'], [26, { p: 'ppWhipW', hF: [-12, -46], gh: 0.2 }, 'o'],
+      [29, { p: 'ppClap', gh: 1 }, 'snap'], [36, { p: 'ppClap', gh: 0.4 }], [51, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [10, 120], [20, 60], [24, 100], [30, 0], [32, 300], [35, 0]],
+    vel: [[0, 0], [1, 160], [4, 0]],
+    script(M, F, O, f) {
+      if (f === 1) F.ppS = ppSide(F, O);
+      if (f === 4) ppThrowDoll(M, F, O, ppBehind(F, O, 70), -PP_DOLL_HIP, 5, 120, PP_MODE.stand, { fly: PP_MODE.star });
+      const P = ppDollOf(M, F);
+      if (!P || P.fl) return;
+      if (f < 36) {
+        const k = (f >= 9 && f <= 11) || (f >= 17 && f <= 19) || (f >= 24 && f <= 26) || (f >= 30 && f <= 33);
+        ppFollow(P, O, F.ppS * (k ? 52 : 76), -PP_DOLL_HIP); ppDollMode(P, k ? PP_MODE.punch : PP_MODE.stand);
+      }
+      if (f === 40) ppRecallDoll(M, F);
+    },
     hits: [
-      { f: 4, n: 2, seg: PP_REACH, pad: 20, dmg: 18, stun: 16, bstun: 9, kb: [70, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
-      { f: 8, n: 2, seg: PP_DOLL, pad: 24, dmg: 18, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
-      { f: 13, n: 3, seg: PP_REACH, pad: 20, dmg: 16, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
-      { f: 18, n: 2, seg: PP_DOLL, pad: 26, dmg: 16, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'high', fx: 'puppet', sfx: 'wood' },
-      { f: 25, n: 3, seg: PP_DOLL, pad: 28, dmg: 22, stun: 24, bstun: 12, kb: [80, 0], stop: 5, h: 'mid', fx: 'puppetBig', sfx: 'woodHit' },
-      { f: 33, n: 4, seg: PP_REACH, pad: 24, dmg: 40, stun: 34, bstun: 16, kb: [760, -420], akb: [760, -460], wb: true, stop: 10, h: 'mid', fx: 'puppetHuge', sfx: 'woodHit', big: 2 },
+      { f: 3, n: 2, seg: PP_DOLL, pad: 24, dmg: 16, stun: 22, bstun: 9, kb: [40, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
+      { f: 13, n: 2, seg: ['sh', 'eF', 'hF'], pad: 26, dmg: 16, stun: 22, bstun: 9, kb: [90, 0], stop: 3, h: 'mid', fx: 'puppetString', sfx: 'strings' },
+      { f: 21, n: 2, seg: ['sh', 'eF', 'hF'], pad: 26, dmg: 12, stun: 22, bstun: 9, kb: [90, 0], stop: 3, h: 'mid', fx: 'puppetString', sfx: 'strings' },
+      { f: 29, n: 2, seg: [['sh', 'eF', 'hF'], ['hB']], pad: 26, dmg: 12, stun: 24, bstun: 10, kb: [40, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
     ],
-    ev: [[10, 'ppTrail'], [33, 'ppBurst']],
-    cancel: ['X'], cw: [34, 46],
-  },
+    dh: [
+      { f: 9, n: 3, pd: 'F', dmg: 16, stun: 22, bstun: 9, kb: [160, 0], pullTo: 98, stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood', back: true, w: 64 },
+      { f: 17, n: 3, pd: 'F', dmg: 16, stun: 22, bstun: 9, kb: [160, 0], pullTo: 98, stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood', back: true, w: 64 },
+      { f: 24, n: 3, pd: 'F', dmg: 12, stun: 22, bstun: 9, kb: [160, 0], pullTo: 98, stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood', back: true, w: 64 },
+      { f: 30, n: 4, pd: 'F', w: 64, dmg: 30, stun: 34, bstun: 16, kb: [80, -980], akb: [80, -980], stop: 10, h: 'mid', fx: 'puppetHuge', sfx: 'woodHit', big: 2, back: true },
+    ],
+    ev: [[4, 'ppTrail'], [30, 'ppBurst']],
+    cancel: ['X'], cw: [31, 46],
+  }),
 });
 
 // rotas novas da IA (as sequências entram sozinhas); o plano e o alcance continuam os da base
+// (o AI_PLUS substitui as rotas da base: as que usam os especiais do boneco entram aqui também)
 AI_PLUS.puppeteer = {
   poke: ['L1', 'LF', 'LD', 'KD', 'KF', 'HF', 'SN'], antiAir: ['HU', 'LU', 'KU', 'SU'],
-  combos: [['L1', 'L2', 'LC'], ['LF', 'L2', 'LC'], ['L1', 'L2', 'L3'], ['L1', 'L2', 'SN'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'SU'], ['K', 'KU', 'J', 'JL', 'JK'], ['LD', 'KB'], ['HD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH']],
+  combos: [['L1', 'L2', 'LC'], ['LF', 'L2', 'LC'], ['L1', 'L2', 'L3'], ['L1', 'L2', 'SN'], ['L1', 'L2', 'SF'], ['K', 'K2', 'SF'], ['K', 'SF'], ['L1', 'L2', 'SU'],
+    ['K', 'KU', 'J', 'JL', 'JK'], ['LD', 'KB'], ['HD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['K', 'K2', 'KC'], ['L1', 'L2', 'LC']],
 };

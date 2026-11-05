@@ -152,3 +152,133 @@ FXP.events.cpCross = (e, G) => {
   const view = G.views[e.slot];
   view.hist.length = 0; view.Sprev = null;
 };
+
+// ================= MALÍCIA (apresentação) =================
+// a finta: um fantasma dourado do próprio mestre completa o golpe ameaçado enquanto o corpo de verdade
+// faz outra coisa; a conta de malícia que acende acima da cabeça; o golpe malicioso (explosão dourada
+// com "MALÍCIA!") e a esquiva que conta.
+const CP_MAL_RGB = '255,206,64';
+
+// vetor de pose do golpe ameaçado (pose da biblioteca do mestre com ajustes)
+function cpGhostPose(C, spec) {
+  const { dx, dy, ...pose } = spec; // dx/dy são o deslocamento do fantasma, não parâmetros de pose
+  const r = resolvePose(pose, C.lib);
+  const out = Float32Array.from(C.seed);
+  for (let i = 0; i < NP; i++) if (!Number.isNaN(r.v[i])) out[i] = r.v[i];
+  return out;
+}
+function cpStrokeSkel(ctx, S, w, col) {
+  ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.lineWidth = w;
+  for (const line of [[S.sh, S.eB, S.hB], [S.hip, S.kB, S.fB], [S.hip, S.neck], [S.hip, S.kF, S.fF], [S.sh, S.eF, S.hF]]) { poly(ctx, line); ctx.stroke(); }
+  ctx.fillStyle = col; circle(ctx, S.head[0], S.head[1], S.R.hr); ctx.fill();
+}
+FXD.cpFintaGhost = {
+  life: 0.3, layer: 'front',
+  draw(ctx, e, age) {
+    const u = Ease.o(Math.min(1, age / 0.13)), k = age / e.life;
+    const P = new Float32Array(NP);
+    for (let i = 0; i < NP; i++) P[i] = lerp(e.P0[i], e.P1[i], u);
+    const S = solvePose(P, e.R, e.x + e.dx * u, e.y + e.dy * u, e.face);
+    const a = Math.pow(1 - k, 1.6) * (k < 0.12 ? k / 0.12 : 1);
+    // contorno âmbar (lê em fundo claro e escuro), miolo dourado claro e um brilho somado por cima
+    cpStrokeSkel(ctx, S, e.R.lw + 5, `rgba(196,120,0,${0.5 * a})`);
+    cpStrokeSkel(ctx, S, e.R.lw - 3, `rgba(255,226,120,${0.75 * a})`);
+    ctx.globalCompositeOperation = 'lighter';
+    cpStrokeSkel(ctx, S, e.R.lw + 14, `rgba(${CP_MAL_RGB},${0.12 * a})`);
+  },
+};
+FXP.events.cpFinta = (e, G) => {
+  const F = G.M.fighters[e.slot], view = G.views[e.slot];
+  if (!view || !view.S) return;
+  const C = CHARS[F.char], face = Math.sign(view.face) || F.face;
+  const P0 = Float32Array.from(view.S.P), P1 = cpGhostPose(C, e.ghost);
+  // o fantasma nasce exatamente onde o corpo está (a vista pode estar deslocada da simulação)
+  const S0 = solvePose(P0, C.R, F.x, F.y, face);
+  const ox = view.S.hip[0] - S0.hip[0], oy = view.S.hip[1] - S0.hip[1];
+  Effects.spawn('cpFintaGhost', { P0, P1, R: C.R, x: F.x + ox, y: F.y + oy, face, dx: (e.ghost.dx || 0) * face, dy: e.ghost.dy || 0 });
+  Sound.sfx('finta', e.how === 'livre' ? 0.6 : 0.9);
+  if (e.how !== 'livre') {
+    const h = view.S.head;
+    Effects.spawn('ring', { p: [h[0], h[1]], r0: 6, r1: 60, w: 3, color: CP_MAL_RGB, life: 0.26, alpha: 0.8 });
+    Effects.spawn('popText', { p: [h[0] + face * 20, h[1] - 50], text: e.how === 'guarda' ? 'LEU A GUARDA!' : 'FINTA!', color: CP_MAL_RGB, size: e.how === 'guarda' ? 34 : 24, life: e.how === 'guarda' ? 0.8 : 0.55 });
+  }
+};
+// conta ganha (ou as três gastas): pulso nas contas acima da cabeça
+FXP.events.cpConta = (e, G) => {
+  const view = G.views[e.slot];
+  if (!view || !view.S) return;
+  view.cpContaT = view.t; view.cpContaN = e.n;
+  const h = view.S.head;
+  if (e.n > e.was) {
+    const x = h[0] + (e.n - 2) * 17, y = h[1] - 46;
+    Effects.spawn('ring', { p: [x, y], r0: 4, r1: 34, w: 3, color: CP_MAL_RGB, life: 0.3 });
+    sparks(x, y, 6, [255, 226, 130], -90, 260, 180);
+    Sound.sfx('dobrao', 0.7 + e.n * 0.1, { pitch: 1 + e.n * 0.12 });
+    if (e.n >= CP_MAL_MAX) Effects.spawn('popText', { p: [h[0], h[1] - 90], text: 'MALÍCIA CHEIA', color: CP_MAL_RGB, size: 26, life: 1 });
+  }
+};
+// golpe malicioso: a ginga dourada envolve o mestre
+FXP.events.cpMalicia = (e, G) => {
+  const view = G.views[e.slot];
+  if (!view || !view.S) return;
+  view.cpMalT = view.t;
+  Effects.spawn('charge', { follow: () => [view.S.hip[0], view.S.hip[1] - 30], life: 0.4, r: 140, n: 22, color: CP_MAL_RGB });
+  if (e.why === 'cheia') Effects.spawn('popText', { p: [view.S.head[0], view.S.head[1] - 70], text: 'MALÍCIA!', color: CP_MAL_RGB, size: 40, life: 0.9 });
+  Sound.sfx('malicia', 0.9);
+};
+// esquiva que conta: o golpe passou pelo fantasma, o corpo já não estava lá
+FXP.events.cpEsquiva = (e, G) => {
+  const view = G.views[e.slot];
+  if (!view || !view.S) return;
+  const S = view.S;
+  Effects.spawn('ring', { p: [S.hip[0], S.hip[1] - 40], r0: 20, r1: 110, squash: 0.7, w: 4, color: CP_MAL_RGB, life: 0.3 });
+  Effects.spawn('popText', { p: [S.head[0], S.head[1] - 60], text: 'ESQUIVA!', color: '255,244,210', size: 28, life: 0.8 });
+  Sound.sfx('whoosh', 0.8, { pitch: 1.4 });
+};
+
+Object.assign(FXP.hitTypes, {
+  // golpe malicioso: impacto dourado com um anel duplo, clarão e as palmas da roda
+  malicia: (x, y, dir, big, dmg) => {
+    cpHit(x, y, dir, big, dmg, 1.8);
+    cpArcFx(x, y, dir, 160, -140, 80, 0.32);
+    Effects.spawn('ring', { p: [x, y], r0: 20, r1: 210, w: 7, color: CP_MAL_RGB, life: 0.4, alpha: 0.8 });
+    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 120, w: 3, color: '255,255,255', life: 0.26, alpha: 0.8 });
+    ScreenFX.doFlash(0.1, '255,215,110'); Camera.shake(11, 0.36);
+  },
+});
+Object.assign(ELEMENT_SFX, { malicia: 'palmas' });
+Object.assign(MVFX_SFX, { cpBeat: ['dobrao', 0.5], cpTonto: ['dobrao', 0.6], cpBanana: ['areia', 0.7], cpFolha: ['whoosh', 0.5], cpTesSlam: ['stomp', 1] });
+
+Object.assign(FXP.moves, {
+  // pausa da ginga: um "dim" do berimbau marca o tempo (anel achatado no chão sob o mestre)
+  cpBeat(F, view) {
+    const S = view.S;
+    Effects.spawn('ring', { p: [S.hip[0], -3], r0: 20, r1: 90, squash: 0.2, w: 3, color: CP_MAL_RGB, life: 0.28, alpha: 0.7 });
+  },
+  // telefone: o oponente fica tonto (estrelinhas douradas rodando)
+  cpTonto(F, view) {
+    const S = view.S, x = S.hF[0], y = S.hF[1];
+    for (let i = 0; i < 5; i++) sparks(x, y - 10, 2, [255, 236, 160], -90 + i * 72, 180, 60);
+    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 70, w: 3, color: '255,255,255', life: 0.24, alpha: 0.8 });
+  },
+  // bananeira: as mãos fincam no chão
+  cpBanana(F, view) {
+    const S = view.S;
+    for (const h of [S.hF, S.hB]) cpSandBurst(h[0], -3, 6, -90, 140, 220);
+    Effects.spawn('ring', { p: [S.hip[0], -4], r0: 10, r1: 100, squash: 0.22, w: 3, color: '255,236,170', life: 0.3, alpha: 0.7 });
+  },
+  // folha seca: folhas douradas soltas no ar
+  cpFolha(F, view) {
+    const S = view.S;
+    Particles.burst(PT.GLOW, S.hip[0], S.hip[1], 8, { spread: 360, speed: 90, size: 10, life: 0.7, drag: 2, alpha: 0.6, grav: 120, rgb: [255, 206, 90] });
+  },
+  // a tesoura voadora crava o oponente do outro lado
+  cpTesSlam(F, view) {
+    const S = view.S, x = S.hip[0] - F.face * 50;
+    Decals.crack(x, 50, 5, 1);
+    Effects.spawn('ring', { p: [x, -4], r0: 10, r1: 170, squash: 0.18, w: 6, color: CP_MAL_RGB, life: 0.38 });
+    cpSandBurst(x, -3, 16, -90, 180, 420, 14);
+    Camera.shake(9, 0.3);
+  },
+});

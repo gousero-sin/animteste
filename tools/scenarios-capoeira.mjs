@@ -56,4 +56,55 @@ export default {
     [A, B] = reset(130); B.hp = 20; GAME.run(1, IN.HEAVY | IN.RIGHT); GAME.run(40); shot('nocaute: boneco de pano');
     GAME.run(70); shot('caído');
   `,
+  // a malícia: contas, fintas que leem a guarda, esquiva que conta, malícia cheia; cada especial e três
+  // momentos de cada combo fluido (node tools/shot.mjs capoeiraUnico out/capoeira-unico.png --cols 5 --scale 0.4)
+  capoeiraUnico: `
+    const C = CHARS.capoeira.moves;
+    const reset = (dist, b = 'storm') => { GAME.reset('capoeira', b, 'temple'); const [A, B] = GAME.G.M.fighters; A.x = -dist / 2; B.x = dist / 2; A.face = 1; B.face = -1; GAME.run(14); HUD.ann.length = 0; return [A, B]; };
+    const fill = (A, n) => { A.cpMal = n; A.cpMalR = GAME.G.M.round; };
+    // especial com o oponente guardando: a finta lê a guarda
+    const guarded = (bits, dist, shots, pre) => {
+      const [A, B] = reset(dist); if (pre) pre(A, B);
+      GAME.run(1, bits, IN.BLOCK);
+      let f = 1;
+      for (const [n, label] of shots) { while (f < n) { GAME.run(1, 0, IN.BLOCK); f++; } shot(label); }
+    };
+    let [A, B] = reset(200); fill(A, 1); GAME.run(20); shot('malícia: 1 conta acima da cabeça');
+    fill(A, 3); GAME.run(24); shot('malícia cheia: 3 contas + o duplo da ginga');
+    guarded(IN.SPECIAL, 170, [[9, 'finta: o fantasma faz o martelo (guarda lida)'], [12, 'a perna desce, o corpo esquiva'], [17, C.SN.name + ': queixada maliciosa (sem bloqueio)']]);
+    [A, B] = reset(170); GAME.run(1, IN.SPECIAL); GAME.run(15); shot(C.SN.name + ' sem guarda: queixada comum');
+    guarded(IN.SPECIAL | IN.RIGHT, 270, [[6, C.SF.name + ': aú invulnerável'], [11, 'finta: o fantasma segue por cima'], [15, 'para na frente: o batido crava']]);
+    [A, B] = reset(120); GAME.run(1, IN.SPECIAL | IN.UP); GAME.run(8); shot(C.SU.name + ': as pernas fecham');
+    GAME.run(6); shot('o mortal com ele preso');
+    GAME.run(6); shot('crava do outro lado');
+    [A, B] = reset(110); GAME.run(1, IN.SPECIAL | IN.DOWN, IN.LIGHT); GAME.run(5); shot(C.SD.name + ': o golpe passa (esquiva conta)');
+    GAME.run(9); shot('a rasteira puxa as pernas');
+    [A, B] = reset(130); GAME.run(1, IN.SPECIAL | IN.LEFT, IN.KICK); GAME.run(6); shot(C.SB.name + ': esquiva o chute');
+    GAME.run(7); shot('derruba pelas costas (maliciosa)');
+    // no ar, contra quem espera guardando embaixo
+    [A, B] = reset(70); GAME.run(1, IN.UP, IN.BLOCK); GAME.run(36, 0, IN.BLOCK); GAME.run(1, IN.SPECIAL, IN.BLOCK); GAME.run(5, 0, IN.BLOCK); shot('no ar: ' + C.JS.name + ' (finta do martelo)');
+    GAME.run(4, 0, IN.BLOCK); shot(C.JS.name + ': os pés cravam (guarda lida)');
+    GAME.run(14, 0, IN.BLOCK); shot('a folha seca cai devagar');
+    [A, B] = reset(90); GAME.run(1, IN.UP, IN.BLOCK); GAME.run(11, 0, IN.BLOCK); GAME.run(1, IN.SPECIAL | IN.DOWN, IN.BLOCK); GAME.run(5, 0, IN.BLOCK); shot('no ar ↓: ' + C.JSD.name + ' (finta do mergulho)');
+    GAME.run(4, 0, IN.BLOCK); shot(C.JSD.name + ': o calcanhar crava (malicioso)');
+    [A, B] = reset(170); fill(A, 3); GAME.run(1, IN.SPECIAL); GAME.run(3); shot('malícia cheia: o especial gasta as 3');
+    GAME.run(13); shot('queixada maliciosa');
+    // três (ou quatro) momentos de cada combo fluido, pelo quadro do golpe
+    const SETA = { F: '→', D: '↓', U: '↑', B: '←' };
+    const MOM = { L1: [19, 24, 32], LF: [13, 24, 34], LD: [13, 17, 26], LU: [9, 15, 22], LB: [7, 12, 27], K: [9, 14, 31, 44], KF: [14, 19, 27], KD: [9, 16, 26], KU: [13, 24, 30], KB: [9, 17, 32] };
+    for (const first of ['L1', 'LF', 'LD', 'LU', 'LB', 'K', 'KF', 'KD', 'KU', 'KB']) {
+      GAME.reset('capoeira', 'monk', 'temple');
+      const [A, B] = GAME.G.M.fighters; A.x = -55; B.x = 55; A.face = 1; B.face = -1; GAME.run(2); HUD.ann.length = 0;
+      const bit = first[0] === 'L' ? IN.LIGHT : IN.KICK, d = first.length > 1 && first !== 'L1' ? first[1] : '';
+      const label = (d ? SETA[d] + ' ' : '') + (first[0] === 'L' ? 'leve' : 'chute');
+      const fin = STRING_FIN[first], want = MOM[first].slice();
+      for (let i = 0; i < 260 && want.length; i++) {
+        const fwd = B.x >= A.x ? IN.RIGHT : IN.LEFT, back = fwd === IN.RIGHT ? IN.LEFT : IN.RIGHT;
+        const dir = d === 'F' ? fwd : d === 'B' ? back : d === 'U' ? IN.UP : d === 'D' ? IN.DOWN : 0;
+        GAME.run(1, dir | (i % 3 === 0 && i < 150 ? bit : 0));
+        if (A.mv === fin && A.mf >= want[0]) { shot(label + ' ×3: ' + C[fin].name + ' (' + A.mf + ')'); want.shift(); }
+      }
+      if (want.length) shot(label + ': combo não saiu');
+    }
+  `,
 };

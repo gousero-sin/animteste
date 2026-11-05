@@ -11,7 +11,7 @@ CHAR_DEFS.capoeira = {
   short: 'GINGA',
   glyph: '舞',
   engine: 3,
-  desc: 'Motor 3.0: capoeira. Ginga que nunca para, esquivas, chutes giratórios com o corpo inteiro e golpes de cabeça para baixo. Sem arma: o corpo é a arma.',
+  desc: 'Motor 3.0: capoeira e malícia. Fintas que leem a guarda (o golpe de verdade não se bloqueia), esquivas que contam e três contas de malícia que tornam o próximo especial malicioso. Sem arma: o corpo é a arma.',
   stats: {
     hp: 960, walkF: 310, walkB: 262, run: 740,
     dashV: 1220, dashF: 14, dashInv: [2, 12], bdashV: 1020, bdashF: 17, bdashInv: [1, 14],

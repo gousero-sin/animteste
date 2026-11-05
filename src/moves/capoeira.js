@@ -1,7 +1,8 @@
 // Golpes do Mestre da Ginga (dados) — base: a ginga cruzada (palma curta), o galopante (mão aberta na
 // orelha), a cabeçada, a meia-lua de compasso (golpe assinatura: as mãos no chão e a perna varrendo na
 // altura da cabeça; segure para carregar), a bênção (chute frontal que empurra), a armada (giro que
-// lança), o martelo, a rasteira e a queixada (que nasce de uma esquiva). Os outros golpes ficam em
+// lança), o martelo, a rasteira e a finta de martelo (o especial parado: ameaça o martelo e solta a
+// queixada; lê a guarda). Aqui também fica a MALÍCIA, a mecânica de assinatura. Os outros golpes ficam em
 // capoeira-special.js (especiais, aéreos e supremo), capoeira-plus.js (direções e combo fluido) e
 // capoeira-combos.js (sequências).
 'use strict';
@@ -13,6 +14,98 @@ const CP_LEGF = ['hip', 'kF', 'fF'];          // perna da frente (do quadril: ac
 const CP_LEGB = ['hip', 'kB', 'fB'];          // perna de trás (nos giros, com turn 1, ela é a que vai à frente)
 const CP_SHIN = ['kF', 'fF'];                 // só a canela e o pé da frente
 const CP_FEET = [['kF', 'fF'], ['kB', 'fB']]; // os dois pés
+
+// ================= MALÍCIA: a mecânica de assinatura do Mestre da Ginga =================
+// A malandragem da capoeira em três regras (tudo determinístico, na simulação):
+// 1. FINTA — vários golpes ameaçam um golpe (um fantasma dourado completa a ameaça) e mudam no meio.
+//    Se, no quadro da finta, o oponente está GUARDANDO, a finta "lê a guarda": o golpe de verdade sai
+//    malicioso (versão `ch` dos acertos: não se bloqueia). Se ele está atordoado (no combo), a finta
+//    engana do mesmo jeito. Nos dois casos o mestre ganha uma CONTA de malícia.
+// 2. ESQUIVA — a negativa, a vingativa e o aú contam quando um golpe (ou projétil) de verdade passa
+//    por eles nos quadros invulneráveis: +1 conta, e a vingativa/negativa que sai dela é maliciosa.
+// 3. MALÍCIA CHEIA — com 3 contas (as contas douradas acima da cabeça brilham), o próximo especial
+//    gasta as três e sai malicioso.
+// As contas valem só no round em que foram ganhas.
+const CP_MAL_MAX = 3;
+function cpMalN(M, F) { return F.cpMalR === M.round ? (F.cpMal | 0) : 0; }
+function cpMalSet(M, F, n, why) {
+  const was = cpMalN(M, F), v = clamp(n, 0, CP_MAL_MAX);
+  F.cpMal = v; F.cpMalR = M.round;
+  if (v !== was) emit(M, 'cpConta', F, { n: v, was, why });
+}
+function cpGuarding(O) { return O.st === 'block' || O.st === 'blockstun' || isBlocking(O); }
+// o golpe sai malicioso: os acertos com `ch` passam a valer a versão maliciosa
+function cpMalicioso(M, F, why) {
+  if (F.chargeLv === 2) return;
+  F.chargeLv = 2;
+  emit(M, 'cpMalicia', F, { why, mv: F.mv });
+}
+// especial com malícia cheia: no 1º quadro gasta as três contas
+function cpMalCheia(M, F, f) {
+  if (f !== 1 || cpMalN(M, F) < CP_MAL_MAX) return;
+  cpMalSet(M, F, 0, 'gasta');
+  cpMalicioso(M, F, 'cheia');
+}
+// finta no quadro `at`: `ghost` é a pose do golpe ameaçado (o fantasma dourado que a apresentação desenha)
+function cpFinta(M, F, O, f, at, ghost) {
+  if (f !== at) return;
+  const how = cpGuarding(O) ? 'guarda' : (O.st === 'hitstun' || O.st === 'juggle') ? 'combo' : 'livre';
+  emit(M, 'cpFinta', F, { ghost, how, mv: F.mv });
+  if (how === 'livre') return;
+  if (how === 'guarda') cpMalicioso(M, F, 'leitura');
+  cpMalSet(M, F, cpMalN(M, F) + 1, how);
+}
+// um golpe (ou projétil) do oponente passaria pelo corpo do mestre agora?
+function cpThreat(M, F, O) {
+  const mv = moveOf(F);
+  if (!mv) return false;
+  const mine = mv.hurt[Math.min(F.mf, mv.total - 1)].map(b => worldBox(F, b));
+  const touches = b => mine.some(h => overlapBox(b, h));
+  if (O.st === 'attack' && O.mv) {
+    const om = moveOf(O);
+    for (const h of om.hits) {
+      if (O.hitMask & (1 << h.idx)) continue;
+      const k = O.mf - h.f;
+      if (k < -1 || k >= h.n) continue;
+      for (const b of h.boxes[Math.max(0, k)]) if (touches(worldBox(O, b))) return true;
+    }
+  }
+  for (const P of M.projectiles) if (!P.dead && P.owner === O.slot && touches(projBox(P))) return true;
+  return false;
+}
+// esquiva de verdade nos quadros [a, b]: +1 conta (uma vez por golpe); `mal` torna o golpe malicioso
+function cpEsquiva(M, F, O, f, a, b, mal) {
+  if (f < a || f > b || F.cpDodgeAt === F.mvAt || !cpThreat(M, F, O)) return;
+  F.cpDodgeAt = F.mvAt;
+  emit(M, 'cpEsquiva', F, { mv: F.mv });
+  cpMalSet(M, F, cpMalN(M, F) + 1, 'esquiva');
+  if (mal) cpMalicioso(M, F, 'esquiva');
+}
+// segura o oponente atordoado num ponto relativo ao mestre (dx à frente, y absoluto); devolve se segurou
+function cpHoldO(F, O, dx, y) {
+  if (O.st !== 'hitstun' && O.st !== 'juggle') return false;
+  const lim = ARENA.half - ARENA.wallPad;
+  O.x = clamp(F.x + F.face * dx, -lim, lim);
+  O.y = Math.min(0, y);
+  O.vx = 0;
+  O.vy = O.y < 0 ? -statsOf(O).gravity * O.grav * DT : 0;
+  O.sf = 0;
+  return true;
+}
+// leva o próprio mestre até um ponto (no ar, contra a gravidade)
+function cpSteerF(F, x, y) {
+  const g = statsOf(F).gravity * F.grav;
+  F.vx = (x - F.x) / DT;
+  F.vy = (Math.min(0, y) - F.y) / DT - g * DT;
+}
+// acerto aplicado pelo roteiro (agarrões da tesoura): dados de golpe completos, sem caixa
+function cpScriptHit(M, F, O, h, idx) {
+  const hit = Object.assign({}, HIT_DEFAULTS, h, { idx });
+  if (hit.g === null) hit.g = Math.round(hit.dmg * 0.4);
+  if (!hit.akb) hit.akb = [hit.kb[0], Math.min(hit.kb[1], -380)];
+  if (F.hitMask & (1 << idx)) return;
+  applyContact(M, F, O, hit, [O.x, O.y - 70], null);
+}
 
 MOVES.capoeira = {
   // ginga cruzada: a palma da mão da frente sai curta, do próprio balanço da ginga
@@ -98,15 +191,23 @@ MOVES.capoeira = {
     ev: [[7, 'cpSweep']],
     cancel: ['S', 'X'], cw: [7, 20],
   },
-  // queixada: o corpo se esquiva para trás (invulnerável no começo) e a perna vem de fora para dentro, alta
+  // finta de martelo: a perna da frente sobe como martelo (o fantasma dourado completa o chute), desce,
+  // o corpo se esquiva para trás e a queixada vem de fora para dentro. Lê a guarda: contra quem está
+  // guardando, a queixada sai maliciosa (não se bloqueia) e levanta o oponente pelo queixo.
   SN: {
-    name: 'Queixada', s: 10, a: 5, r: 20, special: true,
-    anim: [[0, 'ready'], [4, { p: 'cpQueixadaW', gh: 0.5 }, 'o'], [7, { p: 'cpQueixadaW', hip: [-20, -70], ln: -16 }], [10, { p: 'cpQueixada', gh: 0.9, glow: 0.6 }, 'snap'], [15, { p: 'cpQueixada', fF: [40, -140], gh: 0.4 }], [22, { p: 'cpQueixadaW', hip: [-6, -76], gh: 0, glow: 0 }, 'o'], [35, 'ready', 'sine']],
-    vel: [[0, 0], [3, -160], [7, 0], [9, 260], [14, 80], [17, 0]],
-    inv: [1, 7],
-    hits: [{ f: 10, n: 5, seg: CP_LEGF, pad: 22, dmg: 66, stun: 26, bstun: 14, kb: [420, -120], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1 }],
-    ev: [[3, 'cpDodge'], [10, 'cpArc']],
-    cancel: ['X'], cw: [10, 24],
+    name: 'Finta de Martelo', s: 15, a: 5, r: 20, special: true,
+    anim: [
+      [0, 'ready'], [4, { p: 'cpMarteloW', gh: 0.3 }, 'o'], [8, { p: 'cpMarteloW', fF: [52, -74], ln: -10, glow: 0.4 }, 'o'],
+      [11, { p: 'cpQueixadaW', hip: [-20, -70], ln: -16, gh: 0.6 }, 'snap'], [15, { p: 'cpQueixada', gh: 0.9, glow: 0.8 }, 'snap'],
+      [20, { p: 'cpQueixada', fF: [40, -140], gh: 0.4 }], [27, { p: 'cpQueixadaW', hip: [-6, -76], gh: 0, glow: 0 }, 'o'], [40, 'ready', 'sine']],
+    vel: [[0, 0], [4, 80], [8, 0], [10, -120], [11, 0], [12, 820], [17, 200], [20, 0]],
+    script(M, F, O, f) { cpMalCheia(M, F, f); cpFinta(M, F, O, f, 8, { p: 'cpMartelo' }); },
+    hits: [{
+      f: 15, n: 5, seg: CP_LEGF, pad: 22, dmg: 70, stun: 26, bstun: 14, kb: [440, -120], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1,
+      ch: { unblock: true, dmg: 86, stun: 36, kb: [260, -820], akb: [260, -820], stop: 10, big: 2, fx: 'malicia' },
+    }],
+    ev: [[4, 'cpArc'], [11, 'cpDodge'], [15, 'cpArc']],
+    cancel: ['X'], cw: [15, 28],
   },
 };
 

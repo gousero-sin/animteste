@@ -2,8 +2,8 @@
 // godeme (dorso da mão subindo, que levanta), o cutelo (mão em cutelo na canela) e o telefone (as duas
 // palmas nas orelhas, recuando). Pesado: o rabo de arraia (meia-lua baixa que derruba) e a meia-lua
 // pulada (giro inteiro no ar que arremessa). Chute: a chapa de frente (empurra no chão), a meia-lua de
-// frente (crescente que levanta) e a calcanheira (giro com o calcanhar). O combo fluido é a Roda Sem
-// Fim: ginga, martelo, meia-lua de frente, armada e a meia-lua de compasso final.
+// frente (crescente que levanta) e a calcanheira (giro com o calcanhar). O combo fluido é o Jogo de
+// Dentro: palma, galopante, a pausa da ginga, a finta da cabeçada, o telefone e a cabeçada de verdade.
 'use strict';
 
 Object.assign(CHAR_DEFS.capoeira.poses, {
@@ -114,36 +114,41 @@ Object.assign(MOVES.capoeira, {
     hits: [{ f: 9, n: 5, seg: CP_LEGB, pad: 20, dmg: 60, stun: 24, bstun: 15, kb: [560, 0], stop: 6, h: 'high', fx: 'ginga', sfx: 'K', big: 1 }],
     ev: [[5, 'cpSpin']],
   },
-  // combo fluido: ginga cruzada, martelo, meia-lua de frente, armada e a meia-lua de compasso que arremessa
+  // combo fluido (jogo de dentro): ginga cruzada, galopante, uma PAUSA de ginga no ritmo do berimbau (o
+  // corpo balança, o oponente tonto espera), a finta da cabeçada (o fantasma mergulha), o telefone nas
+  // duas orelhas e só então a cabeçada de verdade, que arremessa
   LC: {
-    name: 'Roda Sem Fim', s: 4, a: 33, r: 15, multi: true,
+    name: 'Jogo de Dentro', s: 4, a: 30, r: 18, multi: true,
     anim: [
-      [0, 'ready'], [2, 'cpPalmW', 'o'], [4, { p: 'cpPalm', gh: 0.7 }, 'snap'], [6, { p: 'cpMarteloW', gh: 0.2 }, 'o'], [9, { p: 'cpMartelo', gh: 0.8 }, 'snap'],
-      [11, { p: 'cpPCrescentW', gh: 0.2 }, 'o'], [14, { p: 'cpPCrescent', fF: [88, -80], gh: 0.8 }, 'snap'], [17, { p: 'cpArmadaW', turn: 0.2, gh: 0.2 }, 'o'],
-      [20, { p: 'cpArmadaMid', turn: 0.6 }, 'i2'], [23, { p: 'cpArmada', turn: 1, gh: 0.9 }, 'snap'], [26, { p: 'cpArmada', turn: 1, fB: [-54, -150] }],
-      // a meia-lua de compasso completa mais uma volta: a perna de trás só vai à frente com turn ímpar
-      [28, { p: 'cpCompassW', turn: 2.1, gh: 0.2 }, 'o'], [31, { p: 'cpCompassDown', turn: 2.55, glow: 0.6 }, 'i2'], [34, { p: 'cpCompass', turn: 3, gh: 1, glow: 1 }, 'snap'],
-      [38, { p: 'cpCompass', turn: 3, fB: [-70, -130], gh: 0.5 }], [52, { p: 'ready', turn: 4, gh: 0, glow: 0 }, 'sine'],
+      [0, 'ready'], [2, 'cpPalmW', 'o'], [4, { p: 'cpPalm', gh: 0.7 }, 'snap'], [6, { p: 'cpSlapW', gh: 0.2 }, 'o'], [9, { p: 'cpSlap', gh: 0.7 }, 'snap'],
+      [12, { p: 'ready', hip: [-16, -72], ln: -2, hF: [22, -16], hB: [14, -6], gh: 0 }, 'sine'], [15, { p: 'ready', hip: [6, -72], ln: 14, hF: [-2, 18], hB: [28, -14] }, 'sine'],
+      [17, { p: 'cpHeadW', gh: 0.3 }, 'o'], [19, { p: 'cpPTelefoneW', gh: 0.2 }, 'snap'], [21, { p: 'cpPTelefone', gh: 0.8 }, 'snap'], [24, { p: 'cpPTelefone', gh: 0.3 }],
+      [27, { p: 'cpHeadW', hip: [-16, -76], glow: 0.8 }, 'o'], [30, { p: 'cpHead', gh: 1, glow: 1 }, 'snap'], [36, { p: 'cpHead', hip: [16, -68], gh: 0.4 }], [52, { p: 'ready', gh: 0, glow: 0 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [10, 120], [20, 60], [26, 100], [31, 0], [33, 300], [36, 0]],
+    vel: [[0, 0], [2, 180], [9, 80], [11, 0], [12, -70], [15, 70], [17, 0], [19, 140], [22, 0], [28, 0], [29, 560], [33, 100], [35, 0]],
+    script(M, F, O, f) { cpFinta(M, F, O, f, 17, { p: 'cpHead' }); },
     hits: [
-      { f: 4, n: 2, seg: CP_HAND, pad: 16, dmg: 18, stun: 16, bstun: 9, kb: [70, 0], stop: 3, h: 'high', fx: 'ginga', sfx: 'L' },
-      { f: 9, n: 2, seg: CP_LEGF, pad: 20, dmg: 20, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'high', fx: 'ginga', sfx: 'K' },
-      { f: 14, n: 3, seg: CP_LEGF, pad: 20, dmg: 18, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'high', fx: 'ginga', sfx: 'K' },
-      { f: 23, n: 3, seg: CP_LEGB, pad: 22, dmg: 20, stun: 24, bstun: 12, kb: [80, 0], stop: 5, h: 'high', fx: 'gingaBig', sfx: 'H' },
-      { f: 34, n: 4, seg: CP_LEGB, pad: 24, dmg: 44, stun: 34, bstun: 16, kb: [760, -420], akb: [760, -460], wb: true, stop: 10, h: 'high', fx: 'gingaHuge', sfx: 'H', big: 2 },
+      { f: 4, n: 2, seg: CP_HAND, pad: 16, dmg: 18, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'high', fx: 'ginga', sfx: 'L' },
+      { f: 9, n: 2, seg: CP_HANDB, pad: 17, dmg: 18, stun: 30, bstun: 9, kb: [40, 0], stop: 3, h: 'high', fx: 'ginga', sfx: 'K' },
+      { f: 21, n: 3, seg: [['sh', 'eF', 'hF'], ['sh', 'eB', 'hB']], pad: 20, dmg: 26, stun: 28, bstun: 10, kb: [30, 0], stop: 5, h: 'high', fx: 'gingaBig', sfx: 'K' },
+      { f: 30, n: 4, seg: CP_HEAD, pad: 24, dmg: 56, stun: 34, bstun: 16, kb: [820, -300], akb: [820, -320], wb: true, stop: 10, h: 'high', fx: 'gingaHuge', sfx: 'H', big: 2 },
     ],
-    ev: [[9, 'cpArc'], [23, 'cpArcB'], [31, 'cpSand'], [34, 'cpArcB']],
-    cancel: ['X'], cw: [35, 47],
+    ev: [[12, 'cpBeat'], [15, 'cpBeat'], [21, 'cpTonto'], [27, 'cpSand']],
+    cancel: ['X'], cw: [31, 44],
   },
 });
 
 // rotas novas da IA (as sequências entram sozinhas); o plano e o alcance continuam os da base.
 // Estas listas substituem as da base (o ai.js aplica AI_PLUS por cima), então todas as rotas ficam aqui.
+// A IA joga com a malícia: a finta de martelo e o aú de malícia são os golpes de meia distância (contra
+// quem guarda eles leem a guarda), a vingativa é o contra (esquiva que conta), a negativa entra nas rotas
+// de baixo e as rotas terminam em especiais com finta (contas no combo e, cheias, o especial malicioso).
 AI_PLUS.capoeira = {
-  poke: ['LF', 'L1', 'LD', 'K', 'KD', 'KF', 'HF'], antiAir: ['SU', 'HU', 'KU', 'LU'],
+  poke: ['LF', 'L1', 'LD', 'K', 'KD', 'KF', 'HF'], antiAir: ['SU', 'SU', 'HU', 'KU'],
+  mid: ['SN', 'SF', 'SN'], approach: ['SF'], counter: 'SB',
   combos: [
-    ['L1', 'L2', 'LC'], ['LF', 'L2', 'LC'], ['L1', 'L2', 'L3'], ['L1', 'L2', 'SN'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'SU'], ['K', 'HF'], ['K', 'SF'],
-    ['K', 'KU', 'J', 'JL', 'JK'], ['K', 'HU', 'J', 'JK', 'JH'], ['LD', 'KB'], ['KD', 'SD'], ['HD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'],
+    ['L1', 'L2', 'LC'], ['LF', 'L2', 'LC'], ['L1', 'L2', 'L3'], ['L1', 'L2', 'SN'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'SU'], ['K', 'HF'], ['K', 'SN'],
+    ['K', 'KU', 'J', 'JL', 'JS'], ['K', 'HU', 'J', 'JK', 'JSD'], ['LD', 'KB'], ['KD', 'SD'], ['LD', 'SD'], ['HD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JS'],
   ],
+  punish: [['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JS'], ['HF'], ['L1', 'L2', 'SN'], ['SB'], ['L1', 'L2', 'SF']],
 };

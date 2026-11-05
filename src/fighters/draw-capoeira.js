@@ -171,9 +171,54 @@ function cpDrawGlow(ctx, S, glow) {
   ctx.restore();
 }
 
+// contas da malícia: três contas douradas em arco acima da cabeça (apagadas quando vazias). A que acabou
+// de acender pulsa; com as três (malícia cheia) elas brilham e giram devagar.
+function cpDrawContas(ctx, S, view, t) {
+  const M = typeof G !== 'undefined' && G && G.M;
+  const F = M && M.fighters && M.fighters[view.slot];
+  if (!F || F.char !== 'capoeira' || F.st === 'ko' || F.st === 'koDown' || M.phase === 'intro') return;
+  const n = cpMalN(M, F), full = n >= CP_MAL_MAX;
+  const H = S.head, cy = H[1] - S.R.hr - 26, pulse = view.cpContaT !== undefined ? Math.max(0, 1 - (view.t - view.cpContaT) / 18) : 0;
+  ctx.save();
+  for (let i = 0; i < CP_MAL_MAX; i++) {
+    const a = (i - 1) * 0.55 + (full ? Math.sin(t * 3) * 0.12 : 0);
+    const x = H[0] + Math.sin(a) * 30, y = cy - Math.cos(a) * 10 + 8;
+    const on = i < n, fresh = on && i === n - 1 ? pulse : 0;
+    const r = 5.2 + fresh * 4 + (full ? 0.8 + Math.sin(t * 8 + i) * 0.6 : 0);
+    if (on) {
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
+      g.addColorStop(0, `rgba(255,220,110,${full ? 0.6 : 0.35 + fresh * 0.4})`); g.addColorStop(1, 'rgba(255,200,60,0)');
+      ctx.fillStyle = g; circle(ctx, x, y, r * 3.2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#ffcf3d'; circle(ctx, x, y, r); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,235,0.9)'; circle(ctx, x - r * 0.3, y - r * 0.3, r * 0.35); ctx.fill();
+      ctx.strokeStyle = '#7a5a10'; ctx.lineWidth = 1.2; circle(ctx, x, y, r); ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(255,220,120,0.45)'; ctx.lineWidth = 1.6; circle(ctx, x, y, 4.6); ctx.stroke();
+      ctx.fillStyle = 'rgba(20,16,8,0.35)'; circle(ctx, x, y, 4.6); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+// malícia cheia: um duplo dourado da ginga, meio passo atrás do corpo (a ginga já é uma finta)
+function cpDrawDouble(ctx, S, view, t) {
+  const M = typeof G !== 'undefined' && G && G.M;
+  const F = M && M.fighters && M.fighters[view.slot];
+  const old = view.hist && view.hist[6];
+  if (!F || F.char !== 'capoeira' || !old || cpMalN(M, F) < CP_MAL_MAX) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const a = 0.14 + Math.sin(t * 5) * 0.05;
+  ctx.strokeStyle = `rgba(255,206,64,${a})`; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = S.R.lw + 6;
+  for (const line of [[old.sh, old.eB, old.hB], [old.hip, old.kB, old.fB], [old.hip, old.neck], [old.hip, old.kF, old.fF], [old.sh, old.eF, old.hF]]) { poly(ctx, line); ctx.stroke(); }
+  ctx.fillStyle = `rgba(255,206,64,${a})`; circle(ctx, old.head[0], old.head[1], S.R.hr + 3); ctx.fill();
+  ctx.restore();
+}
+
 Object.assign(CHAR_DEFS.capoeira.look, {
-  // atrás do corpo: nada além do pano de trás (desenhado por cima, em drawBody, para cobrir a perna)
-  drawBack() {},
+  // atrás do corpo: com a malícia cheia, o duplo dourado da ginga
+  drawBack(ctx, S, view, env) { cpDrawDouble(ctx, S, view, env.time); },
   // sobre o corpo: as duas pernas da calça, o cordão, a figa, a faixa e o rosto, as contas do pulso de trás
   drawBody(ctx, S, view, env) {
     const look = this, glow = S.P[PX.glow];
@@ -185,8 +230,9 @@ Object.assign(CHAR_DEFS.capoeira.look, {
     cpDrawBeads(ctx, S.eB, S.hB, look, S.R.s);
     cpDrawHead(ctx, S, look, env.time);
   },
-  // na frente: as contas do pulso da frente
-  drawFront(ctx, S) {
+  // na frente: as contas do pulso da frente e as contas da malícia acima da cabeça
+  drawFront(ctx, S, view, env) {
     cpDrawBeads(ctx, S.eF, S.hF, this, S.R.s);
+    cpDrawContas(ctx, S, view, env.time);
   },
 });

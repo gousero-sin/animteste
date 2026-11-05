@@ -38,3 +38,25 @@ Object.assign(SFX, {
     for (let i = 0; i < 7; i++) aNoise(X, t + X.R() * 0.16, 0.012, { type: 'highpass', f: 3500 + X.R() * 2500, q: 0.8, a: 0.0005, peak: 0.12 * g, d: 0.01, pan: (X.R() - 0.5) * 0.6 }, X.sfx);
   },
 });
+
+// sons da malícia: a finta (um sopro rápido que corta no meio), o dobrão (a moeda que o tocador encosta
+// no arame do berimbau: um "dim" metálico curto — a conta que acende) e o golpe malicioso (o berimbau
+// subindo num "dim-dom-dim" com as palmas)
+Object.assign(SFX, {
+  finta(X, t, g) {
+    aNoise(X, t, 0.12, { type: 'bandpass', f: 1400, f1: 3200, ft: 0.08, q: 1.4, a: 0.004, peak: 0.26 * g, d: 0.1 }, X.sfx);
+    aNoise(X, t + 0.07, 0.05, { type: 'highpass', f: 4200, q: 0.8, a: 0.001, peak: 0.12 * g, d: 0.04 }, X.sfx);
+  },
+  dobrao(X, t, g, o = {}) {
+    const f = 880 * (o.pitch || 1);
+    [1, 2.76, 5.4].forEach((m, k) => aTone(X, t, { f: f * m, d: 0.22 - k * 0.05, peak: 0.14 * g / (1 + k), a: 0.001 }, X.sfx));
+    aNoise(X, t, 0.02, { type: 'highpass', f: 6000, q: 0.7, a: 0.0005, peak: 0.1 * g, d: 0.015 }, X.sfx);
+  },
+  malicia(X, t, g) {
+    for (const [dt, f0] of [[0, 220], [0.09, 247], [0.18, 330]]) {
+      [1, 2.1, 3.4].forEach((m, k) => aTone(X, t + dt, { f: f0 * m, d: 0.3 - k * 0.06, peak: 0.14 * g / (1 + k), a: 0.001 }, X.sfx));
+      aTone(X, t + dt, { f: f0 * 0.5, d: 0.3, peak: 0.08 * g, a: 0.004, lp: 500 }, X.sfx);
+    }
+    SFX.palmas(X, t + 0.2, g * 0.6);
+  },
+});

@@ -1,9 +1,11 @@
 // Mestre da Ginga — especiais, golpes aéreos e supremo (com cinemática).
-// Especiais: o aú batido (estrela avançando que termina num chute de cima, de ponta-cabeça), o
-// parafuso (giro subindo com os dois chutes, anti-aéreo), a negativa rasteira (abaixa invulnerável e
-// varre derrubando) e a vingativa (esquiva por trás e derrubada: termina do outro lado). No ar:
-// ponteira, chapa, martelo voador, macaco (mortal para trás chutando), ponteira descendente, martelo
-// de cima, chapa mergulhante e escorpião. Supremo: a Roda da Madrugada — o berimbau toca, uma roda de
+// Especiais (todos com a MALÍCIA: fintas que leem a guarda, esquivas que contam e a malícia cheia que
+// torna o próximo especial malicioso — veja src/moves/capoeira.js): o aú de malícia (ameaça passar por
+// cima e para de ponta-cabeça na frente), a tesoura voadora (anti-aéreo que agarra com as pernas, dá o
+// mortal com o oponente preso e o crava do outro lado), a negativa de angola (esquiva baixa cuja rasteira
+// puxa as pernas) e a vingativa (esquiva por trás e derrubada). No ar: ponteira, chapa, martelo voador,
+// folha seca (finta de martelo que vira mortal e cai devagar), ponteira descendente, martelo de cima,
+// chapa mergulhante e escorpião (finta de mergulho). Supremo: a Roda da Madrugada — o berimbau toca, uma roda de
 // capoeiristas-fantasma se forma, e vem a sequência: rasteira, meia-lua de frente, armada, martelo
 // voador, bananeira com chute duplo e a meia-lua de compasso final que arremessa.
 'use strict';
@@ -24,6 +26,13 @@ Object.assign(CHAR_DEFS.capoeira.poses, {
   // vingativa: esquiva inclinando para trás e, do outro lado, a perna entra atrás da perna dele e o braço empurra
   cpDodge: { hip: [-18, -74], ln: -20, hd: 6, hF: [16, 4], hB: [-30, 10], fF: [30, 0], fB: [-50, 0] },
   cpVingativa: { hip: [12, -70], ln: 20, hd: 0, hF: [56, 10], hB: [-20, 26], fF: [80, 0], fB: [-30, 0] },
+  // tesoura voadora: salta torcido, abre as pernas em tesoura à frente, fecha no oponente e, no fim do
+  // mortal para trás, as pernas o cravam do outro lado
+  cpSUOpen: { hip: [0, -100], ln: -34, hd: -10, hF: [-20, 10], hB: [-34, 0], fF: [86, -96], fB: [70, -40] },
+  cpSUClose: { hip: [0, -98], ln: -30, hd: -8, hF: [-16, 14], hB: [-30, 6], fF: [64, -70], fB: [58, -56] },
+  // folha seca: o tronco cai para trás e os dois pés saem juntos à frente, abrindo o mortal
+  cpFolhaKick: { hip: [0, -88], ln: -36, hd: -12, hF: [-22, -40], hB: [-32, -30], fF: [94, -40], fB: [76, -22] },
+  cpSUSlam: { hip: [0, -92], ln: 24, hd: 10, hF: [30, -20], hB: [-18, -30], fF: [58, 14], fB: [46, 6] },
   // ---- no ar ----
   cpAirPonteiraW: { hip: [0, -90], ln: 6, hd: 0, hF: [24, 8], hB: [-16, 16], fF: [22, -46], fB: [-8, -26] },
   cpAirPonteira: { hip: [0, -88], ln: -8, hd: 4, hF: [18, 12], hB: [-20, 14], fF: [88, -70], fB: [-10, -30] },
@@ -53,51 +62,98 @@ Object.assign(CHAR_DEFS.capoeira.poses, {
 const CP_AIR = 'cpFall';
 
 Object.assign(MOVES.capoeira, {
-  // aú batido: estrela avançando (invulnerável no giro) que termina de ponta-cabeça com um chute de cima
+  // aú de malícia: a estrela avança invulnerável (passa por cima de golpes e projéteis: esquiva que
+  // conta) e ameaça passar por cima do oponente — o fantasma segue o aú para o outro lado —, mas para
+  // de ponta-cabeça na frente dele e o batido desce de cima. Malicioso, o batido crava (quica no chão).
   SF: {
-    name: 'Aú Batido', s: 12, a: 5, r: 23, special: true,
+    name: 'Aú de Malícia', s: 12, a: 5, r: 23, special: true,
     anim: [
       [0, 'ready'], [4, { p: 'cpAuW', gh: 0.4 }, 'o'], [8, { p: 'cpAu', rot: 100, gh: 1 }, 'o'], [12, { p: 'cpBatido', rot: 180, gh: 1, glow: 0.7 }, 'snap'],
       [16, { p: 'cpBatido', rot: 180, fF: [-40, -60], gh: 0.6 }], [22, { p: 'cpAu', rot: 300, gh: 0.5, glow: 0 }, 'l'], [28, { p: 'cpLand', rot: 360, gh: 0 }, 'o'], [40, { p: 'ready', rot: 360 }, 'sine'],
     ],
     vel: [[0, 0], [3, 1100], [11, 700], [15, 0]],
-    inv: [3, 9],
-    hits: [{ f: 12, n: 5, seg: CP_LEGF, pad: 22, dmg: 70, stun: 28, bstun: 14, kb: [260, -640], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1 }],
+    inv: [3, 10],
+    script(M, F, O, f) {
+      cpMalCheia(M, F, f);
+      cpEsquiva(M, F, O, f, 3, 10, false);
+      cpFinta(M, F, O, f, 9, { p: 'cpAu', rot: 240, dx: 110, dy: -30 });
+    },
+    hits: [{
+      f: 12, n: 5, seg: CP_LEGF, pad: 22, dmg: 70, stun: 28, bstun: 14, kb: [260, -640], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1,
+      ch: { unblock: true, dmg: 84, stun: 34, kd: true, gb: true, kb: [160, -200], akb: [140, 1050], stop: 10, big: 2, fx: 'malicia' },
+    }],
     ev: [[4, 'cpSand'], [8, 'cpStar'], [12, 'cpArc']],
     cancel: ['X'], cw: [12, 26],
   },
-  // parafuso: sobe girando e as duas pernas chicoteiam, uma de cada lado (anti-aéreo)
+  // tesoura voadora: salta e abre as pernas em tesoura; se fechar no oponente (no ar ou de pé), dá o
+  // mortal para trás com ele preso entre as pernas — o oponente passa por cima da cabeça do mestre — e o
+  // crava no chão do outro lado (anti-aéreo que agarra e troca de lado)
   SU: {
-    name: 'Parafuso', s: 5, a: 12, r: 22, special: true, multi: true, landEnds: true, landLag: 10,
+    name: 'Tesoura Voadora', s: 7, a: 18, r: 24, special: true, landEnds: true, landLag: 10, noPush: [7, 26],
     anim: [
-      [0, 'cpParafusoW'], [5, { p: 'cpParafuso', turn: 1, gh: 1, glow: 0.6 }, 'snap'], [8, { p: 'cpParafusoMid', turn: 1.5, gh: 0.8 }, 'l'],
-      [11, { p: 'cpParafuso2', turn: 2, gh: 1, glow: 0.8 }, 'snap'], [16, { p: 'cpParafuso2', turn: 2.1, fF: [40, -150], gh: 0.5 }],
-      [24, { p: CP_AIR, turn: 2, gh: 0, glow: 0 }, 'o'], [39, { p: CP_AIR, turn: 2 }],
+      [0, 'cpParafusoW'], [4, { p: 'cpCrouch', gh: 0.3 }, 'o'], [7, { p: 'cpSUOpen', gh: 1, glow: 0.6 }, 'snap'], [10, { p: 'cpSUClose', gh: 0.6 }, 'o'],
+      [14, { p: 'cpMacaco', rot: -120, gh: 0.8, glow: 0.8 }, 'i2'], [19, { p: 'cpMacaco', rot: -280, gh: 0.9 }, 'l'], [23, { p: 'cpSUSlam', rot: -360, gh: 1, glow: 1 }, 'snap'],
+      [30, { p: 'cpSUSlam', rot: -360, gh: 0.3, glow: 0.2 }], [40, { p: CP_AIR, rot: -360, gh: 0, glow: 0 }, 'sine'], [49, { p: CP_AIR, rot: -360 }],
     ],
-    impulse: [[4, -1000, 140]],
-    inv: [1, 5],
-    hits: [
-      { f: 5, n: 4, seg: CP_LEGB, pad: 22, dmg: 30, stun: 26, bstun: 12, kb: [60, -860], akb: [60, -900], stop: 4, h: 'mid', fx: 'ginga', sfx: 'K', jp: 0 },
-      { f: 11, n: 6, seg: CP_LEGF, pad: 24, dmg: 44, stun: 34, bstun: 14, kb: [120, -1150], akb: [120, -1150], stop: 8, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1 },
-    ],
-    ev: [[4, 'cpSpin'], [5, 'cpArcB'], [11, 'cpArc']],
-    cancel: ['X'], cw: [11, 26],
+    impulse: [[4, -1080, 150]],
+    inv: [1, 6],
+    script(M, F, O, f) {
+      cpMalCheia(M, F, f);
+      // o salto procura o oponente: vai até a altura e o lado dele (as pernas abertas chegam antes das mãos)
+      if (f >= 4 && f <= 15 && !(F.hitMask & 1)) {
+        const tx = O.x - F.face * 56, ty = Math.min(-20, O.y + 30);
+        cpSteerF(F, F.x + clamp(tx - F.x, -26, 26), F.y + clamp(ty - F.y, -42, f < 8 ? -14 : 30));
+      }
+      // fechou a tesoura: o oponente fica preso entre as pernas até o fim do mortal
+      if (!F.cpTes && f >= 7 && f <= 16 && (F.hitMask & 1) && (O.st === 'juggle' || O.st === 'hitstun')) F.cpTes = { c: f, side: F.face, at: F.mvAt };
+      const T = F.cpTes;
+      if (!T || T.at !== F.mvAt) return;
+      if (f < 23) {
+        const u = (f - T.c + 1) / (23 - T.c), a = Math.PI * Ease.io(clamp(u, 0, 1));
+        F.vx = 0; F.vy = -statsOf(F).gravity * F.grav * DT * 0.6;
+        const lim = ARENA.half - ARENA.wallPad;
+        O.x = clamp(F.x + T.side * Math.cos(a) * 66, -lim, lim);
+        O.y = Math.min(-4, F.y - 86 - Math.sin(a) * 74 + (1 - Math.sin(a)) * 30);
+        O.vx = 0; O.vy = -statsOf(O).gravity * O.grav * DT; O.sf = 0;
+        if (O.st !== 'juggle') go(O, 'juggle', 'airHit');
+        O.stunT = Math.max(O.stunT, 40);
+      } else if (f === 23) {
+        const mal = F.chargeLv === 2;
+        cpScriptHit(M, F, O, {
+          dmg: mal ? 74 : 54, stun: 34, kb: [300, -200], akb: [240, 1250], gb: true, stop: mal ? 12 : 9, h: 'high',
+          fx: mal ? 'malicia' : 'gingaHuge', sfx: 'H', big: 2, unblock: true,
+        }, 30);
+        F.face = sgn(O.x - F.x) || -T.side;
+        emit(M, 'mvfx', F, { name: 'cpTesSlam', o: {}, mv: 'SU' });
+        F.cpTes = null;
+      }
+    },
+    hits: [{ f: 7, n: 9, seg: CP_FEET, pad: 24, dmg: 34, stun: 60, bstun: 12, kb: [0, -300], akb: [0, -220], stop: 5, h: 'mid', fx: 'ginga', sfx: 'K', jp: 0 }],
+    ev: [[4, 'cpSpin'], [7, 'cpArc']],
+    cancel: ['X'], cw: [24, 34],
   },
-  // negativa rasteira: cai na negativa (invulnerável) e a perna de trás varre em compasso, derrubando
+  // negativa de angola: cai na negativa (invulnerável; se um golpe passa por cima é esquiva que conta e
+  // a rasteira sai maliciosa) e a perna de trás varre em compasso puxando as pernas do oponente para
+  // junto dele (derruba trazendo, em vez de empurrar)
   SD: {
-    name: 'Negativa Rasteira', s: 12, a: 5, r: 21, special: true,
+    name: 'Negativa de Angola', s: 12, a: 5, r: 21, special: true,
     anim: [
       [0, 'ready'], [3, { p: 'cpNegativa', gh: 0.5 }, 'o'], [9, { p: 'cpNegativa', hip: [-14, -30], turn: 0.2 }], [12, { p: 'cpNegSweep', turn: 1, gh: 0.9, glow: 0.5 }, 'snap'],
       [17, { p: 'cpNegSweep', turn: 1, fB: [-70, -44], gh: 0.5 }], [24, { p: 'cpRasteiraW', turn: 1.6, gh: 0, glow: 0 }, 'o'], [38, { p: 'ready', turn: 2 }, 'sine'],
     ],
     vel: [[0, 0], [2, -90], [8, 0], [11, 200], [16, 0]],
     inv: [2, 11],
-    hits: [{ f: 12, n: 5, seg: CP_LEGB, pad: 20, dmg: 62, stun: 24, bstun: 14, kb: [260, 0], kd: true, stop: 7, h: 'low', fx: 'rasteira', sfx: 'K', big: 1 }],
+    script(M, F, O, f) { cpMalCheia(M, F, f); cpEsquiva(M, F, O, f, 2, 11, true); },
+    hits: [{
+      f: 12, n: 5, seg: CP_LEGB, pad: 20, dmg: 62, stun: 24, bstun: 14, kb: [260, 0], kd: true, pullTo: 58, stop: 7, h: 'low', fx: 'rasteira', sfx: 'K', big: 1,
+      ch: { unblock: true, dmg: 82, stun: 32, gb: true, stop: 10, big: 2, fx: 'malicia' },
+    }],
     ev: [[3, 'cpDodge'], [12, 'cpSweep']],
     cancel: ['X'], cw: [12, 26],
   },
-  // vingativa: esquiva inclinando para trás, passa para as costas do oponente e derruba com a perna
-  // atrás da dele e o braço no peito (termina do outro lado)
+  // vingativa: esquiva inclinando para trás (se o golpe dele passa, é esquiva que conta e a derrubada
+  // sai maliciosa), passa para as costas do oponente e derruba com a perna atrás da dele e o braço no
+  // peito (termina do outro lado)
   SB: {
     name: 'Vingativa', s: 10, a: 4, r: 20, special: true,
     anim: [
@@ -106,8 +162,15 @@ Object.assign(MOVES.capoeira, {
     ],
     inv: [2, 9],
     noPush: [8, 12],
-    script(M, F, O, f) { if (f === 8) crossUp(M, F, O, 72, 'cpCross'); },
-    hits: [{ f: 10, n: 4, seg: [CP_LEGF, CP_HAND], pad: 20, dmg: 58, stun: 26, bstun: 14, kb: [360, -260], kd: true, stop: 7, h: 'mid', fx: 'gingaBig', sfx: 'H', big: 1 }],
+    script(M, F, O, f) {
+      cpMalCheia(M, F, f);
+      cpEsquiva(M, F, O, f, 2, 8, true);
+      if (f === 8) crossUp(M, F, O, 72, 'cpCross');
+    },
+    hits: [{
+      f: 10, n: 4, seg: [CP_LEGF, CP_HAND], pad: 20, dmg: 58, stun: 26, bstun: 14, kb: [360, -260], kd: true, stop: 7, h: 'mid', fx: 'gingaBig', sfx: 'H', big: 1,
+      ch: { unblock: true, dmg: 78, stun: 34, kb: [640, -460], akb: [640, -460], wb: true, stop: 10, big: 2, fx: 'malicia' },
+    }],
     ev: [[3, 'cpDodge']],
     cancel: ['X'], cw: [10, 24],
   },
@@ -139,16 +202,28 @@ Object.assign(MOVES.capoeira, {
     ev: [[8, 'cpArc']],
     cancel: ['JS', 'JSD'], cw: [12, 22],
   },
-  // macaco: mortal para trás no ar com a perna esticada varrendo de baixo para cima
+  // folha seca: no ar ameaça o martelo para a frente (o fantasma chuta), mas vira um mortal para trás e os
+  // dois pés acertam de baixo para cima; depois ele cai devagar, balançando como uma folha seca. Lê a
+  // guarda de quem espera embaixo: malicioso, o chute crava o oponente no chão.
   JS: {
-    name: 'Macaco', s: 6, a: 5, r: 23, air: true, special: true, landLag: 8,
+    name: 'Folha Seca', s: 8, a: 5, r: 26, air: true, special: true, landLag: 8,
     anim: [
-      [0, CP_AIR], [3, { p: 'cpMacaco', rot: 0, gh: 0.4 }, 'o'], [6, { p: 'cpMacacoKick', rot: -60, gh: 1, glow: 0.6 }, 'snap'], [10, { p: 'cpMacacoKick', rot: -200, gh: 0.9 }, 'l'],
-      [15, { p: 'cpMacaco', rot: -330, gh: 0.4, glow: 0 }], [22, { p: CP_AIR, rot: -360, gh: 0 }, 'sine'], [34, { p: CP_AIR, rot: -360 }],
+      [0, CP_AIR], [3, { p: 'cpAirMarteloW', gh: 0.3 }, 'o'], [5, { p: 'cpAirMarteloW', fF: [44, -72], ln: -12 }, 'o'], [8, { p: 'cpFolhaKick', rot: -10, gh: 1, glow: 0.7 }, 'snap'],
+      [11, { p: 'cpFolhaKick', rot: -70, gh: 0.9 }, 'l'], [14, { p: 'cpMacacoKick', rot: -200, gh: 0.7 }, 'l'], [18, { p: 'cpMacaco', rot: -330, gh: 0.4, glow: 0.2 }], [24, { p: CP_AIR, rot: -360, gh: 0, glow: 0 }, 'sine'],
+      [31, { p: CP_AIR, rot: -360, hF: [44, -30], hB: [-44, -26], fB: [-30, -20] }, 'sine'], [39, { p: CP_AIR, rot: -360 }, 'sine'],
     ],
-    impulse: [[5, -640, -60]],
-    hits: [{ f: 6, n: 5, seg: CP_FEET, pad: 22, dmg: 56, stun: 30, bstun: 14, kb: [160, -760], akb: [120, -880], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1 }],
-    ev: [[5, 'cpSpin'], [6, 'cpArc']],
+    impulse: [[10, -560, -60]],
+    script(M, F, O, f) {
+      cpMalCheia(M, F, f);
+      cpFinta(M, F, O, f, 5, { p: 'cpAirMartelo' });
+      // a folha seca: queda lenta, balançando de um lado para o outro
+      if (f >= 17) { F.vy = Math.min(F.vy, 230 - statsOf(F).gravity * F.grav * DT); F.vx = -F.face * 90 * Math.sin((f - 17) * 0.22); }
+    },
+    hits: [{
+      f: 8, n: 5, seg: CP_FEET, pad: 22, dmg: 56, stun: 30, bstun: 14, kb: [160, -760], akb: [120, -880], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1,
+      ch: { unblock: true, dmg: 70, stun: 32, kd: true, gb: true, kb: [140, -200], akb: [120, 1050], stop: 10, big: 2, fx: 'malicia' },
+    }],
+    ev: [[5, 'cpSpin'], [8, 'cpArc'], [17, 'cpFolha']],
   },
   JLD: {
     name: 'Ponteira Descendente', s: 5, a: 4, r: 10, air: true, landLag: 5,
@@ -173,13 +248,18 @@ Object.assign(MOVES.capoeira, {
     hitBounce: [240, 780],
     hits: [{ f: 6, n: 16, seg: CP_LEGF, pad: 22, dmg: 48, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'ginga', sfx: 'K' }],
   },
-  // escorpião: o calcanhar passa por cima da cabeça e crava o oponente no chão (invulnerável ao armar)
+  // escorpião: ameaça o mergulho reto de sola (o fantasma mergulha), mas o tronco dobra e o calcanhar de
+  // trás passa por cima da cabeça e crava o oponente no chão (invulnerável ao armar). Lê a guarda.
   JSD: {
     name: 'Escorpião', s: 8, a: 14, r: 12, air: true, special: true, landEnds: true, landLag: 12,
     anim: [[0, CP_AIR], [4, { p: 'cpEscorpiaoW', gh: 0.4 }, 'o'], [8, { p: 'cpEscorpiao', gh: 1, glow: 0.7 }, 'snap'], [22, { p: 'cpEscorpiao', fB: [40, -120], gh: 0.5 }], [34, { p: CP_AIR, gh: 0, glow: 0 }, 'sine']],
     impulse: [[8, 1500, 260]],
     inv: [2, 7],
-    hits: [{ f: 8, n: 14, seg: CP_LEGB, pad: 24, dmg: 58, stun: 26, bstun: 16, kb: [200, -300], akb: [120, 1200], gb: true, stop: 8, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1 }],
+    script(M, F, O, f) { cpMalCheia(M, F, f); cpFinta(M, F, O, f, 4, { p: 'cpDiveChapa' }); },
+    hits: [{
+      f: 8, n: 14, seg: CP_LEGB, pad: 24, dmg: 58, stun: 26, bstun: 16, kb: [200, -300], akb: [120, 1200], gb: true, stop: 8, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1,
+      ch: { unblock: true, dmg: 74, stun: 32, kd: true, stop: 10, big: 2, fx: 'malicia' },
+    }],
     ev: [[8, 'cpArcB']],
     onLand(M, F) { emit(M, 'mvfx', F, { name: 'cpStomp', o: {}, mv: 'JSD' }); },
   },

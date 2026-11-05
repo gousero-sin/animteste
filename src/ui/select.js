@@ -2,7 +2,7 @@
 // contra um boneco de treino) e seleção de cenário (os três cenários vivos, com clima).
 'use strict';
 
-const HOME_STAGE = { ice: 'temple', storm: 'storm', reaper: 'lava', lava: 'lava', ninja: 'storm', monk: 'temple', wind: 'temple', exorcist: 'temple', infernal: 'lava', capoeira: 'temple', ronin: 'storm' };
+const HOME_STAGE = { ice: 'temple', storm: 'storm', reaper: 'lava', lava: 'lava', ninja: 'storm', monk: 'temple', wind: 'temple', exorcist: 'temple', infernal: 'lava', capoeira: 'temple', ronin: 'storm', puppeteer: 'temple' };
 const PLAN_LABEL = { zoner: 'CONTROLA O ESPAÇO', poke: 'CUTUCA DE LONGE', rush: 'PRESSÃO E COMBOS LONGOS', grappler: 'AGARRÕES E ARMADURA' };
 const AI_INFO = {
   aggressive: 'parte para cima, encadeia combos e usa o supremo cedo',

@@ -559,3 +559,57 @@ test('postura da bainha: atingido na janela, o rōnin responde com o iai; sem go
   assert.ok(!ev2.some(e => e.type === 'counterTeleport'), 'sem golpe não há contra-golpe');
   assert.ok(ev2.some(e => e.type === 'hit' && e.slot === 0), 'sem golpe a postura termina com a pancada do pomo');
 });
+
+// ---------- Mestre das Marionetes ----------
+test('fio fantasma do titereiro puxa o oponente e o deixa preso nos fios (não se afasta além do fio)', () => {
+  const M = freshMatch('puppeteer', 'storm');
+  place(M, 260);
+  const [A, B] = M.fighters;
+  const back = B.x > A.x ? S.IN.LEFT : S.IN.RIGHT;
+  run(M, 1, S.IN.SPECIAL | back, 0);
+  let k = 0;
+  while (B.boundT === 0 && k++ < 40) run(M, 1, 0, 0);
+  assert.ok(B.boundT > 0 && B.boundBy === 0, 'os fios deveriam prender o oponente');
+  while (B.st !== 'idle' && k++ < 200) run(M, 1, 0, 0);
+  assert.ok(Math.abs(B.x - A.x) < 170, `o fio deveria puxar o oponente para perto (${Math.round(Math.abs(B.x - A.x))})`);
+  const away = B.x > A.x ? S.IN.RIGHT : S.IN.LEFT;
+  for (let i = 0; i < 60 && B.boundT > 0; i++) { run(M, 1, 0, away); assert.ok(Math.abs(B.x - A.x) <= B.boundLen + 1, 'o fio deveria segurar'); }
+});
+
+test('com o oponente preso nos fios, o fio fantasma o traz de longe e não se bloqueia', () => {
+  const M = freshMatch('puppeteer', 'storm');
+  place(M, 300);
+  const [A, B] = M.fighters;
+  B.boundT = 120; B.boundBy = 0; B.boundLen = 300;
+  run(M, 2, 0, S.IN.BLOCK);
+  const back = B.x > A.x ? S.IN.LEFT : S.IN.RIGHT;
+  const ev = runCollect(M, 30, (i) => (i === 0 ? S.IN.SPECIAL | back : 0), S.IN.BLOCK);
+  assert.ok(ev.some(e => e.type === 'hit' && e.slot === 0), 'o puxão deveria acertar mesmo bloqueando');
+  assert.equal(B.boundT, 0, 'o puxão consome os fios');
+  assert.ok(Math.abs(B.x - A.x) < 140, `o puxão deveria trazer o oponente para perto (${Math.round(Math.abs(B.x - A.x))})`);
+});
+
+test('a marionete lançada voa presa aos fios, acerta de longe e volta para a mão', () => {
+  const M = freshMatch('puppeteer', 'storm');
+  place(M, 320);
+  const ev = runCollect(M, 70, (i) => (i === 0 ? S.IN.SPECIAL : 0), 0);
+  assert.ok(ev.some(e => e.type === 'proj' && e.ptype === 'puppetThrow'), 'a marionete deveria ser lançada');
+  assert.ok(ev.some(e => e.type === 'hit' && e.proj && e.mv === 'puppetThrow'), 'a marionete deveria acertar a distância');
+  assert.ok(ev.some(e => e.type === 'projEnd' && e.ptype === 'puppetThrow' && e.why === 'back'), 'os fios deveriam recolher a marionete');
+});
+
+test('teatro das almas: os fios erguem o oponente na cinemática e o largam no golpe final', () => {
+  const M = freshMatch('puppeteer', 'storm');
+  place(M, 260);
+  const [A, B] = M.fighters;
+  A.meter = 100;
+  let lifted = 0, fin = null;
+  for (let i = 0; i < 420 && !fin; i++) {
+    S.stepMatch(M, [i === 0 ? S.IN.SUPER : 0, 0]);
+    if (M.cine && B.st === 'cineVictim') lifted = Math.max(lifted, -B.y);
+    fin = M.events.find(e => e.type === 'cineFinal') || null;
+  }
+  assert.ok(fin, 'a cinemática deveria chegar ao golpe final');
+  assert.ok(lifted > 100, `o oponente deveria ser erguido pelos fios (subiu ${Math.round(lifted)})`);
+  assert.ok(B.hpMax - B.hp >= 250, `o supremo deveria causar ≥ 250 (${B.hpMax - B.hp})`);
+});

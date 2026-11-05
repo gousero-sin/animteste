@@ -1,13 +1,15 @@
-// Mestre das Marionetes — especiais, golpes aéreos e supremo (com cinemática).
-// Especiais: a dança macabra (o boneco gira em volta do titereiro batendo várias vezes e é
-// arremessado no fim), os fios ao céu (o boneco sobe em espiral: anti-aéreo), o teatro de sombras
-// (o boneco bate no chão e um boneco-sombra corre rente ao chão como projétil) e o fio fantasma (os
-// fios se prendem ao oponente, o puxam e o deixam preso nos fios: ele não se afasta além do fio; com
-// o oponente já preso, o puxão é imediato e não se bloqueia). No ar: fio aéreo, chute suspenso,
-// pirueta suspensa, mergulho da marionete, fio descendente, queda do teatro, pisão e a chuva de
-// agulhas de fio. Supremo: o Teatro das Almas — fios dourados descem do alto da tela e prendem o
-// oponente, que é erguido e sacudido como marionete; o titereiro faz a reverência, bate o oponente
-// no chão de um lado e do outro e corta os fios.
+// Mestre das Marionetes — especiais, golpes aéreos e supremo (com cinemática). Os especiais usam a
+// mecânica DOIS CORPOS (puppeteer.js): cada um tem uma forma com o boneco na mão e outra com o boneco
+// deixado no palco, comandado de longe.
+// Especiais: a troca de lugar (o boneco voa para trás do oponente e os dois trocam de posição pelos
+// fios: pinça), o pêndulo de fios (anti-aéreo que cobre a frente e as costas; com o boneco no palco é
+// ele que salta de lá), o corpo deixado (o titereiro recua e larga o boneco de sentinela, com o fio
+// rente ao chão entre os dois derrubando quem passar) e o fio fantasma (prende e puxa; com o boneco no
+// palco os fios o recolhem e ele arrasta o oponente pelas costas). No ar: o boneco cadente (jogado
+// para baixo, fica de pé onde cair) e o rapel de fios (o titereiro desce pelos fios até o boneco).
+// Supremo: o Teatro das Almas — fios dourados descem do alto da tela e prendem o oponente, que é
+// erguido e sacudido como marionete; o titereiro faz a reverência, bate o oponente no chão de um lado
+// e do outro e corta os fios.
 'use strict';
 
 Object.assign(CHAR_DEFS.puppeteer.poses, ppPoses({
@@ -27,7 +29,24 @@ Object.assign(CHAR_DEFS.puppeteer.poses, ppPoses({
   ppGhostW: { hip: [-8, -84], ln: -8, hd: 0, hF: [-6, -34], hB: [-14, 22], fF: [32, 0], fB: [-40, 0], pl: 60, pa: 160, aux: 2, glow: 0.5 },
   ppGhost: { hip: [12, -78], ln: 16, hd: -4, hF: [62, -16], hB: [-20, 28], fF: [50, 0], fB: [-40, 0], pl: 270, pa: -4, aux: 2, glow: 1 },
   ppYank: { hip: [-18, -80], ln: -20, hd: 8, hF: [14, -6], hB: [-14, 10], fF: [40, 0], fB: [-48, 0], pl: 44, pa: 50, aux: 1, glow: 0.8 },
+  // troca de lugar: as duas mãos puxam os fios para o alto; depois a cruz estala como chicote curto
+  ppSwapPull: { hip: [-4, -82], ln: 4, hd: -10, hF: [14, -60], hB: [-24, -40], fF: [30, 0], fB: [-34, 0], glow: 1 },
+  ppWhipW: { hip: [-8, -84], ln: -8, hd: 2, hF: [-8, -40], hB: [-20, 24], fF: [30, 0], fB: [-36, 0] },
+  ppWhip: { hip: [10, -78], ln: 18, hd: -4, hF: [60, -18], hB: [-22, 28], fF: [50, 0], fB: [-40, 0] },
+  // pêndulo de fios: a cruz gira acima da cabeça e o boneco passa pela frente, pelo alto e pelas costas
+  ppPend: { hip: [0, -84], ln: 2, hd: -12, hF: [34, -46], hB: [-18, 20], fF: [34, 0], fB: [-30, 0], pl: 150, aux: 2, glow: 0.8 },
+  ppPendEnd: { hip: [-2, -84], ln: 0, hd: -14, hF: [10, -58], hB: [-20, 18], fF: [32, 0], fB: [-30, 0], pl: 150, aux: 2, glow: 0.6 },
+  // corpo deixado: solta o boneco, salta para trás e puxa o fio rente ao chão
+  ppLeaveW: { hip: [-4, -80], ln: 6, hd: 2, hF: [30, -10], hB: [-14, 24], fF: [30, 0], fB: [-30, 0] },
+  ppLeaveHop: { hip: [-20, -88], ln: -4, hd: 6, hF: [30, -30], hB: [-24, 10], fF: [14, -20], fB: [-40, -14], glow: 0.4 },
+  ppWireYank: { hip: [-6, -76], ln: 2, hd: 4, hF: [26, -30], hB: [-16, 12], fF: [40, 0], fB: [-46, 0], glow: 1 },
+  // regendo o boneco de longe: a cruz erguida e a outra mão aberta como um maestro
+  ppConductA: { hip: [-2, -84], ln: 6, hd: -6, hF: [30, -50], hB: [-30, -14], fF: [30, 0], fB: [-30, 0], glow: 0.8 },
+  ppConductB: { hip: [0, -84], ln: 8, hd: -2, hF: [42, -24], hB: [-26, -40], fF: [30, 0], fB: [-30, 0], glow: 0.8 },
   // ---- no ar ----
+  ppAirThrowDown: { hip: [0, -90], ln: 20, hd: 12, hF: [52, 20], hB: [-18, 20], fF: [20, -36], fB: [-16, -20], glow: 0.8 },
+  ppReelW: { hip: [0, -90], ln: -6, hd: -6, hF: [40, -30], hB: [-20, 10], fF: [22, -34], fB: [-14, -20] },
+  ppReel: { hip: [0, -88], ln: -26, hd: 10, hF: [54, 10], hB: [-10, -20], fF: [62, 8], fB: [20, -30], glow: 0.8 },
   ppAirJabW: { hip: [0, -90], ln: -6, hd: 2, hF: [10, -30], hB: [-22, 16], fF: [24, -30], fB: [-14, -14], pl: 40, pa: 80 },
   ppAirJab: { hip: [0, -88], ln: 18, hd: 6, hF: [50, -10], hB: [-18, 22], fF: [20, -36], fB: [-22, -16], pl: 104, pa: 18, aux: 1 },
   ppAirKickW: { hip: [0, -88], ln: 8, hd: 2, hF: [26, -20], hB: [-14, 20], fF: [26, -46], fB: [-6, -30] },
@@ -57,6 +76,8 @@ Object.assign(CHAR_DEFS.puppeteer.poses, ppPoses({
 }));
 
 const PP_AIR = 'ppFall';
+// pisão do boneco quando o titereiro pousa do rapel de fios
+const PP_REEL_STOMP = ppHit(27, { dmg: 26, stun: 24, bstun: 10, kb: [320, -300], stop: 6, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', back: true });
 const PP_SB_HITS = 3;        // bits dos acertos do fio fantasma (o puxão do oponente já preso os dispensa)
 
 // puxão de quem está preso nos fios: não se bloqueia (os fios já estão amarrados nele)
@@ -74,47 +95,89 @@ function puppetYank(M, F, O) {
 }
 
 Object.assign(MOVES.puppeteer, {
-  // dança macabra: o boneco gira em volta do titereiro (três pancadas) enquanto ele avança; no fim é arremessado
-  SF: {
-    name: 'Dança Macabra', s: 10, a: 22, r: 18, special: true, multi: true,
+  // troca de lugar: o boneco voa por cima do oponente e fica atrás dele; pelos fios os dois trocam de
+  // posição, o boneco bate pelas costas e a cruz arremessa do novo lado. Com o boneco já no palco a
+  // troca é imediata, de onde ele estiver (de longe vira um passo pelos fios)
+  SF: ppMove({
+    name: 'Troca de Lugar', s: 8, a: 14, r: 18, special: true, multi: true,
     anim: [
-      [0, 'ready'], [6, { p: 'ppDanceW', gh: 0.3 }, 'o'], [10, { p: 'ppDance', pa: 10, gh: 0.8 }, 'snap'], [14, { pa: 180 }, 'l'], [18, { pa: 370 }, 'l'],
-      [22, { pa: 540 }, 'l'], [26, { pa: 720 }, 'l'], [28, { p: 'ppDanceEnd', pa: 716, gh: 1 }, 'snap'], [35, { p: 'ppDanceEnd', pa: 736, pl: 230, gh: 0.3 }],
-      [50, { p: 'ready', gh: 0 }, 'sine'],
+      [0, 'ready'], [4, { p: 'ppThrowW', gh: 0.3 }, 'o'], [7, { p: 'ppThrow', gh: 0.8 }, 'snap'], [11, { p: 'ppSwapPull', glow: 1, gh: 0.6 }, 'o'],
+      [15, { p: 'ppSwapPull', glow: 1 }], [16, { p: 'ppWhipW', gh: 0.3 }, 'o'], [19, { p: 'ppWhip', gh: 1 }, 'snap'], [24, { p: 'ppWhip', gh: 0.3 }], [40, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [8, 190], [25, 220], [27, 0], [28, 500], [32, 0]],
+    inv: [8, 16], noPush: [13, 18],
+    script(M, F, O, f) {
+      if (f === 1) F.ppVar = ppDollOf(M, F) ? 1 : 0;
+      if (f === 7) {
+        const P = ppDollOf(M, F);
+        if (P) { P.ctl = F.mvAt; P.strike = 0; }
+        else ppThrowDoll(M, F, O, Math.abs(O.x - F.x) < 330 ? ppBehind(F, O, 84) : F.x + F.face * 270, -PP_DOLL_HIP, 6, 60, PP_MODE.stand);
+      }
+      // trocou com o oponente entre os dois corpos: o boneco salta e bate pelas costas dele
+      if (f === 14 && ppSwap(M, F, O, ppDollOf(M, F))) {
+        const P = ppDollOf(M, F), between = sgn(O.x - F.x) === sgn(P.x - O.x) && Math.abs(P.x - O.x) < 260;
+        if (between) ppThrowDoll(M, F, O, ppBehind(F, O, 50), -PP_DOLL_HIP, 3, 24, PP_MODE.punch, { fly: PP_MODE.punch });
+      }
+    },
+    dh: [{ f: 15, n: 4, pd: 'F', dmg: 30, stun: 30, bstun: 12, kb: [200, 0], pullTo: 80, stop: 6, h: 'mid', fx: 'puppet', sfx: 'wood', back: true }],
+    hits: [{ f: 19, n: 4, seg: ['sh', 'eF', 'hF'], pad: 28, dmg: 40, stun: 30, bstun: 14, kb: [520, -420], stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', big: 1 }],
+    ev: [[4, 'ppCrossSnap']],
+    cancel: ['X'], cw: [19, 34],
+  }),
+  // pêndulo de fios: a cruz gira acima da cabeça e o boneco passa pela frente, pelo alto e pelas costas
+  // (anti-aéreo que pega também quem pula por cima). Com o boneco no palco, é ele que salta de lá
+  SU: ppMove({
+    name: 'Pêndulo de Fios', s: 7, a: 14, r: 20, special: true, multi: true,
+    anim: [
+      [0, 'ready'], [3, { p: 'ppSkyW', gh: 0.3 }, 'o'], [7, { p: 'ppPend', pa: -35, gh: 0.8 }, 'snap'], [11, { p: 'ppPend', pa: -90, gh: 0.8 }, 'l'],
+      [15, { p: 'ppPend', pa: -145, gh: 0.8 }, 'l'], [20, { p: 'ppPendEnd', pa: -195, gh: 0.6 }, 'o'], [26, { p: 'ppPendEnd', pa: -205, gh: 0.2 }], [41, { p: 'ready', gh: 0, glow: 0 }, 'sine'],
+    ],
+    inv: [1, 6],
+    script(M, F, O, f) {
+      const P = ppDollOf(M, F);
+      if (f === 1) { F.ppVar = P ? 1 : 0; if (P) { F.hitMask |= 7; P.ctl = F.mvAt; P.strike = 0; } }
+      if (!F.ppVar || !P) return;
+      if (f === 3) ppThrowDoll(M, F, O, P.x + clamp(O.x - P.x, -80, 80), -300, 7, 0, PP_MODE.punch, { fly: PP_MODE.punch });
+      if (f === 18) ppThrowDoll(M, F, O, P.x, -PP_DOLL_HIP, 8, 0, PP_MODE.stand, { fly: PP_MODE.dive });
+    },
     hits: [
-      { f: 10, n: 2, j: ['puppet'], pad: 30, dmg: 24, stun: 22, bstun: 10, kb: [90, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
-      { f: 18, n: 2, j: ['puppet'], pad: 30, dmg: 24, stun: 22, bstun: 10, kb: [90, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
-      { f: 26, n: 2, j: ['puppet'], pad: 30, dmg: 24, stun: 24, bstun: 10, kb: [70, 0], stop: 3, h: 'mid', fx: 'puppet', sfx: 'wood' },
-      { f: 28, n: 4, seg: PP_REACH, pad: 20, dmg: 44, stun: 30, bstun: 14, kb: [820, -200], wb: true, stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', big: 1 },
+      { f: 7, n: 4, j: ['puppet'], pad: 34, dmg: 36, stun: 28, bstun: 12, kb: [60, -950], akb: [60, -950], stop: 6, h: 'mid', fx: 'puppetString', sfx: 'strings', chip: 3, jp: 0 },
+      { f: 11, n: 4, j: ['puppet'], pad: 34, dmg: 30, stun: 26, bstun: 12, kb: [60, -900], akb: [60, -900], stop: 5, h: 'mid', fx: 'puppet', sfx: 'wood', chip: 3 },
+      { f: 15, n: 5, j: ['puppet'], pad: 34, dmg: 44, stun: 30, bstun: 14, kb: [240, -700], akb: [240, -700], stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', chip: 4, big: 1 },
     ],
-    ev: [[8, 'ppDanceRing']],
-    cancel: ['X'], cw: [28, 40],
-  },
-  // fios ao céu: o boneco sobe em espiral pela frente (anti-aéreo), o segundo acerto prende nos fios
-  SU: {
-    name: 'Fios ao Céu', s: 8, a: 14, r: 20, special: true, multi: true,
-    anim: [[0, 'ready'], [4, { p: 'ppSkyW', gh: 0.3 }, 'o'], [8, { p: 'ppSky1', gh: 0.7 }, 'snap'], [15, { p: 'ppSky2', pa: -40, pl: 230, gh: 0.9 }], [22, { p: 'ppSky2', gh: 0.5 }], [42, { p: 'ready', glow: 0, gh: 0 }, 'sine']],
-    inv: [1, 7],
-    hits: [
-      { f: 8, n: 6, seg: PP_DOLL, pad: 28, dmg: 36, stun: 26, bstun: 12, kb: [40, -1000], akb: [40, -1000], stop: 5, h: 'mid', fx: 'puppetString', sfx: 'strings', chip: 3, jp: 0 },
-      { f: 15, n: 7, seg: PP_DOLL, pad: 30, dmg: 50, stun: 30, bstun: 14, kb: [180, -760], akb: [180, -760], stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', chip: 4, big: 1, bind: 150 },
-    ],
-    ev: [[8, 'ppSpiral']],
+    dh: [{ f: 7, n: 10, pd: 'away', w: 54, dmg: 48, stun: 30, bstun: 14, kb: [60, -1000], akb: [60, -950], stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', big: 1, back: true, chip: 4 }],
+    ev: [[7, 'ppSpiral']],
     cancel: ['X'], cw: [15, 30],
-  },
-  // teatro de sombras: o boneco bate no chão e um boneco-sombra corre rente ao chão
-  SD: {
-    name: 'Teatro de Sombras', s: 15, a: 2, r: 24, special: true,
-    anim: [[0, 'ready'], [7, { p: 'ppShadowW', gh: 0.3 }, 'o'], [15, { p: 'ppShadow', gh: 0.8 }, 'snap'], [22, 'ppShadow'], [31, { p: 'ppShadow', hip: [0, -62], pl: 70, aux: 0, glow: 0.3 }, 'sine'], [41, { p: 'ready', glow: 0, gh: 0 }, 'sine']],
-    proj: [[15, 'shadowDoll']],
-    ev: [[15, 'ppStageQuake'], [15, 'ppShadowRise']],
-    cancel: ['SB', 'X'], cw: [15, 38],
-  },
+  }),
+  // corpo deixado (defesa): o titereiro recua invulnerável e larga o boneco de sentinela onde estava;
+  // o boneco puxa quem vier atrás dele e o fio rente ao chão entre os dois corpos o derruba. Com o
+  // boneco já no palco, só o fio: de onde o titereiro está até o boneco, por mais longe que esteja
+  SD: ppMove({
+    name: 'Corpo Deixado', s: 4, a: 18, r: 16, special: true, multi: true,
+    anim: [
+      [0, 'ready'], [2, { p: 'ppLeaveW', gh: 0.4 }, 'o'], [6, { p: 'ppLeaveHop', gh: 0.8 }, 'o'], [13, { p: 'ppWireYank', glow: 1, gh: 0.4 }, 'o'],
+      [16, { p: 'ppWireYank', glow: 1, hF: [30, -42] }, 'snap'], [22, { p: 'ppWireYank', glow: 0.4 }], [38, { p: 'ready', glow: 0 }, 'sine'],
+    ],
+    inv: [1, 11],
+    script(M, F, O, f) {
+      if (f === 1) {
+        const P = ppDollOf(M, F);
+        F.ppVar = P ? 1 : 0;
+        if (P) { P.ctl = F.mvAt; P.strike = 0; }
+        else ppThrowDoll(M, F, O, F.x + F.face * 16, -PP_DOLL_HIP, 3, 10, PP_MODE.stand, { fly: PP_MODE.hang, ann: true });
+      }
+      if (!F.ppVar && f >= 2 && f <= 12) F.vx = -F.face * (f < 8 ? 640 : 240);
+    },
+    dh: [
+      { f: 6, n: 8, pd: 'F', w: 72, dmg: 30, stun: 30, bstun: 12, kb: [200, 0], pullTo: 62, stop: 6, h: 'mid', fx: 'puppet', sfx: 'wood', back: true },
+      { f: 16, n: 5, at: 'wire', pd: 'out', dmg: 42, stun: 30, bstun: 12, kb: [80, 0], kd: true, stop: 7, h: 'low', fx: 'puppetString', sfx: 'strings', big: 1 },
+    ],
+    ev: [[16, 'ppWire']],
+    cancel: ['X'], cw: [16, 30],
+  }),
   // fio fantasma: os fios voam, prendem o oponente e o puxam (fica preso nos fios); já preso, o puxão
-  // é imediato e não se bloqueia
-  SB: {
+  // é imediato e não se bloqueia. Com o boneco no palco os fios o recolhem rente ao chão: ele arrasta
+  // quem estiver no caminho até o titereiro (pelas costas, não se bloqueia) e o deixa preso
+  SB: ppMove({
     name: 'Fio Fantasma', s: 7, a: 8, r: 18, special: true, multi: true,
     anim: [
       [0, 'ready'], [4, { p: 'ppGhostW', gh: 0.3 }, 'o'], [7, { p: 'ppGhost', gh: 0.8 }, 'snap'], [11, { p: 'ppGhost', pl: 250, gh: 0.5 }],
@@ -125,13 +188,21 @@ Object.assign(MOVES.puppeteer, {
       { f: 7, n: 5, seg: PP_REACH, pad: 22, dmg: 32, stun: 30, bstun: 12, kb: [0, 0], pullTo: 94, stop: 5, h: 'mid', fx: 'puppetString', sfx: 'strings', bind: 150 },
       { f: 12, n: 3, seg: PP_DOLL, pad: 22, dmg: 24, stun: 26, bstun: 12, kb: [-260, 0], stop: 5, h: 'mid', fx: 'puppetString', sfx: 'strings' },
     ],
+    dh: [{ f: 4, n: 11, pd: 'F', w: 54, dmg: 34, stun: 34, bstun: 12, kb: [0, 0], pullTo: 92, stop: 6, h: 'mid', fx: 'puppetString', sfx: 'strings', back: true, bind: 150 }],
     ev: [[4, 'ppCrossSnap'], [7, 'ppThreadFlash']],
     script(M, F, O, f) {
+      if (f === 1) {
+        const P = ppDollOf(M, F);
+        F.ppVar = P ? 1 : 0;
+        if (P) { F.hitMask |= PP_SB_HITS; P.ctl = F.mvAt; P.strike = 0; }
+      }
+      if (F.ppVar && f === 3) ppThrowDoll(M, F, O, F.x + F.face * 36, -PP_DOLL_HIP, 11, 0, PP_MODE.hug, { fly: PP_MODE.hug });
+      if (F.ppVar && f === 15) ppRecallDoll(M, F);
       if (f === 7 && puppetYank(M, F, O)) F.hitMask |= PP_SB_HITS;
     },
     // os fios trouxeram o oponente: emenda direto no golpe de chão
     cancel: ['L1', 'LF', 'K', 'KF', 'H', 'HF', 'HU', 'X'], cw: [9, 28],
-  },
+  }),
 
   // ---------- no ar ----------
   JL: {
@@ -160,13 +231,20 @@ Object.assign(MOVES.puppeteer, {
     ev: [[8, 'ppTrail']],
     cancel: ['JS', 'JSD'], cw: [14, 24],
   },
-  // mergulho da marionete: o boneco é lançado em diagonal para baixo até o fim dos fios
-  JS: {
-    name: 'Mergulho da Marionete', s: 8, a: 5, r: 18, air: true, special: true, landLag: 8,
-    anim: [[0, PP_AIR], [5, { p: 'ppAirDiveW', gh: 0.3 }, 'o'], [8, { p: 'ppAirDive', gh: 0.9 }, 'snap'], [13, 'ppAirDive'], [20, { p: 'ppAirDive', pl: 120, aux: 0, glow: 0.2 }, 'o'], [31, PP_AIR, 'sine']],
-    hits: [{ f: 8, n: 5, seg: PP_REACH, pad: 26, dmg: 54, stun: 30, bstun: 12, kb: [140, -200], akb: [120, 520], stop: 7, h: 'high', fx: 'puppetBig', sfx: 'woodHit', big: 1, chip: 3 }],
+  // boneco cadente: o boneco é jogado para baixo em diagonal, acerta quem estiver no caminho e fica de
+  // pé no palco onde cair (DOIS CORPOS); o tranco devolve o titereiro um pouco para cima
+  JS: ppMove({
+    name: 'Boneco Cadente', s: 7, a: 10, r: 16, air: true, special: true, landLag: 8,
+    anim: [[0, PP_AIR], [4, { p: 'ppAirDiveW', gh: 0.3 }, 'o'], [7, { p: 'ppAirThrowDown', gh: 0.9 }, 'snap'], [12, 'ppAirThrowDown'], [20, { p: 'ppAirThrowDown', glow: 0.2 }, 'o'], [33, PP_AIR, 'sine']],
+    impulse: [[7, -380]],
+    script(M, F, O, f) {
+      if (f !== 7) return;
+      const d = O.x - F.x, near = Math.abs(d) < 320 && sgn(d) === F.face;
+      ppThrowDoll(M, F, O, near ? O.x + F.face * 26 : F.x + F.face * 220, -PP_DOLL_HIP, 9, 0, PP_MODE.stand, { fly: PP_MODE.dive, ann: true });
+    },
+    dh: [{ f: 8, n: 9, pd: 'out', w: 50, dmg: 46, stun: 28, bstun: 12, kb: [160, 0], akb: [160, 600], stop: 7, h: 'high', fx: 'puppetBig', sfx: 'woodHit', big: 1, chip: 3 }],
     ev: [[6, 'ppTrail']],
-  },
+  }),
   // fio descendente: o boneco estala para baixo
   JLD: {
     name: 'Fio Descendente', s: 5, a: 4, r: 11, air: true, landLag: 5,
@@ -191,14 +269,32 @@ Object.assign(MOVES.puppeteer, {
     hitBounce: [240, 780],
     hits: [{ f: 6, n: 16, seg: PP_LEG, pad: 22, dmg: 46, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
   },
-  // chuva de agulhas: o boneco despeja três agulhas de fio em leque; o tranco devolve o titereiro para cima
-  JSD: {
-    name: 'Chuva de Agulhas', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
-    anim: [[0, PP_AIR], [5, { p: 'ppNeedleW', gh: 0.3 }, 'o'], [8, { p: 'ppNeedle', gh: 0.8 }, 'snap'], [14, 'ppNeedle'], [28, PP_AIR, 'sine']],
-    impulse: [[8, -760, 0]],
-    proj: [[8, 'stringNeedle', { k: -1 }], [8, 'stringNeedle', { k: 0 }], [8, 'stringNeedle', { k: 1 }]],
-    ev: [[8, 'ppNeedlePour']],
-  },
+  // rapel de fios: o titereiro desce pelos fios até o boneco do palco (sem boneco no palco, ele o larga
+  // logo abaixo e desce até lá), com os pés à frente; no pouso o boneco bate junto
+  JSD: ppMove({
+    name: 'Rapel de Fios', s: 6, a: 20, r: 12, air: true, special: true, multi: true, landEnds: true, landLag: 10,
+    anim: [[0, PP_AIR], [4, { p: 'ppReelW', gh: 0.3 }, 'o'], [7, { p: 'ppReel', gh: 0.9 }, 'snap'], [26, { p: 'ppReel', gh: 0.5 }], [38, PP_AIR, 'sine']],
+    script(M, F, O, f) {
+      if (f === 1) F.ppVar = ppDollOf(M, F) ? 1 : 0;
+      if (f === 3) {
+        const P = ppDollOf(M, F);
+        if (P) { P.ctl = F.mvAt; P.strike = 0; }
+        else ppThrowDoll(M, F, O, F.x + F.face * 150, -PP_DOLL_HIP, 4, 0, PP_MODE.stand);
+      }
+      const P = ppDollOf(M, F);
+      if (P && f >= 7) {
+        const tx = P.x - (sgn(P.x - F.x) || F.face) * 34;
+        F.vx = clamp((tx - F.x) * 9, -1300, 1300); F.vy = Math.max(F.vy, 950);
+        if (Math.abs(tx - F.x) > 24) F.face = sgn(tx - F.x) || F.face;
+      }
+    },
+    hits: [{ f: 7, n: 19, seg: PP_LEG, pad: 24, dmg: 48, stun: 24, bstun: 14, kb: [260, -160], akb: [200, 640], stop: 6, h: 'high', fx: 'hit', sfx: 'K' }],
+    onLand(M, F, O) {
+      const P = ppDollOf(M, F);
+      if (P) { ppDollHit(M, F, O, P, PP_REEL_STOMP, 'away', 64); emit(M, 'mvfx', F, { name: 'ppStageQuake', o: {}, mv: 'JSD' }); }
+    },
+    ev: [[7, 'ppTrail']],
+  }),
 
   // ---------- supremo ----------
   // as duas mãos sobem chamando os fios do céu; eles descem sobre a área à frente e prendem quem estiver lá
@@ -215,13 +311,6 @@ Object.assign(MOVES.puppeteer, {
 });
 
 // ---------- projéteis ----------
-// boneco-sombra: corre rente ao chão; onde encontra o oponente, os fios de sombra o lançam
-PROJ.shadowDoll = {
-  life: 36, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 46, stun: 32, bstun: 14, kb: [120, -820], akb: [100, -780], stop: 8, h: 'mid', fx: 'shadowDoll', sfx: 'strings', chip: 5, g: 16, big: 1, jp: 0 },
-  init(M, P, F) { P.face = F.face; P.x = F.x + F.face * 70; P.y = 0; P.vx = F.face * 760; },
-  box(P) { return [P.x - 36, -78, 72, 78]; },
-};
 // onda de lascas no chão quando o boneco cai do teatro (uma para cada lado)
 PROJ.splinterWave = {
   life: 16, hits: 1, noClash: true, noReflect: true,
@@ -229,19 +318,6 @@ PROJ.splinterWave = {
   init(M, P, F, O, o) { P.face = o.side || 1; P.x = F.x; P.y = 0; },
   box(P) { const r = 50 + P.t * 13; return P.face > 0 ? [P.x, -80, r, 80] : [P.x - r, -80, r, 80]; },
 };
-// agulhas de fio: três agulhas em leque (k = -1, 0, 1) que caem do boneco
-PROJ.stringNeedle = {
-  life: 40, hits: 1,
-  hit: { dmg: 22, stun: 16, bstun: 10, kb: [120, 0], akb: [100, 600], stop: 4, h: 'high', fx: 'puppetString', sfx: 'strings', chip: 3, g: 8 },
-  init(M, P, F, O, o) {
-    const k = o.k || 0;
-    P.x = F.x + F.face * (20 + k * 18); P.y = F.y - 60;
-    P.vx = F.face * (120 + k * 300); P.vy = 980 - Math.abs(k) * 120;
-  },
-  step(M, P) { P.x += P.vx * DT; P.y += P.vy * DT; if (P.y >= -6) killProj(M, P, 'ground'); },
-  box(P) { return [P.x - 22, P.y - 26, 44, 52]; },
-};
-
 // ---------- cinemática do supremo ----------
 // pendurado pelos fios dourados: pulsos puxados para cima, cabeça erguida pelo fio, joelhos dobrados
 const PP_STRUNG = { p: 'stand', hip: [0, -88], ln: -6, hd: -18, hF: [24, -56], hB: [-22, -54], fF: [12, -30], fB: [-14, -22] };
@@ -330,11 +406,12 @@ CHAR_DEFS.puppeteer.anims.victory = {
   blend: 3,
 };
 
-// a IA usa os fios ao céu como anti-aéreo, o fio fantasma para trazer quem foge e o teatro de sombras
-// de longe; com o oponente preso nos fios, puxa e emenda
+// a IA deixa o boneco no palco de longe (a marionete lançada que erra, o boneco cadente, o corpo
+// deixado), troca de lugar para fechar a pinça, usa o pêndulo como anti-aéreo e o corpo deixado para
+// sair da pressão; com o oponente preso nos fios, troca de lugar ou puxa e emenda
 Object.assign(AI_DATA.puppeteer, {
-  far: ['SN', 'SD', 'SB'], mid: ['HF', 'SN', 'SF', 'SD', 'SB'], antiAir: ['SU', 'HU', 'LU'], counter: 'SB',
-  combos: AI_DATA.puppeteer.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF']]),
+  far: ['SN', 'SN', 'SD', 'SF'], mid: ['HF', 'SN', 'SF', 'SD', 'SB'], antiAir: ['SU', 'HU', 'LU'], counter: 'SD', wall: 'SF', approach: ['SF'],
+  combos: AI_DATA.puppeteer.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF'], ['K', 'K2', 'SF']]),
   punish: AI_DATA.puppeteer.punish.concat([['L1', 'L2', 'SF']]),
-  yank: [['SB', 'L1', 'L2', 'LC'], ['SB', 'K', 'KC'], ['SB', 'L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['SB', 'HF']],
+  yank: [['SB', 'L1', 'L2', 'LC'], ['SB', 'K', 'KC'], ['SF'], ['SB', 'HF']],
 });

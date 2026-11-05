@@ -1,7 +1,9 @@
 // Rōnin da Lâmina Longa — golpes por direção e combo fluido. O pomo estoca avançando, a bainha sobe
 // até o céu e estala nas canelas, um corte curto de cima e o recuo; o corte rasteiro que derruba e o
-// corte giratório de corpo inteiro; chutes: lateral, crescente e o coice. O combo fluido são os
-// Sete Cortes: cortes cada vez mais largos, o último com impact frame.
+// corte giratório de corpo inteiro; chutes: lateral, crescente e o coice. Os cortes deixam marcas
+// (`mk`, ver ronin.js). O combo fluido parado é o Iai em Série: três desembainhes com clique entre
+// eles, cada vez mais rápidos, uma pausa imóvel com a mão no cabo, o iai que sobe do agachamento e,
+// de costas, o noto lento — no clique, todas as marcas florescem com o oponente ainda no ar.
 'use strict';
 
 Object.assign(CHAR_DEFS.ronin.poses, rnPoses({
@@ -72,7 +74,7 @@ Object.assign(MOVES.ronin, {
     name: 'Recuo da Lâmina', s: 5, a: 4, r: 15,
     anim: [[0, 'ready'], [2, 'rpBackCutW', 'o'], [5, { p: 'rpBackCut', gh: 0.8 }, 'snap'], [9, { p: 'rpBackCut', gh: 0.3 }], [14, { p: 'rpHopBack', gh: 0 }, 'o'], [24, 'ready', 'sine']],
     vel: [[0, 0], [6, -80], [9, -420], [14, -120], [17, 0]],
-    hits: [{ f: 5, n: 4, seg: RN_LINE, pad: 16, dmg: 34, stun: 18, bstun: 12, kb: [280, 0], stop: 4, h: 'high', fx: 'cut', sfx: 'slash' }],
+    hits: [{ f: 5, n: 4, seg: RN_LINE, pad: 16, dmg: 34, stun: 18, bstun: 12, kb: [280, 0], stop: 4, h: 'high', fx: 'cut', sfx: 'slash', mk: 1 }],
     ev: [[2, 'iaiDraw']],
   },
   // corte rasteiro: agachado, a ōdachi varre na altura dos joelhos e derruba
@@ -80,7 +82,7 @@ Object.assign(MOVES.ronin, {
     name: 'Corte Rasteiro', s: 14, a: 4, r: 22,
     anim: [[0, 'ready'], [7, { p: 'rpLowCutW', gh: 0.2 }, 'o'], [11, { p: 'rpLowCutW', hip: [-14, -52], glow: 1 }], [14, { p: 'rpLowCut', gh: 1 }, 'snap'], [18, { p: 'rpLowCut', gh: 0.3 }], [28, { p: 'rpLowCut', hip: [8, -56], sa: -30, glow: 0.3 }], [40, 'ready', 'sine']],
     vel: [[0, 0], [10, 0], [12, 260], [16, 0]],
-    hits: [{ f: 14, n: 4, seg: RN_LINE, pad: 18, dmg: 90, stun: 24, bstun: 14, kb: [260, -300], kd: true, stop: 8, h: 'low', fx: 'cutBig', sfx: 'H', big: 1, g: 30, chip: 4 }],
+    hits: [{ f: 14, n: 4, seg: RN_LINE, pad: 18, dmg: 90, stun: 24, bstun: 14, kb: [260, -300], kd: true, stop: 8, h: 'low', fx: 'cutBig', sfx: 'H', big: 1, g: 30, chip: 4, mk: 1 }],
     ev: [[7, 'iaiDraw'], [14, 'bladeArc']],
   },
   // corte giratório: o corpo inteiro gira com a ōdachi estendida (quica na parede)
@@ -91,7 +93,7 @@ Object.assign(MOVES.ronin, {
       [15, { p: 'rpSpin', turn: 2, sa: -6, gh: 1 }, 'o'], [20, { p: 'rpSpin', turn: 2, sa: -52, gh: 0.4 }], [38, { p: 'ready', turn: 2 }, 'sine'],
     ],
     vel: [[0, 0], [8, 160], [17, 80], [21, 0]],
-    hits: [{ f: 15, n: 5, seg: RN_LINE, pad: 18, dmg: 92, stun: 26, bstun: 16, kb: [740, -260], wb: true, stop: 9, h: 'mid', fx: 'cutBig', sfx: 'H', big: 1, chip: 4 }],
+    hits: [{ f: 15, n: 5, seg: RN_LINE, pad: 18, dmg: 92, stun: 26, bstun: 16, kb: [740, -260], wb: true, stop: 9, h: 'mid', fx: 'cutBig', sfx: 'H', big: 1, chip: 4, mk: 2 }],
     ev: [[6, 'iaiDraw'], [13, 'bladeArc']],
   },
   // chute lateral avançando; empurra no chão (o oponente fica de pé)
@@ -116,37 +118,36 @@ Object.assign(MOVES.ronin, {
     anim: [[0, 'ready'], [5, { p: 'rpChamber', turn: 0.5 }, 'i2'], [9, { p: 'rpBackKick', turn: 1, gh: 0.7 }, 'snap'], [14, { p: 'rpBackKick', turn: 1.15, gh: 0.3 }], [21, { p: 'ready', turn: 2, gh: 0 }, 'o'], [33, { p: 'ready', turn: 2 }, 'sine']],
     hits: [{ f: 9, n: 5, seg: RN_HEEL, pad: 20, dmg: 60, stun: 24, bstun: 15, kb: [560, 0], stop: 6, h: 'high', fx: 'hit', sfx: 'K', big: 1 }],
   },
-  // combo fluido: sete cortes cada vez mais largos — de cima, de baixo, diagonal, horizontal, de baixo,
-  // de cima e a ceifa final com impact frame
+  // iai em série: três desembainhes com o clique da bainha entre eles, cada um mais rápido que o
+  // anterior (uma marca cada); uma pausa imóvel com a mão no cabo; o iai que sobe do agachamento e
+  // lança (duas marcas); e, de costas para o oponente, o noto lento — no clique, tudo floresce
   LC: {
-    name: 'Sete Cortes', s: 4, a: 34, r: 16, multi: true,
+    name: 'Iai em Série: Sete Pétalas', s: 3, a: 28, r: 27, multi: true,
     anim: [
-      [0, 'ready'], [2, { p: 'rShortW', gh: 0.2 }, 'o'], [4, { p: 'rShort', gh: 0.7 }, 'snap'],
-      [6, { p: 'rpUpW', gh: 0.2 }, 'o'], [8, { p: 'rpUp', gh: 0.8 }, 'snap'],
-      [10, { p: 'rpDiagW', gh: 0.2 }, 'o'], [13, { p: 'rpDiag', gh: 0.8 }, 'snap'],
-      [15, { p: 'rSweepW', gh: 0.2 }, 'o'], [18, { p: 'rSweep', gh: 0.9 }, 'snap'],
-      [20, { p: 'rpUpW', sa: 160, gh: 0.2 }, 'o'], [23, { p: 'rpUp', hF: [58, -30], gh: 0.9 }, 'snap'],
-      [25, { p: 'rShortW', gh: 0.2 }, 'o'], [28, { p: 'rShort', hF: [66, 10], gh: 0.9 }, 'snap'],
-      [30, { p: 'rSweepW', hip: [-18, -72], glow: 1, gh: 0.2 }, 'o'], [33, { p: 'rSweepW', hip: [-22, -70], glow: 1 }],
-      [35, { p: 'rSweep', hip: [26, -66], gh: 1 }, 'snap'], [40, { p: 'rSweep', gh: 0.5 }], [54, 'ready', 'sine'],
+      [0, 'rSaya'], [1, { p: 'rIaiW', gh: 0.2 }, 'o'],
+      [3, { p: 'rIai', gh: 1 }, 'snap'], [5, { p: 'rIaiEnd', gh: 0.4 }],
+      [7, { p: 'rIaiW', hip: [-12, -68] }, 'o'], [9, { p: 'rIai', hip: [30, -62], hF: [72, 2], sa: 8, gh: 1 }, 'snap'],
+      [11, { p: 'rIaiW', hip: [-8, -66] }, 'o'], [13, { p: 'rIai', hip: [32, -64], sa: -16, gh: 1 }, 'snap'],
+      [15, { p: 'rsXSheath', gh: 0.2 }, 'o'], [22, { p: 'rsXSheath', hd: 14, glow: 1 }, 'sine'],
+      [24, { p: 'rsMoonW', glow: 1 }, 'o'], [27, { p: 'rsMoonHit', hF: [60, -6], sa: -26, gh: 1, glow: 1 }, 'snap'], [31, { p: 'rsMoonTop', gh: 0.6 }],
+      [36, { p: 'rVicFlick', gh: 0.3 }, 'snap'], [42, { p: 'rsXNoto', turn: 1, glow: 0.4 }, 'o'], [48, { p: 'rsXClick', turn: 1, glow: 0.6 }, 'snap'],
+      [52, { p: 'rsXClick', turn: 1, hd: 22 }], [58, { p: 'ready', turn: 2 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [10, 120], [20, 60], [24, 100], [30, 0], [34, 320], [37, 0]],
+    vel: [[0, 0], [2, 260], [4, 40], [8, 260], [10, 40], [12, 260], [14, 0], [24, 0], [26, 180], [29, 0]],
     hits: [
-      { f: 4, n: 2, seg: RN_LINE, pad: 16, dmg: 14, stun: 16, bstun: 9, kb: [70, 0], stop: 3, h: 'high', fx: 'cut', sfx: 'slash' },
-      { f: 8, n: 2, seg: RN_LINE, pad: 16, dmg: 14, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 13, n: 3, seg: RN_LINE, pad: 16, dmg: 15, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'high', fx: 'cut', sfx: 'slash' },
-      { f: 18, n: 2, seg: RN_LINE, pad: 16, dmg: 15, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 23, n: 2, seg: RN_LINE, pad: 16, dmg: 16, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 28, n: 3, seg: RN_LINE, pad: 18, dmg: 17, stun: 24, bstun: 12, kb: [80, 0], stop: 5, h: 'high', fx: 'cutBig', sfx: 'H' },
-      { f: 35, n: 4, seg: RN_LINE, pad: 20, dmg: 40, stun: 34, bstun: 16, kb: [820, -420], akb: [820, -460], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2 },
+      { f: 3, n: 2, seg: RN_LINE, pad: 16, dmg: 18, stun: 22, bstun: 9, kb: [90, 0], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 9, n: 2, seg: RN_LINE, pad: 16, dmg: 18, stun: 22, bstun: 9, kb: [90, 0], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 13, n: 2, seg: RN_LINE, pad: 16, dmg: 19, stun: 26, bstun: 10, kb: [60, 0], stop: 4, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 27, n: 4, seg: RN_LINE, pad: 20, dmg: 57, stun: 36, bstun: 16, kb: [300, -860], akb: [300, -860], stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, mk: 2 },
     ],
-    ev: [[2, 'iaiDraw'], [13, 'bladeArc'], [30, 'rnCharge'], [35, 'bladeArc']],
-    cancel: ['X'], cw: [36, 48],
+    ev: [[1, 'iaiDraw'], [3, 'iaiFlash'], [9, 'iaiFlash'], [13, 'iaiFlash'], [15, 'rnStill'], [27, 'iaiFlash']],
+    bloom: 48,
+    cancel: ['X'], cw: [28, 50],
   },
 });
 
 // rotas novas da IA (as sequências entram sozinhas); o plano e o alcance continuam os da base
 AI_PLUS.ronin = {
   poke: ['L1', 'LF', 'LD', 'K', 'KD', 'KF', 'HF', 'SN'], antiAir: ['HU', 'LU', 'KU', 'SU'],
-  combos: [['L1', 'L2', 'LC'], ['LF', 'L2', 'LC'], ['L1', 'L2', 'L3'], ['L1', 'L2', 'SN'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'SU'], ['K', 'KU', 'J', 'JL', 'JK'], ['LD', 'KB'], ['HD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH']],
+  combos: [['L1', 'L2', 'LC'], ['LF', 'L2', 'LC'], ['L1', 'L2', 'L3', 'SD'], ['L1', 'L2', 'SN'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'SU'], ['K', 'KU', 'J', 'JL', 'JK'], ['LB', 'SD'], ['HD', 'SD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JS', 'JSD']],
 };

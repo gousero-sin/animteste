@@ -1,61 +1,86 @@
 // Rōnin da Lâmina Longa — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada
-// direção). Leve: a marcha de cortes termina na ceifa que arremessa (→); a bainha pega as canelas, a
-// lâmina sobe e desce cravando o oponente no chão (↓); no ar a ōdachi gira como hélice e desce
-// cravando (↑); a bainha fisga e o rōnin passa por cima, cravando de cima, e corta para o outro lado
-// (←). Chute: chutes trocados, voadora, pá que levanta, machado do alto, tesoura no ar e a roda por
-// cima do oponente que termina num iai.
+// direção). Cada combo fluido usa os Cortes que Florescem (ronin.js) de um jeito próprio:
+// Leve: → alterna pomo, lâmina, bainha e lâmina andando e fecha num passo de iai que arremessa, com o
+// noto florescendo no voo; ↓ a bainha e a lâmina pegam as canelas, um corte levanta e a ōdachi desce
+// de ponta, fica cravada no chão e só floresce quando ele a arranca e embainha; ↑ no ar, bainha e
+// dois cortes em cruz, a lâmina volta à bainha no ar e o iai aéreo lança alto — as marcas ficam
+// abertas e florescem quando ele pousa; ← embainha, atravessa o oponente num passo de iai, crava a
+// lâmina para trás sem olhar, vira e ceifa do outro lado.
+// Chute: parado é o ritmo quebrado — dois chutes, uma pausa com a mão no cabo, o calcanhar girando,
+// o iai no fim do giro e o coice dado no exato clique da bainha; → chute, joelhada, o pomo empurrado
+// e a voadora que termina num iai no ar; ↓ a ōdachi cravada vira um poste: dois chutes pendurado no
+// cabo e o machado de calcanhar ainda segurando nela; ↑ tesoura, iai no ar, o clique no alto (a flor
+// abre em cima dele) e o chute duplo que lança; ← desliza por baixo do oponente, chuta de costas no
+// chão, levanta virando com a bainha e ceifa para o outro lado.
 'use strict';
 
 Object.assign(CHAR_DEFS.ronin.poses, rnPoses({
-  // chute alto para a frente (perna esticada para o alto)
-  rcKickUp: { hip: [-6, -96], ln: -30, hd: -6, hF: [30, -20], hB: [-16, 16], fF: [70, -116], fB: [-10, 0] },
-  // no ar: a bainha para cima, a hélice da ōdachi numa mão só
+  // no ar: a bainha para cima
   rcAirUp: { hip: [0, -88], ln: -4, hd: -12, hF: [-8, -44], hB: [44, -30], fF: [24, -40], fB: [-12, -18], spear: 1, sa: -160, sg: 50, sbw: 0, sw: 1, swa: -60 },
-  rcHeli: { hip: [0, -88], ln: 4, hd: -10, hF: [14, -54], hB: [-20, 10], fF: [24, -40], fB: [-12, -26], spear: 1, sg: 60, sbw: 0, glow: 0.6 },
   // fisgar com a bainha e puxar
   rcHook: { hip: [10, -76], ln: 12, hd: -4, hF: [-14, -36], hB: [62, -18], fF: [50, 0], fB: [-44, 0], spear: 1, sa: -166, sg: 50, sbw: 0, sw: 1, swa: 14 },
   rcPull: { hip: [-12, -76], ln: -8, hd: 4, hF: [-12, -30], hB: [-10, 24], fF: [36, 0], fB: [-46, 0], spear: 1, sa: -160, sg: 50, sbw: 0, sw: 1, swa: 160 },
-  // por cima do oponente: a lâmina apontada para baixo no ápice
-  rcVaultW: { hip: [8, -70], ln: 26, hd: -4, hF: [26, -44], fF: [44, 0], fB: [-40, 0], spear: 1, sa: -110, sg: 54, sb: 12, sbw: 1 },
-  rcVaultTop: { hip: [0, -92], ln: 10, hd: 20, hF: [10, 40], fF: [-20, -50], fB: [-40, -40], spear: 1, sa: 92, sg: 52, sb: 12, sbw: 1, glow: 0.8 },
+  // estocada para trás sem olhar (ura-tsuki): o quadril afunda, a mão puxa o cabo junto da cintura e
+  // a ponta sai reta pelas costas
+  rcUra: { hip: [-6, -64], ln: 14, hd: 20, hF: [4, 34], hB: [-14, 36], fF: [44, 0], fB: [-52, 0], spear: 1, sa: 182, sg: 40, sbw: 0, glow: 1 },
   // chutes
   rcSwitchKick: { hip: [8, -86], ln: -26, hd: 10, hF: [6, 18], hB: [-14, 22], fF: [10, 0], fB: [98, -74] },
   rcRoundKick: { hip: [6, -86], ln: -24, hd: 8, hF: [4, 14], hB: [-14, 20], fF: [96, -96], fB: [-10, 0] },
-  rcTornadoKick: { hip: [10, -104], ln: -30, hd: 10, hF: [10, -20], hB: [-20, -10], fF: [104, -88], fB: [40, -40], glow: 0.6 },
   rcVaultKickW: { hip: [6, -70], ln: 24, hd: -4, hF: [44, -6], hB: [-12, 22], fF: [36, 0], fB: [-40, -10] },
   rcFlyKick: { hip: [16, -110], ln: -40, hd: 14, hF: [-18, 8], hB: [-26, -12], fF: [112, -96], fB: [86, -82], glow: 0.6 },
   rcScoopW: { hip: [-2, -52], ln: 24, hd: 2, hF: [30, 22], hB: [4, 30], fF: [30, 0], fB: [-36, 0] },
   rcScoopKick: { hip: [6, -60], ln: 20, hd: -12, hF: [34, 24], hB: [-4, 28], fF: [82, -58], fB: [-42, 0] },
-  rcAxeUp: { hip: [6, -92], ln: -18, hd: -8, hF: [24, -40], hB: [-10, -30], fF: [56, -178], fB: [-10, -30] },
-  rcAxeDown: { hip: [12, -86], ln: 22, hd: 10, hF: [24, -20], hB: [-8, -10], fF: [84, -28], fB: [-14, -36], glow: 0.8 },
   rcAirKickUp: { hip: [0, -88], ln: -28, hd: -14, hF: [14, -30], hB: [-16, -20], fF: [54, -156], fB: [-8, -40] },
   rcScissorA: { hip: [0, -88], ln: -20, hd: -8, hF: [18, -40], hB: [-10, -30], fF: [80, -132], fB: [-24, -30] },
   rcScissorB: { hip: [0, -88], ln: -24, hd: -8, hF: [18, -40], hB: [-10, -30], fF: [-10, -40], fB: [76, -140] },
-  // pausa no ar com a ōdachi sobre a cabeça e o chute duplo que lança
-  rcSpread: { hip: [0, -86], ln: 2, hd: 8, hF: [10, -70], fF: [18, -34], fB: [-14, -36], spear: 1, sa: -96, sg: 54, sb: 12, sbw: 1, glow: 1 },
   rcDoubleKick: { hip: [0, -84], ln: -40, hd: -16, hF: [24, -34], hB: [-20, -8], fF: [84, -160], fB: [66, -150], glow: 1 },
   rcHookKick: { hip: [8, -90], ln: 26, hd: 10, hF: [14, 18], hB: [-8, 22], fF: [22, 0], fB: [-106, -96] },
-  rcStompDown: { hip: [0, -88], ln: 6, hd: 12, hF: [26, -34], hB: [-14, -20], fF: [16, 10], fB: [-12, 4] },
+  // joelhada com a mão no cabo (a arma embainhada balança na cintura)
+  rcKnee: { hip: [12, -86], ln: 2, hd: -4, hF: [30, 44], hB: [-12, 30], fF: [30, -52], fB: [-24, 0], aux: 1 },
+  // poste: a ōdachi cravada no chão à frente, as duas mãos no cabo (a mão da frente fica sempre no
+  // mesmo ponto do mundo, então a lâmina não sai do lugar); o corpo balança em volta dela
+  rcPoleW: { hip: [30, -50], ln: 10, hd: 4, hF: [38, 11], fF: [40, 0], fB: [-34, 0], spear: 1, sa: 86, sg: 46, sb: 10, sbw: 1, glow: 0.4 },
+  rcPoleKick: { hip: [44, -74], ln: -24, hd: -10, hF: [54, 32], fF: [150, -104], fB: [136, -80], spear: 1, sa: 86, sg: 46, sb: 10, sbw: 1, glow: 0.6 },
+  rcPoleKick2: { hip: [46, -80], ln: -20, hd: -8, hF: [49, 39], fF: [146, -150], fB: [60, -30], spear: 1, sa: 86, sg: 46, sb: 10, sbw: 1, glow: 0.6 },
+  rcPoleAxeUp: { hip: [36, -96], ln: 10, hd: -14, hF: [32, 57], fF: [96, -196], fB: [10, -40], spear: 1, sa: 86, sg: 46, sb: 10, sbw: 1, glow: 1 },
+  rcPoleAxe: { hip: [40, -84], ln: 22, hd: 10, hF: [17, 42], fF: [124, -60], fB: [0, -20], spear: 1, sa: 86, sg: 46, sb: 10, sbw: 1, glow: 1 },
+  // deslize por baixo do oponente: cai para trás com a perna da frente esticada rente ao chão
+  rcSlideW: { hip: [-4, -44], ln: 30, hd: 0, hF: [20, 40], hB: [-30, 50], fF: [50, 0], fB: [-40, 0], aux: 1 },
+  rcSlide: { hip: [10, -24], ln: -62, hd: 22, hF: [-20, 44], hB: [-34, 48], fF: [100, -12], fB: [40, -2], aux: 1 },
+  // deitado de costas, os dois pés sobem por cima da cabeça (para trás: o oponente ficou atrás dele)
+  rcUpKickW: { hip: [0, -22], ln: -78, hd: 14, hF: [-10, 50], hB: [-24, 54], fF: [14, -56], fB: [-4, -48], aux: 1 },
+  rcUpKick: { hip: [-2, -34], ln: -84, hd: 16, hF: [-6, 54], hB: [-22, 56], fF: [-70, -146], fB: [-50, -138], aux: 1, glow: 0.6 },
 }));
 
 const RC_FEET = [RN_LEG, RN_HEEL];
 
-// arco roteirizado por cima do oponente (quadros f0..f0+n-1, altura h): aterrissa do outro lado, a
-// `gap` dele, e vira para ele; encurralado na parede, volta do mesmo lado
-function roninVault(M, F, O, f, f0, n, h, gap) {
+// atravessa o oponente rente ao chão (quadros f0..f0+n-1, acelerando: o golpe pega na entrada) até
+// ficar a `gap` do outro lado, sem virar
+// (encurralado na parede, fica do lado de cá); quem vira é o golpe, quando quiser
+function rnPassThrough(M, F, O, f, f0, n, gap) {
   if (f === f0) {
     const side = O.x >= F.x ? 1 : -1, lim = ARENA.half - ARENA.wallPad;
     let x1 = O.x + side * gap;
-    if (Math.abs(x1) > lim - 4) x1 = O.x - side * gap;
-    F.roninArc = { x0: F.x, x1 };
+    if (Math.abs(x1) > lim - 4) x1 = F.x;
+    F.rnPass = { x0: F.x, x1 };
   }
-  const V = F.roninArc;
+  const V = F.rnPass;
   if (!V || f < f0 || f >= f0 + n) return;
-  const u = (f - f0 + 1) / n;
-  const g = statsOf(F).gravity * F.grav;
-  F.vx = (lerp(V.x0, V.x1, Ease.sine(u)) - F.x) / DT;
-  F.vy = (-h * 4 * u * (1 - u) - F.y) / DT - g * DT;
-  if (f === f0 + n - 1) { F.face = sgn(O.x - V.x1) || F.face; F.roninArc = null; }
+  F.vx = (lerp(V.x0, V.x1, Ease.i2((f - f0 + 1) / n)) - F.x) / DT;
+  if (f === f0 + n - 1) F.rnPass = null;
+}
+// vira para o oponente (o desenho gira sozinho, achatando no meio do giro)
+function rnFaceOpp(F, O) { F.face = sgn(O.x - F.x) || F.face; }
+
+// fecho comum dos combos: chiburi (sacode o sangue), a lâmina deslizando para a bainha e o clique
+// no quadro f (o clique é o `bloom` do golpe); devolve as chaves de animação
+function rnNotoKeys(f, extra = {}) {
+  return [
+    [f - 12, Object.assign({ p: 'rVicFlick', gh: 0.4 }, extra), 'snap'],
+    [f - 5, Object.assign({ p: 'rVicNoto', sa: -205, hF: [26, 30], hd: 10, glow: 0.3 }, extra), 'o'],
+    [f, Object.assign({ p: 'rsXClick', hd: 14, glow: 0.7 }, extra), 'snap'],
+    [f + 4, Object.assign({ p: 'rsXClick', hd: 20 }, extra)],
+  ];
 }
 
 Object.assign(MOVES.ronin, {
@@ -68,27 +93,31 @@ Object.assign(MOVES.ronin, {
     hits: [{ f: 6, n: 3, seg: RN_FIST_ARM, pad: 16, dmg: 30, stun: 21, bstun: 11, kb: [200, 0], stop: 4, h: 'mid', fx: 'tsuka', sfx: 'L' }],
     ev: [[2, 'rnStep']],
   },
-  // marcha das sete luas: quatro cortes andando e a ceifa final que arremessa na horizontal
+  // caminho do pomo e da lâmina: cada passo é uma arma diferente — o pomo, um iai (marca), a bainha
+  // de revés, um corte em diagonal (marca); ele embainha andando e o passo de iai final arremessa
+  // (duas marcas); o noto floresce tudo com o oponente ainda voando para a parede
   LCF: {
-    name: 'Marcha das Sete Luas', s: 4, a: 27, r: 19, multi: true,
+    name: 'Caminho do Pomo e da Lâmina', s: 4, a: 24, r: 28, multi: true,
     anim: [
-      [0, 'rpStep'], [2, { p: 'rShortW', gh: 0.2 }, 'o'], [4, { p: 'rShort', gh: 0.7 }, 'snap'],
-      [6, { p: 'rpUpW', gh: 0.2 }, 'o'], [8, { p: 'rpUp', gh: 0.7 }, 'snap'],
-      [10, { p: 'rpDiagW', gh: 0.2 }, 'o'], [12, { p: 'rpDiag', gh: 0.7 }, 'snap'],
-      [14, { p: 'rpLowCutW', sa: 190, gh: 0.2 }, 'o'], [16, { p: 'rpLowCut', hip: [10, -56], gh: 0.7 }, 'snap'],
-      [19, { p: 'rSweepW', glow: 1, gh: 0.3 }, 'o'], [23, { p: 'rSweepW', hip: [-18, -74], glow: 1 }],
-      [25, { p: 'rSweep', gh: 1 }, 'snap'], [31, { p: 'rSweep', gh: 0.6 }], [37, { p: 'rSweepEnd', hip: [18, -68], gh: 0 }, 'o'], [50, 'ready', 'sine'],
+      [0, 'rpStep'], [2, { p: 'rTsukaW', gh: 0.2 }, 'o'], [4, { p: 'rTsuka', hip: [16, -72], gh: 0.6 }, 'snap'],
+      [6, { p: 'rIaiW', gh: 0.2 }, 'o'], [8, { p: 'rIai', gh: 1 }, 'snap'],
+      [10, { p: 'rSayaW', gh: 0.2 }, 'o'], [12, { p: 'rSaya', gh: 0.7 }, 'snap'],
+      [14, { p: 'rpDiagW', gh: 0.2 }, 'o'], [16, { p: 'rpDiag', gh: 0.8 }, 'snap'],
+      [18, { p: 'rsLunaW', gh: 0.2 }, 'o'], [21, { p: 'rsLunaW', hip: [-24, -60], glow: 1 }],
+      [23, { p: 'rsLunaDash', gh: 1 }, 'snap'], [30, { p: 'rsLunaDash', gh: 0.4 }],
+      ...rnNotoKeys(45), [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 150], [17, 140], [19, 0], [23, 0], [24, 1100], [29, 700], [32, 100], [34, 0]],
+    vel: [[0, 0], [2, 230], [16, 200], [18, 0], [21, 0], [22, 1250], [27, 760], [30, 100], [32, 0]],
     hits: [
-      { f: 4, n: 2, seg: RN_LINE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'high', fx: 'cut', sfx: 'slash' },
-      { f: 8, n: 2, seg: RN_LINE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 12, n: 2, seg: RN_LINE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'high', fx: 'cut', sfx: 'slash' },
-      { f: 16, n: 2, seg: RN_LINE, pad: 16, dmg: 17, stun: 24, bstun: 10, kb: [90, 0], stop: 3, h: 'low', fx: 'cut', sfx: 'slash' },
-      { f: 25, n: 6, seg: RN_LINE, pad: 20, dmg: 56, stun: 34, bstun: 16, kb: [1050, -220], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2 },
+      { f: 4, n: 2, seg: RN_FIST_ARM, pad: 16, dmg: 14, stun: 20, bstun: 9, kb: [140, 0], stop: 3, h: 'mid', fx: 'tsuka', sfx: 'L' },
+      { f: 8, n: 2, seg: RN_LINE, pad: 16, dmg: 18, stun: 20, bstun: 9, kb: [140, 0], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 12, n: 2, seg: RN_SAYA_ARM, pad: 17, dmg: 16, stun: 20, bstun: 9, kb: [140, 0], stop: 3, h: 'mid', fx: 'saya', sfx: 'K' },
+      { f: 16, n: 2, seg: RN_LINE, pad: 16, dmg: 18, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'high', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 23, n: 5, seg: RN_LINE, pad: 20, dmg: 52, stun: 36, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, mk: 2 },
     ],
-    ev: [[2, 'iaiDraw'], [19, 'rnCharge'], [24, 'rnDash'], [25, 'bladeArc']],
-    cancel: ['X'], cw: [26, 40],
+    ev: [[6, 'iaiDraw'], [8, 'iaiFlash'], [18, 'rnStill'], [22, 'rnDash'], [23, 'iaiFlash']],
+    bloom: 45,
+    cancel: ['X'], cw: [24, 48],
   },
 
   // ---------- leve ↓ : rasteira ----------
@@ -99,26 +128,30 @@ Object.assign(MOVES.ronin, {
     vel: [[0, 0], [2, 260], [7, 0]],
     hits: [{ f: 6, n: 3, seg: RN_SAYA_ARM, pad: 16, dmg: 28, stun: 21, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'saya', sfx: 'K' }],
   },
-  // bainha nas canelas, lâmina subindo, chute para o alto e a ōdachi cravada de cima no oponente (quica)
+  // lâmina sepultada: a bainha e a lâmina pegam as canelas (uma marca), um corte curto levanta o
+  // oponente (uma marca), o rōnin salta e a ōdachi desce de ponta (duas marcas) cravando-o no chão; a
+  // lâmina fica sepultada até ele arrancá-la e embainhar — o clique floresce tudo no quique
   LCD: {
-    name: 'Âncora da Lâmina', s: 4, a: 26, r: 22, multi: true,
+    name: 'Lâmina Sepultada', s: 4, a: 23, r: 29, multi: true,
     anim: [
       [0, 'rpSayaLow'], [2, { p: 'rpSayaLowW', gh: 0.2 }, 'o'], [4, { p: 'rpSayaLow', gh: 0.8 }, 'snap'],
-      [7, { p: 'rRiseW', hip: [-2, -52], sa: 24 }, 'o'], [9, { p: 'rRiseHit', gh: 0.8 }, 'snap'],
-      [12, { p: 'rRiseTop' }, 'o'], [15, { p: 'rcKickUp', gh: 0.8 }, 'snap'],
-      [19, { p: 'rsStabW', hip: [-4, -90], glow: 1, gh: 0.2 }, 'o'], [23, { p: 'rsStabW', hip: [0, -96], glow: 1 }],
-      [26, { p: 'rsStab', gh: 0.9, glow: 1 }, 'snap'], [34, { p: 'rsStab', gh: 0 }], [40, { p: 'rsStab', hip: [6, -60] }], [52, 'ready', 'sine'],
+      [6, { p: 'rpLowCutW', sa: 190, gh: 0.2 }, 'o'], [9, { p: 'rpLowCut', gh: 0.8 }, 'snap'],
+      [11, { p: 'rRiseW', hip: [-2, -52] }, 'o'], [13, { p: 'rRiseHit', gh: 0.8 }, 'snap'],
+      [16, { p: 'rsPlungeW', gh: 0.3 }, 'o'], [20, { p: 'rsPlungeW', hip: [0, -98], glow: 1 }],
+      [22, { p: 'rsPlunge', gh: 1 }, 'snap'], [26, { p: 'rsStab', gh: 0.4 }, 'o'], [32, { p: 'rsStab', hip: [2, -56], glow: 0.6 }],
+      [36, { p: 'rsStabW', gh: 0.3 }, 'o'], ...rnNotoKeys(47).slice(1), [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [16, 160], [18, 0], [24, 0], [26, 220], [28, 0]],
-    impulse: [[19, -380]],
+    vel: [[0, 0], [2, 220], [10, 160], [12, 0], [26, 0]],
+    impulse: [[13, -900, 330], [22, 1500, 60]],
     hits: [
-      { f: 4, n: 2, seg: RN_SAYA_ARM, pad: 16, dmg: 20, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'low', fx: 'saya', sfx: 'K' },
-      { f: 9, n: 3, seg: RN_LINE, pad: 18, dmg: 22, stun: 24, bstun: 10, kb: [50, -440], akb: [50, -420], stop: 4, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 15, n: 3, seg: RN_LEG, pad: 22, dmg: 20, stun: 26, bstun: 10, kb: [40, -600], akb: [40, -600], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 26, n: 4, seg: RN_LINE, pad: 20, dmg: 52, stun: 34, bstun: 16, kb: [120, 950], akb: [120, 950], kd: true, gb: true, stop: 10, h: 'high', fx: 'cutHuge', sfx: 'H', big: 2 },
+      { f: 4, n: 2, seg: RN_SAYA_ARM, pad: 16, dmg: 16, stun: 20, bstun: 9, kb: [70, 0], stop: 3, h: 'low', fx: 'saya', sfx: 'K' },
+      { f: 9, n: 2, seg: RN_LINE, pad: 18, dmg: 20, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'low', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 13, n: 3, seg: RN_LINE, pad: 18, dmg: 22, stun: 26, bstun: 10, kb: [40, -480], akb: [40, -480], stop: 4, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 22, n: 5, seg: [RN_LINE, RN_LEG], pad: 22, dmg: 56, stun: 34, bstun: 16, kb: [80, 950], akb: [80, 1000], kd: true, gb: true, stop: 10, h: 'high', fx: 'cutHuge', sfx: 'H', big: 2, mk: 2 },
     ],
-    ev: [[7, 'iaiDraw'], [9, 'bladeArc'], [26, 'bladeQuake']],
-    cancel: ['X'], cw: [27, 40],
+    ev: [[6, 'iaiDraw'], [13, 'bladeArc'], [22, 'bladeArc'], [26, 'bladeQuake'], [36, 'rnPull']],
+    bloom: 47,
+    cancel: ['X'], cw: [27, 50],
   },
 
   // ---------- leve ↑ : lançador ----------
@@ -134,26 +167,28 @@ Object.assign(MOVES.ronin, {
     hits: [{ f: 7, n: 4, seg: RN_SAYA_ARM, pad: 18, dmg: 30, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'mid', fx: 'saya', sfx: 'K' }],
     ev: [[3, 'rnStep']],
   },
-  // lua partida: no ar a ōdachi gira como hélice numa mão (três cortes subindo junto) e desce cravando
-  // o oponente no chão (quica)
+  // pétalas ao céu: no ar a bainha estala para cima, dois cortes em cruz (uma marca cada), a lâmina
+  // volta à bainha no ar e o iai aéreo lança alto (duas marcas); ele cai rápido e embainha ao pousar
+  // — as marcas florescem lá em cima, no oponente que ainda sobe
   LCU: {
-    name: 'Lua Partida', s: 3, a: 24, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Pétalas ao Céu', s: 3, a: 23, r: 24, multi: true, landEnds: true, landLag: 10,
     anim: [
-      [0, 'rcAirUp'], [2, { p: 'rcHeli', sa: -170, gh: 0.4 }, 'o'],
-      [5, { sa: -360 }, 'l'], [9, { sa: -540, fF: [30, -40] }, 'l'], [13, { sa: -720 }, 'l'], [17, { sa: -900 }, 'l'],
-      [19, { p: 'rsPlungeW', sa: -820, hip: [0, -96], glow: 1, gh: 0.2 }, 'o'], [21, { p: 'rsPlunge', sa: -628, gh: 1, rot: 12 }, 'snap'],
-      [27, { p: 'rsPlunge', sa: -628, gh: 0.6, rot: 20 }], [43, { p: 'rFall', rot: 0, gh: 0 }, 'sine'],
+      [0, 'rcAirUp'], [1, { p: 'rsAirSayaW', gh: 0.2 }, 'o'], [3, { p: 'rsAirSaya', gh: 0.7 }, 'snap'],
+      [5, { p: 'rsAirCutW', gh: 0.2 }, 'o'], [7, { p: 'rsAirDiag', gh: 0.9 }, 'snap'],
+      [9, { p: 'rsAirDiag', sa: 120, gh: 0.3 }, 'o'], [11, { p: 'rsMoonHit', hip: [0, -90], gh: 0.9 }, 'snap'],
+      [14, { p: 'rsAirNoto', gh: 0.2 }, 'o'], [16, { p: 'rsAirIaiW', glow: 1 }, 'snap'], [18, { p: 'rsAirIaiW', hip: [0, -94], glow: 1 }],
+      [20, { p: 'rsAirIai', sa: -30, hF: [64, -24], gh: 1 }, 'snap'], [25, { p: 'rsAirIaiEnd', gh: 0.4 }], [30, { p: 'rsAirNoto', gh: 0 }, 'o'], [36, { p: 'rsAirIaiW' }, 'o'], [50, RS_AIR, 'sine'],
     ],
-    impulse: [[2, -760, 60], [21, 1300, 100]],
+    impulse: [[1, -640, 40], [14, -460, 30], [27, 1100, 40]],
     hits: [
-      { f: 5, n: 2, seg: RN_BLADE, pad: 18, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 9, n: 2, seg: RN_BLADE, pad: 18, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 13, n: 2, seg: RN_BLADE, pad: 18, dmg: 20, stun: 28, kb: [30, -420], akb: [30, -420], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 21, n: 6, seg: RN_LINE, pad: 20, dmg: 58, stun: 34, kb: [140, 1000], akb: [140, 1050], gb: true, stop: 10, h: 'high', fx: 'cutHuge', sfx: 'H', big: 2 },
+      { f: 3, n: 2, seg: RN_SAYA, pad: 18, dmg: 18, stun: 26, kb: [30, -500], akb: [30, -500], stop: 3, h: 'mid', fx: 'saya', sfx: 'K' },
+      { f: 7, n: 2, seg: RN_LINE, pad: 18, dmg: 20, stun: 26, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 11, n: 2, seg: RN_LINE, pad: 18, dmg: 20, stun: 28, kb: [30, -460], akb: [30, -460], stop: 3, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 20, n: 5, seg: RN_LINE, pad: 20, dmg: 56, stun: 40, kb: [160, -1150], akb: [160, -1150], stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, mk: 2 },
     ],
-    ev: [[2, 'bladeArc'], [21, 'bladeArc']],
-    onLand(M, F) { emit(M, 'mvfx', F, { name: 'bladeQuake', o: {}, mv: 'LCU' }); },
-    cancel: ['X'], cw: [22, 34],
+    ev: [[5, 'iaiDraw'], [11, 'bladeArc'], [16, 'rnStill'], [20, 'iaiFlash']],
+    onLand(M, F, O) { emit(M, 'mvfx', F, { name: 'rnLandNoto', o: {}, mv: 'LCU' }); rnBloom(M, F, O); },
+    cancel: ['X'], cw: [21, 34],
   },
 
   // ---------- leve ← : contra-giro ----------
@@ -165,27 +200,31 @@ Object.assign(MOVES.ronin, {
     hits: [{ f: 8, n: 4, seg: RN_SAYA_ARM, pad: 18, dmg: 30, stun: 26, bstun: 12, kb: [0, 0], pullTo: 84, stop: 4, h: 'mid', fx: 'saya', sfx: 'K' }],
     ev: [[3, 'iaiDraw']],
   },
-  // travessia: um corte curto que prende, o salto por cima com a lâmina cravando de cima, o pouso do
-  // outro lado e a ceifa que arremessa o oponente para o lado oposto
+  // travessia do noto: a lâmina volta à bainha, o passo de iai atravessa o oponente (uma marca), do
+  // outro lado ele crava a ponta para trás sem olhar (uma marca), vira e a ceifa (duas marcas) manda o
+  // oponente embora do novo lado; o noto floresce tudo
   LCB: {
-    name: 'Travessia do Rōnin', s: 3, a: 31, r: 14, multi: true,
+    name: 'Travessia do Noto', s: 3, a: 22, r: 27, multi: true,
     anim: [
-      [0, { p: 'rcPull', sw: 0, sa: -140 }], [3, { p: 'rShort', gh: 0.8 }, 'snap'],
-      [6, { p: 'rcVaultW', gh: 0.3 }, 'o'], [12, { p: 'rcVaultTop', gh: 0.8 }, 'o'], [16, { p: 'rcVaultTop', gh: 0.4 }],
-      [20, { p: 'rTuck', spear: 1, sa: -120, gh: 0.2 }, 'o'], [22, { p: 'rLand', spear: 1, sa: -150, gh: 0 }, 'o'],
-      [25, { p: 'rSweepW', glow: 1, gh: 0.2 }, 'o'], [28, { p: 'rSweep', glow: 1, gh: 1 }, 'snap'],
-      [34, { p: 'rSweep', gh: 0.5 }], [48, 'ready', 'sine'],
+      [0, 'rcPull'], [2, { p: 'rsLunaW', gh: 0.2 }, 'o'], [4, { p: 'rsLunaDash', gh: 1 }, 'snap'], [8, { p: 'rsLunaDash', gh: 0.8 }],
+      [10, { p: 'rsLunaPass', gh: 0.5 }, 'o'], [12, { p: 'rcUra', gh: 0.8 }, 'snap'], [15, { p: 'rcUra', gh: 0.2 }],
+      [17, { p: 'rSweepW', glow: 1, gh: 0.2 }, 'o'], [19, { p: 'rSweepW', hip: [-20, -70], glow: 1 }], [21, { p: 'rSweep', gh: 1 }, 'snap'], [27, { p: 'rSweepEnd', gh: 0.3 }],
+      ...rnNotoKeys(42), [52, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 120], [5, 0], [24, 0], [26, 200], [30, 0]],
-    noPush: [4, 22],
-    script(M, F, O, f) { roninVault(M, F, O, f, 6, 16, 180, 92); },
+    vel: [[0, 0], [20, 0], [21, 260], [25, 0]],
+    noPush: [3, 16],
+    script(M, F, O, f) {
+      rnPassThrough(M, F, O, f, 4, 6, 96);
+      if (f === 15) rnFaceOpp(F, O);
+    },
     hits: [
-      { f: 3, n: 2, seg: RN_LINE, pad: 18, dmg: 24, stun: 44, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'cut', sfx: 'slash' },
-      { f: 12, n: 4, seg: RN_LINE, pad: 20, dmg: 28, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -300], stop: 4, h: 'high', fx: 'cutBig', sfx: 'H' },
-      { f: 28, n: 4, seg: RN_LINE, pad: 20, dmg: 62, stun: 34, bstun: 16, kb: [960, -240], akb: [960, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2 },
+      { f: 5, n: 3, seg: RN_LINE, pad: 18, dmg: 26, stun: 44, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 12, n: 3, seg: RN_LINE, pad: 18, dmg: 26, stun: 40, bstun: 12, kb: [0, 0], stop: 5, h: 'mid', fx: 'cutBig', sfx: 'slash', mk: 1 },
+      { f: 21, n: 4, seg: RN_LINE, pad: 20, dmg: 60, stun: 34, bstun: 16, kb: [960, -240], akb: [960, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, mk: 2 },
     ],
-    ev: [[6, 'rnStep'], [12, 'bladeArc'], [26, 'rnCharge'], [28, 'bladeArc']],
-    cancel: ['X'], cw: [29, 42],
+    ev: [[2, 'rnStill'], [4, 'iaiFlash'], [4, 'rnDash'], [12, 'bladeArc'], [21, 'bladeArc']],
+    bloom: 42,
+    cancel: ['X'], cw: [22, 44],
   },
 
   // ---------- chute parado ----------
@@ -196,25 +235,32 @@ Object.assign(MOVES.ronin, {
     vel: [[0, 0], [3, 300], [8, 140], [11, 0]],
     hits: [{ f: 7, n: 4, seg: RN_HEEL, pad: 20, dmg: 40, stun: 23, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'hit', sfx: 'K' }],
   },
-  // três chutes girando e a voadora de dois pés que arremessa (quica na parede)
+  // clique e coice: o ritmo quebrado — dois chutes rápidos, uma pausa com a mão no cabo, o calcanhar
+  // girando, o iai no fim do giro (duas marcas) e, de costas, o coice dado no exato clique da bainha:
+  // o oponente leva o coice e a flor no mesmo instante
   KC: {
-    name: 'Rajada do Rōnin', s: 4, a: 28, r: 20, multi: true,
+    name: 'Clique e Coice', s: 3, a: 31, r: 18, multi: true,
     anim: [
-      [0, 'rcSwitchKick'], [3, { p: 'rpChamber', turn: 0 }, 'o'], [6, { p: 'rcRoundKick', turn: 0, gh: 0.7 }, 'snap'], [9, { p: 'rpChamber', turn: 0.5, gh: 0.3 }, 'i2'],
-      [12, { p: 'rpBackKick', turn: 1, gh: 0.7 }, 'snap'], [15, { p: 'rpChamber', turn: 1.5 }, 'i2'], [18, { p: 'rcRoundKick', turn: 2, gh: 0.7 }, 'snap'],
-      [22, { p: 'rTuck', turn: 2.7, hip: [0, -110], glow: 1 }, 'o'], [26, { p: 'rcFlyKick', turn: 4, gh: 1 }, 'snap'], [32, { p: 'rcFlyKick', turn: 4, gh: 0.4 }],
-      [40, { p: 'rLand', turn: 4 }, 'o'], [52, { p: 'ready', turn: 4 }, 'sine'],
+      [0, 'rcSwitchKick'], [1, { p: 'rKickW', gh: 0.2 }, 'o'], [3, { p: 'rKick', gh: 0.7 }, 'snap'],
+      [5, { p: 'rpChamber', gh: 0.2 }, 'o'], [7, { p: 'rcRoundKick', gh: 0.7 }, 'snap'],
+      [9, { p: 'rpChamber', aux: 1, gh: 0 }, 'o'], [14, { p: 'rpChamber', aux: 1, hd: 8, glow: 0.8 }, 'sine'],
+      [15, { p: 'rpChamber', turn: 0.5 }, 'i2'], [17, { p: 'rpBackKick', turn: 1, gh: 0.8 }, 'snap'],
+      [18, { p: 'rIaiW', turn: 1.6, gh: 0.3 }, 'i2'], [20, { p: 'rIai', turn: 2, gh: 1 }, 'snap'], [22, { p: 'rIaiEnd', turn: 2, gh: 0.3 }],
+      [25, { p: 'rVicNoto', turn: 2, sa: -205, hF: [26, 30], glow: 0.4 }, 'o'], [28, { p: 'rpChamber', turn: 2.6, glow: 1 }, 'i2'],
+      [30, { p: 'rpBackKick', turn: 3, glow: 1, gh: 1 }, 'snap'], [35, { p: 'rpBackKick', turn: 3.1, gh: 0.3 }],
+      [43, { p: 'ready', turn: 4, gh: 0 }, 'o'], [52, { p: 'ready', turn: 4 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 220], [8, 120], [20, 80], [22, 0], [25, 260], [30, 0]],
-    impulse: [[22, -520]],
+    vel: [[0, 0], [1, 220], [8, 120], [9, 0], [15, 0], [16, 160], [21, 120], [23, 0], [28, 0], [29, 220], [32, 0]],
     hits: [
-      { f: 6, n: 3, seg: RN_LEG, pad: 20, dmg: 25, stun: 22, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 12, n: 3, seg: RN_HEEL, pad: 20, dmg: 25, stun: 22, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 18, n: 3, seg: RN_LEG, pad: 20, dmg: 25, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 26, n: 5, seg: RC_FEET, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [900, -560], akb: [900, -560], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'K', big: 2 },
+      { f: 3, n: 2, seg: RN_LEG, pad: 20, dmg: 22, stun: 22, bstun: 10, kb: [110, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 7, n: 2, seg: RN_LEG, pad: 20, dmg: 22, stun: 30, bstun: 10, kb: [90, 0], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
+      { f: 17, n: 2, seg: RN_HEEL, pad: 22, dmg: 22, stun: 26, bstun: 10, kb: [80, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 20, n: 3, seg: RN_LINE, pad: 18, dmg: 26, stun: 26, bstun: 10, kb: [60, -460], akb: [60, -480], stop: 4, h: 'mid', fx: 'cut', sfx: 'slash', mk: 2 },
+      { f: 30, n: 4, seg: RN_HEEL, pad: 24, dmg: 44, stun: 36, bstun: 16, kb: [780, -420], akb: [780, -440], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[22, 'rnStep']],
-    cancel: ['X'], cw: [27, 44],
+    ev: [[9, 'rnStill'], [18, 'iaiDraw'], [20, 'iaiFlash']],
+    bloom: 31,
+    cancel: ['X'], cw: [31, 46],
   },
 
   // ---------- chute → : avanço ----------
@@ -227,26 +273,31 @@ Object.assign(MOVES.ronin, {
     hits: [{ f: 7, n: 5, seg: RC_FEET, pad: 22, dmg: 42, stun: 22, bstun: 13, kb: [380, 0], akb: [380, -200], stop: 5, h: 'mid', fx: 'hit', sfx: 'K' }],
     ev: [[3, 'rnStep']],
   },
-  // chute frontal, lateral, calcanhar girando e a voadora de dois pés que arremessa
+  // avanço do pomo: chute lateral, joelhada, o pomo empurrado à frente pelo quadril e a voadora; no
+  // ar, depois do chute, sai o iai que arremessa (duas marcas); pousa, sacode o sangue e o noto
+  // floresce tudo
   KCF: {
-    name: 'Investida de Chutes', s: 4, a: 30, r: 18, multi: true,
+    name: 'Avanço do Pomo', s: 3, a: 23, r: 30, multi: true,
     anim: [
-      [0, 'rcFlyKick'], [2, { p: 'rKickW', gh: 0.2 }, 'o'], [5, { p: 'rKick', gh: 0.7 }, 'snap'],
-      [8, { p: 'rpCraneW', gh: 0.2 }, 'o'], [11, { p: 'rpSideKick', gh: 0.7 }, 'snap'],
-      [14, { p: 'rpChamber', turn: 0.5, gh: 0.3 }, 'i2'], [17, { p: 'rpBackKick', turn: 1, gh: 0.8 }, 'snap'], [20, { p: 'ready', turn: 2, gh: 0.2 }, 'o'],
-      [23, { p: 'rcVaultKickW', turn: 2, glow: 1 }, 'o'], [27, { p: 'rcFlyKick', turn: 2, glow: 1, gh: 1 }, 'snap'],
-      [33, { p: 'rcFlyKick', turn: 2, gh: 0.6 }], [40, { p: 'rLand', turn: 2, gh: 0 }, 'o'], [52, { p: 'ready', turn: 2 }, 'sine'],
+      [0, 'rcFlyKick'], [1, { p: 'rpCraneW', gh: 0.2 }, 'o'], [3, { p: 'rpSideKick', gh: 0.7 }, 'snap'],
+      [5, { p: 'rKickW', aux: 1, gh: 0.2 }, 'o'], [7, { p: 'rcKnee', gh: 0.7 }, 'snap'],
+      [9, { p: 'rTsukaW', gh: 0.2 }, 'o'], [11, { p: 'rTsuka', gh: 0.7 }, 'snap'],
+      [13, { p: 'rcVaultKickW', gh: 0.2 }, 'o'], [17, { p: 'rcFlyKick', gh: 1 }, 'snap'],
+      [19, { p: 'rsAirIaiW', glow: 1 }, 'o'], [22, { p: 'rsAirIai', gh: 1 }, 'snap'], [28, { p: 'rsAirIaiEnd', gh: 0.3 }],
+      [33, { p: 'rLand', spear: 1, sa: -150, sg: 54, sbw: 0, gh: 0 }, 'o'], ...rnNotoKeys(47), [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [20, 170], [22, 0], [25, 0], [26, 1200], [31, 800], [34, 100], [37, 0]],
-    impulse: [[26, -380]],
+    vel: [[0, 0], [1, 260], [12, 220], [13, 0], [15, 620], [22, 380], [26, 0]],
+    impulse: [[14, -480]],
     hits: [
-      { f: 5, n: 3, seg: RN_LEG, pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 11, n: 3, seg: ['hip', 'kF', 'fF'], pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 17, n: 3, seg: RN_HEEL, pad: 20, dmg: 26, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 27, n: 6, seg: RC_FEET, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'K', big: 2 },
+      { f: 3, n: 2, seg: ['hip', 'kF', 'fF'], pad: 20, dmg: 22, stun: 20, bstun: 10, kb: [140, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 7, n: 2, seg: ['hip', 'kF'], pad: 22, dmg: 20, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 11, n: 2, seg: RN_FIST_ARM, pad: 17, dmg: 18, stun: 24, bstun: 10, kb: [130, 0], stop: 4, h: 'high', fx: 'tsuka', sfx: 'L' },
+      { f: 17, n: 3, seg: RC_FEET, pad: 22, dmg: 24, stun: 26, bstun: 10, kb: [110, 0], akb: [110, -300], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 22, n: 4, seg: RN_LINE, pad: 20, dmg: 48, stun: 36, bstun: 16, kb: [1050, -260], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, mk: 2 },
     ],
-    ev: [[24, 'rnDash']],
-    cancel: ['X'], cw: [28, 42],
+    ev: [[13, 'rnStep'], [19, 'iaiDraw'], [22, 'iaiFlash']],
+    bloom: 47,
+    cancel: ['X'], cw: [23, 50],
   },
 
   // ---------- chute ↓ : rasteira ----------
@@ -257,26 +308,28 @@ Object.assign(MOVES.ronin, {
     vel: [[0, 0], [2, 340], [6, 60], [8, 0]],
     hits: [{ f: 5, n: 4, seg: RN_LEG, pad: 22, dmg: 38, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'hit', sfx: 'K' }],
   },
-  // três pás mantendo o oponente no ar e o machado de calcanhar que crava
+  // pivô da ōdachi: a lâmina é cravada no chão à frente (uma marca) e vira um poste — pendurado no
+  // cabo, dois chutes balançando em volta dela e o machado de calcanhar, ainda segurando, que crava o
+  // oponente no chão; ele arranca a lâmina, embainha e o clique floresce tudo no quique
   KCD: {
-    name: 'Machado do Rōnin', s: 4, a: 26, r: 20, multi: true,
+    name: 'Pivô da Ōdachi', s: 3, a: 23, r: 30, multi: true,
     anim: [
-      [0, 'rcScoopKick'], [2, { p: 'rcScoopW', gh: 0.2 }, 'o'], [4, { p: 'rcScoopKick', fF: [96, -54], gh: 0.8 }, 'snap'],
-      [7, 'rcScoopW', 'o'], [10, { p: 'rcScoopKick', fF: [92, -84], gh: 0.8 }, 'snap'],
-      [13, 'rcScoopW', 'o'], [16, { p: 'rcScoopKick', hip: [8, -70], fF: [80, -118], gh: 0.8 }, 'snap'],
-      [19, { p: 'rCrouch', gh: 0 }, 'o'], [22, { p: 'rcAxeUp', glow: 1, gh: 0.3 }, 'o'],
-      [27, { p: 'rcAxeDown', glow: 1, gh: 1 }, 'snap'], [33, { p: 'rcAxeDown', gh: 0.5 }], [40, { p: 'rLand', gh: 0 }, 'o'], [50, 'ready', 'sine'],
+      [0, 'rcScoopKick'], [1, { p: 'rsStabW', gh: 0.2 }, 'o'], [3, { p: 'rsStab', gh: 1 }, 'snap'],
+      [6, { p: 'rcPoleW', gh: 0.2 }, 'o'], [9, { p: 'rcPoleKick', gh: 0.9 }, 'snap'],
+      [12, { p: 'rcPoleW', gh: 0.2 }, 'o'], [15, { p: 'rcPoleKick2', gh: 0.9 }, 'snap'],
+      [19, { p: 'rcPoleAxeUp', gh: 0.3 }, 'o'], [22, { p: 'rcPoleAxe', gh: 1 }, 'snap'], [27, { p: 'rcPoleAxe', gh: 0.2 }],
+      [31, { p: 'rcPoleW' }, 'o'], [35, { p: 'rsStabW', gh: 0.3 }, 'o'], ...rnNotoKeys(46).slice(1), [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 220], [17, 180], [19, 0], [21, 160], [27, 60], [30, 0]],
-    impulse: [[21, -780]],
+    vel: [[0, 0], [1, 240], [4, 0]],
     hits: [
-      { f: 4, n: 3, seg: RN_LEG, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, -420], akb: [50, -440], stop: 4, h: 'low', fx: 'hit', sfx: 'K' },
-      { f: 10, n: 3, seg: RN_LEG, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, -420], akb: [50, -460], stop: 4, h: 'low', fx: 'hit', sfx: 'K' },
-      { f: 16, n: 3, seg: RN_LEG, pad: 22, dmg: 24, stun: 28, bstun: 10, kb: [50, -520], akb: [40, -620], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 27, n: 6, seg: RN_LEG, pad: 24, dmg: 60, stun: 34, bstun: 16, kb: [120, 1000], akb: [120, 1050], kd: true, gb: true, stop: 10, h: 'high', fx: 'cutHuge', sfx: 'K', big: 2 },
+      { f: 3, n: 3, seg: RN_LINE, pad: 20, dmg: 24, stun: 26, bstun: 10, kb: [30, -300], akb: [30, -280], stop: 4, h: 'low', fx: 'cut', sfx: 'slash', mk: 1 },
+      { f: 9, n: 3, seg: RC_FEET, pad: 22, dmg: 30, stun: 26, bstun: 10, kb: [40, -320], akb: [40, -320], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 15, n: 3, seg: RN_LEG, pad: 24, dmg: 28, stun: 28, bstun: 10, kb: [20, -300], akb: [20, -300], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 22, n: 4, seg: [RN_LEG, RN_HEEL], pad: 26, dmg: 50, stun: 34, bstun: 16, kb: [80, 950], akb: [80, 1000], kd: true, gb: true, stop: 10, h: 'high', fx: 'cutHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[21, 'rnStep'], [27, 'bladeQuake']],
-    cancel: ['X'], cw: [28, 42],
+    ev: [[1, 'iaiDraw'], [3, 'bladeQuake'], [22, 'rnStomp'], [35, 'rnPull']],
+    bloom: 46,
+    cancel: ['X'], cw: [23, 50],
   },
 
   // ---------- chute ↑ : lançador ----------
@@ -288,25 +341,27 @@ Object.assign(MOVES.ronin, {
     hits: [{ f: 6, n: 4, seg: RN_LEG, pad: 24, dmg: 40, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'mid', fx: 'hit', sfx: 'K' }],
     ev: [[2, 'rnStep']],
   },
-  // três chutes em tesoura subindo, a ōdachi erguida por um instante e o chute duplo que lança alto
+  // florada no céu: tesoura no ar, o iai aéreo (duas marcas), a lâmina volta à bainha no alto e o
+  // clique faz a flor abrir em cima dele; o chute duplo lança o oponente ainda florescendo
   KCU: {
-    name: 'Tesoura do Rōnin', s: 3, a: 26, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Florada no Céu', s: 3, a: 23, r: 20, multi: true, landEnds: true, landLag: 10,
     anim: [
-      [0, 'rcAirKickUp'], [2, { p: 'rTuck', gh: 0.3 }, 'o'],
-      [4, { p: 'rcScissorA', gh: 0.8 }, 'snap'], [7, { p: 'rTuck' }, 'o'],
-      [9, { p: 'rcScissorB', gh: 0.8 }, 'snap'], [12, { p: 'rTuck' }, 'o'],
-      [14, { p: 'rcScissorA', gh: 0.8 }, 'snap'], [17, { p: 'rcSpread', gh: 0.2 }, 'o'], [20, { p: 'rcSpread', hd: 12 }],
-      [22, { p: 'rcDoubleKick', gh: 1, rot: 4 }, 'snap'], [28, { p: 'rcDoubleKick', gh: 0.5, rot: -24 }],
-      [45, { p: 'rFall', rot: 0, gh: 0 }, 'sine'],
+      [0, 'rcAirKickUp'], [1, { p: 'rTuck', gh: 0.3 }, 'o'], [3, { p: 'rcScissorA', gh: 0.8 }, 'snap'],
+      [5, { p: 'rTuck' }, 'o'], [7, { p: 'rcScissorB', gh: 0.8 }, 'snap'],
+      [9, { p: 'rsAirIaiW', gh: 0.2 }, 'o'], [11, { p: 'rsAirIai', sa: -20, gh: 1 }, 'snap'],
+      [14, { p: 'rsAirNoto', gh: 0.3 }, 'o'], [17, { p: 'rsAirIaiW', glow: 1 }, 'snap'],
+      [19, { p: 'rTuck', glow: 1 }, 'o'], [22, { p: 'rcDoubleKick', gh: 1, rot: 4 }, 'snap'], [28, { p: 'rcDoubleKick', gh: 0.5, rot: -24 }],
+      [46, { p: 'rFall', rot: 0, gh: 0 }, 'sine'],
     ],
-    impulse: [[2, -700, 40], [12, -560, 20]],
+    impulse: [[1, -680, 40], [18, -520, 20]],
     hits: [
-      { f: 4, n: 3, seg: RC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 9, n: 3, seg: RC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 14, n: 3, seg: RC_FEET, pad: 22, dmg: 24, stun: 30, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 22, n: 5, seg: RC_FEET, pad: 24, dmg: 58, stun: 36, kb: [260, -1200], akb: [260, -1200], stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'K', big: 2 },
+      { f: 3, n: 2, seg: RC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -500], akb: [30, -500], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 7, n: 2, seg: RC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -500], akb: [30, -500], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 11, n: 3, seg: RN_LINE, pad: 18, dmg: 26, stun: 30, kb: [30, -520], akb: [30, -520], stop: 4, h: 'mid', fx: 'cut', sfx: 'slash', mk: 2 },
+      { f: 22, n: 4, seg: RC_FEET, pad: 24, dmg: 56, stun: 36, kb: [240, -1200], akb: [240, -1200], stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[17, 'iaiDraw'], [22, 'rnStep']],
+    ev: [[9, 'iaiDraw'], [11, 'iaiFlash'], [22, 'rnStep']],
+    bloom: 17,
     cancel: ['X'], cw: [23, 36],
   },
 
@@ -319,28 +374,38 @@ Object.assign(MOVES.ronin, {
     hits: [{ f: 6, n: 4, seg: RN_HEEL, pad: 22, dmg: 40, stun: 26, bstun: 13, kb: [0, 0], akb: [0, -300], pullTo: 80, stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
     ev: [[2, 'rnDash']],
   },
-  // chute que prende, mortal por cima do oponente (os dois pés na cabeça dele no alto), coice do outro
-  // lado e o iai que arremessa para o lado oposto
+  // deslize sob a lâmina: escorrega por baixo do oponente (levanta-o pelas canelas) e fica do outro
+  // lado, de costas; deitado, os dois pés sobem por cima da cabeça; levanta virando com a bainha de
+  // revés e a ceifa (duas marcas) o manda embora do novo lado; o noto floresce tudo
   KCB: {
-    name: 'Roda do Rōnin', s: 3, a: 38, r: 14, multi: true,
+    name: 'Deslize sob a Lâmina', s: 3, a: 29, r: 24, multi: true,
     anim: [
-      [0, 'rcHookKick'], [3, { p: 'rKick', gh: 0.7 }, 'snap'], [6, { p: 'rCrouch', gh: 0.2 }, 'o'],
-      [9, { p: 'rTuck', gh: 0.5 }, 'o'], [13, { p: 'rcStompDown', gh: 1 }, 'snap'], [16, { p: 'rcStompDown', gh: 0.4 }],
-      [18, { p: 'rTuck', rot: 180 }, 'o'], [21, { p: 'rTuck', rot: 330 }], [23, { p: 'rLand', rot: 360, gh: 0 }, 'o'],
-      [25, { p: 'rpChamber', rot: 360, turn: 0.5 }, 'i2'], [27, { p: 'rpBackKick', rot: 360, turn: 1, gh: 0.8 }, 'snap'], [30, { p: 'rIaiW', rot: 360, turn: 2 }, 'o'],
-      [33, { p: 'rIaiW', rot: 360, turn: 2, hip: [-20, -66], glow: 1 }], [36, { p: 'rIai', rot: 360, turn: 2, gh: 1 }, 'snap'],
-      [42, { p: 'rIaiEnd', rot: 360, turn: 2, gh: 0.4 }, 'o'], [55, { p: 'ready', rot: 360, turn: 2 }, 'sine'],
+      [0, 'rcHookKick'], [2, { p: 'rcSlideW', gh: 0.3 }, 'o'], [4, { p: 'rcSlide', gh: 1 }, 'snap'], [10, { p: 'rcSlide', gh: 0.5 }],
+      [12, { p: 'rcUpKickW', gh: 0.2 }, 'o'], [14, { p: 'rcUpKick', gh: 0.9 }, 'snap'], [16, { p: 'rcUpKick', gh: 0.3 }],
+      [19, { p: 'rIaiW', gh: 0 }, 'o'], [20, { p: 'rSayaW', gh: 0.2 }, 'o'], [22, { p: 'rSaya', gh: 0.8 }, 'snap'],
+      [24, { p: 'rSweepW', glow: 1, gh: 0.2 }, 'o'], [28, { p: 'rSweep', gh: 1 }, 'snap'], [33, { p: 'rSweepEnd', gh: 0.3 }],
+      ...rnNotoKeys(47), [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 140], [5, 0], [25, 0], [27, 100], [32, 0], [35, 0], [36, 520], [40, 200], [43, 0]],
-    noPush: [6, 24],
-    script(M, F, O, f) { roninVault(M, F, O, f, 7, 15, 190, 86); },
+    vel: [[0, 0], [2, 120], [4, 0], [27, 0], [28, 240], [31, 0]],
+    noPush: [2, 18],
+    script(M, F, O, f) {
+      rnPassThrough(M, F, O, f, 4, 7, 100);
+      if (f === 18) rnFaceOpp(F, O);
+    },
     hits: [
-      { f: 3, n: 3, seg: RN_LEG, pad: 20, dmg: 24, stun: 46, bstun: 12, kb: [0, 0], akb: [0, -560], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 13, n: 4, seg: RC_FEET, pad: 22, dmg: 22, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -320], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 27, n: 3, seg: RN_HEEL, pad: 22, dmg: 26, stun: 26, bstun: 10, kb: [120, 0], akb: [120, -520], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 36, n: 5, seg: RN_LINE, pad: 22, dmg: 58, stun: 34, bstun: 16, kb: [1000, -240], akb: [1000, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2 },
+      { f: 5, n: 4, seg: RN_LEG, pad: 22, dmg: 26, stun: 40, bstun: 12, kb: [0, -440], akb: [0, -460], stop: 4, h: 'low', fx: 'hit', sfx: 'K' },
+      { f: 14, n: 3, seg: RC_FEET, pad: 24, dmg: 26, stun: 30, bstun: 10, kb: [0, -460], akb: [10, -460], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
+      { f: 22, n: 2, seg: RN_SAYA_ARM, pad: 18, dmg: 22, stun: 26, bstun: 10, kb: [20, -420], akb: [20, -420], stop: 4, h: 'mid', fx: 'saya', sfx: 'K' },
+      { f: 28, n: 4, seg: RN_LINE, pad: 20, dmg: 54, stun: 34, bstun: 16, kb: [1000, -260], akb: [1000, -260], wb: true, stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, mk: 2 },
     ],
-    ev: [[6, 'rnStep'], [13, 'rnStep'], [36, 'iaiFlash']],
-    cancel: ['X'], cw: [37, 50],
+    ev: [[2, 'rnStep'], [4, 'rnSlide'], [20, 'iaiDraw'], [28, 'bladeArc']],
+    bloom: 47,
+    cancel: ['X'], cw: [29, 50],
   },
 });
+
+// todo golpe do rōnin passa pelo roteiro das marcas (rnTrack, em ronin.js) antes do roteiro próprio
+for (const id in MOVES.ronin) {
+  const d = MOVES.ronin[id], own = d.script;
+  d.script = own ? (M, F, O, f) => { rnTrack(M, F, O, f, d); own(M, F, O, f); } : (M, F, O, f) => rnTrack(M, F, O, f, d);
+}

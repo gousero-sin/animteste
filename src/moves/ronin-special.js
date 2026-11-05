@@ -1,12 +1,15 @@
-// Rōnin da Lâmina Longa — especiais, golpes aéreos e supremo (com cinemática).
+// Rōnin da Lâmina Longa — especiais, golpes aéreos e supremo (com cinemática). Todos giram em volta
+// dos Cortes que Florescem (ronin.js): uns abrem marcas, outros embainham e fazem florescer.
 // Especiais: o Passo da Lua Cortada (atravessa o oponente num passo de iai sem acertar na passagem;
-// o corte "entra" quadros depois, quando ele já está do outro lado), a Lua Crescente (corte
-// ascendente de desembainhe que lança), a Lâmina Cravada (a ōdachi afunda no chão e uma onda de
-// choque corre à frente) e a Postura da Bainha (contra-golpe: se for atingido na janela, responde
-// com um iai devastador; se nada vier, bate com o pomo). No ar: bainha, chute, o Corte Mergulhante,
-// o iai celeste, a bainha para baixo, a Queda da Lâmina, o mergulho e o iai cadente. Supremo:
-// Mil Lâminas do Rōnin — ele embainha, dá um passo e some em cortes; reaparece do outro lado,
-// embainha devagar e só então o oponente explode em sangue.
+// ele embainha de costas e só no clique o corte "entra", com duas marcas que florescem na hora), a
+// Lua Crescente (corte ascendente de desembainhe que lança; ele embainha no alto e o oponente
+// floresce no ar), o Chiburi (↓: sacode o sangue da lâmina — as gotas voam rente ao chão e marcam — e
+// embainha: tudo o que estiver aberto floresce, de qualquer distância) e a Postura da Bainha
+// (contra-golpe: atingido na janela, responde com um iai que marca e embainha florescendo; se nada
+// vier, bate com o pomo). No ar: bainha, chute, o Corte Mergulhante, o iai celeste (duas marcas), a
+// bainha para baixo, a Queda da Lâmina, o mergulho e o iai cadente (embainha no ar). Supremo:
+// Mil Lâminas do Rōnin — o clique do começo faz florescer o que houver; ele dá um passo e some em
+// cortes; reaparece do outro lado, embainha devagar e só então o oponente explode em sangue.
 'use strict';
 
 Object.assign(CHAR_DEFS.ronin.poses, rnPoses({
@@ -15,10 +18,18 @@ Object.assign(CHAR_DEFS.ronin.poses, rnPoses({
   rsLunaDash: { hip: [30, -58], ln: 42, hd: -14, hF: [66, 10], hB: [-40, 24], fF: [84, 0], fB: [-60, 0], spear: 1, sa: 12, sg: 52, sbw: 0, sw: 1, swa: 196, glow: 1 },
   rsLunaPass: { hip: [20, -66], ln: 24, hd: -6, hF: [30, -2], hB: [-36, 24], fF: [70, 0], fB: [-54, 0], spear: 1, sa: 176, sg: 52, sbw: 0, sw: 1, swa: 190, glow: 1 },
   rsLunaCut: { hip: [8, -74], ln: 6, hd: 24, hF: [-26, 10], hB: [-30, 30], fF: [50, 0], fB: [-46, 0], spear: 1, sa: 196, sg: 54, sbw: 0, sw: 1, swa: 170, glow: 1 },
+  // do outro lado, de costas: a lâmina desliza para a bainha e o clique, com o olhar por cima do ombro
+  rsLunaNoto: { hip: [12, -72], ln: 10, hd: 26, hF: [30, 30], hB: [-14, 40], fF: [56, 0], fB: [-50, 0], spear: 1, sa: -202, sg: 56, sbw: 0, glow: 0.6 },
+  rsLunaClick: { hip: [8, -76], ln: 4, hd: 28, hF: [22, 48], hB: [-10, 42], fF: [54, 0], fB: [-48, 0], aux: 1, glow: 0.5 },
   // ---- lua crescente ----
   rsMoonW: { hip: [-6, -58], ln: 22, hd: 2, hF: [26, 44], hB: [-14, 40], fF: [38, 0], fB: [-44, 0], aux: 1 },
   rsMoonHit: { hip: [6, -92], ln: -10, hd: -14, hF: [50, -24], fF: [26, -22], fB: [-14, -4], spear: 1, sa: -72, sg: 54, sb: 14, sbw: 1, glow: 1 },
   rsMoonTop: { hip: [2, -94], ln: -16, hd: -20, hF: [18, -66], fF: [22, -30], fB: [-12, -10], spear: 1, sa: -134, sg: 54, sb: 14, sbw: 1, glow: 0.8 },
+  // embainhar no ar: a lâmina desce por trás das costas até a boca da bainha
+  rsAirNoto: { hip: [0, -92], ln: 4, hd: -10, hF: [30, 26], hB: [-12, 36], fF: [22, -34], fB: [-14, -18], spear: 1, sa: -204, sg: 56, sbw: 0, glow: 0.6 },
+  // ---- chiburi ----
+  // a lâmina sai um palmo e é sacudida para baixo e para a frente: o sangue voa
+  rsFlick: { hip: [14, -64], ln: 22, hd: -4, hF: [62, 12], hB: [-20, 36], fF: [60, 0], fB: [-50, 0], spear: 1, sa: 34, sg: 56, sbw: 0, glow: 0.7 },
   // ---- lâmina cravada ----
   rsStabW: { hip: [-6, -88], ln: -10, hd: -10, hF: [14, -66], fF: [34, 0], fB: [-38, 0], spear: 1, sa: -96, sg: 50, sb: 12, sbw: 1, glow: 0.5 },
   rsStab: { hip: [4, -52], ln: 36, hd: 10, hF: [42, 4], fF: [44, 0], fB: [-46, 0], spear: 1, sa: 86, sg: 46, sb: 10, sbw: 1, glow: 1 },
@@ -58,42 +69,55 @@ Object.assign(CHAR_DEFS.ronin.poses, rnPoses({
 const RS_AIR = 'rFall';
 
 Object.assign(MOVES.ronin, {
-  // passo da lua cortada: atravessa o oponente num passo de iai sem acertar na passagem; o corte só
-  // "entra" quadros depois, quando ele já está do outro lado (a caixa de acerto fica atrás dele)
+  // passo da lua cortada: atravessa o oponente num passo de iai sem acertar na passagem; do outro
+  // lado, de costas, embainha — e só no clique o corte "entra" (a caixa fica atrás dele), deixando
+  // duas marcas que florescem no mesmo instante junto com as que já estavam abertas
   SF: {
     name: 'Passo da Lua Cortada', s: 20, a: 4, r: 18, special: true,
     anim: [
       [0, 'ready'], [5, { p: 'rsLunaW', gh: 0.2 }, 'o'], [7, { p: 'rsLunaW', hip: [-22, -62] }], [8, { p: 'rsLunaDash', gh: 1 }, 'snap'],
-      [15, { p: 'rsLunaDash', gh: 1 }], [17, { p: 'rsLunaPass', gh: 0.6 }, 'o'], [20, { p: 'rsLunaCut', gh: 1 }, 'snap'], [25, { p: 'rsLunaCut', gh: 0.3 }],
-      [31, { p: 'rsLunaCut', hF: [-20, 24], sa: 150, glow: 0 }, 'o'], [42, 'ready', 'sine'],
+      [15, { p: 'rsLunaDash', gh: 1 }], [17, { p: 'rsLunaNoto', gh: 0.6 }, 'o'], [20, { p: 'rsLunaClick', gh: 0.4 }, 'snap'], [26, { p: 'rsLunaClick', hd: 30 }],
+      [33, { p: 'rsLunaClick', hd: 18, glow: 0 }, 'sine'], [42, 'ready', 'sine'],
     ],
     vel: [[0, 0], [7, 0], [8, 1900], [15, 1900], [16, 0]],
     noPush: [7, 17], inv: [8, 15],
     // colado no oponente, o passo para logo depois de passar por ele (o corte atrasado alcança 160 atrás)
     script(M, F, O, f) { if (f >= 8 && f <= 15 && (F.x - O.x) * F.face > 90) F.vx = 0; },
-    hits: [{ f: 20, n: 4, box: [-160, -180, 300, 180], dmg: 96, stun: 30, bstun: 16, kb: [720, -320], akb: [720, -380], wb: true, stop: 11, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, chip: 5 }],
+    hits: [{ f: 20, n: 4, box: [-160, -180, 300, 180], dmg: 84, stun: 30, bstun: 16, kb: [720, -320], akb: [720, -380], wb: true, stop: 11, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, chip: 5, mk: 2 }],
     ev: [[8, 'iaiFlash'], [8, 'rnDash'], [20, 'lateCut']],
-    cancel: ['X'], cw: [20, 34],
+    bloom: 21,
+    cancel: ['X'], cw: [21, 34],
   },
-  // lua crescente: corte ascendente de desembainhe que lança o oponente (invencível no começo; pule para perseguir)
+  // lua crescente: corte ascendente de desembainhe que lança o oponente com duas marcas (invencível
+  // no começo); no alto, ainda subindo, ele embainha e o oponente floresce no ar
   SU: {
-    name: 'Lua Crescente', s: 7, a: 6, r: 24, special: true, landEnds: true, landLag: 10,
-    anim: [[0, 'ready'], [3, { p: 'rsMoonW', gh: 0.2 }, 'o'], [5, { p: 'rsMoonW', hip: [-8, -54] }], [7, { p: 'rsMoonHit', hF: [62, -4], sa: -22, gh: 1 }, 'snap'], [10, { p: 'rsMoonTop', sa: -104, gh: 0.9 }, 'l'], [13, { p: 'rsMoonTop', sa: -150, gh: 0.5 }], [24, { p: RS_AIR, gh: 0 }, 'o'], [37, RS_AIR]],
+    name: 'Lua Crescente', s: 7, a: 6, r: 26, special: true, landEnds: true, landLag: 10,
+    anim: [
+      [0, 'ready'], [3, { p: 'rsMoonW', gh: 0.2 }, 'o'], [5, { p: 'rsMoonW', hip: [-8, -54] }], [7, { p: 'rsMoonHit', hF: [62, -4], sa: -22, gh: 1 }, 'snap'], [10, { p: 'rsMoonTop', sa: -104, gh: 0.9 }, 'l'],
+      [13, { p: 'rsMoonTop', sa: -150, gh: 0.5 }], [16, { p: 'rsAirNoto', gh: 0.2 }, 'o'], [19, { p: 'rsAirIaiW', hd: 8, glow: 0.5 }, 'snap'], [27, { p: RS_AIR, gh: 0 }, 'o'], [39, RS_AIR],
+    ],
     impulse: [[7, -980, 140]],
     inv: [1, 8],
-    hits: [{ f: 7, n: 6, seg: RN_LINE, pad: 18, dmg: 76, stun: 30, bstun: 14, kb: [60, -1200], akb: [60, -1100], stop: 8, h: 'mid', fx: 'cutBig', sfx: 'H', big: 1, jp: 0, chip: 4 }],
+    hits: [{ f: 7, n: 6, seg: RN_LINE, pad: 18, dmg: 70, stun: 30, bstun: 14, kb: [60, -1200], akb: [60, -1100], stop: 8, h: 'mid', fx: 'cutBig', sfx: 'H', big: 1, jp: 0, chip: 4, mk: 2 }],
     ev: [[3, 'iaiDraw'], [7, 'iaiFlash']],
+    bloom: 19,
     jc: true, cancel: ['X'], cw: [7, 24],
   },
-  // lâmina cravada: a ōdachi afunda no chão à frente e uma onda de choque corre rente ao chão
+  // chiburi: o rōnin desembainha só um palmo e sacode o sangue da lâmina — as gotas voam rente ao
+  // chão (corte baixo e uma marca em quem pegarem) — e embainha devagar: no clique, tudo o que estiver
+  // aberto floresce, perto ou do outro lado da tela
   SD: {
-    name: 'Lâmina Cravada', s: 13, a: 3, r: 22, special: true,
-    anim: [[0, 'ready'], [5, { p: 'rsStabW', gh: 0.2 }, 'o'], [10, { p: 'rsStabW', hip: [-4, -92], glow: 1 }], [13, { p: 'rsStab', gh: 1 }, 'snap'], [18, 'rsStab'], [26, { p: 'rsStab', hip: [0, -56], glow: 0.3 }], [38, 'ready', 'sine']],
-    vel: [[0, 0], [11, 0], [13, 160], [15, 0]],
-    hits: [{ f: 13, n: 3, seg: RN_LINE, pad: 20, dmg: 60, stun: 26, bstun: 14, kb: [160, -700], stop: 8, h: 'mid', fx: 'cutBig', sfx: 'H', big: 1, chip: 4 }],
-    proj: [[13, 'bladeQuake']],
-    ev: [[5, 'iaiDraw'], [13, 'bladeQuake']],
-    cancel: ['X'], cw: [13, 30],
+    name: 'Chiburi: Gotas Vermelhas', s: 9, a: 3, r: 26, special: true,
+    anim: [
+      [0, 'ready'], [4, { p: 'rIaiW', hip: [-12, -64], gh: 0.2 }, 'o'], [9, { p: 'rsFlick', gh: 0.9 }, 'snap'], [13, { p: 'rsFlick', gh: 0.3 }],
+      [19, { p: 'rVicNoto', sa: -205, hF: [26, 30], hd: 10 }, 'o'], [24, { p: 'rsXClick', hd: 12, glow: 0.6 }, 'snap'], [30, { p: 'rsXClick', hd: 18 }], [38, 'ready', 'sine'],
+    ],
+    vel: [[0, 0], [6, 80], [9, 260], [12, 0]],
+    hits: [{ f: 9, n: 3, seg: RN_LINE, pad: 16, dmg: 40, stun: 24, bstun: 12, kb: [300, 0], stop: 6, h: 'low', fx: 'cut', sfx: 'slash', chip: 3, mk: 1 }],
+    proj: [[10, 'rnDrops']],
+    ev: [[4, 'iaiDraw'], [9, 'rnChiburi']],
+    bloom: 24,
+    cancel: ['X'], cw: [9, 30],
   },
   // postura da bainha: a mão no cabo, esperando; atingido na janela, responde com um iai devastador
   // (contra-golpe); se nada vier, só a pancada com o pomo
@@ -104,13 +128,18 @@ Object.assign(MOVES.ronin, {
     hits: [{ f: 27, n: 3, seg: RN_FIST, pad: 18, dmg: 30, stun: 18, bstun: 10, kb: [240, 0], stop: 4, h: 'mid', fx: 'saya', sfx: 'K' }],
     ev: [[4, 'stanceGlint']],
   },
-  // o contra-golpe: aparece atrás de quem o atingiu e o iai sai inteiro, de um lado ao outro
+  // o contra-golpe: aparece atrás de quem o atingiu, o iai sai inteiro de um lado ao outro (duas
+  // marcas) e ele embainha na hora: tudo floresce antes de o oponente tocar o chão
   SB2: {
-    name: 'Iai: Trovão Silencioso', s: 3, a: 4, r: 22, special: true,
-    anim: [[0, { p: 'rsCounterW', gh: 1 }], [3, { p: 'rsCounter', gh: 1 }, 'snap'], [7, 'rsCounter'], [14, { p: 'rsCounterEnd', gh: 0.3 }, 'o'], [29, 'ready', 'sine']],
+    name: 'Iai: Trovão Silencioso', s: 3, a: 4, r: 24, special: true,
+    anim: [
+      [0, { p: 'rsCounterW', gh: 1 }], [3, { p: 'rsCounter', gh: 1 }, 'snap'], [7, 'rsCounter'], [10, { p: 'rsCounterEnd', gh: 0.3 }, 'o'],
+      [14, { p: 'rVicNoto', sa: -205, hF: [26, 30], hd: 12 }, 'o'], [17, { p: 'rsXClick', hd: 14, glow: 0.6 }, 'snap'], [31, 'ready', 'sine'],
+    ],
     vel: [[0, 0], [2, 0], [3, 300], [6, 0]],
-    hits: [{ f: 3, n: 4, seg: RN_LINE, pad: 20, dmg: 112, stun: 32, bstun: 16, kb: [700, -440], akb: [700, -480], wb: true, stop: 11, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, chip: 6 }],
+    hits: [{ f: 3, n: 4, seg: RN_LINE, pad: 20, dmg: 100, stun: 32, bstun: 16, kb: [700, -440], akb: [700, -480], wb: true, stop: 11, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, chip: 6, mk: 2 }],
     ev: [[1, 'counterIai'], [3, 'iaiFlash']],
+    bloom: 17,
     cancel: ['X'], cw: [3, 16],
   },
 
@@ -131,16 +160,16 @@ Object.assign(MOVES.ronin, {
   JH: {
     name: 'Corte Mergulhante', s: 9, a: 8, r: 15, air: true, landLag: 9,
     anim: [[0, RS_AIR], [4, { p: 'rsAirCutW', gh: 0.2 }, 'o'], [9, { p: 'rsAirCut', gh: 1 }, 'snap'], [14, { p: 'rsAirCut', sa: 88 }], [17, { p: 'rsAirCut', sa: 92, gh: 0.3 }], [32, RS_AIR, 'sine']],
-    hits: [{ f: 9, n: 8, seg: RN_LINE, pad: 18, dmg: 64, stun: 22, kb: [240, -220], akb: [200, 900], gb: true, stop: 8, h: 'high', fx: 'cutBig', sfx: 'H', big: 1 }],
+    hits: [{ f: 9, n: 8, seg: RN_LINE, pad: 18, dmg: 64, stun: 22, kb: [240, -220], akb: [200, 900], gb: true, stop: 8, h: 'high', fx: 'cutBig', sfx: 'H', big: 1, mk: 1 }],
     ev: [[4, 'iaiDraw'], [9, 'bladeArc']],
     cancel: ['JS', 'JSD'], cw: [9, 24],
   },
-  // iai celeste: desembainha no ar com um corte horizontal
+  // iai celeste: desembainha no ar com um corte horizontal (duas marcas; ele continua com a lâmina fora)
   JS: {
     name: 'Iai Celeste', s: 7, a: 3, r: 17, air: true, special: true, landLag: 8,
     anim: [[0, RS_AIR], [4, { p: 'rsAirIaiW', gh: 0.2 }, 'o'], [7, { p: 'rsAirIai', gh: 1 }, 'snap'], [10, 'rsAirIai'], [16, { p: 'rsAirIaiEnd', gh: 0.3 }, 'o'], [27, RS_AIR, 'sine']],
     impulse: [[7, -160, 220]],
-    hits: [{ f: 7, n: 3, seg: RN_LINE, pad: 18, dmg: 60, stun: 24, bstun: 13, kb: [420, -260], akb: [400, -420], stop: 7, h: 'high', fx: 'cutBig', sfx: 'slash', big: 1, chip: 4 }],
+    hits: [{ f: 7, n: 3, seg: RN_LINE, pad: 18, dmg: 60, stun: 24, bstun: 13, kb: [420, -260], akb: [400, -420], stop: 7, h: 'high', fx: 'cutBig', sfx: 'slash', big: 1, chip: 4, mk: 2 }],
     ev: [[7, 'iaiFlash']],
   },
   JLD: {
@@ -154,7 +183,7 @@ Object.assign(MOVES.ronin, {
     name: 'Queda da Lâmina', s: 8, a: 14, r: 12, air: true, landEnds: true, landLag: 12,
     anim: [[0, RS_AIR], [5, { p: 'rsPlungeW', gh: 0.3 }, 'o'], [8, { p: 'rsPlunge', gh: 1 }, 'snap'], [22, { p: 'rsPlunge', gh: 0.5 }], [34, { p: RS_AIR, gh: 0 }, 'sine']],
     impulse: [[8, 1650, 120]],
-    hits: [{ f: 8, n: 14, seg: [RN_BLADE, RN_LEG], pad: 22, dmg: 66, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 8, h: 'high', fx: 'cutBig', sfx: 'H', big: 1 }],
+    hits: [{ f: 8, n: 14, seg: [RN_BLADE, RN_LEG], pad: 22, dmg: 66, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 8, h: 'high', fx: 'cutBig', sfx: 'H', big: 1, mk: 1 }],
     ev: [[5, 'iaiDraw'], [8, 'bladeArc']],
     onLand(M, F, O) { spawnProjectile(M, F, O, 'bladeShock', { side: 1 }); spawnProjectile(M, F, O, 'bladeShock', { side: -1 }); emit(M, 'mvfx', F, { name: 'bladeQuake', o: {}, mv: 'JHD' }); },
   },
@@ -166,13 +195,15 @@ Object.assign(MOVES.ronin, {
     hitBounce: [240, 780],
     hits: [{ f: 6, n: 16, seg: RN_LEG, pad: 22, dmg: 48, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
   },
-  // iai cadente: desembainha num corte em diagonal para baixo e o tranco devolve o rōnin para cima
+  // iai cadente: desembainha num corte em diagonal para baixo (uma marca) e o tranco devolve o rōnin
+  // para cima; ainda subindo ele embainha e o clique faz florescer o que estiver aberto embaixo dele
   JSD: {
-    name: 'Iai Cadente', s: 8, a: 4, r: 16, air: true, special: true, landLag: 8,
-    anim: [[0, RS_AIR], [4, { p: 'rsAirDiagW', gh: 0.2 }, 'o'], [8, { p: 'rsAirDiag', gh: 1 }, 'snap'], [12, 'rsAirDiag'], [18, { p: 'rsAirDiag', sa: 100, gh: 0.2 }], [28, RS_AIR, 'sine']],
+    name: 'Iai Cadente', s: 8, a: 4, r: 18, air: true, special: true, landLag: 8,
+    anim: [[0, RS_AIR], [4, { p: 'rsAirDiagW', gh: 0.2 }, 'o'], [8, { p: 'rsAirDiag', gh: 1 }, 'snap'], [12, 'rsAirDiag'], [17, { p: 'rsAirNoto', gh: 0.2 }, 'o'], [22, { p: 'rsAirIaiW', glow: 0.6 }, 'snap'], [30, RS_AIR, 'sine']],
     impulse: [[8, -760, 80]],
-    hits: [{ f: 8, n: 4, seg: RN_LINE, pad: 20, dmg: 56, stun: 22, bstun: 12, kb: [160, -240], akb: [120, 900], gb: true, stop: 7, h: 'high', fx: 'cutBig', sfx: 'slash', big: 1, chip: 4 }],
+    hits: [{ f: 8, n: 4, seg: RN_LINE, pad: 20, dmg: 52, stun: 24, bstun: 12, kb: [160, -240], akb: [120, 900], gb: true, stop: 7, h: 'high', fx: 'cutBig', sfx: 'slash', big: 1, chip: 4, mk: 1 }],
     ev: [[4, 'iaiDraw'], [8, 'iaiFlash']],
+    bloom: 22,
   },
 
   // ---------- supremo ----------
@@ -187,11 +218,21 @@ Object.assign(MOVES.ronin, {
     vel: [[0, 0], [41, 0], [42, 900], [46, 400], [50, 0]],
     hits: [{ f: 46, n: 8, box: [-20, -210, 250, 210], dmg: 40, stun: 40, bstun: 26, kb: [200, -200], stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', chip: 30, g: 60, big: 2, cine: 'thousandBlades' }],
     ev: [[6, 'rnX'], [12, 'rnSheathClick'], [44, 'iaiFlash'], [44, 'rnDash']],
+    // o clique do começo faz florescer o que estiver aberto (a flor entra quando o tempo volta)
+    bloom: 12,
   },
 });
 
 // ---------- projéteis ----------
-// onda de choque da lâmina cravada: corre rente ao chão à frente e levanta quem pegar
+// gotas do chiburi: o sangue sacudido voa rente ao chão até um pouco mais longe que a lâmina e marca
+PROJ.rnDrops = {
+  life: 15, hits: 1, noReflect: true,
+  hit: { dmg: 20, stun: 22, bstun: 10, kb: [180, 0], stop: 4, h: 'low', fx: 'cut', sfx: 'slash', chip: 2, g: 8 },
+  init(M, P, F) { P.x = F.x + F.face * 130; P.y = -40; P.vx = F.face * 1150; },
+  box(P) { return [P.x - 40, -80, 80, 80]; },
+  onContact(M, P, r, A, D) { if (r === 'hit') rnAddMarks(M, A, D, 1); },
+};
+// onda de choque da lâmina cravada (golpes que fincam a ōdachi): corre rente ao chão e levanta
 PROJ.bladeQuake = {
   life: 12, hits: 1, noClash: true, noReflect: true,
   hit: { dmg: 48, stun: 26, bstun: 12, kb: [220, -760], akb: [220, -700], stop: 6, h: 'low', fx: 'cut', sfx: 'slash', chip: 4, g: 20, big: 1 },
@@ -243,10 +284,11 @@ CINE.thousandBlades = {
   cam: [[0, 'mid', 1.1], [8, 'victim', 1.35], [108, 'victim', 1.3], [114, 'mid', 1.0], [134, 'attacker', 1.25], [160, 'mid', 1.05], [166, 'victim', 1.3], [180, 'mid', 1.0]],
 };
 
-// a IA usa a lua crescente como anti-aéreo, o passo da lua para chegar, a postura como contra-golpe
-// e a lâmina cravada de média distância
+// a IA marca de longe com o iai e o faz florescer com o chiburi, usa a lua crescente como
+// anti-aéreo, o passo da lua para chegar e a postura como contra-golpe; nas rotas, cortes que marcam
+// terminam em golpes que embainham
 Object.assign(AI_DATA.ronin, {
-  far: ['SN', 'SF'], mid: ['SN', 'HF', 'SF', 'SD'], antiAir: ['SU', 'HU', 'LU'], counter: 'SB', approach: ['SF', 'HF'],
-  combos: AI_DATA.ronin.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'SD']]),
-  punish: AI_DATA.ronin.punish.concat([['L1', 'L2', 'SF'], ['SF']]),
+  far: ['SN', 'SN', 'SD', 'SF'], mid: ['SN', 'SD', 'HF', 'SF'], antiAir: ['SU', 'HU', 'LU'], counter: 'SB', approach: ['SF', 'HF'],
+  combos: AI_DATA.ronin.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'L3', 'SD'], ['HF', 'SD'], ['L1', 'L2', 'HU', 'J', 'JS', 'JSD']]),
+  punish: AI_DATA.ronin.punish.concat([['L1', 'L2', 'SF'], ['SF'], ['L1', 'L2', 'L3', 'SD']]),
 });

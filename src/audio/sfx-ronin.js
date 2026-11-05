@@ -1,6 +1,8 @@
 // Sons do Rōnin da Lâmina Longa: o desembainhe (aço deslizando na bainha e o "shing" da lâmina), o
 // corte de iai (assobio curto e seco), cortes fundos com a ōdachi, a pancada do pomo, o estalo da
-// bainha de laca, a lâmina cravando a pedra e o clique da bainha ao embainhar.
+// bainha de laca, a lâmina cravando a pedra e o clique da bainha ao embainhar. Cortes que Florescem:
+// o tilintar fino de uma marca nova, o sopro tenso do noto com marcas abertas e a flor — baque surdo,
+// sangue espirrando e um brilho de sinos subindo; o chiburi (chicotada e gotas) e a pausa imóvel.
 'use strict';
 
 Object.assign(SFX, {
@@ -51,5 +53,35 @@ Object.assign(SFX, {
     aTone(X, t + 0.22, { f: 2400, f1: 1200, ft: 0.02, d: 0.06, peak: 0.22 * g, a: 0.0005 }, X.sfx);
     aNoise(X, t + 0.22, 0.03, { type: 'bandpass', f: 3000, q: 2, a: 0.0004, peak: 0.3 * g, d: 0.025 }, X.sfx);
     aTone(X, t + 0.23, { f: 180, f1: 90, ft: 0.05, d: 0.08, peak: 0.2 * g }, X.sfx);
+  },
+  // marca nova: tilintar fino e curto, como aço raspando osso
+  rnMark(X, t, g) {
+    aTone(X, t, { f: 3400, f1: 2600, ft: 0.06, d: 0.09, peak: 0.09 * g, a: 0.0005 }, X.sfx);
+    aNoise(X, t, 0.04, { type: 'highpass', f: 5200, q: 0.8, a: 0.0004, peak: 0.16 * g, d: 0.035 }, X.sfx);
+  },
+  // noto com marcas abertas: o ar puxado para dentro antes da flor
+  rnNoto(X, t, g) {
+    aNoise(X, t, 0.32, { type: 'bandpass', f: 600, f1: 2600, ft: 0.3, q: 2.5, a: 0.2, peak: 0.16 * g, d: 0.08 }, X.sfx);
+    aTone(X, t + 0.05, { f: 880, f1: 1320, ft: 0.25, d: 0.3, peak: 0.04 * g, a: 0.2 }, X.sfx);
+  },
+  // a flor: baque surdo, o sangue espirrando e sinos subindo
+  rnBloom(X, t, g) {
+    aTone(X, t, { f: 120, f1: 44, ft: 0.22, d: 0.3, peak: 0.55 * g, a: 0.002 }, X.sfx);
+    aNoise(X, t, 0.34, { type: 'lowpass', f: 1600, f1: 280, ft: 0.3, q: 1.6, a: 0.003, peak: 0.42 * g, d: 0.3 }, X.sfx);
+    aNoise(X, t + 0.02, 0.5, { type: 'bandpass', f: 900, f1: 3200, ft: 0.45, q: 1.2, a: 0.02, peak: 0.12 * g, d: 0.4 }, X.sfx);
+    [1, 1.5, 2.25, 3.37].forEach((m, i) => aTone(X, t + 0.04 + i * 0.05, { f: 1500 * m, d: 0.7 - i * 0.12, peak: 0.05 * g / (1 + i * 0.6), a: 0.002 }, X.sfx));
+  },
+  // chiburi: a chicotada da lâmina e as gotas batendo no chão
+  rnFlick(X, t, g) {
+    aNoise(X, t, 0.08, { type: 'bandpass', f: 2400, f1: 7000, ft: 0.06, q: 1.6, a: 0.001, peak: 0.4 * g, d: 0.07 }, X.sfx);
+    [0.16, 0.21, 0.27].forEach((d, i) => aNoise(X, t + d, 0.03, { type: 'bandpass', f: 1300 - i * 200, q: 3, a: 0.001, peak: 0.12 * g, d: 0.025 }, X.sfx));
+  },
+  // gotas voando: respingo curto
+  rnDrops(X, t, g) {
+    aNoise(X, t, 0.12, { type: 'bandpass', f: 1800, f1: 700, ft: 0.1, q: 2, a: 0.002, peak: 0.22 * g, d: 0.1 }, X.sfx);
+  },
+  // a pausa imóvel: um sino quase inaudível
+  rnStill(X, t, g) {
+    [1, 2.76].forEach((m, i) => aTone(X, t, { f: 1760 * m, d: 1.1 - i * 0.4, peak: 0.035 * g / (1 + i), a: 0.01 }, X.sfx));
   },
 });

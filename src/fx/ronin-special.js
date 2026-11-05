@@ -1,7 +1,7 @@
 // Efeitos do supremo do Rōnin da Lâmina Longa (Mil Lâminas do Rōnin): o rōnin some num borrão, a
-// tela escurece e dezenas de arcos brancos cruzam o oponente de todos os lados (cada um com sangue
-// e pétalas); ele reaparece do outro lado numa nuvem de poeira, embainha devagar e, no clique da
-// bainha, o oponente explode em sangue e cortes.
+// tela escurece e dezenas de arcos brancos cruzam o oponente de todos os lados (cada um com sangue,
+// pétalas e uma marca nova no corpo); ele reaparece do outro lado numa nuvem de poeira, embainha
+// devagar e, no clique da bainha, todas as marcas florescem e o oponente explode em sangue e cortes.
 'use strict';
 
 // cruz de cortes: dois ou três arcos brancos atravessando um ponto, em ângulos diferentes
@@ -39,6 +39,10 @@ Object.assign(Supreme.extra, {
   // cada corte: a cruz branca atravessa o oponente, sangue, pétalas e o assobio do aço
   rnSlashX(e, G, A, D) {
     const ang = Math.random() * Math.PI, cx = D.x, cy = D.y - 110;
+    // cada corte da cinemática também deixa uma marca (elas todas florescem no clique final)
+    const W = rnWoundsOf(G.views[D.slot], G.M, A.slot, D.slot);
+    rnLastCut = { x: cx + (Math.random() - 0.5) * 50, y: cy + (Math.random() - 0.5) * 90, t: Effects.time };
+    if (W.marks.length < 16) rnWoundAdd(W, 1, Math.random);
     Effects.spawn('rnCross', { p: [cx + (Math.random() - 0.5) * 60, cy + (Math.random() - 0.5) * 80], ang, n: 2 + (Math.random() < 0.4 ? 1 : 0), r: 230, life: 0.28 });
     bloodSpray(cx, cy - 20 + Math.random() * 40, 5, Math.random() < 0.5 ? 1 : -1, 560, 160);
     rnPetals(cx, cy, 3, -90, 360, 300);
@@ -66,6 +70,8 @@ Object.assign(Supreme.extra, {
   // o oponente explode em sangue e cortes
   rnBurst(e, G, A, D) {
     const x = D.x, y = D.y - 110;
+    const W = Effects.list.find(w => w.type === 'rnWounds' && w.view === G.views[D.slot] && w.owner === A.slot);
+    if (W && W.marks.length) FXP.events.rnBloomed({ slot: A.slot, target: D.slot, n: W.marks.length }, G);
     for (let i = 0; i < 6; i++) Effects.spawn('rnCross', { p: [x + (Math.random() - 0.5) * 80, y + (Math.random() - 0.5) * 120], ang: Math.random() * Math.PI, n: 2, r: 300, life: 0.4 });
     for (let i = 0; i < 4; i++) bloodSpray(x, y - 40 + i * 30, 12, i % 2 ? 1 : -1, 820, 180);
     rnPetals(x, y, 30, -90, 360, 520);

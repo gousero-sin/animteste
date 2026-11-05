@@ -1,4 +1,4 @@
-// Cenários de captura do Rōnin da Lâmina Longa (node tools/shot.mjs ronin / ronin2).
+// Cenários de captura do Rōnin da Lâmina Longa (node tools/shot.mjs ronin / ronin2 / roninUnico).
 export default {
   // visual, locomoção, golpes de base, o iai e apanhando
   ronin: `
@@ -67,5 +67,80 @@ export default {
     GAME.run(1, IN.SUPER); GAME.run(30); shot('supremo: ' + C.X.name + ' (embainha)');
     let k = 0; while (!GAME.G.M.cine && k++ < 160) GAME.run(1);
     for (const f of [20, 60, 100, 118, 150, 167]) { while (GAME.G.M.cine && GAME.G.M.cine.f < f) GAME.run(1); shot('supremo: cinemática ' + f); }
+  `,
+  // Cortes que Florescem: as marcas, cada especial (com o noto e a flor) e três momentos de cada um
+  // dos dez combos fluidos
+  roninUnico: `
+    const C = CHARS.ronin.moves;
+    const M = () => GAME.G.M;
+    const reset = (dist, b = 'storm') => { GAME.reset('ronin', b, 'storm'); const [A, B] = M().fighters; A.x = -dist / 2; B.x = dist / 2; A.face = 1; B.face = -1; GAME.run(14); HUD.ann.length = 0; return [A, B]; };
+    const bloomed = () => M().events.some(e => e.type === 'rnBloomed');
+    // roda até a flor entrar (ou até n quadros) e fotografa 2 quadros depois
+    const untilBloom = (n, label, bits = 0) => { for (let i = 0; i < n; i++) { GAME.run(1, bits); if (bloomed()) { GAME.run(2); shot(label); return true; } } shot(label + ' (sem flor)'); return false; };
+    let [A, B] = reset(110);
+    // ---- a mecânica ----
+    GAME.run(1, IN.LIGHT); GAME.run(8); GAME.run(1, IN.LIGHT); GAME.run(9); GAME.run(1, IN.HEAVY | IN.RIGHT); GAME.run(18); shot('marcas: cada corte deixa um risco no corpo');
+    GAME.run(30); shot('as marcas pulsam esperando o clique');
+    GAME.run(1, IN.SPECIAL | IN.DOWN); GAME.run(23); shot('chiburi: o noto incandesce as marcas');
+    untilBloom(40, 'a flor: todas as marcas explodem juntas');
+    // ---- especiais ----
+    [A, B] = reset(520); GAME.run(1, IN.SPECIAL); GAME.run(24); shot(C.SN.name + ': a lâmina de ar marca de longe');
+    untilBloom(40, '... e floresce no clique, do outro lado da tela');
+    [A, B] = reset(200); GAME.run(1, IN.SPECIAL | IN.RIGHT); GAME.run(12); shot(C.SF.name + ': atravessa sem cortar');
+    GAME.run(7); shot('de costas, embainha'); untilBloom(20, 'o clique: corte e flor juntos');
+    [A, B] = reset(130); GAME.run(1, IN.SPECIAL | IN.UP); GAME.run(8); shot(C.SU.name + ': sobe cortando');
+    untilBloom(30, 'embainha no alto: a flor abre no ar');
+    [A, B] = reset(200); GAME.run(1, IN.SPECIAL | IN.DOWN); GAME.run(11); shot(C.SD.name + ': as gotas voam');
+    untilBloom(30, 'chiburi: o clique floresce');
+    [A, B] = reset(150); GAME.run(1, IN.SPECIAL | IN.LEFT); GAME.run(2); GAME.run(1, 0, IN.LIGHT); GAME.run(6); shot(C.SB.name + ' › ' + C.SB2.name);
+    untilBloom(40, 'o contra-golpe embainha florescendo');
+    [A, B] = reset(260); B.y = -160; B.vy = -900; GAME.run(1, IN.UP | IN.RIGHT); GAME.run(7, IN.RIGHT); GAME.run(1, IN.SPECIAL); GAME.run(7); shot('no ar: ' + C.JS.name + ' (duas marcas)');
+    [A, B] = reset(260); GAME.run(1, IN.UP | IN.RIGHT); GAME.run(7, IN.RIGHT); GAME.run(1, IN.SPECIAL | IN.DOWN); GAME.run(9); shot('no ar ↓: ' + C.JSD.name);
+    untilBloom(50, '... embainha no ar e floresce');
+    [A, B] = reset(240); A.meter = 100; A.rnMk = 3; A.rnMkF = M().frame; A.rnMkR = M().round;
+    GAME.run(1, IN.SUPER); GAME.run(13); shot(C.X.name + ': o clique do começo');
+    let k = 0; while (!M().cine && k++ < 160) GAME.run(1);
+    for (const f of [60, 104, 168]) { while (M().cine && M().cine.f < f) GAME.run(1); shot('supremo: ' + (f < 160 ? 'cada corte deixa uma marca' : 'no clique final tudo floresce')); }
+    // ---- combos fluidos (três momentos de cada) ----
+    const SETA = { F: '→', D: '↓', U: '↑', B: '←' };
+    const PLAN = { L1: [9, 27, 'flor'], LF: [12, 23, 'flor'], LD: [9, 23, 'flor'], LU: [7, 21, 'flor'], LB: [5, 13, 22, 'flor'],
+      K: [14, 20, 'flor'], KF: [11, 22, 'flor'], KD: [9, 22, 'flor'], KU: [7, 'flor', 23], KB: [6, 14, 28, 'flor'] };
+    for (const first in PLAN) {
+      [A, B] = reset(100, 'monk');
+      const bit = first[0] === 'L' ? IN.LIGHT : IN.KICK, d = first.length > 1 && first !== 'L1' ? first[1] : '';
+      const fin = STRING_FIN[first], label = (d ? SETA[d] + ' ' : '') + (first[0] === 'L' ? 'leve' : 'chute') + ' ×3: ' + C[fin].name;
+      const want = PLAN[first].slice();
+      let inFin = false;
+      for (let i = 0; i < 260 && want.length; i++) {
+        const fwd = B.x >= A.x ? IN.RIGHT : IN.LEFT, back = fwd === IN.RIGHT ? IN.LEFT : IN.RIGHT;
+        const dir = d === 'F' ? fwd : d === 'B' ? back : d === 'U' ? IN.UP : d === 'D' ? IN.DOWN : 0;
+        GAME.run(1, dir | (!inFin && i % 3 === 0 ? bit : 0));
+        if (A.mv === fin) inFin = true;
+        if (!inFin) continue;
+        if (want[0] === 'flor') { if (bloomed()) { GAME.run(2); shot(label + ' — flor'); want.shift(); } continue; }
+        if (A.mv === fin && A.mf === want[0] && M().hitstop === 0) { shot(label + ' (' + A.mf + ')'); want.shift(); }
+        else if (A.mv !== fin && typeof want[0] === 'number') want.shift();
+      }
+      if (want.length) shot(label + ': faltou ' + want.join(','));
+    }
+  `,
+  // de perto: as poses novas dos combos fluidos e dos especiais, quadro a quadro
+  roninUnicoZoom: `
+    const reset = (dist) => { GAME.reset('ronin', 'monk', 'storm'); const [A, B] = GAME.G.M.fighters; A.x = -dist / 2; B.x = dist / 2; A.face = 1; B.face = -1; GAME.run(14); HUD.ann.length = 0; return [A, B]; };
+    const near = (A, z = 2.0, n = 1) => { for (let i = 0; i < n; i++) { Camera.over = { x: A.x + A.face * 40, y: A.y - 100, z, w: 1 }; GAME.run(1); } };
+    // fotografa no quadro f do golpe (o congelamento do impacto não conta)
+    const golpe = (id, frames, dist = 110) => { const [A] = reset(dist); startMove(GAME.G.M, A, id, 0); for (const f of frames) { let k = 0; while ((A.mv === id && A.mf < f) && k++ < 200) near(A, 2.0); shot(id + ' f' + f); } };
+    // sozinho (o oponente longe) para ver a silhueta do poste e do deslize
+    golpe('KCD', [6, 9, 15, 19, 22, 27], 500);
+    golpe('KCB', [4, 10, 14, 17, 20], 500);
+    golpe('LC', [3, 9, 15, 22, 27, 40, 48, 54]);
+    golpe('LCB', [4, 8, 12, 17, 21, 42]);
+    golpe('KC', [9, 14, 17, 20, 25, 30]);
+    golpe('KCD', [3, 6, 9, 15, 19, 22, 31, 40]);
+    golpe('KCB', [4, 8, 14, 19, 22, 28]);
+    golpe('KCF', [7, 11, 17, 22, 34]);
+    golpe('LCD', [13, 18, 22, 28, 38]);
+    golpe('SD', [9, 14, 19, 24]);
+    golpe('SF', [8, 17, 20, 26], 200);
   `,
 };

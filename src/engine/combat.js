@@ -5,8 +5,15 @@
 const JUGGLE_MAX = 10;
 const BIND_LEN = 300; // comprimento padrão da corrente do grilhão
 
+// tamanho do lutador (gancho genérico): F.sizeK multiplica as caixas no mundo (acerto, dano, rebate) em volta da
+// âncora no chão, a largura do corpo no empurrão e a saída dos projéteis. Ausente ou 1: nada muda. Quem usa: o Smeu
+// (a fome muda o tamanho dele). A vista desenha o corpo inteiro no mesmo tamanho (src/v3/view.js, applySize)
+function sizeOf(F) { return F.sizeK || 1; }
+
 // caixa do referencial do corpo (x para frente) para o mundo
 function worldBox(F, b) {
+  const k = F.sizeK;
+  if (k && k !== 1) b = [b[0] * k, b[1] * k, b[2] * k, b[3] * k];
   return F.face > 0 ? [F.x + b[0], F.y + b[1], b[2], b[3]] : [F.x - b[0] - b[2], F.y + b[1], b[2], b[3]];
 }
 function overlapBox(a, b) {
@@ -23,7 +30,7 @@ function isInvulnerable(F) {
 
 function hurtboxes(F) {
   if (isInvulnerable(F)) return [];
-  const C = charOf(F), s = C.R.s;
+  const C = charOf(F), s = C.R.s * sizeOf(F);
   if (F.st === 'attack') {
     const mv = C.moves[F.mv];
     return mv.hurt[Math.min(F.mf, mv.total - 1)].map(b => worldBox(F, b));
@@ -52,12 +59,23 @@ function findHit(M, A, D) {
     if (h.grab && (D.y < -2 || D.st === 'hitstun' || D.st === 'juggle' || D.st === 'blockstun')) continue;
     for (const b of h.boxes[k]) {
       const box = worldBox(A, b);
-      // paredes de gelo do adversário absorvem o golpe
-      const wall = M.projectiles.find(P => !P.dead && P.owner === D.slot && PROJ[P.type].solid && overlapBox(box, projBox(P)));
+      // paredes de gelo do adversário absorvem o golpe (menos a parede ownerPass com o dono dentro dela)
+      const wall = M.projectiles.find(P => !P.dead && P.owner === D.slot && PROJ[P.type].solid && overlapBox(box, projBox(P)) && !wallOpenToOwner(M, P));
       if (wall) { A.hitMask |= 1 << h.idx; A.connected = true; damageWall(M, wall, h.dmg, A); return null; }
       for (const hu of hb) {
         const p = overlapBox(box, hu);
         if (p) return { h: effectiveHit(A, h), p };
+      }
+      // o golpe pode continuar por outro caminho (os aros do Mestre dos Portais): caixas extras com a
+      // direção do empurrão de quem está do outro lado
+      const C = charOf(A);
+      if (C.hitPortal) {
+        for (const via of C.hitPortal(M, A, D, h, box) || []) {
+          for (const hu of hb) {
+            const p = overlapBox(via.box, hu);
+            if (p) return { h: Object.assign({}, effectiveHit(A, h), { dir: via.dir, viaPortal: true }), p };
+          }
+        }
       }
     }
   }
@@ -149,6 +167,8 @@ function doHit(M, A, D, h, p, dir, P) {
   D.inv = 0;
   D.frozenT = 0;
   D.chargeDone = false;
+  // o próprio lutador pode recusar o golpe fatal (o Medalhão Lunar da Chapeuzinho Verde)
+  if (D.hp <= 0 && charOf(D).onLethal) charOf(D).onLethal(M, D, A, h);
   const ko = D.hp <= 0;
   if (ko) {
     D.koed = true;
@@ -205,6 +225,14 @@ function doHit(M, A, D, h, p, dir, P) {
 // contra-golpe automático (substituição): some numa nuvem de fumaça e reaparece atrás
 function doCounter(M, D, A, dm) {
   A.hitMask = 0x7fffffff;
+  // contra-golpe no lugar (counterStay): vira para o atacante e sai o golpe, sem sumir
+  if (dm.counterStay) {
+    D.face = sgn(A.x - D.x) || D.face;
+    startMove(M, D, dm.counterMove, 0);
+    D.inv = dm.counterInv || 10;
+    emit(M, 'counterStay', D, { target: A.slot, mv: dm.id });
+    return;
+  }
   const lim = ARENA.half - ARENA.wallPad;
   const x0 = D.x;
   D.x = clamp(A.x - A.face * 76, -lim, lim);
@@ -226,9 +254,23 @@ function bounceOff(A) {
   go(A, 'air', 'jump2b');
 }
 
+// ganchos do atacante: modHit pode trocar o golpe (dano, atordoamento) antes do contato e onContact vê o
+// resultado ('hit', 'block', 'parry', 'armor', 'counter'); valem para golpes e projéteis
 function applyContact(M, A, D, h, p, P) {
+  const C = charOf(A);
+  const hit = C.modHit ? (C.modHit(M, A, D, h, p, P) || h) : h;
+  // ganchos do defensor: absorbHit consome o golpe antes do contato (barreira) e onDefend vê o resultado
+  const DC = charOf(D);
+  if (DC.absorbHit && DC.absorbHit(M, D, A, hit, p, P)) return 'absorbed';
+  const r = resolveContact(M, A, D, hit, p, P);
+  if (C.onContact) C.onContact(M, A, D, r, hit, p, P);
+  if (DC.onDefend) DC.onDefend(M, D, A, r, hit, p, P);
+  return r;
+}
+
+function resolveContact(M, A, D, h, p, P) {
   if (!P) A.hitMask |= 1 << h.idx;
-  const dir = P ? sgn(P.vx || P.face) : (sgn(D.x - A.x) || A.face);
+  const dir = h.dir || (P ? sgn(P.vx || P.face) : (sgn(D.x - A.x) || A.face));
   if (!P && D.st === 'attack' && !h.unblock) {
     const dm = moveOf(D);
     if (dm && dm.counter && D.mf >= dm.counter[0] && D.mf <= dm.counter[1]) { doCounter(M, D, A, dm); return 'counter'; }
@@ -237,6 +279,8 @@ function applyContact(M, A, D, h, p, P) {
   if (!h.unblock && isBlocking(D)) { doBlock(M, D, A, h, p, dir, P); if (!P) bounceOff(A); return 'block'; }
   if (D.armorT && !h.unblock && !h.cine) { doArmor(M, D, A, h, p, dir); return 'armor'; }
   doHit(M, A, D, h, p, dir, P);
+  // Golpes que têm uma mecânica própria podem reagir somente ao acerto confirmado.
+  if (h.onHit) h.onHit(M, A, D, p, P);
   if (!P) bounceOff(A);
   if (h.cine && D.hp > 0) startCine(M, A, D, h.cine);
   return 'hit';

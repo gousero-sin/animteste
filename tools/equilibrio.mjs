@@ -1,12 +1,20 @@
 // Equilíbrio do elenco: partidas IA x IA entre todos os pares, com os três estilos.
 // Mostra a taxa de vitória de cada classe, os combos fluidos que a IA fechou e a mobilidade.
-// uso: node tools/equilibrio.mjs [partidas por par = 2] [--nivel dificil]
+// uso: node tools/equilibrio.mjs [partidas por par = 2] [--nivel dificil] [--regra pvvList|pvvTide|pvvBreak]
 import { loadSim, playMatch } from '../tests/harness.mjs';
 
 const S = loadSim();
 const args = process.argv.slice(2);
 const N = Number(args.find(a => /^\d+$/.test(a)) || 2);
 const level = (args.indexOf('--nivel') >= 0 && args[args.indexOf('--nivel') + 1]) || 'normal';
+// Palco Vivo: todas as partidas com a regra de palco (sem --regra, nada muda)
+const rule = args.indexOf('--regra') >= 0 ? args[args.indexOf('--regra') + 1] : null;
+if (rule) {
+  const base = S.createMatch;
+  S.createMatch = o => base(Object.assign({}, o, { rule }));
+  if (base({ p1: 'monk', p2: 'monk', rule }).ruleId !== rule) { console.error('regra desconhecida:', rule); process.exit(1); }
+  console.log(`regra de palco: ${rule}`);
+}
 const roster = Object.keys(S.CHARS), styles = ['aggressive', 'defensive', 'chaotic'];
 const FIN = new Set(['LC', 'LCF', 'LCD', 'LCU', 'LCB', 'KC', 'KCF', 'KCD', 'KCU', 'KCB']);
 const wins = {}, games = {}, fins = {}, mob = { airdash: 0, wallJump: 0 };

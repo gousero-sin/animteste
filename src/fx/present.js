@@ -41,6 +41,7 @@ const Present = {
   handle(e, G) {
     const M = G.M, F = M.fighters[e.slot], view = G.views[e.slot];
     if (!G.replaying) this.track(e, G);
+    if (typeof Kairos !== 'undefined') Kairos.onEvent(e, G);
     switch (e.type) {
       case 'land': FXP.landDust(e.x, e.v || 600); Sound.sfx('land', clamp((e.v || 600) / 2400, 0.15, 0.5)); FXP.charFx('land', F, view, e); break;
       case 'jump': FXP.jumpDust(e.x, e.y, e.n); Sound.sfx('jump', e.n >= 2 ? 0.8 : 0.5); FXP.charFx('jump', F, view, e); break;
@@ -54,19 +55,17 @@ const Present = {
         Sound.sfx('whoosh', 0.6, { pitch: 1.2 });
         break;
       case 'mvfx': {
-        if (e.name === 'dragonCall') {
-          Effects.spawn('dragonSnake', { head: dragonHeadPos(e.slot), len: 660, w: 30, life: 9, layer: 'front', jaw: (env, age) => 0.45 + 0.35 * Math.sin(age * 7) });
-          Sound.sfx('roar', 1); Camera.shake(8, 0.5);
-        } else if (e.name === 'skyToSpear') {
-          Effects.spawn('skybolt', { follow: () => view.S.tip || view.S.hF, life: 0.42, w: 2.2 });
+        // versão final: saiu o ramo 'dragonCall' do gelo antigo; nada o emite e o dragonHeadPos que ele chamava já foi apagado
+        if (e.name === 'skyToSpear') {
+          Effects.spawn('stmSky', { follow: () => view.S.tip || view.S.hF, life: 0.42, w: 2.2 });
           StageFX.flash = 1; Sound.sfx('thunder', 1); Camera.shake(10, 0.4);
         } else if (e.name === 'spearReturn') {
-          Effects.spawn('bolt', { a: [view.S.hF[0], view.S.hF[1] - 200], b: view.S.hF.slice(), life: 0.2, w: 0.8, branches: 2 });
+          Effects.spawn('stmBolt', { a: [view.S.hF[0], view.S.hF[1] - 200], b: view.S.hF.slice(), life: 0.2, w: 0.8, branches: 2 });
           Sound.sfx('zap', 0.8);
         }
-        FXP.move(e.name, F, view);
+        const effect = FXP.move(e.name, F, view);
         const s = MVFX_SFX[e.name];
-        if (s) Sound.sfx(s[0], s[1]);
+        if (s && effect !== false) Sound.sfx(s[0], s[1]);
         break;
       }
       case 'charge':
@@ -86,6 +85,7 @@ const Present = {
         if (!e.proj && G.views[e.attacker] && G.views[e.attacker].staffHit) G.views[e.attacker].staffHit({ px: e.px, py: e.py, dir: e.dir, dmg: e.dmg * 1.5 });
         Camera.shake(3 + e.dmg / 25, 0.18);
         G.views[e.slot].hitShake = 4;
+        if (G.views[e.slot].onBlock) G.views[e.slot].onBlock(e);
         Particles.burst(PT.DUST, e.x, -2, 4, { dir: e.dir > 0 ? 0 : 180, spread: 30, speed: 180, size: 10, flat: 0.3, life: 0.4, alpha: 0.3, grow: 1.4, drag: 4, rgb: DUST_RGB });
         break;
       }
@@ -108,8 +108,8 @@ const Present = {
         FXP.armor(e.px, e.py); Sound.sfx('armor', 0.9); Camera.shake(6, 0.2);
         G.views[e.slot].flash = 0.6;
         break;
-      case 'wallBounce': FXP.wallBounce(e.side, e.y - 100); Sound.sfx('H', 0.9); Sound.sfx('stomp', 0.5); Camera.shake(14, 0.35); break;
-      case 'groundBounce': FXP.groundBounce(e.x, e.v); Sound.sfx('stomp', 0.9); Camera.shake(12, 0.3); break;
+      case 'wallBounce': FXP.wallBounce(e.side, e.y - 100); Sound.sfx('H', 0.9); Sound.sfx('stomp', 0.5); Camera.shake(14, 0.35); if (view && view.onSplat) view.onSplat(e); break;
+      case 'groundBounce': FXP.groundBounce(e.x, e.v); Sound.sfx('stomp', 0.9); Camera.shake(12, 0.3); if (view && view.onBounce) view.onBounce(e); break;
       case 'knockdown': FXP.knockdown(e.x, e.v); Sound.sfx('land', 0.8); Camera.shake(5, 0.2); break;
       case 'koLand':
         FXP.knockdown(e.x, (e.v || 900) + 600); Decals.crack(e.x, 70, 8, 3); Sound.sfx('stomp', 1); Camera.shake(10, 0.35);
@@ -198,6 +198,11 @@ const Present = {
     dv.hitShake = e.stop + 2;
     dv.hitAmp = 3 + big * 3 + e.dmg / 30;
     Camera.shake(4 + e.dmg / 9 + big * 4, 0.28 + big * 0.06);
+    // demonstração, prévia e replay não vibram; a CPU não tem mão para sentir
+    if (!Sound.sfxMuted && !G.replaying && !(G.matchOpts && G.matchOpts.silent)) {
+      if (!e.proj && !(G.ai && G.ai[e.slot])) Input.rumble(e.slot, 0, clamp(e.dmg / 90, 0.15, 0.6), 70);
+      if (!(G.ai && G.ai[e.target])) Input.rumble(e.target, clamp(e.dmg / 70, 0.25, 1), clamp(e.dmg / 50, 0.2, 1), 110 + big * 70);
+    }
     if (big) Camera.kick(0.025 * big);
     if (big >= 2) { ScreenFX.doFlash(0.22); Effects.spawn('speedlines', { dir: e.dir, life: 0.35 }); }
     if (e.counter) ScreenFX.doFlash(0.12, '255,120,90');
@@ -213,7 +218,7 @@ const Present = {
 
   onKO(e, G) {
     const D = G.M.fighters[e.target];
-    ScreenFX.doInvert(3);
+    if (typeof Kairos === 'undefined') ScreenFX.doInvert(3); // com o motor carregado, o Kairos cuida do quadro de impacto
     ScreenFX.doFlash(0.55);
     Camera.shake(22, 0.6); Camera.kick(0.12);
     this.slow(G, 0.16, 2.1);
@@ -229,7 +234,7 @@ const Present = {
   onVictory(e, G) {
     const F = G.M.fighters[e.slot], v = G.views[e.slot];
     if (F.char === 'ice') { FXP.move('stompFrost', F, v); Sound.sfx('iceForm', 0.8); }
-    else if (F.char === 'storm') { Effects.spawn('skybolt', { p: [F.x + F.face * 120, 0], life: 0.4, w: 1.6 }); Sound.sfx('thunder', 0.7); StageFX.flash = 1; }
+    else if (F.char === 'storm') { Effects.spawn('stmSky', { p: [F.x + F.face * 120, 0], life: 0.4, w: 1.6 }); Sound.sfx('thunder', 0.7); StageFX.flash = 1; }
     else Sound.sfx('fight', 0.6);
   },
 

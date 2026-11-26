@@ -47,7 +47,9 @@ const ScreenFX = {
       ctx.fillStyle = `rgba(${this.tintRGB},${this.tint * 0.25})`;
       ctx.fillRect(V.x, V.y, V.w, V.h);
     }
-    if (this.flash > 0.004) {
+    // no quadro de impacto do Kairos o clarão clarearia tudo e as silhuetas sumiriam no limiar de duas cores
+    const impactNow = typeof Kairos !== 'undefined' && Kairos.impactT > 0;
+    if (this.flash > 0.004 && !impactNow) {
       ctx.fillStyle = `rgba(${this.flashRGB},${this.flash})`;
       ctx.fillRect(V.x, V.y, V.w, V.h);
     }

@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function simFiles() {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const all = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-  const presentation = /src\/(fx|audio|ui|v2|v3)\/|fighters\/(view|draw|draw-[a-z]+|ragdoll)\.js|engine\/(camera|display|stage|render)\.js|main\.js/;
+  const presentation = /src\/(fx|audio|ui|v2|v3|v4|vendor|stages|scene)\/|fighters\/(view|draw|draw-[a-z-]+|ragdoll)\.js|engine\/(camera|display|stage|render)\.js|main\.js/;
   return all.filter(f => !presentation.test(f));
 }
 
@@ -18,7 +18,7 @@ export function loadSim() {
   const ctx = vm.createContext({ console });
   const files = simFiles();
   const code = files.map(f => `// ---- ${f}\n` + fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
-  const api = `\n;({ buildRoster, createMatch, stepMatch, createAI, aiInput, CHARS, MOVES, PROJ, IN, AI_STYLES, frameAdvantage, moveReach, hurtboxes, worldBox, startMoveForTest: (M, F, id) => startMove(M, F, id, 0) })`;
+  const api = `\n;({ buildRoster, createMatch, stepMatch, createAI, aiInput, aiConfig, aiLevelKey, CHARS, MOVES, PROJ, IN, AI_STYLES, AI_LEVELS, AI_LEVEL_ORDER, frameAdvantage, moveReach, hurtboxes, worldBox, spawnProjectile, holdProj, releaseHold, histAt, histPush, startMoveForTest: (M, F, id) => startMove(M, F, id, 0) })`;
   const S = vm.runInContext(code + api, ctx, { filename: 'sim-bundle.js' });
   S.buildRoster();
   return S;

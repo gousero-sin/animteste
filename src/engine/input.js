@@ -24,6 +24,43 @@ const KEYS_B = {
 };
 const KEYS_SOLO_EXTRA = { Space: IN.BLOCK, ShiftLeft: IN.DASH, ShiftRight: IN.DASH };
 
+// Controles: DualSense/DualShock e Xbox. No mapeamento 'standard' os índices já são iguais; fora dele
+// (o DualSense em alguns navegadores chega cru) cada índice padrão aponta para o botão real.
+const PAD_PS_RAW = { 0: 1, 1: 2, 2: 0, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11, 16: 12 };
+const PAD_PS_HAT_AXIS = 9;      // cruz digital cru: um eixo só, com um valor por direção
+const PAD_HAT_STEP = 2 / 7, PAD_HAT_NEUTRAL = 1.1;
+const PAD_HAT_DIRS = { 12: [7, 0, 1], 15: [1, 2, 3], 13: [3, 4, 5], 14: [5, 6, 7] }; // índices padrão: cima, direita, baixo, esquerda
+const PAD_TRIGGER_MIN = 0.3;    // gatilho analógico vale a partir daqui
+const PAD_STICK_MIN = 0.42;     // zona morta radial do direcional analógico
+const PAD_RATIO_X = 0.38, PAD_RATIO_Y = 0.55; // o eixo vertical pede mais intenção (não pular sem querer)
+const PAD_TOAST_LIFE = 2.6;
+const PAD_LABELS = {
+  ps: { name: 'DualSense', L: '□', H: '△', K: '✕', S: '○', X: 'R2', B: 'R1 / L2', D: 'L1' },
+  xbox: { name: 'Xbox', L: 'X', H: 'Y', K: 'A', S: 'B', X: 'RT', B: 'RB / LT', D: 'LB' },
+  generic: { name: 'Controle', L: '3', H: '4', K: '1', S: '2', X: 'R2', B: 'R1 / L2', D: 'L1' },
+};
+const KEY_LABELS = { name: 'Teclado', L: 'J', H: 'K', K: 'L', S: 'I', X: 'O', B: 'U', D: 'Shift' };
+
+function padKind(pad) {
+  const id = (pad && pad.id) || '';
+  if (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id)) return 'ps';
+  if (/045e|xbox|xinput/i.test(id)) return 'xbox';
+  return 'generic';
+}
+
+// leitura uniforme de um controle: botões e eixos sempre no layout padrão
+function padRead(pad) {
+  const raw = pad.mapping !== 'standard' && padKind(pad) === 'ps';
+  const hat = raw && pad.axes.length > PAD_PS_HAT_AXIS ? pad.axes[PAD_PS_HAT_AXIS] : 9;
+  const pos = hat > PAD_HAT_NEUTRAL ? -1 : Math.round((hat + 1) / PAD_HAT_STEP); // 0 cima, em sentido horário até 7
+  const b = i => {
+    if (raw && i >= 12 && i <= 15) return pos >= 0 && PAD_HAT_DIRS[i].includes(pos);
+    const bt = pad.buttons[raw ? PAD_PS_RAW[i] : i];
+    return !!bt && (bt.pressed || (bt.value || 0) > PAD_TRIGGER_MIN);
+  };
+  return { b, ax: pad.axes[0] || 0, ay: pad.axes[1] || 0 };
+}
+
 const Input = {
   mode: 'solo', // 'solo' = jogador 1 usa o teclado inteiro; 'versus' = grupos A e B separados
   down: new Set(),
@@ -37,8 +74,14 @@ const Input = {
   menuLatch: 0,
   pauseLatch: false, // Esc / P (na luta, "voltar" do menu não serve: K e G também voltam)
   padPrev: [],
+  slots: [null, null], // índice do controle de cada jogador (fixo: desconectar outro não troca os lados)
+  lastPad: null,
+  toast: null,
+  rumbleOn: true,
 
   init(canvas) {
+    addEventListener('gamepadconnected', e => { this.assignPads(); const s = this.slots.indexOf(e.gamepad.index); this.toast = { text: `${PAD_LABELS[padKind(e.gamepad)].name} conectado${s >= 0 ? ` · P${s + 1}` : ''}`, t: PAD_TOAST_LIFE }; });
+    addEventListener('gamepaddisconnected', e => { this.toast = { text: `${PAD_LABELS[padKind(e.gamepad)].name} desconectado`, t: PAD_TOAST_LIFE }; });
     const block = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
     addEventListener('keydown', e => {
       if (block.has(e.code)) e.preventDefault();
@@ -90,13 +133,19 @@ const Input = {
 
   padBits(pad) {
     if (!pad || !pad.connected) return 0;
-    const b = i => pad.buttons[i] && pad.buttons[i].pressed;
-    const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, dz = 0.45;
+    const { b, ax, ay } = padRead(pad);
+    const mag = Math.hypot(ax, ay);
     let bits = 0;
-    if (ax < -dz || b(14)) bits |= IN.LEFT;
-    if (ax > dz || b(15)) bits |= IN.RIGHT;
-    if (ay < -dz * 1.3 || b(12)) bits |= IN.UP;
-    if (ay > dz * 1.3 || b(13)) bits |= IN.DOWN;
+    if (mag > PAD_STICK_MIN) {
+      if (ax < -mag * PAD_RATIO_X) bits |= IN.LEFT;
+      if (ax > mag * PAD_RATIO_X) bits |= IN.RIGHT;
+      if (ay < -mag * PAD_RATIO_Y) bits |= IN.UP;
+      if (ay > mag * PAD_RATIO_Y) bits |= IN.DOWN;
+    }
+    if (b(14)) bits |= IN.LEFT;
+    if (b(15)) bits |= IN.RIGHT;
+    if (b(12)) bits |= IN.UP;
+    if (b(13)) bits |= IN.DOWN;
     if (b(2)) bits |= IN.LIGHT;
     if (b(3)) bits |= IN.HEAVY;
     if (b(0)) bits |= IN.KICK;
@@ -105,15 +154,58 @@ const Input = {
     if (b(7)) bits |= IN.SUPER;
     if (b(4)) bits |= IN.DASH;
     if (b(9) || b(8)) bits |= IN.START;
-    if (bits) this.lastDevice = 'pad';
+    if (bits) { this.lastDevice = 'pad'; this.lastPad = pad; }
     return bits;
   },
 
   pads() {
     const out = [];
-    const list = (typeof navigator !== 'undefined' && navigator.getGamepads) ? navigator.getGamepads() : [];
+    let list = [];
+    // aberto por http na rede local, alguns navegadores recusam controles: o jogo segue no teclado
+    try { if (typeof navigator !== 'undefined' && navigator.getGamepads) list = navigator.getGamepads() || []; } catch (err) { list = []; }
     for (const p of list) if (p && p.connected) out.push(p);
     return out;
+  },
+
+  // cada controle novo fica com o primeiro lado livre; quem desconecta guarda o lugar até outro precisar dele
+  assignPads(list = this.pads()) {
+    const live = new Set(list.map(p => p.index));
+    for (const p of list) {
+      if (this.slots.includes(p.index)) continue;
+      let i = this.slots.indexOf(null);
+      if (i < 0) i = this.slots.findIndex(ix => !live.has(ix));
+      if (i >= 0) this.slots[i] = p.index;
+    }
+    return list;
+  },
+  padOf(slot, list = this.pads()) { return list.find(p => p.index === this.slots[slot]) || null; },
+  swapPads() { this.slots = [this.slots[1], this.slots[0]]; },
+
+  // nomes dos botões do jogador: o último aparelho usado manda (na lista de golpes e nos controles)
+  labels() {
+    if (this.lastDevice === 'pad' && this.lastPad) return PAD_LABELS[padKind(this.lastPad)];
+    return KEY_LABELS;
+  },
+  // linhas para a tela de controles
+  status() {
+    const list = this.pads();
+    return list.map(p => {
+      const s = this.slots.indexOf(p.index);
+      return `${s >= 0 ? `P${s + 1}` : '--'}: ${PAD_LABELS[padKind(p)].name}`;
+    });
+  },
+
+  // vibração, onde o aparelho e o navegador suportam (quem não suporta só ignora)
+  rumble(slot, strong, weak, ms) {
+    if (!this.rumbleOn) return;
+    const list = this.pads();
+    const targets = this.mode === 'solo' ? (slot === 0 ? list : []) : [this.padOf(slot, list)];
+    for (const p of targets) {
+      const act = p && p.vibrationActuator;
+      if (!act || !act.playEffect) continue;
+      const done = act.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak });
+      if (done && done.catch) done.catch(() => { /* aparelho recusou: sem vibração, a luta segue */ });
+    }
   },
 
   // estado de cada jogador neste quadro (teclado + gamepad + toque)
@@ -124,9 +216,9 @@ const Input = {
       res[0] |= this.keyBits(0, code);
       res[1] |= this.keyBits(1, code);
     }
-    const pads = this.pads();
+    const pads = this.assignPads();
     if (this.mode === 'solo') { for (const p of pads) res[0] |= this.padBits(p); }
-    else { res[0] |= this.padBits(pads[0]); res[1] |= this.padBits(pads[1]); }
+    else { res[0] |= this.padBits(this.padOf(0, pads)); res[1] |= this.padBits(this.padOf(1, pads)); }
     res[0] |= this.touchBits | this.touchLatch;
     this.touchLatch = 0;
     return res;
@@ -149,9 +241,8 @@ const Input = {
   // bordas de navegação de menu vindas de qualquer dispositivo
   menu() {
     let held = 0;
-    for (const p of this.pads()) {
-      const b = i => p.buttons[i] && p.buttons[i].pressed;
-      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    for (const p of this.assignPads()) {
+      const { b, ax, ay } = padRead(p);
       if (ay < -0.6 || b(12)) held |= 1;
       if (ay > 0.6 || b(13)) held |= 2;
       if (ax < -0.6 || b(14)) held |= 4;
@@ -161,6 +252,7 @@ const Input = {
       if (b(9)) held |= 64;
       if (b(3) || b(2)) held |= 128;
     }
+    if (held) this.lastDevice = 'pad';
     const edge = (held & ~this.menuPrev) | this.menuLatch;
     this.menuPrev = held;
     this.menuLatch = 0;

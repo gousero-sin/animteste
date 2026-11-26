@@ -2,6 +2,19 @@
 // treme nos impactos, dá "soco" de zoom e aceita enquadramentos cinematográficos.
 'use strict';
 
+const CAM_MARGIN = 250;      // folga de cada lado dos lutadores (unidades do mundo)
+const CAM_MARGIN_TALL = 165; // a mesma folga na vista alta do celular em pé
+const CAM_HEADROOM = 225;    // folga acima do lutador mais alto (unidades do mundo)
+
+// folga acima de um lutador. Opcional por personagem: CHARS[id].cameraHeadroom vale no ar (rampa nos primeiros 60 u de
+// altura); no chão, e para quem não declara o campo, é sempre CAM_HEADROOM.
+function camHeadroom(F) {
+  const C = typeof CHARS !== 'undefined' && F && CHARS[F.char];
+  const h = C && C.cameraHeadroom;
+  if (!h) return CAM_HEADROOM;
+  return CAM_HEADROOM + (h - CAM_HEADROOM) * clamp(-F.y / 60, 0, 1);
+}
+
 const Camera = {
   x: 0, y: -160, s: 1,
   px: 0, py: -160, ps: 1,
@@ -16,8 +29,10 @@ const Camera = {
     const minX = Math.min(A.x, B.x), maxX = Math.max(A.x, B.x);
     // antecipa a subida dos saltos para a câmera abrir antes de o lutador chegar ao topo
     const ya = A.y + Math.min(0, A.vy) * 0.2, yb = B.y + Math.min(0, B.vy) * 0.2;
-    const top = Math.min(ya, yb) - 225;
-    const reqW = (maxX - minX) + 250 * 2;
+    const top = Math.min(ya - camHeadroom(A), yb - camHeadroom(B));
+    // vista alta (celular em pé): a faixa é estreita, então a folga dos lados encolhe e os lutadores crescem
+    const margin = view.h > view.w ? CAM_MARGIN_TALL : CAM_MARGIN;
+    const reqW = (maxX - minX) + margin * 2;
     const reqH = Math.max(-top + 100, 400);
     // a câmera mostra um pedaço das paredes quando a luta encosta nelas
     const edge = ARENA.half + 70;
@@ -74,7 +89,9 @@ const Camera = {
       oy += d * Math.cos(e.age * e.freq * 5.1 * 1.13 + e.seed * 2.7);
       rot += d * 0.0009 * Math.sin(e.age * e.freq * 3.7 + e.seed) / Math.max(0.3, K);
     }
-    return { x, y, s, ox, oy, rot };
+    const out = { x, y, s, ox, oy, rot };
+    if (typeof Kairos !== 'undefined' && (typeof Display === 'undefined' || view === Display.view)) Kairos.applyCamera(out);
+    return out;
   },
 
   apply(ctx, view, c) {

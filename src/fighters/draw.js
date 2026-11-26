@@ -67,13 +67,15 @@ function drawElectric(ctx, pts, alpha, width = 1) {
 }
 
 function drawShadow(ctx, S) {
+  // escondido (S.hideK, gancho de apresentação da vista): a sombra some junto com o corpo
+  if (S.hideK >= 0.99) return;
   const low = Math.max(S.fF[1], S.fB[1], S.hip[1], S.kF[1], S.kB[1]);
   const h = Math.max(0, -low);
   const s = clamp(1 - h / 340, 0.22, 1);
   const x = (S.fF[0] + S.fB[0] + S.hip[0] * 2) / 4;
   const spread = Math.abs(S.fF[0] - S.fB[0]);
   const rx = (34 * S.R.s + spread * 0.45) * s, ry = 7 * s + 1;
-  ctx.fillStyle = `rgba(60,60,60,${0.3 * s})`;
+  ctx.fillStyle = `rgba(60,60,60,${0.3 * s * (1 - (S.hideK || 0))})`;
   ctx.beginPath();
   ctx.ellipse(x, 3, rx, ry, 0, 0, TAU);
   ctx.fill();
@@ -780,6 +782,8 @@ function drawWeaponBlood(ctx, view, S) {
 }
 
 function drawFighter(ctx, view, S, env) {
+  // desarmado pela telecinese: a arma sai da mão até o prazo acabar (ela flutua com quem a roubou)
+  if (env.M && view.disarmUntil > env.M.frame) S = Object.assign({}, S, { tip: null, butt: null, swTip: null, swBase: null });
   const P = S.P, C = view.C, look = C.look;
   const vis = P[PX.vis];
   if (vis <= 0.01) return;
@@ -822,7 +826,7 @@ function drawFighter(ctx, view, S, env) {
   drawAccessoryWrap(ctx, S, view);
   if (view.drawOver) view.drawOver(ctx, S, env);
   if (look.drawBody) look.drawBody(ctx, S, view, env);
-  if (W === 'spear') drawSpear(ctx, S, view);
+  if (W === 'spear') (look.drawSpear || drawSpear)(ctx, S, view, env);
   else if (W === 'scythe') drawScythe(ctx, S, view);
   else if (W === 'bo') drawBo(ctx, S, view);
   else if (W === 'shakujo') drawShakujo(ctx, S, view);
@@ -837,6 +841,6 @@ function drawFighter(ctx, view, S, env) {
   drawWeaponBlood(ctx, view, S);
   if (W === 'gauntlet') drawGauntlet(ctx, S.eF, S.hF, S.R, P[PX.glow], view.t, false);
   if (W === 'ice') drawHandGlow(ctx, S, env.time, P[PX.glow], look.glowRGB);
-  if (C.id === 'monk') drawGravityAura(ctx, S, view.t, P[PX.glow]);
+  // (o brilho de gravidade do monge agora fica no desenho próprio dele: draw-monk.js)
   drawBodyZap(ctx, S, env.frame, P[PX.bz]);
 }

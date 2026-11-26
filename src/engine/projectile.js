@@ -34,6 +34,10 @@ function spawnProjectile(M, F, O, type, o) {
     t: 0, life: def.life || 60, hits: def.hits || 1, hitCD: 0, dead: false, hp: def.wallHp || 0, o: o || {},
   };
   def.init(M, P, F, O, P.o);
+  // lutador com tamanho próprio (F.sizeK): o projétil sai da mão/boca no tamanho dele. `worldOut` no projétil = o init
+  // já põe a posição no mundo (sob o oponente, num ponto do chão) e nada é escalado
+  const k = F.sizeK;
+  if (k && k !== 1 && !def.worldOut) { P.x = F.x + (P.x - F.x) * k; P.y = F.y + (P.y - F.y) * k; }
   M.projectiles.push(P);
   emit(M, 'proj', F, { ptype: type, id: P.id, px: P.x, py: P.y, pvx: P.vx });
   return P;
@@ -46,6 +50,45 @@ function killProj(M, P, why) {
   emit(M, 'projEnd', F, { ptype: P.type, px: P.x, py: P.y, why, id: P.id });
 }
 
+// projétil preso pela telecinese: acompanha o lutador (dx à frente dele, dy na altura) e cai se o prazo acabar
+function holdProj(M, P, F, o) {
+  P.hold = { by: F.slot, t: o.t, dx: o.dx, dy: o.dy };
+  P.vx = 0; P.vy = 0;
+  emit(M, 'projHold', F, { ptype: P.type, id: P.id, px: P.x, py: P.y });
+}
+
+function heldStep(M, P) {
+  const H = M.fighters[P.hold.by];
+  P.hold.t--;
+  P.face = H.face;
+  P.x = H.x + P.hold.dx * H.face;
+  P.y = H.y + P.hold.dy;
+  P.vx = 0; P.vy = 0;
+  if (P.hold.t <= 0) { P.hold = null; killProj(M, P, 'drop'); }
+}
+
+// solta o projétil preso: volta contra o oponente, com o dano vezes o.mult e velocidade o.speed
+function releaseHold(M, P, F, O, o) {
+  P.hold = null;
+  P.owner = F.slot;
+  P.face = O.x >= F.x ? 1 : -1;
+  P.vx = P.face * (o.speed || 900);
+  P.vy = o.vy || 0;
+  P.hitCD = 0;
+  P.hits = Math.max(P.hits, o.hits || 1);
+  const base = projHit(P);
+  P.hitOverride = Object.assign({}, base, { dmg: Math.round(base.dmg * (o.mult || 1)) });
+  emit(M, 'projRelease', F, { ptype: P.type, id: P.id, px: P.x, py: P.y });
+}
+
+// parede com ownerPass e o corpo do dono dentro dela: ela não o protege (golpes e projéteis mirados nele passam; só
+// protege o que está atrás dela)
+function wallOpenToOwner(M, P) {
+  if (!projDef(P).ownerPass) return false;
+  const F = M.fighters[P.owner], b = projBox(P), half = 26 * charOf(F).R.s * sizeOf(F);
+  return F.x + half > b[0] && F.x - half < b[0] + b[2] && F.y >= b[1] + 10;
+}
+
 function damageWall(M, P, dmg, A) {
   P.hp -= 1;
   emit(M, 'wallHit', M.fighters[P.owner], { px: P.x, py: -100, attacker: A ? A.slot : -1, ptype: P.type });
@@ -56,6 +99,7 @@ function projStep(M) {
   const list = M.projectiles;
   for (const P of list) {
     if (P.dead) continue;
+    if (P.hold) { heldStep(M, P); continue; }
     const def = projDef(P);
     P.t++;
     if (P.hitCD > 0) P.hitCD--;
@@ -67,7 +111,7 @@ function projStep(M) {
     const A = M.fighters[P.owner], D = M.fighters[1 - P.owner];
     const box = projBox(P);
     // parede sólida do adversário absorve
-    const wall = list.find(W => !W.dead && W.owner !== P.owner && projDef(W).solid && overlapBox(box, projBox(W)));
+    const wall = list.find(W => !W.dead && W.owner !== P.owner && projDef(W).solid && overlapBox(box, projBox(W)) && !wallOpenToOwner(M, W));
     if (wall && !def.noClash) { killProj(M, P, 'blocked'); damageWall(M, wall, 0, null); continue; }
     if (def.active && !def.active(P)) continue;
     // reflexão (giro defensivo)
@@ -99,10 +143,10 @@ function projStep(M) {
   // choque entre projéteis de donos diferentes
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
-    if (a.dead || projDef(a).noClash || projDef(a).solid) continue;
+    if (a.dead || a.hold || projDef(a).noClash || projDef(a).solid) continue;
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
-      if (b.dead || b.owner === a.owner || projDef(b).noClash || projDef(b).solid) continue;
+      if (b.dead || b.hold || b.owner === a.owner || projDef(b).noClash || projDef(b).solid) continue;
       const p = overlapBox(projBox(a), projBox(b));
       if (!p) continue;
       killProj(M, a, 'clash'); killProj(M, b, 'clash');
@@ -113,20 +157,38 @@ function projStep(M) {
   M.projectiles = list.filter(P => !P.dead);
 }
 
-// paredes sólidas empurram os corpos para fora
+// paredes sólidas empurram os corpos para fora. Opções da parede (todas opcionais; sem elas nada muda):
+//  ownerPass: o dono atravessa a própria parede, e com o corpo dentro dela ela não o protege (wallOpenToOwner);
+//  bounce: quem vem arremessado com `wb` quica nela como na parede da arena (mesmas regras do wbUsed, mesmo wallSplat e o
+//          evento wallBounce, que leva `wx`, a face da parede, e `ptype`); a parede com wallHp racha a cada quique;
+//  pushSide(M, P, F, caixa) → ±1: para que lado o corpo sai (padrão: o lado do centro em que ele está).
 function solidPush(M) {
   for (const P of M.projectiles) {
     const def = projDef(P);
     if (P.dead || !def.solid) continue;
     const b = projBox(P);
     for (const F of M.fighters) {
+      if (def.ownerPass && F.slot === P.owner) continue;
       if (F.y < b[1] + 10) continue;
-      const half = 26 * charOf(F).R.s;
+      const half = 26 * charOf(F).R.s * sizeOf(F);
       const fx0 = F.x - half, fx1 = F.x + half;
       if (fx1 <= b[0] || fx0 >= b[0] + b[2]) continue;
       const cx = b[0] + b[2] / 2;
-      if (F.x < cx) F.x = b[0] - half; else F.x = b[0] + b[2] + half;
-      if ((F.x < cx && F.vx > 0) || (F.x >= cx && F.vx < 0)) F.vx = 0;
+      const side = def.pushSide ? def.pushSide(M, P, F, b) : (F.x < cx ? -1 : 1);
+      F.x = side < 0 ? b[0] - half : b[0] + b[2] + half;
+      // a parede fica do lado `wall` dele: arremessado contra ela, quica
+      const wall = -side;
+      if (def.bounce && F.wb && !F.wbUsed && (F.st === 'juggle' || F.st === 'hitstun') && F.vx * wall > 280) {
+        F.wbUsed = true; F.wb = false;
+        F.vx = -wall * Math.max(260, Math.abs(F.vx) * 0.42);
+        F.vy = Math.min(F.vy, -620);
+        if (F.st !== 'juggle') { setState(F, 'juggle'); F.stunT = Math.max(F.stunT, 30); }
+        playAnim(F, 'wallSplat');
+        emit(M, 'wallBounce', F, { side: wall, wx: side < 0 ? b[0] : b[0] + b[2], ptype: P.type, pid: P.id });
+        if (P.hp > 0) damageWall(M, P, 0, null);
+        continue;
+      }
+      if ((side < 0 && F.vx > 0) || (side > 0 && F.vx < 0)) F.vx = 0;
     }
   }
 }

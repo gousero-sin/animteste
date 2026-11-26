@@ -92,7 +92,7 @@ const HUD = {
     for (let i = 0; i < 2; i++) this.drawBar(ctx, M, i, cx, top, barW, barH, K);
     this.drawTimer(ctx, M, cx, top, K);
     this.drawMeters(ctx, M, V, K);
-    this.drawCombos(ctx, M, V, K, top + barH * 3.4);
+    this.drawCombos(ctx, M, V, K, top + barH * 5.4); // abaixo do emblema e do nome, mesmo no salto do número
     this.drawAnnouncements(ctx, V, K);
   },
 
@@ -202,6 +202,8 @@ const HUD = {
         ctx.fillRect(x, y, w, h);
       }
       for (let k = 1; k < 4; k++) { ctx.fillStyle = INK; ctx.fillRect(x + w * k / 4 - 1.5 * K, y, 3 * K, h); }
+      // barra própria do lutador, junto do medidor (a mana da Chapeuzinho Verde)
+      if (C.look.hudDraw) C.look.hudDraw(ctx, M, F, { x, y, w, h, K, side: i });
       ctx.font = `${Math.round(26 * K)}px ${FONT_DISPLAY}`;
       ctx.textBaseline = 'bottom';
       ctx.textAlign = i === 0 ? 'left' : 'right';
@@ -210,6 +212,17 @@ const HUD = {
       ctx.lineWidth = 5 * K; ctx.strokeStyle = INK; ctx.strokeText(label, tx, y - 8 * K);
       ctx.fillStyle = full ? '#ffe14d' : '#ffffff';
       ctx.fillText(label, tx, y - 8 * K);
+      // rótulo da mecânica do lutador, ao lado do medidor: look.hudLabel(M, F, O) → { text, color }
+      const label2 = C.look.hudLabel && C.look.hudLabel(M, F, M.fighters[1 - i]);
+      if (label2) {
+        const mx = i === 0 ? x + w : x;
+        ctx.font = `${Math.round(22 * K)}px ${FONT_DISPLAY}`;
+        ctx.textAlign = i === 0 ? 'right' : 'left';
+        ctx.lineWidth = 4 * K; ctx.strokeStyle = INK;
+        ctx.strokeText(label2.text, mx, y - 8 * K);
+        ctx.fillStyle = label2.color;
+        ctx.fillText(label2.text, mx, y - 8 * K);
+      }
     });
   },
 

@@ -93,7 +93,9 @@ function jointAt(S, j) {
   // ponta da lâmina da foice (perpendicular ao cabo, para a frente)
   if (j === 'blade' && S.tip) {
     const dx = S.tip[0] - S.butt[0], dy = S.tip[1] - S.butt[1], L = Math.hypot(dx, dy) || 1;
-    const f = Math.sign(S.face) || 1, k = 60 * S.R.s;
+    // `aux` torce o cabo nas mãos (a lâmina vira para o outro lado: os cortes que sobem com a ponta na frente)
+    const tw = 1 - 2 * clamp(S.P ? S.P[PX.aux] : 0, 0, 1);
+    const f = (Math.sign(S.face) || 1) * tw, k = 60 * S.R.s;
     return [S.tip[0] - dy / L * f * k - dx / L * 20, S.tip[1] + dx / L * f * k - dy / L * 20];
   }
   if (j === 'chest') return [lerp(S.hip[0], S.neck[0], 0.6), lerp(S.hip[1], S.neck[1], 0.6)];

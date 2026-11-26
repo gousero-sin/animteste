@@ -11,7 +11,7 @@ const Sound = {
   sfxMuted: false, // efeitos da luta calados (fundo do título, prévias); sons de menu continuam
 
   unlock() {
-    if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; }
+    if (this.ac) { this.wake(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ac = new AC({ latencyHint: 'interactive' });
@@ -38,7 +38,16 @@ const Sound = {
     this.master = master;
     this.X = { ac, SR, R, nb, bb, sfx, mus, musOut, ks: {} };
     this.ready = true;
-    if (ac.state === 'suspended') ac.resume();
+    ac.onstatechange = () => this.wake();
+    this.wake();
+  },
+
+  // o navegador pode parar o áudio por conta própria (no Safari, 'interrupted' depois de o Mac dormir): pede para voltar
+  wake() {
+    const ac = this.ac;
+    if (!ac || ac.state === 'running' || ac.state === 'closed') return;
+    // sem gesto o navegador pode recusar; não é erro, o próximo gesto ou a volta à aba tenta de novo
+    ac.resume().catch(() => {});
   },
 
   setVolume(kind, v) {
@@ -67,7 +76,12 @@ const Sound = {
   },
 };
 
-// navegadores só liberam áudio depois de um gesto do usuário
-for (const ev of ['pointerdown', 'keydown', 'touchstart']) {
+// navegadores só liberam áudio depois de um gesto do usuário. O Safari não aceita pointerdown nem touchstart como gesto:
+// sem mousedown, click e touchend, quem usa só o mouse ou o toque ficaria sem som
+for (const ev of ['pointerdown', 'mousedown', 'click', 'touchstart', 'touchend', 'keydown', 'keyup']) {
   addEventListener(ev, () => Sound.unlock(), { passive: true });
+}
+// voltar para a aba ou para o computador também acorda o áudio parado
+for (const ev of ['focus', 'pageshow', 'visibilitychange']) {
+  addEventListener(ev, () => Sound.wake());
 }

@@ -45,8 +45,8 @@ const RI = {
   sa: PX.sa, sg: PX.sg, sb: PX.sb, sbw: PX.sbw, spear: PX.spear, sw: PX.sw, swa: PX.swa, turn: PX.turn,
   cl: PX.cl, ca: PX.ca, bl: PX.bl, ba: PX.ba, pl: PX.pl, pa: PX.pa,
 };
-// armas longas (lança, foice, bo, shakujō, arco, ōdachi): ponta de trás → ponta da frente pelos parâmetros sa/sg/sb
-const LONG_WEAPONS = new Set(['spear', 'scythe', 'bo', 'shakujo', 'bow', 'odachi']);
+// armas longas (lança, foice, bo, shakujō, arco, ōdachi, ponteiro de bronze, ímã): ponta de trás → ponta da frente pelos parâmetros sa/sg/sb
+const LONG_WEAPONS = new Set(['spear', 'scythe', 'bo', 'shakujo', 'bow', 'odachi', 'clockhand', 'magnet']);
 // abaixo deste comprimento a corrente está solta (sem ponta na pose: só a física a desenha)
 const CHAIN_ON = 12;
 
@@ -92,15 +92,26 @@ function solvePose(P, R, X, Y, faceIn) {
     face, X, Y, P, R,
   };
   if (spear) { S.butt = W(spear[0], spear[1]); S.tip = W(spear[2], spear[3]); }
-  if ((R.weapon === 'ice' || R.weapon === 'dagger') && P[RI.sw] > 0.01) {
+  if ((R.weapon === 'ice' || R.weapon === 'dagger' || R.weapon === 'bachi') && P[RI.sw] > 0.01) {
     const a = P[RI.swa] * DEG, len = R.swordLen * P[RI.sw];
     S.swBase = W(aF[2], aF[3]);
     S.swTip = W(aF[2] + Math.cos(a) * len, aF[3] + Math.sin(a) * len);
+  }
+  // baquetas (Mestre do Compasso): a da frente vem de sw/swa, como lâmina curta; a de trás sai da mão de
+  // trás por bl/ba e usa os nomes butt e tip (assim os golpes e os rastros largos a enxergam)
+  if (R.weapon === 'bachi' && P[RI.bl] > CHAIN_ON) {
+    const a = P[RI.ba] * DEG, l = P[RI.bl] * s;
+    S.butt = S.hB; S.tip = W(aB[2] + Math.cos(a) * l, aB[3] + Math.sin(a) * l);
   }
   // marionete (motor 3.0): o boneco fica a pl/pa da mão da frente; com pl 0 ele só pende da física
   if (R.weapon === 'puppet' && P[RI.pl] > 0.5) {
     const a = P[RI.pa] * DEG, l = P[RI.pl] * s;
     S.puppet = W(aF[2] + Math.cos(a) * l, aF[3] + Math.sin(a) * l);
+  }
+  // sigilo (Mestre dos Portais): o ponto do feitiço fica a pl/pa da mão da frente; pl 0 = nada conjurado
+  if (R.weapon === 'sigil' && P[RI.pl] > 0.5) {
+    const a = P[RI.pa] * DEG, l = P[RI.pl] * s;
+    S.sigil = W(aF[2] + Math.cos(a) * l, aF[3] + Math.sin(a) * l);
   }
   // arco: a mão da frente segura o arco e a de trás pode empunhar uma flecha (golpes de estocada);
   // ōdachi: a mão de trás pode empunhar a bainha (saya) como arma curta
@@ -124,7 +135,7 @@ function solvePose(P, R, X, Y, faceIn) {
   return S;
 }
 
-const SKEL_JOINTS = ['hip', 'neck', 'sh', 'head', 'eF', 'hF', 'eB', 'hB', 'kF', 'fF', 'kB', 'fB', 'butt', 'tip', 'swBase', 'swTip', 'puppet'];
+const SKEL_JOINTS = ['hip', 'neck', 'sh', 'head', 'eF', 'hF', 'eB', 'hB', 'kF', 'fF', 'kB', 'fB', 'butt', 'tip', 'swBase', 'swTip', 'puppet', 'sigil'];
 // curvas desenhadas pelo motor 2.0 (bambu que verga, correntes): interpoladas ponto a ponto
 const SKEL_CURVES = ['staffPts', 'chainF', 'chainB', 'chainX', 'strings'];
 

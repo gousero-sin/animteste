@@ -13,7 +13,7 @@ const AI_STYLES = {
 // plano de jogo e rotas de cada personagem
 Object.assign(AI_DATA, {
   ice: {
-    plan: 'zoner', range: 150, keep: 330, poke: ['L1', 'K', 'KD'], far: ['SN', 'SD'], mid: ['SD', 'SF'], approach: ['SF'], antiAir: ['HU', 'SU'], wall: 'SB',
+    plan: 'zoner', range: 150, keep: 330, poke: ['L1', 'K', 'KD'], far: ['SN', 'SD'], mid: ['SD', 'SF'], approach: ['SF'], antiAir: ['HU', 'SU'],
     combos: [['L1', 'L2', 'H'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['K', 'HF'], ['L1', 'L2', 'SF'], ['L1', 'K', 'SD'], ['L1', 'L2', 'K', 'SN']],
     punish: [['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['H'], ['L1', 'L2', 'SF']],
   },
@@ -32,23 +32,15 @@ for (const id in AI_DATA) {
   AI_DATA[id].combos = (AI_DATA[id].combos || []).concat(strings);
 }
 
-// níveis de dificuldade: o estilo diz COMO a CPU luta; o nível diz QUÃO BEM (reação, defesa,
-// aparo, confirmação de combo, punição, anti-aéreo, rolamento e escolha da rota de mais dano)
-const AI_LEVELS = {
-  facil: { name: 'Fácil', react: 10, def: 0.45, parry: 0.25, confirm: 0.55, punish: 0.4, antiAir: 0.45, combo: 0.6, tech: 0.2, mob: 0.6, best: 0, blockGo: 0.4 },
-  normal: { name: 'Normal', react: 0, def: 1, parry: 1, confirm: 1, punish: 1, antiAir: 1, combo: 1, tech: 0.6, mob: 1, best: 0, blockGo: 0.25 },
-  dificil: { name: 'Difícil', react: -5, def: 1.4, parry: 2, confirm: 1.15, punish: 1.35, antiAir: 1.7, combo: 1.4, tech: 0.9, mob: 1.25, best: 0.5, blockGo: 0.12 },
-  mestre: { name: 'Mestre', react: -8, def: 1.75, parry: 3.2, confirm: 1.3, punish: 1.7, antiAir: 2.4, combo: 1.8, tech: 1, mob: 1.45, best: 0.85, blockGo: 0.04, sharp: true },
-};
-const AI_LEVEL_ORDER = ['facil', 'normal', 'dificil', 'mestre'];
+const AI_REACT_MIN = 4; // nem o Lendário reage antes disso: sempre sobra brecha
 
 function aiConfig(style, level) {
   // o nível pode vir pelo nome ou como configuração própria (usado nas medições de equilíbrio)
-  const S = AI_STYLES[style] || AI_STYLES.aggressive, L = (level && typeof level === 'object') ? Object.assign({}, AI_LEVELS.normal, level) : AI_LEVELS[level] || AI_LEVELS.normal;
+  const S = AI_STYLES[style] || AI_STYLES.aggressive, key = aiLevelKey(level), L = (level && typeof level === 'object') ? Object.assign({}, AI_LEVELS[key], level) : AI_LEVELS[key];
   const parry = Math.min(0.5, S.parry * L.parry);
   return Object.assign({}, S, {
-    level: typeof level === 'string' && AI_LEVELS[level] ? level : 'normal',
-    react: Math.max(3, S.react + L.react),
+    level: key,
+    react: Math.max(AI_REACT_MIN, S.react + L.react),
     parry,
     // acima do estilo, bloqueio + aparo + esquiva param em 95% (sempre sobra alguma brecha);
     // abaixo, o bloqueio só cai. O Normal é o próprio estilo.
@@ -59,6 +51,7 @@ function aiConfig(style, level) {
     antiAir: Math.min(1, S.antiAir * L.antiAir),
     dash: S.dash * L.mob, jumpIn: S.jumpIn * L.mob,
     combo: L.combo, tech: L.tech, best: L.best, blockGo: L.blockGo, sharp: !!L.sharp,
+    hesit: L.hesit || 0, flail: L.flail || 0, iq: L.iq || 0,
   });
 }
 
@@ -67,6 +60,8 @@ function createAI(slot, style, seed, level) {
     slot, style, cfg: aiConfig(style, level),
     rs: { s: (seed || 99) * 7919 + slot * 31 }, t: 0,
     seen: [], plan: [], combo: null, cd: 0, parryAt: -1, blockUntil: -1, reacted: -1,
+    // cérebro dos níveis altos (ai-brain.js): o que aprendeu do oponente fica de um round para o outro
+    model: aiNewModel(), starters: {}, lastStart: null, focusT: 0, focused: false, okiMove: null, projRef: null,
   };
 }
 
@@ -79,7 +74,9 @@ function routeDamage(C, route) {
 function aiRoute(AI, F, routes) {
   if (AI.cfg.best && aiRand(AI) < AI.cfg.best) {
     const C = charOf(F);
-    return routes.reduce((a, b) => (routeDamage(C, b) > routeDamage(C, a) ? b : a), routes[0]);
+    // com o cérebro ligado, o dano pesa junto com o quanto a abertura vem entrando neste oponente
+    const worth = r => routeDamage(C, r) * (AI.cfg.iq ? aiStarterOdds(AI, r[0]) : 1);
+    return routes.reduce((a, b) => (worth(b) > worth(a) ? b : a), routes[0]);
   }
   return aiPick(AI, routes);
 }
@@ -159,7 +156,10 @@ function aiInput(AI, M) {
   const cfg = AI.cfg, C = charOf(F), data = AI_DATA[F.char] || AI_DATA.ice;
   AI.seen.push({ st: O.st, mv: O.mv, mf: O.mf, x: O.x, y: O.y, aseq: O.aseq });
   if (AI.seen.length > 40) AI.seen.shift();
-  const Od = AI.seen[Math.max(0, AI.seen.length - 1 - cfg.react)];
+  if (cfg.iq) { aiObserve(AI, F, O); aiScoreStarter(AI, F); }
+  // golpe que o oponente repete é lido com metade do atraso, como quem já esperava por ele
+  const reactNow = cfg.iq && aiIsHabit(AI, O.st === 'attack' ? O.mv : null) ? Math.ceil(cfg.react / 2) : cfg.react;
+  const Od = AI.seen[Math.max(0, AI.seen.length - 1 - reactNow)];
   const dist = Math.abs(O.x - F.x);
   const fwd = fwdBit(F), back = backBit(F);
   const R = () => aiRand(AI);
@@ -171,10 +171,24 @@ function aiInput(AI, M) {
   }
   if (AI.blockUntil > M.frame) {
     if (F.st === 'block' || F.st === 'blockstun' || aiFree(F)) {
-      if (oppRecovering(O) && dist < data.range + 90 && R() < cfg.punish) { AI.blockUntil = -1; return aiStartCombo(AI, M, F, O, aiRoute(AI, F, data.punish)); }
+      if (cfg.iq) {
+        // dentro da guarda, só sai quando o que cabe no tempo dele acerta de verdade
+        if (F.st === 'block') {
+          const bits = aiSmartPunish(AI, M, F, O, data, dist, Od);
+          if (bits !== undefined) { AI.blockUntil = -1; return bits; }
+        }
+      } else if (oppRecovering(O) && dist < data.range + 90 && R() < cfg.punish) { AI.blockUntil = -1; return aiStartCombo(AI, M, F, O, aiRoute(AI, F, data.punish)); }
+      // níveis 6 a 9: guarda parada perto de agarrador é o que ele quer (ai-brain.js)
+      const wary = cfg.iq ? aiGrabWary(AI, M, F, O, dist) : undefined;
+      if (wary !== undefined) { AI.blockUntil = -1; return wary; }
       return IN.BLOCK;
     }
     AI.blockUntil = -1;
+  }
+  // regra de palco (níveis 6 a 9): a onda da Arrebentação chegando passa na frente do plano em andamento
+  if (M.ruleId && cfg.iq) {
+    const bits = aiStageRule(AI, M, F, O, dist, true);
+    if (bits !== undefined) return bits;
   }
   if (AI.combo) return aiComboStep(AI, M, F, O);
   if (AI.plan.length) {
@@ -208,8 +222,28 @@ function aiInput(AI, M) {
     return 0;
   }
 
+  // ---- níveis baixos: hesitam e às vezes apertam qualquer coisa ----
+  if (cfg.hesit && R() < cfg.hesit) return 0;
+  if (cfg.flail && R() < cfg.flail) return aiFlail(AI, F);
+
+  // ---- regra de palco e agarrador (níveis 6 a 9; sem regra e sem agarrador, nada muda) ----
+  if (cfg.iq) {
+    const bits = M.ruleId ? aiStageRule(AI, M, F, O, dist, false) : undefined;
+    if (bits !== undefined) return bits;
+    const wary = aiGrabWary(AI, M, F, O, dist);
+    if (wary !== undefined) return wary;
+  }
+
+  // ---- mecânica própria: o lutador pode decidir antes do resto (undefined = segue o plano normal) ----
+  if (data.aiHook) {
+    const bits = data.aiHook(AI, M, F, O, dist);
+    if (bits !== undefined && bits !== null) return bits;
+  }
+
   // ---- supremo ----
-  if (F.meter >= 100 && C.moves.X) {
+  if (cfg.iq) {
+    if (aiSmartSuper(AI, F, O, C, dist, Od)) return IN.SUPER;
+  } else if (F.meter >= 100 && C.moves.X) {
     const good = oppRecovering(O) || (dist < moveReach(C, 'X') * 0.8 && R() < 0.02);
     if (good && R() < cfg.superUse * 0.5) return IN.SUPER;
   }
@@ -221,7 +255,15 @@ function aiInput(AI, M) {
       AI.reacted = O.aseq;
       const nextHit = omv.hits.filter(h => h.f >= O.mf).map(h => h.f)[0];
       const toActive = (nextHit !== undefined ? nextHit : omv.s) - O.mf;
-      const r = R();
+      // o que não se bloqueia: de nada adianta a guarda, sai do caminho
+      if (cfg.iq && omv.hits.some(h => h.unblock || h.grab)) {
+        const bits = aiDodgeUnblockable(AI, F, toActive);
+        if (bits !== undefined) return bits;
+      }
+      // guarda quase quebrando: troca bloqueio por aparo sempre que der
+      const r = cfg.iq && F.stamina < AI_LOW_GUARD ? R() * 0.6 : R();
+      // esquiva própria (Retrocesso): só com a recarga pronta e quando ela adianta alguma coisa
+      if (data.dodge && !(F.cd[data.dodge] > 0) && (!data.dodgeIf || data.dodgeIf(F, O)) && R() < (data.dodgeK || 0.3)) return aiPress(AI, F, data.dodge);
       if (toActive > PARRY_WIN + 1) {
         // no Mestre o aparo cai sempre dentro da janela; nos outros níveis há imprecisão
         if (r < cfg.parry) { AI.parryAt = M.frame + Math.max(0, toActive - (cfg.sharp ? 2 : 3 + Math.floor(R() * 3))); return 0; }
@@ -246,9 +288,12 @@ function aiInput(AI, M) {
     if (P.owner !== O.slot || pd.solid || (pd.active && !pd.active(P) && P.t > 30)) return false;
     return Math.abs(P.x - F.x) < 340 && (P.vx === 0 || sgn(F.x - P.x) === sgn(P.vx));
   });
-  if (threat && R() < 0.12) {
+  if (threat && cfg.iq) {
+    const bits = aiSmartProjectile(AI, M, F, O, data, threat, dist);
+    if (bits !== undefined) return bits;
+  } else if (threat && R() < 0.12) {
     const r = R();
-    if (data.reflect && C.moves[data.reflect] && r < 0.3) return aiPress(AI, F, data.reflect);
+    if (data.reflect && C.moves[data.reflect] && !(F.cd[data.reflect] > 0) && (!data.reflectIf || data.reflectIf(threat)) && r < (data.reflectK || 0.3)) return aiPress(AI, F, data.reflect);
     if (r < cfg.parry * 0.7) { AI.parryAt = M.frame + 1; return 0; }
     if (r < 0.55) { AI.blockUntil = M.frame + 16; return IN.BLOCK; }
     AI.plan = [{ bits: IN.UP | fwd, n: 3 }, { bits: fwd, n: 14 }, { bits: IN.KICK, n: 2 }];
@@ -256,7 +301,10 @@ function aiInput(AI, M) {
   }
 
   // ---- punição ----
-  if (oppRecovering(O) && dist < data.range + 90 && R() < cfg.punish * 0.5) return aiStartCombo(AI, M, F, O, aiRoute(AI, F, data.punish));
+  if (cfg.iq) {
+    const bits = aiSmartPunish(AI, M, F, O, data, dist, Od);
+    if (bits !== undefined) return bits;
+  } else if (oppRecovering(O) && dist < data.range + 90 && R() < cfg.punish * 0.5) return aiStartCombo(AI, M, F, O, aiRoute(AI, F, data.punish));
 
   // ---- oponente preso na corrente (Carcereiro do Inferno): puxa para perto e emenda o combo ----
   if (data.yank && O.boundT > 0 && O.boundBy === F.slot && dist > 130 && R() < 0.12) return aiStartCombo(AI, M, F, O, aiRoute(AI, F, data.yank));
@@ -282,6 +330,11 @@ function aiInput(AI, M) {
   // ---- guarda preventiva ----
   const oppReach = moveReach(charOf(O), 'L1') + 50;
   if (dist < oppReach && R() < cfg.guard * 0.025) { AI.blockUntil = M.frame + 14 + Math.floor(R() * 20); return IN.BLOCK; }
+
+  if (cfg.iq) {
+    const bits = aiBrain(AI, M, F, O, data, dist);
+    if (bits !== undefined) return bits;
+  }
 
   return aiNeutral(AI, M, F, O, data, dist, fwd, back);
 }
@@ -318,6 +371,8 @@ function aiNeutral(AI, M, F, O, data, dist, fwd, back) {
   }
 
   if (close) {
+    // o próprio lutador pode segurar o ataque do neutro (o Mestre do Compasso espera a batida)
+    if (data.holdAttack && data.holdAttack(AI, M, F, O)) return 0;
     // agarrador: agarra quem fica bloqueando
     if (data.grab && (O.st === 'block' || O.st === 'blockstun' || R() < 0.15) && dist < 130 && R() < 0.1) return aiPress(AI, F, data.grab);
     if (R() < cfg.aggr * 0.15 * cfg.combo) return aiStartCombo(AI, M, F, O, aiRoute(AI, F, data.combos));
@@ -360,6 +415,14 @@ function aiNeutral(AI, M, F, O, data, dist, fwd, back) {
 // executa uma rota de combo apertando o próximo golpe na janela de cancelamento
 function aiComboStep(AI, M, F, O) {
   const K = AI.combo, C = charOf(F);
+  // fim da rota com a barra cheia: cancela no supremo se ele fecha a luta (ou vale o gasto)
+  if (K.i >= K.route.length && AI.cfg.iq >= 0.5 && F.st === 'attack' && F.meter >= 100 && C.moves.X && F.confirmed) {
+    const end = C.moves[F.mv];
+    if (end && end.cancel && end.cancel.includes('X') && F.mf <= end.cw[1]) {
+      if (F.mf < end.cw[0]) return 0;
+      if (O.hp <= AI_SUPER_DMG || aiRand(AI) < AI.cfg.superUse * 0.4) { AI.combo = null; return IN.SUPER; }
+    }
+  }
   if (K.i >= K.route.length || (M.frame - K.pressT > 60 && K.i > 0)) { AI.combo = null; AI.cd = 6; return 0; }
   const id = K.route[K.i];
   const cur = F.st === 'attack' ? C.moves[F.mv] : null;
@@ -372,6 +435,7 @@ function aiComboStep(AI, M, F, O) {
   if (K.i === 0) {
     if (!aiFree(F) && !(isAir && F.st === 'air')) return 0;
     K.i++; K.pressT = M.frame;
+    AI.lastStart = AI.cfg.iq ? { id, at: -1, done: false } : null;
     return slotBits(F, id);
   }
   if (isAir) {
@@ -394,7 +458,9 @@ function aiComboStep(AI, M, F, O) {
   if (K.on === F.mvAt) { if (F.mf > cur.cw[1]) AI.combo = null; return 0; }
   if (F.mf >= cur.cw[0] && F.mf <= cur.cw[1]) {
     if (!F.connected) { if (F.mf > cur.s + cur.a) AI.combo = null; return 0; }
-    if (!F.confirmed && aiRand(AI) > AI.cfg.blockGo) { AI.combo = null; return 0; }
+    // guarda quase quebrando: nos níveis altos vale insistir mesmo no bloqueio
+    const go = AI.cfg.iq && O.stamina < AI_LOW_GUARD ? Math.max(AI.cfg.blockGo, 0.6) : AI.cfg.blockGo;
+    if (!F.confirmed && aiRand(AI) > go) { AI.combo = null; return 0; }
     if (aiRand(AI) > AI.cfg.confirm + 0.12) { AI.combo = null; return 0; }
     K.i++; K.pressT = M.frame; K.on = F.mvAt;
     return slotBits(F, id);

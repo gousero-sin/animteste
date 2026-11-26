@@ -120,6 +120,7 @@ const Music = {
 
   taikoStep(t, i, bar) {
     const X = Sound.X, S = this.song, I = this.intensity, d = this.bus();
+    if (S.voice) { S.voice(X, t, i, bar, I, d, this); return; } // cenário com voz própria, sem o taiko
     const hot = I >= 2;
     if (i === 0 && bar % 4 === 0) this.drone(t, 60 / S.bpm * 16 * 4, S.drone, hot ? 0.13 : 0.09);
     if (S.don.includes(i)) don(X, t, (i === 0 || i === 8 ? 0.85 : 0.5) * (hot ? 1.1 : 1), i === 0 && bar % 2 === 0, d);

@@ -11,12 +11,40 @@ const V3_SMEAR_N = 9;       // quadros de histórico usados no rastro
 const V3_LEAN_HZ = 3.4, V3_LEAN_Z = 0.42, V3_LEAN_K = 0.00045, V3_LEAN_MAX = 12;
 
 // pontas que deixam rastro largo: [ponta, base, fração da base para o meio, largura relativa]
-const V3_SMEAR_PTS = [['tip', 'butt', 0.3, 1], ['swTip', 'swBase', 0, 0.9], ['puppet', 'hF', 0.5, 1.1], ['hF', 'eF', 0.4, 0.7], ['hB', 'eB', 0.4, 0.6], ['fF', 'kF', 0.35, 0.8], ['fB', 'kB', 0.35, 0.8]];
+const V3_SMEAR_PTS = [['tip', 'butt', 0.3, 1], ['swTip', 'swBase', 0, 0.9], ['puppet', 'hF', 0.5, 1.1], ['sigil', 'hF', 0.45, 0.9], ['hF', 'eF', 0.4, 0.7], ['hB', 'eB', 0.4, 0.6], ['fF', 'kF', 0.35, 0.8], ['fB', 'kB', 0.35, 0.8]];
 
 class FighterViewV3 extends FighterViewV2 {
+  makeBody(R) { return new ChainBody(R); }
+  // pontos de extensão do motor 4: troca de animação e retoque do esqueleto já simulado
+  animTarget(F, tgt) {
+    const C = this.C;
+    if (F.anim === 'idle') this.idlePose(tgt);
+    else if (F.anim === 'walk' || F.anim === 'run') this.locoPose(F, F.anim === 'run', tgt);
+    else {
+      const A = C.anims[F.anim];
+      if (A) sampleAnim(A, F.af, tgt);
+      else tgt.set(C.seed);
+    }
+  }
+  mixPose(F, tgt) {
+    const C = this.C;
+    if (F.anim !== this.curAnim || F.aseq !== this.curSeq) {
+      this.from.set(this.disp);
+      const A = C.anims[F.anim];
+      this.blendN = A ? Math.max(1, A.blend) : (F.anim === 'idle' ? 8 : 6);
+      this.blendT = 0;
+      this.curAnim = F.anim; this.curSeq = F.aseq;
+    }
+    if (this.blendT < this.blendN) {
+      this.blendT++;
+      blendPose(this.from, tgt, Ease.sine(this.blendT / this.blendN), this.raw);
+    } else this.raw.set(tgt);
+  }
+  skelDone() { /* o 3.0 não retoca o esqueleto */ }
+
   setChar(F) {
     const C = CHARS[F.char], R = C.R;
-    this.body = new ChainBody(R);
+    this.body = this.makeBody(R);
     this.planter = new FootPlanter();
     this.rings = R.weapon === 'shakujo' ? new StaffRings() : null;
     this.chains = R.weapon === 'chains' ? new HellChains(C.look.chains, R) : null;
@@ -28,16 +56,50 @@ class FighterViewV3 extends FighterViewV2 {
 
   // o próprio golpe acertou: a arma e o braço recuam um pouco no impacto (o corpo sente o peso do golpe)
   recoil(e) {
-    const m = 180 + Math.min(e.dmg || 30, 120) * 4;
-    this.body.jolt(e.px, e.py, -(e.dir || 1) * m * 0.45, -m * 0.12);
+    const m = 180 + Math.min(e.dmg || 30, 120) * 4, p = this.bodyPt(e.px, e.py);
+    this.body.jolt(p[0], p[1], -(e.dir || 1) * m * 0.45, -m * 0.12);
     if (this.extra && this.extra.recoil) this.extra.recoil(e);
   }
 
   impulse(e, dmg) {
     FighterView.prototype.impulse.call(this, e, dmg);
-    const m = 300 + Math.min(dmg, 160) * 7.5;
-    this.body.hit(e.px, e.py, (e.dir || 1) * m, -m * (e.launch ? 0.9 : 0.35));
+    const m = 300 + Math.min(dmg, 160) * 7.5, p = this.bodyPt(e.px, e.py);
+    this.body.hit(p[0], p[1], (e.dir || 1) * m, -m * (e.launch ? 0.9 : 0.35));
     if (this.extra && this.extra.hit) this.extra.hit(e, dmg);
+  }
+
+  // escondido (F.hideT > 0, gancho genérico de apresentação): o lutador some sem trocar de animação e volta aos poucos
+  // (o Smeu engole o oponente). A sombra no chão some junto (S.hideK, lido em drawShadow)
+  applyHide(F) {
+    const to = F.hideT > 0 ? 1 : 0;
+    if (!to && !this.hideK) return;
+    this.hideK = approach(this.hideK || 0, to, 0.25);
+    this.disp[PX.vis] *= 1 - this.hideK;
+  }
+  // tamanho (F.sizeK, gancho genérico): o corpo físico continua no tamanho do rig e o esqueleto desenhado cresce em volta da
+  // âncora no chão, como as caixas da simulação (worldBox). Pano, cordas, aparelho, rastros e efeitos leem as juntas já no
+  // tamanho certo; S.R vira um rig escalado (largura dos membros, cabeça) e S.k guarda o fator
+  applySize(F, S) {
+    if (this.hideK) S.hideK = this.hideK;
+    const k = F.sizeK || 1;
+    this.sizeK = k;
+    if (k === 1) return;
+    const ax = F.x + this.shakeX, ay = F.y;
+    this.sizeAt = [ax, ay];
+    for (const j of SKEL_JOINTS) { const p = S[j]; if (p) S[j] = [ax + (p[0] - ax) * k, ay + (p[1] - ay) * k]; }
+    const map = A => A.map(p => [ax + (p[0] - ax) * k, ay + (p[1] - ay) * k]);
+    for (const c of SKEL_CURVES) if (S[c]) S[c] = c === 'chainX' ? S[c].map(map) : map(S[c]);
+    if (!this.rigK || this.rigK.k !== k) {
+      const R = this.R, R2 = Object.assign({}, R);
+      for (const n of ['s', 'torso', 'ua', 'fa', 'th', 'sh', 'hr', 'lw', 'tw', 'spearLen', 'swordLen']) R2[n] = R[n] * k;
+      this.rigK = { k, R: R2 };
+    }
+    S.R = this.rigK.R; S.k = k;
+  }
+  // ponto do mundo no referencial do corpo físico (que fica no tamanho do rig)
+  bodyPt(x, y) {
+    const k = this.sizeK || 1, a = this.sizeAt;
+    return k === 1 || !a ? [x, y] : [a[0] + (x - a[0]) / k, a[1] + (y - a[1]) / k];
   }
 
   // inclinação contra a aceleração: arranca inclinado para trás (antecipação) e freia para a frente
@@ -63,28 +125,13 @@ class FighterViewV3 extends FighterViewV2 {
     const live = !frozen && !ice;
     if (ice) this.disp[PX.tint] = Math.min(1, this.disp[PX.tint] + 0.25);
     else {
-      if (F.anim !== this.curAnim || F.aseq !== this.curSeq) {
-        this.from.set(this.disp);
-        const A = C.anims[F.anim];
-        this.blendN = A ? Math.max(1, A.blend) : (F.anim === 'idle' ? 8 : 6);
-        this.blendT = 0;
-        this.curAnim = F.anim; this.curSeq = F.aseq;
-      }
       const tgt = this.tgt;
-      if (F.anim === 'idle') this.idlePose(tgt);
-      else if (F.anim === 'walk' || F.anim === 'run') this.locoPose(F, F.anim === 'run', tgt);
-      else {
-        const A = C.anims[F.anim];
-        if (A) sampleAnim(A, F.af, tgt);
-        else tgt.set(C.seed);
-      }
+      this.animTarget(F, tgt);
       for (let i = 0; i < NP; i++) if (IS_WRAP[i]) tgt[i] = unwrapNear(tgt[i], this.disp[i]);
       tgt[PX.turn] = unwrapTurn(tgt[PX.turn], this.disp[PX.turn]);
-      if (this.blendT < this.blendN) {
-        this.blendT++;
-        blendPose(this.from, tgt, Ease.sine(this.blendT / this.blendN), this.raw);
-      } else this.raw.set(tgt);
+      this.mixPose(F, tgt);
       this.disp.set(this.raw);
+      this.applyHide(F);
       if (live) this.stepLean(F);
       // a inclinação entra só no alvo desenhado (as hitboxes continuam vindo da pose)
       this.disp[VI.ln] += this.lean;
@@ -98,10 +145,17 @@ class FighterViewV3 extends FighterViewV2 {
     if (!ice) this.planter.update(F, T, this.body, this.R);
     this.body.step(F, T, live);
     const S = this.body.skel(T, this.shakeX);
-    if (T.swTip && T.swBase) {
+    this.applySize(F, S);
+    this.skelDone(F, S, live);
+    if (this.body.shortImpact) {
+      S.swBase = S.hF;
+      S.swTip = [S.hF[0] + this.body.shortImpact[0], S.hF[1] + this.body.shortImpact[1]];
+    } else if (T.swTip && T.swBase) {
       const h = Math.hypot(T.swBase[0] - T.hB[0], T.swBase[1] - T.hB[1]) < 1 ? S.hB : S.hF;
       S.swBase = h; S.swTip = [h[0] + T.swTip[0] - T.swBase[0], h[1] + T.swTip[1] - T.swBase[1]];
     }
+    // lâmina curta num lutador com tamanho próprio: o vetor da pose (T, no tamanho do rig) cresce junto
+    if (S.swTip && this.sizeK && this.sizeK !== 1) S.swTip = [S.swBase[0] + (S.swTip[0] - S.swBase[0]) * this.sizeK, S.swBase[1] + (S.swTip[1] - S.swBase[1]) * this.sizeK];
     if (this.chains) this.chains.step(F, T, S, live, this.shakeX);
     if (this.extra) this.extra.step(F, T, S, live, this.shakeX);
     for (const cl of this.cloths) cl.step(S, F, live, this.t / 60);
@@ -176,13 +230,15 @@ class FighterViewV3 extends FighterViewV2 {
   }
 }
 
-// cada personagem escolhe o motor da vista (2 = corpo físico, 3 = corpo em cadeia + pano);
-// ?motor=3 na URL força o 3.0 no elenco inteiro (para comparar)
-const V3_FORCED = typeof location !== 'undefined' && /[?&]motor=3/.test(location.search);
+// cada personagem escolhe o motor da vista (2 = corpo físico, 3 = corpo em cadeia + pano, 4 = Kairos);
+// ?motor=3 ou ?motor=4 na URL força esse motor no elenco inteiro (para comparar)
+const VIEW_FORCED = typeof location !== 'undefined' ? (/[?&]motor=(45|[34])/.exec(location.search) || [])[1] : null;
 function makeFighterView(F, slot) {
   const C = CHARS[F.char];
-  const eng = V3_FORCED ? 3 : (C && C.engine) || 1;
-  if (eng === 3) return new FighterViewV3(F, slot);
+  const eng = VIEW_FORCED ? Number(VIEW_FORCED) : (C && C.engine) || 1;
+  if ((eng === 4.5 || eng === 45) && typeof FighterViewV45 !== 'undefined') return new FighterViewV45(F, slot);
+  if (eng >= 4 && typeof FighterViewV4 !== 'undefined') return new FighterViewV4(F, slot);
+  if (eng >= 3) return new FighterViewV3(F, slot);
   if (eng === 2) return new FighterViewV2(F, slot);
   return new FighterView(F, slot);
 }

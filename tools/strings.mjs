@@ -1,7 +1,7 @@
 // Verificador das sequências por direção: para cada botão (leve, chute) e direção (parado, → ↓ ↑ ←)
 // aperta a mesma entrada várias vezes contra um boneco parado e mostra os golpes que saíram,
 // quantos acertos cada um teve e se a sequência chegou ao combo fluido.
-// uso: node tools/strings.mjs [classe] [--alvo monk] [--dist 110] [--parede] [--v]
+// uso: node tools/strings.mjs [classe] [--alvo monk] [--dist 110] [--parede] [--v] [--regra pvvList|pvvTide|pvvBreak]
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSim } from '../tests/harness.mjs';
@@ -14,6 +14,7 @@ const target = opt('--alvo', 'monk');
 const dist = Number(opt('--dist', 110));
 const wall = args.includes('--parede');
 const verbose = args.includes('--v');
+const rule = opt('--regra', undefined); // Palco Vivo: regra de palco ligada (sem --regra, nada muda)
 const NEXT = { L1: 'L2', LF: 'LF2', LD: 'LD2', LU: 'LU2', LB: 'LB2', K: 'K2', KF: 'KF2', KD: 'KD2', KU: 'KU2', KB: 'KB2' };
 const FIN = { L1: 'LC', LF: 'LCF', LD: 'LCD', LU: 'LCU', LB: 'LCB', K: 'KC', KF: 'KCF', KD: 'KCD', KU: 'KCU', KB: 'KCB' };
 const DIRS = [['', 0], ['F', 'f'], ['D', S.IN.DOWN], ['U', S.IN.UP], ['B', 'b']];
@@ -23,7 +24,7 @@ export function runString(cls, first, opts = {}) {
   const bit = first[0] === 'L' ? S.IN.LIGHT : S.IN.KICK;
   const d = first.length > 1 && first !== 'L1' ? first[1] : '';
   const dirBit = (DIRS.find(x => x[0] === d) || DIRS[0])[1];
-  const M = S.createMatch({ p1: cls, p2: opts.target || target, seed: 3, skipIntro: true });
+  const M = S.createMatch({ p1: cls, p2: opts.target || target, seed: 3, skipIntro: true, rule: opts.rule || rule });
   const [A, B] = M.fighters;
   const gap = opts.dist || dist;
   if (opts.wall || wall) { B.x = 960; A.x = 960 - gap; } else { A.x = -gap / 2; B.x = gap / 2; }

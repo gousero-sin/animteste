@@ -3,6 +3,8 @@
 'use strict';
 
 const STEP_MS = 1000 / 60;
+// o Kairos é só apresentação: os testes de simulação rodam este arquivo sem ele
+const K4 = typeof Kairos !== 'undefined' ? Kairos : { init() {}, reset() {}, step() {}, tickReal() {} };
 
 // contexto da luta (usado pela partida, pelo fundo do título, pela prévia da seleção e pelo replay)
 const G = {
@@ -19,12 +21,21 @@ function onDisplayResize() { if (G.M) Camera.ready = false; if (typeof Touch !==
 
 function newStats() { return [0, 1].map(() => ({ maxCombo: 0, dmg: 0, parries: 0, gbreaks: 0, supremes: 0 })); }
 
+// Palco Vivo: a regra do cenário, se ele tem uma e a chave "Regras de palco" está ligada (padrão). No endereço,
+// ?regra=0 desliga e ?regra=<id> força uma regra em qualquer cenário (capturas e testes)
+function stageRuleOf(stage, query, data) {
+  const q = query.get('regra');
+  if (q === '0') return null;
+  if (q && STAGE_RULES[q]) return q;
+  return stage && stage.rule && data.stageRules !== false ? stage.rule : null;
+}
+
 // partida: p1/p2 = personagens; cpu = [estilo P1 | null, estilo P2 | null]
 function startMatch(o) {
   // teclado inteiro para o jogador 1 quando o outro lado é CPU ou boneco de treino
   if (!o.keepInputMode) Input.mode = (o.cpu && o.cpu[1]) || o.training || o.dummy ? 'solo' : 'versus';
   G.stage = STAGES[o.stage] || STAGES.temple;
-  G.M = createMatch({ p1: o.p1, p2: o.p2, seed: o.seed || ((Math.random() * 1e9) | 0), training: o.training, skipIntro: o.skipIntro, labels: o.labels, winsNeeded: o.winsNeeded });
+  G.M = createMatch({ p1: o.p1, p2: o.p2, stage: G.stage.id, props: o.props, seed: o.seed || ((Math.random() * 1e9) | 0), training: o.training, skipIntro: o.skipIntro, labels: o.labels, winsNeeded: o.winsNeeded, rule: stageRuleOf(G.stage, new URLSearchParams(location.search), Settings.data) });
   G.views = G.M.fighters.map((F, i) => makeFighterView(F, i));
   G.ai = (o.cpu || [null, null]).map((s, i) => (s ? createAI(i, s, (Math.random() * 1e6) | 0, o.level || Settings.data.level) : null));
   G.dummy = o.dummy || null;
@@ -34,6 +45,8 @@ function startMatch(o) {
   G.stats = newStats();
   Particles.clear(); Decals.clear(); Effects.clear(); ScreenFX.reset(); ProjView.reset(); Present.reset();
   Replay.reset();
+  K4.reset();
+  if (G.stage.reset) G.stage.reset();
   HUD.reset(G.M);
   Camera.reset(o.view || Display.view, G.M);
   if (!o.silent) { Music.stop(true); Music.start(G.stage.id); }
@@ -48,16 +61,24 @@ function update(view) {
   stepPresented(inputs, view);
 }
 
+// Estes impactos dependem da posição física da arma ou do membro no quadro recém-simulado.
+function weaponContactFx(e) {
+  return e.type === 'mvfx' && (e.name === 'spearSlam' || e.name === 'scytheChop' || e.name === 'runeFinish' || e.name === 'hexFinish');
+}
+
 function stepPresented(inputs, view) {
   if (G.record) Replay.record(G.M, inputs);
   stepMatch(G.M, inputs);
-  for (const e of G.M.events) Present.handle(e, G);
+  for (const e of G.M.events) if (!weaponContactFx(e)) Present.handle(e, G);
   const frozen = G.M.hitstop > 0;
   for (let i = 0; i < 2; i++) G.views[i].step(G.M.fighters[i], frozen);
+  for (const e of G.M.events) if (weaponContactFx(e)) Present.handle(e, G);
   const [A, B] = G.M.fighters;
   if (A.st === 'attack' && B.st !== 'attack') G.drawOrder = [1, 0];
   else if (B.st === 'attack' && A.st !== 'attack') G.drawOrder = [0, 1];
   Present.frame(G);
+  K4.step(DT);
+  if (G.stage.step) G.stage.step(DT, G);
   ProjView.step(G.M);
   Particles.step();
   Effects.step(DT, { M: G.M, alpha: 1, frame: G.frame });
@@ -76,6 +97,7 @@ function runFight(dtMs, dtReal, view, stepFn) {
     if (G.slow.t <= 0) { G.slow = null; G.timeScale = 1; }
   }
   Present.camera(G, dtReal);
+  K4.tickReal(dtReal);
   G.acc += dtMs * G.timeScale * (G.speed || 1);
   let steps = 0;
   while (G.acc >= STEP_MS && steps < 4) { (stepFn || update)(view); G.acc -= STEP_MS; steps++; }
@@ -96,23 +118,26 @@ function drawDebug(ctx) {
   const K = Math.min(V.h / 1080, V.w / 1300);
   ctx.font = `${Math.round(20 * K)}px ui-monospace, Menlo, Consolas, monospace`;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(V.x + 10 * K, V.y + V.h - 170 * K, 640 * K, 100 * K);
+  ctx.fillRect(V.x + 10 * K, V.y + V.h - 170 * K, 1180 * K, 100 * K);
   ctx.fillStyle = '#e8ffe8';
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillText(`${p.fps.toFixed(0)} fps  quadro ${p.avg.toFixed(1)} ms  CPU ${p.work.toFixed(1)} ms (pico ${p.workMax.toFixed(1)})  q=${Display.quality.toFixed(2)}  ${Display.W}x${Display.H}`, V.x + 20 * K, V.y + V.h - 140 * K);
   if (G.M) {
     const [A, B] = G.M.fighters;
-    ctx.fillText(`partículas ${Particles.n}  efeitos ${Effects.list.length}  projéteis ${G.M.projectiles.length}`, V.x + 20 * K, V.y + V.h - 112 * K);
+    ctx.fillText(`partículas ${Particles.n}  efeitos ${Effects.list.length}  projéteis ${G.M.projectiles.length}  ·  ${Biombo.info()}`, V.x + 20 * K, V.y + V.h - 112 * K);
     ctx.fillText(`P1 ${A.st}/${A.mv || '-'}:${A.mf}  P2 ${B.st}/${B.mv || '-'}:${B.mf}  fase ${G.M.phase}`, V.x + 20 * K, V.y + V.h - 84 * K);
   }
 }
 
-// dica de controles nos primeiros segundos da partida
+// dica de controles nos primeiros segundos das primeiras partidas (depois ela fica só em CONTROLES)
+const HINT_FIGHTS = 3;  // em quantas lutas a dica aparece
+const HINT_SECS = 9;    // por quanto tempo em cada uma
 function drawControlsHint(ctx, dtReal) {
   G.hintT += dtReal;
-  if (G.hintT > 12 || Input.lastDevice === 'touch' || Touch.visible()) return;
+  if ((Settings.data.hintFights || 0) > HINT_FIGHTS) return;
+  if (G.hintT > HINT_SECS || Input.lastDevice === 'touch' || Touch.visible()) return;
   const V = Display.view, K = Math.min(V.h / 1080, V.w / 1500);
-  const a = Math.min(1, (12 - G.hintT) / 1.5);
+  const a = Math.min(1, (HINT_SECS - G.hintT) / 1.5);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = a * 0.92;
   const text = Input.mode === 'solo'
@@ -167,6 +192,7 @@ function boot() {
   Display.init(canvas);
   Input.init(canvas);
   Particles.init();
+  K4.init();
   Decals.init();
   buildRoster();
   Settings.load();
@@ -200,6 +226,7 @@ function boot() {
         const raw = [typeof a === 'function' ? a(i) : a, typeof b === 'function' ? b(i) : b];
         const inputs = [0, 1].map(k => (G.ai[k] ? aiInput(G.ai[k], G.M) : raw[k]));
         stepPresented(inputs);
+        K4.tickReal(DT);
         HUD.step(G.M, DT); ScreenFX.step(DT); ScreenFX.frameTick();
       }
     },
@@ -209,6 +236,9 @@ function boot() {
   };
   if (!/[?&]manual/.test(location.search)) requestAnimationFrame(frame);
   else window.GAME.render();
+  // só agora: se algo acima falhar, o aviso de carregamento continua na tela mostrando o erro
+  const loading = document.getElementById('boot');
+  if (loading) loading.remove();
 }
 
 boot();

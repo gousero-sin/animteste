@@ -19,7 +19,7 @@ const ProjView = {
       }
       if (P.type === 'skyStrike' && P.t >= 26 && !s.struck) {
         s.struck = true;
-        Effects.spawn('skybolt', { p: [P.x, 0], life: 0.4, w: 2.2 });
+        Effects.spawn('stmSky', { p: [P.x, 0], life: 0.4, w: 2.2 });
         Effects.spawn('ring', { p: [P.x, 0], r0: 10, r1: 220, squash: 0.16, w: 6, color: '255,240,170', life: 0.4 });
         Particles.burst(PT.SPARK, P.x, -6, 24, { dir: -90, spread: 170, speed: 800, size: 2.8, life: 0.45, drag: 4, grav: 900, rgb: [255, 236, 140] });
         Decals.scorch(P.x, 120);
@@ -115,7 +115,8 @@ function drawProjectiles(ctx, G, env) {
   for (const P of M.projectiles) {
     const x = P.x - P.vx * DT * (1 - a), y = P.y - P.vy * DT * (1 - a);
     ctx.save();
-    switch (P.type) {
+    // projétil com desenho próprio (PROJ.<tipo>.draw) manda nele, mesmo que tenha um caso abaixo
+    switch (PROJ[P.type] && PROJ[P.type].draw ? '' : P.type) {
       case 'iceLance': drawIceLance(ctx, x, y, sgn(P.vx), G.frame); break;
       case 'iceShards': {
         const dir = sgn(P.vx);

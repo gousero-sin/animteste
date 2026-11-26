@@ -1,27 +1,22 @@
-// Cenários: fundo cinza claro (#c4c4c4) com silhuetas discretas em paralaxe que se dissolvem
-// antes do chão — o chão só existe pelas sombras, rachaduras e manchas.
+// Cenários: registro (defineStage), ajudantes de desenho (paralaxe, cordilheira, telhado, pagode, torii),
+// paredes da arena e o fundo de cada quadro. O chão só existe pelas sombras, rachaduras e manchas.
 'use strict';
 
-const STAGES = {
-  temple: {
-    id: 'temple', name: 'Templo Nevado', glyph: '寺',
-    sky: [[208, 213, 219], [196, 196, 196]], ink: [150, 160, 170],
-    weather: 'snow', wind: -50, music: 'temple',
-  },
-  storm: {
-    id: 'storm', name: 'Planície da Tempestade', glyph: '嵐',
-    sky: [[148, 152, 166], [196, 196, 198]], ink: [96, 100, 116],
-    weather: 'rain', wind: -220, music: 'storm',
-  },
-  lava: {
-    id: 'lava', name: 'Arena de Lava', glyph: '炎',
-    sky: [[206, 196, 189], [198, 194, 190]], ink: [120, 96, 88],
-    weather: 'embers', wind: 40, music: 'lava',
-  },
-};
+// os três primeiros cenários vivem em src/stages/{templo,tempestade,caldeira}.js, no motor Biombo
+const STAGES = {};
 const STAGE_ORDER = ['temple', 'storm', 'lava'];
 
 const StageFX = { flash: 0, flashT: 0, bolts: [] };
+
+// Cenário novo (src/stages/<id>.js): defineStage({ id, name, glyph, sky, ink, weather, wind, art, wall, floor, front,
+// step, onEvent, reset }). Só id, name, glyph, sky, ink e art são obrigatórios. Ver docs/COMBOS.md §4d.
+function defineStage(def) {
+  STAGES[def.id] = def;
+  if (!STAGE_ORDER.includes(def.id)) STAGE_ORDER.push(def.id);
+  STAGE_ART[def.id] = def.art;
+  if (def.wall) WALL_ART[def.id] = def.wall;
+  return def;
+}
 
 function rgbStr(c, a) { return a === undefined ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`; }
 
@@ -106,117 +101,8 @@ function drawGate(ctx, cx, base, scale, fill, snow) {
   }
 }
 
-const STAGE_ART = {
-  temple(ctx, cam, V, time, st) {
-    const ink = st.ink;
-    parallaxLayer(ctx, cam, V, 0.12, () => {
-      ctx.fillStyle = fadeFill(ctx, ink, 0.32, -620, -40);
-      ridge(ctx, 11, -3200, 3200, 30, -580, -280, true);
-      ctx.fill();
-      ctx.fillStyle = fadeFill(ctx, [236, 240, 244], 0.55, -620, -380);
-      ridge(ctx, 11, -3200, 3200, 30, -580, -280, true);
-      ctx.fill();
-    });
-    parallaxLayer(ctx, cam, V, 0.3, () => {
-      ctx.fillStyle = fadeFill(ctx, ink, 0.26, -460, -10);
-      ridge(ctx, 23, -3000, 3000, 30, -330, -150, false);
-      ctx.fill();
-    });
-    parallaxLayer(ctx, cam, V, 0.5, (sc) => {
-      const g = fadeFill(ctx, ink, 0.34, -560, 0);
-      drawPagoda(ctx, -980, -10, 1.15, g, 'rgba(240,244,248,0.5)');
-      drawPagoda(ctx, 1050, -10, 0.95, g, 'rgba(240,244,248,0.5)');
-      drawGate(ctx, 60, -10, 1.0, g, 'rgba(240,244,248,0.55)');
-      void sc;
-    });
-  },
-
-  storm(ctx, cam, V, time, st) {
-    const ink = st.ink;
-    parallaxLayer(ctx, cam, V, 0.15, () => {
-      ctx.fillStyle = fadeFill(ctx, ink, 0.3, -380, -20);
-      ridge(ctx, 31, -3200, 3200, 40, -300, -140, false);
-      ctx.fill();
-    });
-    parallaxLayer(ctx, cam, V, 0.45, () => {
-      // árvores secas
-      const rr = rng(77);
-      ctx.strokeStyle = rgbStr(ink, 0.32);
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 7; i++) {
-        const x = -1500 + i * 520 + rr() * 200, h = 160 + rr() * 140;
-        const g = ctx.createLinearGradient(0, -h, 0, 0);
-        g.addColorStop(0, rgbStr(ink, 0.36)); g.addColorStop(1, rgbStr(ink, 0));
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 9;
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 8, -h); ctx.stroke();
-        ctx.lineWidth = 4;
-        for (let b = 0; b < 4; b++) {
-          const by = -h * (0.45 + b * 0.14), dir = b % 2 ? 1 : -1, len = 40 + rr() * 50;
-          ctx.beginPath(); ctx.moveTo(x + 6, by); ctx.lineTo(x + 6 + dir * len, by - len * 0.6); ctx.stroke();
-        }
-      }
-    });
-    // nuvens no topo (tela)
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const K = V.h / 1080;
-    for (let layer = 0; layer < 2; layer++) {
-      const rr = rng(77 + layer * 13);
-      for (let i = 0; i < 8; i++) {
-        const span = V.w + 600 * K;
-        const bx = rr() * span - (cam.x * cam.s * (0.05 + layer * 0.04)) + time * (14 + layer * 18) * K;
-        const x = V.x + ((bx % span) + span) % span - 300 * K;
-        const y = V.y + (-20 + rr() * 110 + layer * 50) * K;
-        const s = (140 + rr() * 160) * K;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, s);
-        const a = 0.5 - layer * 0.16;
-        const col = layer ? '70,72,88' : '52,54,68';
-        g.addColorStop(0, `rgba(${col},${a})`);
-        g.addColorStop(0.6, `rgba(${col},${a * 0.55})`);
-        g.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.ellipse(x, y, s * 1.7, s * 0.7, 0, 0, TAU); ctx.fill();
-      }
-    }
-  },
-
-  lava(ctx, cam, V, time, st) {
-    const ink = st.ink;
-    parallaxLayer(ctx, cam, V, 0.12, () => {
-      // vulcão com cratera acesa
-      ctx.fillStyle = fadeFill(ctx, ink, 0.34, -560, -30);
-      ctx.beginPath();
-      ctx.moveTo(-1400, 40); ctx.lineTo(-420, -470); ctx.lineTo(-250, -500); ctx.lineTo(-90, -462); ctx.lineTo(900, 40);
-      ctx.closePath(); ctx.fill();
-      const pulse = 0.75 + 0.25 * Math.sin(time * 2.1);
-      const g = ctx.createRadialGradient(-250, -500, 0, -250, -500, 260);
-      g.addColorStop(0, `rgba(255,140,60,${0.42 * pulse})`);
-      g.addColorStop(1, 'rgba(255,120,40,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(-250, -500, 260, 0, TAU); ctx.fill();
-      ctx.fillStyle = fadeFill(ctx, ink, 0.22, -300, -10);
-      ridge(ctx, 51, -3200, 3200, 30, -260, -110, true);
-      ctx.fill();
-    });
-    parallaxLayer(ctx, cam, V, 0.45, () => {
-      const rr = rng(91);
-      for (let i = 0; i < 6; i++) {
-        const x = -1600 + i * 640 + rr() * 220, h = 180 + rr() * 200, w = 50 + rr() * 50;
-        ctx.fillStyle = fadeFill(ctx, ink, 0.34, -h, 0);
-        ctx.beginPath(); ctx.moveTo(x - w, 0); ctx.lineTo(x - w * 0.3, -h); ctx.lineTo(x + w * 0.2, -h * 0.92); ctx.lineTo(x + w, 0); ctx.closePath(); ctx.fill();
-      }
-    });
-    // brilho quente vindo de baixo
-    parallaxLayer(ctx, cam, V, 1, () => {
-      const pulse = 0.85 + 0.15 * Math.sin(time * 1.3);
-      const g = ctx.createLinearGradient(0, -260, 0, 60);
-      g.addColorStop(0, 'rgba(255,120,50,0)');
-      g.addColorStop(1, `rgba(255,120,50,${0.2 * pulse})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(-3000, -260, 6000, 400);
-    });
-  },
-};
+// arte de fundo de cada cenário (defineStage preenche)
+const STAGE_ART = {};
 
 // paredes nas bordas da arena (servem para pular e para quicar): placas do próprio cenário,
 // opacas perto do chão e dissolvendo para o alto, no mesmo plano da luta
@@ -292,6 +178,7 @@ function drawWalls(ctx, st) {
   for (const s of [-1, 1]) {
     const x0 = s * WALL_FACE;
     art(ctx, s, x0, StageFX.time || 0, st.ink);
+    if (st.wallEdge === false) continue; // o cenário desenha a própria face da parede
     // face da parede: traço escuro e um fio de luz
     ctx.strokeStyle = rgbStr(st.ink.map(v => v * 0.4), 0.85);
     ctx.lineWidth = 5;
@@ -305,14 +192,8 @@ function drawWalls(ctx, st) {
 
 function drawStageBack(ctx, st, cam, V, time) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const fl = StageFX.flash;
-  const top = st.sky[0].map(v => clamp(v + fl * 90, 0, 255));
-  const bot = st.sky[1].map(v => clamp(v + fl * 40, 0, 255));
-  const g = ctx.createLinearGradient(0, V.y, 0, V.y + V.h);
-  g.addColorStop(0, rgbStr(top));
-  g.addColorStop(1, rgbStr(bot));
-  ctx.fillStyle = g;
-  ctx.fillRect(V.x, V.y, V.w, V.h);
+  // o motor Biombo guarda o céu e as camadas prontas em folhas (src/scene/biombo.js)
+  if (!st.ownSky) Biombo.sky(ctx, st, V, StageFX.flash);
   const art = STAGE_ART[st.id];
   if (art) art(ctx, cam, V, time, st);
   StageFX.time = time;

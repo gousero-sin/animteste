@@ -2,9 +2,10 @@
 import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { playwrightPath } from './pw-path.mjs';
 
 const require = createRequire(import.meta.url);
-const PW = process.env.PLAYWRIGHT || '/Users/gousero/Abiente Dev/pystickmagery/node_modules/playwright';
+const PW = playwrightPath();
 const { chromium } = require(PW);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);

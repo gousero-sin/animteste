@@ -34,6 +34,8 @@ const V3_HIT_SOFT = 0.22;     // tônus mínimo da junta atingida
 const V3_HIT_RADIUS = 95;     // raio (unidades) em que o golpe amolece as juntas
 const V3_RECOVER = 0.032;     // recuperação do tônus por quadro
 const V3_IMPACT_CHAIN = 0.3;  // mira local durante o impacto do golpe (a pose bate onde as hitboxes estão)
+const V3_AIM_WEAPONS = new Set(['scythe', 'spear', 'magnet', 'shakujo']);
+const V3_WEAPON_HIT = new Set(['butt', 'tip', 'blade', 'mid']);
 
 class ChainBody extends ActiveBody {
   constructor(R) {
@@ -44,6 +46,7 @@ class ChainBody extends ActiveBody {
     for (const j of this.names) { this.jt[j] = 1; this.x[j] = [0, 0]; this.xv[j] = [0, 0]; }
     this.elbow = { eF: 1, eB: 1 };
     this.whip = 1;                      // 0..1: quanto o corpo mira no referencial local agora
+    this.wasLive = false;
   }
 
   reset(T) {
@@ -134,14 +137,94 @@ class ChainBody extends ActiveBody {
     }
   }
 
+  // Pega um ponto alcançável do cabo, preservando o comprimento do braço.
+  impactGrip(hand, elbow, along) {
+    const A = this.p.s0, B = this.p.s1, N = this.p.neck, L = this.staff;
+    const ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L;
+    const nx = N[0] - A[0], ny = N[1] - A[1], center = nx * ux + ny * uy;
+    const perp = nx * uy - ny * ux, reach = this.R.ua + this.R.fa - 0.1;
+    const span = Math.sqrt(Math.max(0, reach * reach - perp * perp));
+    const lo = Math.max(0, center - span), hi = Math.min(L, center + span);
+    const u = lo <= hi ? clamp(along, lo, hi) : clamp(center, 0, L);
+    const [ex, ey, hx, hy] = ik(N[0], N[1], A[0] + ux * u, A[1] + uy * u,
+      this.R.ua, this.R.fa, this.elbow[elbow]);
+    this.p[elbow][0] = ex; this.p[elbow][1] = ey;
+    this.p[hand][0] = hx; this.p[hand][1] = hy;
+  }
+
+  // A mola não consegue alcançar alguns impactos rápidos a tempo. Nos quadros em que a
+  // arma tem hitbox, acompanha a pose usada pelo combate, mas sem atravessar o chão.
+  alignImpactWeapon(F, T) {
+    if (!V3_AIM_WEAPONS.has(this.R.weapon) || !T.tip || F.st !== 'attack' || !F.mv) return;
+    const mv = moveOf(F);
+    if (!mv || !mv.hits.some(h => F.mf >= h.f && F.mf < h.f + h.n && h.seg &&
+      h.seg.some(part => Array.isArray(part) ? part.some(j => V3_WEAPON_HIT.has(j)) : V3_WEAPON_HIT.has(part)))) return;
+    const C = charOf(F), anim = C.anims[mv.animId];
+    if (!anim) return;
+    if (!this.impactPose) this.impactPose = new Float32Array(NP);
+    sampleAnim(anim, F.mf, this.impactPose);
+    const S = solvePose(this.impactPose, this.R, F.x, F.y, F.face);
+    if (!S.tip) return;
+    const L = this.staff, floor = -this.rad.s1;
+    let dx = S.tip[0] - S.butt[0], dy = S.tip[1] - S.butt[1];
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d; dy /= d;
+    const tx = S.tip[0], ty = Math.min(floor, S.tip[1]);
+    // Se a outra ponta atravessaria o chão, gira o cabo em torno da ponta de ataque.
+    if (ty - dy * L > floor) {
+      dy = clamp((ty - floor) / L, -1, 1);
+      dx = (Math.sign(dx) || F.face) * Math.sqrt(Math.max(0, 1 - dy * dy));
+    }
+    const B = this.p.s1, A = this.p.s0, N = this.p.neck;
+    B[0] = tx; B[1] = ty; A[0] = tx - dx * L; A[1] = ty - dy * L;
+    // A pose antiga pode estar fora do alcance real do braço; aproxima só o necessário.
+    const u = clamp((N[0] - A[0]) * dx + (N[1] - A[1]) * dy, 0, L);
+    const nx = N[0] - (A[0] + dx * u), ny = N[1] - (A[1] + dy * u);
+    const dist = Math.hypot(nx, ny), reach = this.R.ua + this.R.fa - 0.2;
+    if (dist > reach) {
+      const k = (dist - reach) / dist;
+      const x = nx * k, y = Math.min(ny * k, floor - Math.max(A[1], B[1]));
+      A[0] += x; B[0] += x; A[1] += y; B[1] += y;
+    }
+    this.impactGrip('hF', 'eF', S.P[PX.sg] * this.R.s);
+    if (S.P[PX.sbw] > 0.5) this.impactGrip('hB', 'eB', S.P[PX.sb] * this.R.s);
+  }
+
+  // Nas armas curtas a lâmina é desenhada a partir da mão física. No contato,
+  // acompanha a pose de colisão sem desconectar cotovelo e ombro.
+  alignShortImpact(F) {
+    this.shortImpact = null;
+    if (!['ice', 'dagger', 'bachi'].includes(this.R.weapon) || F.st !== 'attack' || !F.mv) return;
+    const mv = moveOf(F);
+    if (!mv || !mv.hits.some(h => F.mf >= h.f && F.mf < h.f + h.n && h.seg && h.seg.flat().includes('swTip'))) return;
+    const anim = charOf(F).anims[mv.animId];
+    if (!anim) return;
+    if (!this.impactPose) this.impactPose = new Float32Array(NP);
+    sampleAnim(anim, F.mf, this.impactPose);
+    const target = solvePose(this.impactPose, this.R, F.x, F.y, F.face);
+    if (!target.swTip || !target.swBase) return;
+    const neck = this.p.neck;
+    const dx = target.swBase[0] - neck[0], dy = target.swBase[1] - neck[1];
+    const distance = Math.hypot(dx, dy) || 1;
+    const scale = Math.min(1, (this.R.ua + this.R.fa - 0.1) / distance);
+    const [ex, ey, hx, hy] = ik(neck[0], neck[1], neck[0] + dx * scale, neck[1] + dy * scale, this.R.ua, this.R.fa, this.elbow.eF);
+    this.p.eF[0] = ex; this.p.eF[1] = ey;
+    this.p.hF[0] = hx; this.p.hF[1] = hy;
+    this.shortImpact = [target.swTip[0] - target.swBase[0], target.swTip[1] - target.swBase[1]];
+  }
+
   step(F, T, live) {
     if (!this.ready || Math.hypot(T.hip[0] - this.t.hip[0], T.hip[1] - this.t.hip[1]) > V2_TELEPORT) this.reset(T);
+    const freezeStarted = this.wasLive && !live;
+    this.wasLive = live;
     for (const j of this.names) {
       const q = this.target(T, j);
       this.tv[j][0] = (q[0] - this.t[j][0]) / DT; this.tv[j][1] = (q[1] - this.t[j][1]) / DT;
       this.t[j][0] = q[0]; this.t[j][1] = q[1];
     }
-    if (!live) return;
+    // O acerto já coloca o motor em hitstop no quadro ativo. Atualiza a arma uma vez
+    // nesse quadro, antes de congelar, sem fazer outro passo de física nem perder o shake.
+    if (!live) { if (freezeStarted) { this.alignImpactWeapon(F, T); this.alignShortImpact(F); } return; }
     this.kneeSides(T);
     this.gripsFrom(T);
     this.hitTone = approach(this.hitTone, 1, 0.03);
@@ -181,6 +264,8 @@ class ChainBody extends ActiveBody {
     }
     if (tc) this.matchComVel();
     if (this.bo) this.stepBend();
+    this.alignImpactWeapon(F, T);
+    this.alignShortImpact(F);
   }
 
   solve(F, loose, grounded, last) {

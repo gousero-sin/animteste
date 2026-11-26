@@ -127,10 +127,10 @@ const FXP = {
         const nb = Math.round(3 * s);
         for (let i = 0; i < nb; i++) {
           const a = ((dir > 0 ? 0 : 180) + (i - (nb - 1) / 2) * 45) * DEG;
-          Effects.spawn('bolt', { a: [x, y], b: [x + Math.cos(a) * 95 * s, y + Math.sin(a) * 95 * s], life: 0.16, w: 0.6, branches: 1 });
+          Effects.spawn('stmBolt', { a: [x, y], b: [x + Math.cos(a) * 95 * s, y + Math.sin(a) * 95 * s], life: 0.16, w: 0.6, branches: 1 });
         }
         bloodSpray(x, y, Math.max(1, Math.round(blood * 0.6)), dir);
-        if (type === 'stormHuge') { Effects.spawn('skybolt', { p: [x, 0], life: 0.32, w: 2 }); Decals.scorch(x, 110); }
+        if (type === 'stormHuge') { Effects.spawn('stmSky', { p: [x, 0], life: 0.32, w: 2 }); Decals.scorch(x, 110); }
         break;
       }
       default:
@@ -217,12 +217,17 @@ const FXP = {
         frostPuff(F.x, -6, 6);
         break;
       case 'spearSlam': {
-        const tip = S.tip || S.hF;
-        const gx = tip[0];
+        const tip = S.tip;
+        const landed = F.st === 'land' && F.y >= -1;
+        // O corpo 3.0 pode continuar com a arma no ar quando a janela ativa começa.
+        // A descarga acompanha a ponta; a rachadura só aparece no contato ou pouso.
+        if (tip) Effects.spawn('stmBolt', { a: tip.slice(), b: [tip[0] + face * 38, tip[1] - 32], life: 0.16, w: 0.6, branches: 1 });
+        if (!landed && (!tip || tip[1] < -28)) return false;
+        const gx = landed ? F.x : tip[0];
         Particles.burst(PT.SPARK, gx, -4, 20, { dir: -90, spread: 160, speed: 700, size: 2.6, life: 0.45, drag: 4, grav: 900, rgb: [255, 236, 140] });
         Decals.crack(gx, 60, 6, 2);
         Effects.spawn('ring', { p: [gx, 0], r0: 10, r1: 190, squash: 0.16, w: 5, color: '255,240,160', life: 0.4 });
-        Effects.spawn('bolt', { a: [gx, -4], b: [gx + face * 120, -10], life: 0.2, w: 0.7, branches: 2 });
+        Effects.spawn('stmBolt', { a: [gx, -4], b: [gx + face * 120, -10], life: 0.2, w: 0.7, branches: 2 });
         break;
       }
       case 'twirlWind':
@@ -230,7 +235,7 @@ const FXP = {
         break;
       case 'lightningDash':
         Effects.spawn('speedlines', { dir: -face, life: 0.3, alpha: 0.5 });
-        Effects.spawn('bolt', { a: [F.x - face * 40, F.y - 100], b: [F.x + face * 360, F.y - 110], life: 0.3, w: 1.1, branches: 4, grow: 0.08 });
+        Effects.spawn('stmBolt', { a: [F.x - face * 40, F.y - 100], b: [F.x + face * 360, F.y - 110], life: 0.3, w: 1.1, branches: 4, grow: 0.08 });
         break;
       case 'spearPlant':
         FXP.landDust(F.x + face * 60, 700);
@@ -240,10 +245,10 @@ const FXP = {
         StageFX.flash = Math.max(StageFX.flash, 0.3);
         break;
       case 'zapCast':
-        Effects.spawn('bolt', { a: S.hF.slice(), b: [S.hF[0] + face * 90, S.hF[1] + 60], life: 0.15, w: 0.6, branches: 1 });
+        Effects.spawn('stmBolt', { a: S.hF.slice(), b: [S.hF[0] + face * 90, S.hF[1] + 60], life: 0.15, w: 0.6, branches: 1 });
         break;
       default:
-        if (FXP.moves[name]) FXP.moves[name](F, view);
+        if (FXP.moves[name]) return FXP.moves[name](F, view);
         break;
     }
   },

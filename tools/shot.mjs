@@ -1,13 +1,15 @@
 // Capturas determinísticas do jogo (modo ?manual) em folha de contato, via Playwright.
-// uso: node tools/shot.mjs <cenário> [saida.png] [--portrait] [--cols N] [--scale S]
+// uso: node tools/shot.mjs <cenário> [saida.png] [--portrait] [--cols N] [--scale S] [--regra <id> | --regra 0]
+// --regra <id> força a regra de palco em toda partida (src/main.js lê ?regra=); --regra 0 desliga
 // Os cenários ficam em tools/scenarios.mjs (corpo JS executado na página com GAME, IN e shot()).
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { playwrightPath } from './pw-path.mjs';
 
 const require = createRequire(import.meta.url);
-const PW = process.env.PLAYWRIGHT || '/Users/gousero/Abiente Dev/pystickmagery/node_modules/playwright';
+const PW = playwrightPath();
 const { chromium } = require(PW);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -19,6 +21,7 @@ const portrait = args.includes('--portrait');
 const cols = Number(opt('--cols', 3));
 const scale = Number(opt('--scale', 0.5));
 const motor = opt('--motor', null); // força um motor de vista (ex.: --motor 3) no elenco inteiro
+const regra = opt('--regra', null);
 const scenarios = (await import('./scenarios.mjs')).default;
 const sName = name.split(':')[0], sArg = name.slice(sName.length + 1) || undefined;
 const body = typeof scenarios[sName] === 'function' ? scenarios[sName](...(sArg ? sArg.split(':') : [])) : scenarios[sName];
@@ -31,7 +34,7 @@ const page = await browser.newPage(portrait
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto('file://' + path.join(root, 'index.html') + '?manual=1' + (args.includes('--debug') ? '&debug=1' : '') + (motor ? '&motor=' + motor : ''));
+await page.goto('file://' + path.join(root, 'index.html') + '?manual=1' + (args.includes('--debug') ? '&debug=1' : '') + (motor ? '&motor=' + motor : '') + (regra ? '&regra=' + encodeURIComponent(regra) : ''));
 await page.waitForFunction(() => window.GAME);
 const data = await page.evaluate(async ({ body, cols, scale }) => {
   const frames = [];

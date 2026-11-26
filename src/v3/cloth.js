@@ -30,14 +30,15 @@ class Cloth {
     for (let c = 0; c < this.cols; c++) this.frill.push(1 - (cfg.tatter || 0) * (0.15 + rr() * 0.5));
     this.segH = this.len / (this.rows - 1);
     this.segW = this.cols > 1 ? this.w / (this.cols - 1) : 0;
+    this.k = 1; // tamanho de quem veste (S.k, gancho genérico de tamanho): o pano cresce junto com o corpo
   }
 
   idx(c, r) { return r * this.cols + c; }
 
   // pontos de fixação da fileira de cima, a partir do esqueleto físico
   pins(S) {
-    const f = Math.sign(S.face) || 1, cfg = this.cfg, R = this.R, out = [];
-    const half = this.w / 2;
+    const f = Math.sign(S.face) || 1, cfg = this.cfg, R = this.R, out = [], sk = this.k;
+    const half = this.w / 2 * sk;
     if (cfg.type === 'strip') {
       const A = S[cfg.bone[0]], B = S[cfg.bone[1]];
       const u = cfg.at !== undefined ? cfg.at : 0.5;
@@ -46,7 +47,7 @@ class Cloth {
       const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
       for (let c = 0; c < this.cols; c++) {
         const k = this.cols > 1 ? c / (this.cols - 1) - 0.5 : 0;
-        out.push([x - dy * k * this.w * 0.6, y + dx * k * this.w * 0.6]);
+        out.push([x - dy * k * this.w * sk * 0.6, y + dx * k * this.w * sk * 0.6]);
       }
       return out;
     }
@@ -55,7 +56,7 @@ class Cloth {
     let ux = S.neck[0] - S.hip[0], uy = S.neck[1] - S.hip[1];
     const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d;
     const nx = -uy, ny = ux; // perpendicular ao tronco (linha dos ombros)
-    const back = cfg.type === 'waist' ? 0 : -f * (cfg.back !== undefined ? cfg.back : 6) * R.s;
+    const back = cfg.type === 'waist' ? 0 : -f * (cfg.back !== undefined ? cfg.back : 6) * R.s * sk;
     for (let c = 0; c < this.cols; c++) {
       const k = this.cols > 1 ? c / (this.cols - 1) - 0.5 : 0;
       // de frente o pano abre na largura; de lado (|face| 1) fecha um pouco atrás das costas
@@ -72,7 +73,7 @@ class Cloth {
       for (let r = 0; r < this.rows; r++) {
         const i = this.idx(c, r);
         this.x[i] = this.px[i] = pins[c][0];
-        this.y[i] = this.py[i] = Math.min(CLOTH_FLOOR, pins[c][1] + r * this.segH);
+        this.y[i] = this.py[i] = Math.min(CLOTH_FLOOR, pins[c][1] + r * this.segH * this.k);
       }
     }
     this.ax = pins[0][0]; this.ay = pins[0][1]; this.avx = this.avy = 0;
@@ -81,6 +82,7 @@ class Cloth {
 
   // S: esqueleto físico; F: lutador (velocidade); live: falso na pausa de impacto
   step(S, F, live, t) {
+    this.k = S.k || 1;
     const pins = this.pins(S);
     if (!this.ready || Math.hypot(pins[0][0] - this.ax, pins[0][1] - this.ay) > V2_TELEPORT) this.reset(pins);
     if (!live) { this.pin(pins); return; }
@@ -107,12 +109,13 @@ class Cloth {
       for (let it = 0; it < CLOTH_ITERS; it++) {
         this.pin(pins);
         // estrutura: vertical (coluna) e horizontal (fileira); cisalhamento leve
+        const sk = this.k;
         for (let c = 0; c < this.cols; c++) {
-          for (let r = 1; r < this.rows; r++) this.link(this.idx(c, r - 1), this.idx(c, r), this.segH * this.frill[c] ** (r / (this.rows - 1)), r === 1 ? 0 : 0.5);
+          for (let r = 1; r < this.rows; r++) this.link(this.idx(c, r - 1), this.idx(c, r), this.segH * this.frill[c] ** (r / (this.rows - 1)) * sk, r === 1 ? 0 : 0.5);
         }
         for (let r = 1; r < this.rows; r++) {
-          for (let c = 1; c < this.cols; c++) this.link(this.idx(c - 1, r), this.idx(c, r), this.segW * (1 + (this.cfg.flare !== undefined ? this.cfg.flare : 0.6) * (r / (this.rows - 1))), 0.5);
-          if (this.cols > 1 && r > 1) for (let c = 1; c < this.cols; c++) this.linkMax(this.idx(c - 1, r - 1), this.idx(c, r), Math.hypot(this.segW * 1.6, this.segH) * 1.15);
+          for (let c = 1; c < this.cols; c++) this.link(this.idx(c - 1, r), this.idx(c, r), this.segW * (1 + (this.cfg.flare !== undefined ? this.cfg.flare : 0.6) * (r / (this.rows - 1))) * sk, 0.5);
+          if (this.cols > 1 && r > 1) for (let c = 1; c < this.cols; c++) this.linkMax(this.idx(c - 1, r - 1), this.idx(c, r), Math.hypot(this.segW * 1.6, this.segH) * 1.15 * sk);
         }
         this.collide(S, f);
       }
@@ -142,7 +145,7 @@ class Cloth {
     const behind = cfg.type === 'cape' || cfg.type === 'waist';
     const ax = S.hip[0], ay = S.hip[1], bx = S.neck[0], by = S.neck[1];
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
-    const rad = R.tw * (cfg.type === 'waist' ? 0.9 : 0.75);
+    const rad = R.tw * (cfg.type === 'waist' ? 0.9 : 0.75) * this.k;
     const n = this.cols * this.rows;
     for (let i = this.cols; i < n; i++) {
       if (this.y[i] > CLOTH_FLOOR) { this.y[i] = CLOTH_FLOOR; this.x[i] = lerp(this.x[i], this.px[i], 0.4); }

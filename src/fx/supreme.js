@@ -186,24 +186,6 @@ FXD.dragonSnake = {
   },
 };
 
-// posição da cabeça do dragão: segue o projétil, depois espirala em volta da vítima e a esmaga
-function dragonHeadPos(slot) {
-  return (env) => {
-    const M = env.M;
-    const P = M.projectiles.find(q => q.type === 'iceDragonHead' && q.owner === slot);
-    if (P) return [P.x - P.vx * DT * (1 - env.alpha), P.y];
-    const c = M.cine;
-    if (c && c.id === 'iceDragon' && c.a === slot) {
-      const D = M.fighters[1 - slot], f = c.f + env.alpha, face = c.face;
-      if (f < 18) return [D.x - face * 10, D.y - 120];
-      if (f < 104) { const th = (f - 18) * 0.17; const R = 120 + Math.sin(f * 0.05) * 20; return [D.x + Math.cos(th) * R * face, D.y - 110 + Math.sin(th) * R * 0.75]; }
-      if (f < 118) return [D.x + face * 30, D.y - 50];
-      return null;
-    }
-    return null;
-  };
-}
-
 // ---------- lança do trovão ----------
 const FREE_SPEAR_P = new Float32Array(NP);
 function drawFreeSpear(ctx, butt, tip, zap, frame) {
@@ -224,7 +206,6 @@ PROJ.thunderSpear.draw = (ctx, P, x, y, G) => {
   const rr = rng(G.frame >> 1);
   for (let i = 0; i < 3; i++) drawElectric(ctx, jagged([x - dir * (200 + rr() * 120), y + (rr() - 0.5) * 40], [x - dir * 40, y], rr, 6, 16), 0.9, 1);
 };
-PROJ.iceDragonHead.draw = () => {};
 
 FXD.impaledSpear = {
   layer: 'front', life: 4,
@@ -312,7 +293,7 @@ const Supreme = {
         Sound.sfx('stab', 1); Camera.shake(12, 0.35);
         break;
       case 'skybolt':
-        Effects.spawn('skybolt', { p: [D.x, D.y - 80], life: 0.36, w: 2.2 });
+        Effects.spawn('stmSky', { p: [D.x, D.y - 80], life: 0.36, w: 2.2 });
         StageFX.flash = 1; ScreenFX.doFlash(0.28, '255,250,220');
         Decals.scorch(D.x, 120);
         Sound.sfx('thunder', 0.9); Camera.shake(14, 0.4);
@@ -323,13 +304,13 @@ const Supreme = {
         break;
       case 'dashStorm':
         Effects.spawn('speedlines', { dir: e.face, life: 0.35, alpha: 0.55 });
-        Effects.spawn('bolt', { a: [A.x, A.y - 110], b: [D.x, D.y - 110], life: 0.28, w: 1.3, branches: 4, grow: 0.06 });
+        Effects.spawn('stmBolt', { a: [A.x, A.y - 110], b: [D.x, D.y - 110], life: 0.28, w: 1.3, branches: 4, grow: 0.06 });
         Sound.sfx('dash', 1); Sound.sfx('zap', 0.8);
         break;
       case 'ripSpear': {
         const x = D.x, y = D.y - 110;
         Effects.spawn('impact', { p: [x, y], size: 140, spikes: 18, life: 0.35, color: STORM_RGB });
-        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; Effects.spawn('bolt', { a: [x, y], b: [x + Math.cos(a) * 220, y + Math.sin(a) * 220], life: 0.3, w: 0.9, branches: 2 }); }
+        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; Effects.spawn('stmBolt', { a: [x, y], b: [x + Math.cos(a) * 220, y + Math.sin(a) * 220], life: 0.3, w: 0.9, branches: 2 }); }
         Sound.sfx('zapHit', 1);
         break;
       }
@@ -346,7 +327,7 @@ const Supreme = {
     if (M.freeze) {
       const F = M.fighters[M.freeze.slot];
       const k = M.freeze.t / M.freeze.dur;
-      Camera.over = { x: F.x + F.face * 40, y: F.y - 115, z: 1.45 + k * 0.15, w: Math.min(1, M.freeze.t / 6) };
+      Camera.over = { x: F.x + F.face * 40, y: F.y - 115, z: 1.45 + k * 0.15, w: Math.min(1, M.freeze.t / 6), freeze: true };
       return true;
     }
     const c = M.cine;
@@ -374,6 +355,9 @@ const Supreme = {
       const F = M.fighters[G.superUser];
       if (F.st !== 'attack' || F.mv !== 'X') { ScreenFX.darkTarget = 0; ScreenFX.barsTarget = 0; G.superUser = -1; if (!G.koCam) Camera.over = null; if (typeof Music !== 'undefined') Music.duck(1, 0.8); }
       else if (Camera.over) { Camera.over.w = Math.max(0, Camera.over.w - 0.08); ScreenFX.darkTarget = 0.35; }
+    } else if (Camera.over && Camera.over.freeze) {
+      // congelamento fora de um supremo (a Explosão do Eclipse): acabou o tempo parado, acabou o zoom
+      Camera.over = null;
     }
     return false;
   },

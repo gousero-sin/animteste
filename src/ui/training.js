@@ -114,8 +114,8 @@ const Training = {
   },
 
   drawBoxes(ctx, M, F, k) {
-    const s = charOf(F).R.s;
-    // corpo para empurrar (tracejado branco)
+    const s = charOf(F).R.s * sizeOf(F);
+    // corpo para empurrar (tracejado branco; a largura acompanha o gancho de tamanho F.sizeK, como em resolvePush)
     ctx.setLineDash([8 * k, 6 * k]);
     ctx.strokeStyle = 'rgba(255,255,255,0.7)';
     ctx.strokeRect(F.x - 28 * s, F.y - 130, 56 * s, 130);

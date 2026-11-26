@@ -2,8 +2,8 @@
 // massa (verlet) presa à mão do corpo físico. Solta (comprimento 0 na pose), ela pende e balança com
 // o corpo; esticada pela pose (cl/ca, bl/ba), a ponta é levada com força até onde a pose manda — o
 // meio da corrente vem atrás, chicoteando — e é ali que o golpe acerta (as hitboxes são da pose).
-// A ponta do gancho pode ficar presa fora do corpo: no gancho voando (projétil) ou no oponente preso
-// no grilhão. Elos só esticam até o comprimento (podem embolar), como uma corrente de verdade.
+// A ponta do gancho pode ficar presa fora do corpo: no gancho voando (projétil) ou no oponente que o
+// efeito mandar. Elos só esticam até o comprimento (podem embolar), como uma corrente de verdade.
 'use strict';
 
 const CHAIN_SUB = 2;          // subpassos por quadro
@@ -106,6 +106,7 @@ class HellChains {
     this.ball = new HellChain(cfg.ball.links, cfg.ball.hang * s, 5.5);
     this.extras = [new HellChain(7, 30 * s, 1.6), new HellChain(6, 24 * s, 1.3)];
     this.pinF = null;           // () => [x, y] | null: o gancho preso fora (projétil, oponente no grilhão)
+    this.frozen = false;        // estava congelado no quadro anterior (o encaixe do impacto só acontece uma vez)
     this.heatF = 0; this.heatB = 0;
   }
 
@@ -139,7 +140,12 @@ class HellChains {
       // congelado no impacto: a corrente que acabou de prender aparece esticada até o alvo
       const pin = this.pinF();
       if (pin) this.hook.snapTo([S.hF[0] - shakeX, S.hF[1]], pin); else this.pinF = null;
+    } else if (!this.frozen && F.st === 'attack') {
+      // primeiro quadro congelado do golpe: a ponta chega onde a pose está batendo (é onde a hitbox está)
+      if (T.tip) this.hook.snapTo([S.hF[0] - shakeX, S.hF[1]], T.tip);
+      if (T.swTip) this.ball.snapTo([S.hB[0] - shakeX, S.hB[1]], T.swTip);
     }
+    this.frozen = !live;
     S.chainF = this.hook.points(shakeX);
     S.chainB = this.ball.points(shakeX);
     S.chainX = this.extras.map(c => c.points(shakeX));

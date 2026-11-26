@@ -8,6 +8,12 @@ const ROUND_TIME = 99 * 60;
 const START_X = 230;
 const VOLUNTARY = new Set(['idle', 'walk', 'run', 'dash', 'backdash', 'air', 'airdash', 'wall', 'brake', 'land', 'prejump', 'block']);
 
+// Palco Vivo (The Ocean Dawn): regras de palco dentro da simulação, em src/rules/. A partida guarda só o id da
+// regra (M.ruleId) e o estado dela (M.ruleS, só números), nunca a regra: o replay copia M com structuredClone.
+// Sem opts.rule, nada disto roda. Cada regra: init(M), post(M, S, x0, x1), tick(M, S) e aiHint(M, S, F).
+const STAGE_RULES = {};
+function defineStageRule(def) { STAGE_RULES[def.id] = def; return def; }
+
 function createMatch(opts) {
   const M = {
     frame: 0, pid: 0,
@@ -20,6 +26,8 @@ function createMatch(opts) {
     skipIntro: !!opts.skipIntro,
     opts,
   };
+  M.ruleId = STAGE_RULES[opts.rule] ? opts.rule : null;
+  M.ruleS = null;
   startRound(M);
   return M;
 }
@@ -41,6 +49,8 @@ function startRound(M) {
   M.phaseT = 0;
   M.roundWinner = -1;
   M.perfect = false;
+  M.ruleS = M.ruleId ? STAGE_RULES[M.ruleId].init(M) : null;
+  if (typeof propsInit === 'function') propsInit(M);
   if (M.skipIntro) beginFight(M);
   else M.events.push({ type: 'roundStart', slot: 0, round: M.round, x: 0, y: 0 });
 }
@@ -59,7 +69,7 @@ function resolvePush(M) {
   const [A, B] = M.fighters;
   const skip = F => F.noPush || F.st === 'koDown' || F.st === 'ko' || F.st === 'down' || F.st === 'cine' || F.st === 'cineVictim' || F.st === 'grabbed';
   if (!skip(A) && !skip(B)) {
-    const wA = 28 * charOf(A).R.s, wB = 28 * charOf(B).R.s;
+    const wA = 28 * charOf(A).R.s * sizeOf(A), wB = 28 * charOf(B).R.s * sizeOf(B);
     const overlapY = A.y > -130 && B.y > -130;
     const dx = B.x - A.x;
     const minD = wA + wB;
@@ -102,6 +112,8 @@ function chainTether(M) {
     if (Math.abs(d) <= F.boundLen) continue;
     const side = sgn(d);
     F.x = A.x + side * F.boundLen;
+    const C = charOf(A);
+    if (C.onTaut && C.onTaut(M, A, F, side)) continue;   // quem prendeu pode reagir ao tranco (ricochete)
     if (F.vx * side > 0) F.vx = 0;
   }
 }
@@ -181,8 +193,8 @@ function stepMatch(M, inputs) {
   M.phaseT++;
   const [A, B] = M.fighters;
   const live = M.phase === 'fight';
-  pushInput(A, live ? inputs[0] | 0 : 0);
-  pushInput(B, live ? inputs[1] | 0 : 0);
+  pushInput(A, live ? delayInput(A, inputs[0] | 0) : 0);
+  pushInput(B, live ? delayInput(B, inputs[1] | 0) : 0);
   if (M.phase === 'intro' && M.phaseT >= INTRO_FRAMES) beginFight(M);
   if (M.hitstop > 0) { M.hitstop--; return; }
   // cinemática do supremo: só o roteiro anda
@@ -194,13 +206,20 @@ function stepMatch(M, inputs) {
     if (++M.freeze.t >= M.freeze.dur) M.freeze = null;
     return;
   }
+  // regra de palco: só na luta, e nunca em hitstop, cinemática ou super flash (as saídas acima)
+  const R = M.ruleId && M.phase === 'fight' ? STAGE_RULES[M.ruleId] : null;
+  const x0 = A.x, x1 = B.x;
   stepFighterTimed(M, A, B);
   stepFighterTimed(M, B, A);
+  if (R) R.post(M, M.ruleS, x0, x1);
   resolvePush(M);
   chainTether(M);
   solidPush(M);
   projStep(M);
   combatStep(M);
+  if (typeof propsStep === 'function') propsStep(M);
+  if (R) R.tick(M, M.ruleS);
+  for (const F of M.fighters) histPush(F);
   if (M.phase === 'fight') {
     if (!M.training) M.timer = Math.max(0, M.timer - 1);
     checkRoundEnd(M);

@@ -5,9 +5,10 @@
 import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { playwrightPath } from './pw-path.mjs';
 
 const require = createRequire(import.meta.url);
-const PW = process.env.PLAYWRIGHT || '/Users/gousero/Abiente Dev/pystickmagery/node_modules/playwright';
+const PW = playwrightPath();
 const { chromium } = require(PW);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -24,6 +25,58 @@ const TRIES = [
 ];
 
 const browser = await chromium.launch();
+
+// --luta <classe>@<cenário>[,...]: uma partida inteira contra a CPU, jogada pelo teclado real (tempo real), no cenário
+// pedido com a regra de palco ligada (a chave vem ligada por padrão). Confere: sem erro de página, a regra ligada e
+// andando, nenhum valor não finito, e a partida chega ao fim. (The Ocean Dawn; sem --luta, nada muda.)
+if (args.includes('--luta')) {
+  const fights = opt('--luta', 'levi@conves').split(',').map(s => s.split('@'));
+  let bad = 0;
+  for (const [cls, stage] of fights) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto('file://' + root + `/index.html?p1=${cls}&p2=monk&stage=${stage}&nivel=${opt('--nivel', '2')}&skip=1`);
+    await page.waitForFunction(() => window.GAME && window.GAME.G.M);
+    await page.evaluate(() => {
+      window.__luta = { pvv: 0, nan: 0, frames: 0 };
+      const tick = () => {
+        const M = window.GAME.G.M, L = window.__luta;
+        if (M) {
+          L.frames++; L.rule = M.ruleId; L.phase = M.phase; L.wins = M.wins.slice(); L.round = M.round;
+          if (M.ruleS && ((M.ruleS.t || 0) > 0 || (M.ruleS.level || 0) > 0)) L.pvv++;
+          if (M.fighters.some(F => !Number.isFinite(F.x) || !Number.isFinite(F.y) || !Number.isFinite(F.hp))) L.nan++;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    // jogador de teclado: anda até o rival e solta sequências de leve, chute e pesado; às vezes defende, pula ou especial
+    const plan = [['KeyJ'], ['KeyJ'], ['KeyJ'], ['KeyL'], ['KeyL'], ['KeyL'], ['KeyK'], ['KeyI'], ['KeyW'], ['KeyJ'], ['KeyJ'], ['KeyK']];
+    const t0 = Date.now(), limit = Number(opt('--max', '420')) * 1000;
+    let i = 0, st;
+    while (Date.now() - t0 < limit) {
+      st = await page.evaluate(() => { const M = window.GAME.G.M, [A, B] = M.fighters; return { phase: M.phase, dx: B.x - A.x }; });
+      if (st.phase === 'matchEnd') break;
+      const toward = st.dx > 0 ? 'KeyD' : 'KeyA';
+      if (Math.abs(st.dx) > 150) { await page.keyboard.down(toward); await page.waitForTimeout(160); await page.keyboard.up(toward); continue; }
+      const step = plan[i++ % plan.length];
+      if (i % 17 === 0) { await page.keyboard.down('KeyU'); await page.waitForTimeout(300); await page.keyboard.up('KeyU'); continue; }
+      if (i % 23 === 0) { await page.keyboard.down('KeyO'); await page.waitForTimeout(60); await page.keyboard.up('KeyO'); }
+      for (const k of step) await page.keyboard.press(k);
+      await page.waitForTimeout(150);
+    }
+    const L = await page.evaluate(() => window.__luta);
+    const ok = L.phase === 'matchEnd' && L.rule && L.pvv > 60 && !L.nan && !errors.length;
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok' : 'FALHOU'}  ${cls} em ${stage}: regra ${L.rule || 'nenhuma'}, fase ${L.phase}, vitórias ${L.wins.join('×')}, ` +
+      `${Math.round((Date.now() - t0) / 1000)} s, quadros com a regra andando ${L.pvv}, não finitos ${L.nan}` + (errors.length ? `, ERROS: ${errors.join(' | ')}` : ''));
+    await page.close();
+  }
+  await browser.close();
+  process.exit(bad ? 1 : 0);
+}
+
 let fails = 0, total = 0;
 const classes = pick === 'todas' ? null : [pick];
 const ids = classes || await (async () => {

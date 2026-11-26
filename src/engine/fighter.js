@@ -8,6 +8,8 @@ const IB_LEN = 32;
 const BUFFER = 7;          // quadros de buffer de entrada para golpes
 const PARRY_WIN = 7;       // janela curta do aparo perfeito
 const GROUND_FRICTION = 3400;
+const HAND_MOVE_RE = /^(J?[LHS])/; // golpes de mão e especiais: travados por lockHandT
+const HIST_LEN = 90;               // quadros de passado guardado por lutador (1,5 s)
 const BIT_IDX = b => 31 - Math.clz32(b);
 
 function charOf(F) { return CHARS[F.char]; }
@@ -36,6 +38,11 @@ function createFighter(slot, charId, x, face) {
     // grilhão (Carcereiro do Inferno): preso na corrente de boundBy, no máximo a boundLen dele
     boundT: 0, boundBy: -1, boundLen: 0,
     koed: false, wins: 0,
+    // recursos de alguns lutadores: passado guardado (posições), recargas por golpe (cd),
+    // lentidão de caminhada (moveK por moveT quadros) e trava de mãos (lockHandT)
+    hist: [], cd: {}, moveK: 1, moveT: 0, lockHandT: 0,
+    // atraso de entrada (Senhor do Sono): quadros entre o comando e o lutador; vale igual para humano e IA
+    inDelay: 0, inQ: [], inLast: 0,
   };
 }
 
@@ -43,6 +50,16 @@ function createFighter(slot, charId, x, face) {
 function pushInput(F, bits) {
   F.ibh = (F.ibh + 1) % IB_LEN;
   F.ib[F.ibh] = bits;
+}
+// comandos atrasados por F.inDelay quadros. Sem atraso e com a fila vazia, o comando passa direto (nenhum outro lutador muda)
+function delayInput(F, bits) {
+  if (!F.inDelay && !F.inQ.length) return bits;
+  F.inQ.push(bits);
+  if (F.inQ.length <= F.inDelay) return F.inLast;   // o atraso cresceu: repete o último, para o botão segurado não soltar sozinho
+  let out = 0;
+  while (F.inQ.length > F.inDelay) out |= F.inQ.shift();
+  F.inLast = out;
+  return out;
 }
 function inAt(F, k) { return F.ib[(F.ibh - k + IB_LEN * 4) % IB_LEN]; }
 function held(F, mask) { return (inAt(F, 0) & mask) !== 0; }
@@ -107,8 +124,21 @@ function toNeutral(F, O) {
 }
 
 function faceOpponent(F, O) {
+  // perdido (gancho genérico, F.noTurnT quadros): o lutador não se vira sozinho para o oponente. Quem usa: o Curupira
+  if (F.noTurnT > 0) return;
   const dx = O.x - F.x;
   if (Math.abs(dx) > 4) F.face = dx > 0 ? 1 : -1;
+}
+
+// passado guardado: a posição de cada quadro (golpes que voltam no tempo leem daqui)
+function histPush(F) {
+  F.hist.push({ x: F.x, y: F.y, face: F.face });
+  if (F.hist.length > HIST_LEN) F.hist.shift();
+}
+// posição de `back` quadros atrás; null se ainda não há tanto passado
+function histAt(F, back) {
+  const i = F.hist.length - 1 - back;
+  return i >= 0 ? F.hist[i] : null;
 }
 
 function emit(M, type, F, o) {
@@ -139,6 +169,9 @@ function moveInput(M, F, air, allow, chain, buf = BUFFER) {
     const mv = C.moves[id];
     if (!mv) continue;
     if (allow && !allow(id, mv)) continue;
+    if (F.lockHandT > 0 && HAND_MOVE_RE.test(id)) continue; // braço travado: sem golpe de mão nem especial
+    if (F.cd[id] > 0) continue;                              // golpe em recarga
+    if (C.canStart && !C.canStart(M, F, id, mv)) continue;   // o próprio lutador pode recusar o golpe
     if ((id === 'X' || id === 'JX') && !canSupreme(F)) continue;
     // selado pelo exorcista: sem especiais nem supremo até o selo passar
     if (F.sealT > 0 && (mv.special || mv.super)) continue;
@@ -167,6 +200,8 @@ function startMove(M, F, id, mask, k = 0) {
   setState(F, 'attack');
   F.mv = id; F.mf = 0; F.hitMask = 0; F.connected = false; F.confirmed = false; F.mvAt = M.frame;
   F.chargeT = 0; F.chargeLv = 0; F.chargeDone = false; F.lastMv = id; F.pinv = 0; F.armorT = 0;
+  if (mv.cd) F.cd[id] = mv.cd;
+  if (charOf(F).onStart) charOf(F).onStart(M, F, M.fighters[1 - F.slot], id, mv);
   if (!mv.keepMomentum) F.vx *= mv.air ? 1 : 0.35;
   playAnim(F, mv.animId);
   emit(M, 'move', F, { id, mv: mv.id });
@@ -224,7 +259,7 @@ ST.idle = ST.walk = (M, F, O) => {
   const fwd = held(F, fwdBit(F)), back = held(F, backBit(F));
   if (fwd !== back) {
     const dir = fwd ? 1 : -1;
-    F.vx = approach(F.vx, dir * F.face * (dir > 0 ? s.walkF : s.walkB), 4200 * DT);
+    F.vx = approach(F.vx, dir * F.face * (dir > 0 ? s.walkF : s.walkB) * F.moveK, 4200 * DT);
     F.wdir = dir;
     if (F.st !== 'walk') { setState(F, 'walk'); playAnim(F, 'walk', false); }
   } else {
@@ -289,7 +324,7 @@ ST.run = (M, F, O) => {
   if (pressed(M, F, IN.UP | IN.JUMP, 3)) { startJump(M, F); return; }
   if (held(F, IN.BLOCK)) { go(F, 'block'); return; }
   if (!held(F, fwdBit(F))) { go(F, 'brake'); emit(M, 'brake', F); return; }
-  F.vx = approach(F.vx, F.face * s.run, 3600 * DT);
+  F.vx = approach(F.vx, F.face * s.run * F.moveK, 3600 * DT);
   void O;
 };
 
@@ -672,6 +707,11 @@ function integrate(M, F, O) {
 function fighterStep(M, F, O) {
   F.sf++;
   F.af++;
+  const C = charOf(F);
+  if (C.onTick) C.onTick(M, F, O);
+  if (F.lockHandT > 0) F.lockHandT--;
+  if (F.moveT > 0 && --F.moveT === 0) F.moveK = 1;
+  for (const k in F.cd) if (F.cd[k] > 0) F.cd[k]--;
   if (F.inv > 0) F.inv--;
   if (F.sealT > 0) F.sealT--;
   if (F.boundT > 0 && --F.boundT === 0) emit(M, 'unbind', F, { by: F.boundBy });
@@ -681,8 +721,11 @@ function fighterStep(M, F, O) {
   } else F.stamT = 0;
   if (F.counter > 0) F.counter--;
   if (F.noJump > 0) F.noJump--;
+  if (F.noTurnT > 0) F.noTurnT--;
   const fn = ST[F.st];
   if (!fn) throw new Error('estado sem tratamento ' + F.st);
   fn(M, F, O);
+  // gancho aditivo: o lutador pode corrigir a velocidade depois do estado (os patins da Faísca têm inércia própria)
+  if (C.afterState) C.afterState(M, F, O);
   integrate(M, F, O);
 }

@@ -1,7 +1,66 @@
 import capoeiraScn from './scenarios-capoeira.mjs';
 import puppeteerScn from './scenarios-puppeteer.mjs';
+import chronoScn from './scenarios-chrono.mjs';
+import gateScn from './scenarios-gate.mjs';
+import hoodScn from './scenarios-hood.mjs';
+import constantinoScn from './scenarios-constantino.mjs';
+import destinyScn from './scenarios-destiny.mjs';
+import crownScn from './scenarios-crown.mjs';
+import inkScn from './scenarios-ink.mjs';
+import sparkScn from './scenarios-spark.mjs';
+import dreamScn from './scenarios-dream.mjs';
+import tideScn from './scenarios-tide.mjs';
+import zuiScn from './scenarios-zui.mjs';
+import jianScn from './scenarios-jian.mjs';
+import huliScn from './scenarios-huli.mjs';
+import shenScn from './scenarios-shen.mjs';
+import smeuScn from './scenarios-smeu.mjs';
+import monkScn from './scenarios-monk.mjs';
+import edictScn from './scenarios-edict.mjs';
+import hexScn from './scenarios-hex.mjs';
+import exorcistScn from './scenarios-exorcist.mjs';
+import holyScn from './scenarios-holy.mjs';
+import pulsarScn from './scenarios-pulsar.mjs';
+import nautaScn from './scenarios-nauta.mjs';
+import astraScn from './scenarios-astra.mjs';
+import periScn from './scenarios-peri.mjs';
+import acrecaoScn from './scenarios-acrecao.mjs';
+import lunarScn from './scenarios-lunar.mjs';
+import motor45Scn from './scenarios-motor45.mjs';
+import cosmosScn from './scenarios-cosmos.mjs';
+import abismoScn from './scenarios-abismo.mjs';
+import becoScn from './scenarios-beco.mjs';
 // Cenários de captura (corpo JS executado na página; GAME.run(n, p1, p2) avança n quadros).
 import roninScn from './scenarios-ronin.mjs';
+import reaperScn from './scenarios-reaper.mjs';
+import infernalScn from './scenarios-infernal.mjs';
+import necropoleScn from './scenarios-necropole.mjs';
+import windScn from './scenarios-wind.mjs';
+import nevoaScn from './scenarios-nevoa.mjs';
+import finalScn from './scenarios-final.mjs';
+import ninjaScn from './scenarios-ninja.mjs';
+import lavaScn from './scenarios-lava.mjs';
+import stormScn from './scenarios-storm.mjs';
+import iceScn from './scenarios-ice.mjs';
+// The Ocean Dawn (andaime do agente palco): cinco lutadores, três cenários, Espelho e Palco Vivo
+import algaScn from './scenarios-alga.mjs';
+import koiScn from './scenarios-koi.mjs';
+import crabScn from './scenarios-crab.mjs';
+import ipuScn from './scenarios-ipu.mjs';
+import leviScn from './scenarios-levi.mjs';
+import convesScn from './scenarios-conves.mjs';
+import recifeScn from './scenarios-recife.mjs';
+import quebramarScn from './scenarios-quebramar.mjs';
+import espelhoScn from './scenarios-espelho.mjs';
+import palcoScn from './scenarios-palco.mjs';
+import oceanScn from './scenarios-ocean.mjs';
+import pirraScn from './scenarios-pirra.mjs';
+import vitraScn from './scenarios-vitra.mjs';
+import mercScn from './scenarios-merc.mjs';
+import kaneScn from './scenarios-kane.mjs';
+import pavioScn from './scenarios-pavio.mjs';
+import menusCrisolScn from './scenarios-menus-crisol.mjs';
+import crucibleScn from './scenarios-crucible.mjs';
 // golpes de um personagem (node tools/shot.mjs golpes:reaper)
 const golpes = (ch, foe = 'storm', stage = 'temple') => `
     const one = (bits, label, dist, wait, pre) => {
@@ -137,10 +196,146 @@ const trio = `
 `;
 
 export default {
+  // telas de menu da versão 4.0: título, lista de golpes (lutador novo e antigo), opções, controles, cenários
+  menus40: (ch = 'hood') => `
+    GAME.screen('title'); GAME.frames(30); shot('título');
+    GAME.screen('moves', { char: '${ch}' }); GAME.frames(2); shot('lista de golpes');
+    for (let i = 0; i < 22; i++) MoveListScreen.move(1);
+    GAME.frames(2); shot('lista: rolada');
+    for (let i = 0; i < 40; i++) MoveListScreen.move(1);
+    GAME.frames(2); shot('lista: fim');
+    GAME.screen('options'); GAME.frames(2); shot('opções');
+    GAME.screen('controls'); GAME.frames(2); shot('controles');
+    GAME.screen('stage', { mode: 'cpu', pick: ['ronin', 'monk'] }); GAME.frames(2); shot('cenários');
+    StageScreen.sel = STAGE_ORDER.indexOf('beco'); GAME.frames(2); shot('cenários: beco');
+    GAME.screen('select', { mode: 'cpu' }); GAME.frames(6); shot('seleção');
+  `,
+  // motor Kairos: onda, quadro de impacto, cor do momento, zoom radial e peças 3D sobre uma luta real
+  kairos: (p1 = 'ronin', p2 = 'monk', stage = 'lava') => `
+    GAME.start({ p1: '${p1}', p2: '${p2}', stage: '${stage}', cpu: [null, null], skipIntro: true, seed: 7 });
+    GAME.run(40);
+    const A = GAME.G.M.fighters[0], B = GAME.G.M.fighters[1];
+    shot('sem efeito');
+    Kairos.wave(B.x, -110, { amp: 40, r: 500, life: 1 }); GAME.run(14); shot('onda');
+    Kairos.reset(); Kairos.impactFrame(4); shot('quadro de impacto');
+    Kairos.reset(); Kairos.grade('blood', 2, 1); GAME.run(20); shot('cor: sangue');
+    Kairos.reset(); Kairos.grade('gold', 2, 1); Kairos.bloom(0.9, 2); GAME.run(20); shot('cor: ouro');
+    Kairos.reset(); Kairos.grade('void', 2, 1); Kairos.light(A.x, -120, [170, 110, 255], 460, 2, 0.9); GAME.run(20); shot('vazio com luz');
+    Kairos.reset(); Kairos.blur(B.x, -110, 0.9, 1); Kairos.chroma(1, 1); GAME.run(6); shot('zoom radial');
+    Kairos.reset();
+    Kairos.debris('ankh', B.x, -160, 14, { spread: 300, speed: 760, size: 26, color: 0xf2c343, life: 3 });
+    Kairos.debris('rock', A.x, -10, 14, { speed: 620, size: 18, color: 0x8a7a70, life: 3 });
+    Kairos.debris('shard', 0, -200, 14, { spread: 360, speed: 600, size: 16, color: 0xbfefff, life: 3 });
+    GAME.run(12); shot('peças 3D');
+    GAME.run(16); shot('peças 3D depois');
+    Kairos.shot('ko', { dir: 1 }); GAME.run(10); shot('tomada: KO');
+  `,
   trio,
+  ...abismoScn,
+  ...becoScn,
   ...capoeiraScn,
   ...roninScn,
+  ...reaperScn,
+  ...infernalScn,
+  ...iceScn,
+  ...necropoleScn,
+  ...windScn,
+  ...nevoaScn,
+  ...finalScn,
+  ...ninjaScn,
+  ...lavaScn,
+  ...stormScn,
   ...puppeteerScn,
+  ...chronoScn,
+  ...gateScn,
+  ...hoodScn,
+  ...constantinoScn,
+  ...destinyScn,
+  ...crownScn,
+  ...inkScn,
+  ...sparkScn,
+  ...dreamScn,
+  ...tideScn,
+  ...zuiScn,
+  ...jianScn,
+  ...huliScn,
+  ...shenScn,
+  ...smeuScn,
+  ...monkScn,
+  ...edictScn,
+  ...holyScn,
+  ...pulsarScn,
+  ...nautaScn,
+  ...astraScn,
+  ...periScn,
+  ...acrecaoScn,
+  ...lunarScn,
+  ...motor45Scn,
+  ...cosmosScn,
+  ...algaScn,
+  ...koiScn,
+  ...crabScn,
+  ...ipuScn,
+  ...leviScn,
+  ...convesScn,
+  ...recifeScn,
+  ...quebramarScn,
+  ...espelhoScn,
+  ...palcoScn,
+  ...oceanScn,
+  ...pirraScn,
+  ...vitraScn,
+  ...mercScn,
+  ...kaneScn,
+  ...pavioScn,
+  ...menusCrisolScn,
+  ...crucibleScn,
+  // o elenco novo do motor 4.0 na seleção e lutando entre si, na CPU mais forte
+  novos4: `
+    GAME.screen('select', { mode: 'cpu' }); GAME.frames(90);
+    for (const id of ['tide', 'dream', 'ink', 'spark']) { SelectScreen.cursor[0] = ROSTER_ORDER.indexOf(id); GAME.frames(120); shot('seleção: ' + CHARS[id].name); }
+    for (const [a, b] of [['tide', 'dream'], ['ink', 'spark'], ['dream', 'ink'], ['spark', 'tide']]) {
+      GAME.start({ p1: a, p2: b, stage: 'temple', cpu: ['aggressive', 'chaotic'], level: 9, skipIntro: true, seed: a.length * 11 + 3 });
+      GAME.frames(60);
+      for (let k = 0; k < 3; k++) { GAME.frames(280); shot(a + ' x ' + b + ' t' + (k + 1)); }
+    }
+  `,
+  // os três chineses do motor 4.0 (Velho do Jarro, Cultivadora e Raposa): a seleção real com 30 cartões e lutas entre eles
+  novos5: `
+    GAME.screen('select', { mode: 'cpu' }); GAME.frames(90);
+    for (const id of ['zui', 'jian', 'huli']) { SelectScreen.cursor[0] = ROSTER_ORDER.indexOf(id); GAME.frames(120); shot('seleção: ' + CHARS[id].name); }
+    for (const [a, b] of [['zui', 'jian'], ['jian', 'huli'], ['huli', 'zui']]) {
+      GAME.start({ p1: a, p2: b, stage: 'temple', cpu: ['aggressive', 'chaotic'], level: 9, skipIntro: true, seed: a.length * 11 + 3 });
+      GAME.frames(60);
+      for (let k = 0; k < 2; k++) { GAME.frames(280); shot(a + ' x ' + b + ' t' + (k + 1)); }
+    }
+  `,
+  // os seis portados para o 4.0 (Sombra, Lava, Tempestade, Gelo, Portais e Chapeuzinho): seleção e lutas entre eles
+  portes4: `
+    GAME.screen('select', { mode: 'cpu' }); GAME.frames(90);
+    for (const id of ['ninja', 'lava', 'storm', 'ice', 'gate', 'hood']) { SelectScreen.cursor[0] = ROSTER_ORDER.indexOf(id); GAME.frames(120); shot('seleção: ' + CHARS[id].name); }
+    for (const [a, b] of [['ninja', 'lava'], ['storm', 'ice'], ['gate', 'hood']]) {
+      GAME.start({ p1: a, p2: b, stage: 'temple', cpu: ['aggressive', 'chaotic'], level: 9, skipIntro: true, seed: a.length * 11 + 3 });
+      GAME.frames(60);
+      for (let k = 0; k < 2; k++) { GAME.frames(280); shot(a + ' x ' + b + ' t' + (k + 1)); }
+    }
+  `,
+  // os nove níveis da CPU: a grade, um nível de cada ponta e o rótulo na luta
+  niveis: `
+    Screens.go(SelectScreen, { mode: 'cpu' });
+    GAME.frames(30);
+    SelectScreen.openLevel();
+    for (const lv of [5, 1, 9]) { SelectScreen.aiMenu.sel = lv - 1; GAME.frames(12); shot('nível ' + lv); }
+    const press = code => { dispatchEvent(new KeyboardEvent('keydown', { code })); GAME.frames(1); dispatchEvent(new KeyboardEvent('keyup', { code })); GAME.frames(3); };
+    SelectScreen.aiMenu.sel = 0; GAME.frames(2);
+    press('ArrowDown'); press('ArrowRight'); GAME.frames(4);
+    shot('teclado: ↓ → = nível ' + SelectScreen.aiMenu.items[SelectScreen.aiMenu.sel].st);
+    press('Enter'); GAME.frames(6);
+    shot('escolhido: Settings.level = ' + Settings.data.level);
+  `,
+  ...hexScn,
+  ...exorcistScn,
+  ...becoScn,
   motor3, capa,
   golpes2,
   mv,
@@ -584,5 +779,25 @@ export default {
     GAME.run(3, 0, IN.LEFT); GAME.run(2); GAME.run(2, 0, IN.LEFT); GAME.run(6); shot('dash para trás (P2)');
     GAME.run(30);
     GAME.run(2, IN.UP | IN.RIGHT, IN.UP | IN.LEFT); GAME.run(16); shot('os dois no ar');
+  `,
+  // último quadro de supremos (CINE.*): onde o rival termina em relação ao atacante
+  // uso: cinefim:koi.X.ko,ice.X,gate.X.s1  (lutador.golpe[.ko][.s1]; o rival é o monk)
+  cinefim: (lista = 'ice.X,gate.X') => `
+    for (const caso of '${lista}'.split(',')) {
+      const [ch, mid, ...fl] = caso.split('.');
+      const ko = fl.includes('ko'), s1 = fl.includes('s1');
+      GAME.reset(s1 ? 'monk' : ch, s1 ? ch : 'monk', 'temple');
+      const M = GAME.G.M, A = M.fighters[s1 ? 1 : 0], D = M.fighters[s1 ? 0 : 1];
+      A.x = s1 ? 45 : -45; D.x = -A.x; A.face = s1 ? -1 : 1; D.face = -A.face;
+      D.hp = D.hpMax = 9000; A.meter = 100; GAME.run(2); HUD.ann.length = 0;
+      startMove(M, A, mid, 0);
+      let k = 0; while (!M.cine && k++ < 400) GAME.run(1);
+      if (!M.cine) { shot(caso + ' SEM CINE'); continue; }
+      if (ko) D.hp = 2;
+      const id = M.cine.id, len = CINE[id].len;
+      while (M.cine && M.cine.f < len - 1) GAME.run(1);
+      GAME.run(1);
+      shot(id + (ko ? ' KO' : '') + (s1 ? ' s1' : '') + ' fim: dist ' + Math.round(Math.abs(D.x - A.x)));
+    }
   `,
 };

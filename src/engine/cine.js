@@ -3,6 +3,9 @@
 // golpe final, que pode terminar em KO espetacular. Tudo determinístico, dentro da simulação.
 'use strict';
 
+// abaixo desta distância o rival está colado no atacante e o lado vem da face da cinemática
+const CINE_DIR_EPS = 1;
+
 function startSuperFlash(M, F, mv) {
   M.freeze = { slot: F.slot, t: 0, dur: mv.freeze || 40 };
   F.meter = 0;
@@ -73,11 +76,18 @@ function cineStep(M) {
       emit(M, 'cineHit', A, { target: D.slot, px: D.x, py: D.y - 110, dmg: o.dmg, fx: o.fx, sfx: o.sfx, big: o.big || 0, combo: D.comboHits, dir: c.face, ls: heal });
     } else emit(M, 'cinefx', A, { name: type, o: o || {}, target: D.slot, f: c.f });
   }
+  // roteiro próprio da cinemática (opcional): mecânica do lutador que corre dentro dela (ex.: o Ceifador colhe a sangria)
+  if (S.step) S.step(M, A, D, c.f);
   if (c.f === S.final.f) {
     const h = Object.assign({}, HIT_DEFAULTS, { idx: 0, g: 0, akb: null, noScale: true }, S.final.hit);
     if (!h.akb) h.akb = h.kb;
     setState(D, 'juggle'); D.y = Math.min(D.y, -2);
-    doHit(M, A, D, h, [D.x, D.y - 110], null);
+    // o golpe final empurra para longe do atacante (pela posição, não pela face: há roteiros que terminam com o rival
+    // atrás dele). Colados no mesmo x (o mergulho do Koi cai em cima do rival), a diferença é ruído de ponto flutuante
+    // que muda de sinal conforme o slot; aí vale a face da cinemática. Sem direção o kb x sumia e o rival caía sobre ele
+    const dx = D.x - A.x;
+    const dir = Math.abs(dx) > CINE_DIR_EPS ? sgn(dx) : c.face;
+    doHit(M, A, D, h, [D.x, D.y - 110], dir);
     emit(M, 'cineFinal', A, { target: D.slot, ko: D.hp <= 0, px: D.x, py: D.y - 110 });
   }
   if (c.f >= c.len) {

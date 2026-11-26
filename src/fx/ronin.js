@@ -1,443 +1,364 @@
-// Efeitos do Rōnin da Lâmina Longa: cortes (meia-lua branca com a borda vermelha, faíscas de aço e
-// muito sangue), pancadas do pomo e da bainha, o clarão do desembainhe (um arco branco enorme), a
-// lâmina cravando o chão, pétalas vermelhas caindo nos golpes grandes, impact frames nos golpes
-// `big: 2`, os projéteis (lâmina de ar do iai, gotas do chiburi e as ondas de choque no chão) e os
-// Cortes que Florescem: cada marca é um risco vermelho preso ao osso onde o corte entrou, que pulsa
-// no corpo do oponente; no clique da bainha elas incandescem e, quando a flor entra, cada uma
-// explode em pétalas e sangue ao mesmo tempo.
+// Rōnin da Lâmina Guiada — impactos, a lâmina voando e os eventos do Ímpeto.
+// Linguagem: AÇO FRIO. O corte é um fio branco-aço com borda escura (nada de pincel nem papel); o iai é uma linha que
+// fica parada no ar um instante e só então abre; o metal solta faísca; o latão é a cor do Ímpeto (a seta que aponta o
+// rumo, a borda do Fluxo, a agulha). Chute e bainha são o corpo: poeira, estalo de laca, sem fio. Nada fica no palco.
+// Combos fluidos em fx/ronin-combo.js; o supremo em fx/ronin-cine.js.
 'use strict';
 
-const RN_RGB = '255,70,80';
-const RN_PETALS = [[200, 30, 50], [230, 60, 80], [160, 20, 40], [240, 110, 120]];
+const rlnK4 = () => typeof Kairos !== 'undefined';
+const RLN_STEEL_ARR = [228, 238, 248], RLN_BRASS_ARR = [184, 146, 90], RLN_SPARK_ARR = [255, 222, 160], RLN_LACQ_ARR = [40, 30, 22];
+// a lasca de aço do Kairos (as faíscas grandes e os cacos do supremo)
+if (rlnK4()) Kairos.defineKind('rlnSliver', T => { const g = new T.BoxGeometry(1.6, 0.18, 0.08); return g; });
 
-Object.assign(PROJ_SFX, { windCut: 'iaiCut', bladeQuake: 'bladeStab', bladeShock: 'bladeStab', rnDrops: 'rnDrops' });
+Object.assign(PROJ_SFX, { rlnVoo: 'rlnSaque' });
 Object.assign(MVFX_SFX, {
-  iaiDraw: ['draw', 0.8], iaiFlash: ['iaiCut', 1], bladeArc: ['whoosh', 0.9], bladeQuake: ['stomp', 0.9], rnStep: ['dash', 0.4],
-  rnDash: ['dash', 0.9], rnCharge: ['charge', 0.55], lateCut: ['sheath', 0.9], counterIai: ['draw', 1], stanceGlint: ['sheath', 0.45],
-  rnX: ['sheath', 0.8], rnSheathClick: ['sheathClick', 1],
-  rnChiburi: ['rnFlick', 0.9], rnStill: ['rnStill', 0.8], rnPull: ['draw', 0.7], rnStomp: ['stomp', 0.8], rnSlide: ['skid', 0.8], rnLandNoto: ['sheath', 0.7],
+  rlnSaqueFx: ['rlnSaque', 0.7], rlnMindFx: ['rlnMudra', 0.18], rlnHeavyFx: ['rlnFio', 0.4], rlnLineFx: ['rlnFio', 0.5], rlnRiseFx: ['rlnFio', 0.4],
+  rlnKickFx: ['rlnPasso', 0.35], rlnSweepFx: ['rlnPasso', 0.4], rlnPassoFx: ['rlnPasso', 0.5], rlnClickFx: ['rlnFecha', 0.9], rlnFloorFx: ['rlnFio', 0.3],
+  rlnMudraFx: ['rlnMudra', 0.8], rlnDiveFx: ['rlnFio', 0.5], rlnLandShutFx: ['rlnFecha', 0.8], rlnXCall: ['rlnXAbre', 0.6], rlnFloorLineFx: ['rlnFio', 0.25],
+  rlnStakeFx: ['rlnFio', 0.4], rlnNapeFx: ['rlnVolta', 0.5], rlnRamFx: ['rlnBainha', 0.5], rlnPlantFx: ['rlnBainha', 0.6],
 });
-Object.assign(ELEMENT_SFX, { cut: 'cut', cutBig: 'cutBig', cutHuge: 'cutBig', tsuka: 'tsuka', saya: 'sayaHit', rnBloom: 'cutBig' });
+Object.assign(ELEMENT_SFX, { rlnHeavy: 'rlnFio', rlnFinish: 'rlnIai', rlnStake: 'rlnBainha', rlnBlunt: 'rlnBainha', rlnPommel: 'rlnFecha', rlnVooHit: 'rlnCorta' });
 
-// último ponto em que uma lâmina do rōnin entrou (a marca nasce ali)
-let rnLastCut = null;
-
-// pétalas vermelhas: caem devagar, girando, levadas pelo vento do golpe
-function rnPetals(x, y, n, dir = -90, spread = 160, speed = 320) {
-  for (let i = 0; i < n; i++) {
-    const a = (dir + (Math.random() - 0.5) * spread) * DEG, v = speed * (0.4 + Math.random() * 0.7);
-    Particles.spawn(PT.DEBRIS, x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30, Math.cos(a) * v, Math.sin(a) * v,
-      { life: 1.6 + Math.random() * 1.2, size: 3.4 + Math.random() * 2.4, drag: 1.5, grav: 240, vr: (Math.random() - 0.5) * 16, rgb: RN_PETALS[i % RN_PETALS.length] });
-  }
-}
-// faíscas de aço brancas
-function rnSparks(x, y, n, dir, speed = 760) { sparks(x, y, n, [255, 250, 240], dir, speed, 120); }
-
-// corte: meia-lua branca com a borda vermelha, clarão, faíscas e sangue (s = tamanho)
-function rnCut(x, y, dir, big, dmg, s) {
-  rnLastCut = { x, y, t: Effects.time };
-  const k = (1 + big * 0.4) * s;
-  const tilt = (Math.random() - 0.5) * 70;
-  Effects.spawn('slash', { p: [x, y], r: 96 * k, face: dir, a0: -110 + tilt, a1: 30 + tilt, color: RN_RGB, life: 0.2 });
-  Effects.spawn('slash', { p: [x, y], r: 78 * k, face: dir, a0: -104 + tilt, a1: 24 + tilt, color: '255,255,255', life: 0.16 });
-  Effects.spawn('impact', { p: [x, y], size: 38 * k, spikes: 8, color: RN_RGB, spikeColor: '255,240,240', life: 0.17 });
-  rnSparks(x, y, Math.round(8 * k), dir);
-  bloodSpray(x, y, Math.max(2, Math.round(3 + dmg / 9)), dir, 560, 90);
-  if (big) rnPetals(x, y, Math.round(4 * k), dir > 0 ? -40 : 220, 120, 360);
-}
-
-Object.assign(FXP.hitTypes, {
-  // pancada com o pomo: seca, sem corte
-  tsuka: (x, y, dir, big, dmg) => {
-    Effects.spawn('impact', { p: [x, y], size: 34 + 10 * big, spikes: 7, color: '255,220,200', life: 0.16 });
-    Effects.spawn('ring', { p: [x, y], r0: 6, r1: 56, w: 4, color: '255,200,190', life: 0.22 });
-    sparks(x, y, 5, [255, 230, 200], dir, 520);
-    bloodSpray(x, y, Math.max(1, Math.round(dmg / 16)), dir, 400);
+// ---------- peças ----------
+// o fio do corte: uma linha que nasce num instante, fica um quadro e afina; borda escura, miolo branco, curva de leve
+FXD.rlnSlash = {
+  layer: 'front', life: 0.22,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), a = (e.a || 0) * DEG, L = (e.len || 140) * (0.75 + 0.25 * Ease.o(Math.min(1, k * 4)));
+    const ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, bow = (e.bow || 10), W = (e.w || 6) * (1 - k * 0.8);
+    const pts = [];
+    for (let i = 0; i <= 10; i++) { const u = i / 10 - 0.5, b = Math.cos(u * Math.PI) * bow; pts.push([x + ux * u * L + nx * b, y + uy * u * L + ny * b]); }
+    ctx.globalAlpha = 1 - k * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(10,11,13,0.85)'; ctx.lineWidth = W + 3; poly(ctx, pts); ctx.stroke();
+    ctx.strokeStyle = e.brass ? `rgba(${RLN_BRASS_RGB},1)` : `rgba(${RLN_STEEL_RGB},1)`; ctx.lineWidth = W; poly(ctx, pts); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(1, W * 0.35); poly(ctx, pts.slice(2, 9)); ctx.stroke();
   },
-  // bainha de laca: estalo de madeira
-  saya: (x, y, dir, big, dmg) => {
-    Effects.spawn('impact', { p: [x, y], size: 36 + 10 * big, spikes: 7, color: '255,200,190', life: 0.16 });
-    Particles.burst(PT.DUST, x, y, 4, { spread: 360, speed: 160, size: 10, life: 0.4, alpha: 0.3, grow: 1.4, drag: 4, rgb: [60, 60, 70] });
-    sparks(x, y, 4, [255, 220, 200], dir, 460);
-    bloodSpray(x, y, Math.max(1, Math.round(1 + dmg / 14)), dir, 440);
+};
+// a linha parada no ar: aparece inteira, fica, e se abre em duas metades que se afastam (iai, Linha Reta, supremo)
+FXD.rlnStill = {
+  layer: 'front', life: 0.55,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, a = e.a0 || [0, 0], b = e.a1 || [100, 0], hold = e.hold || 0.45;
+    const open = k < hold ? 0 : Ease.o((k - hold) / (1 - hold));
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, gap = open * (e.gap || 8);
+    ctx.lineCap = 'round';
+    for (const sd of [-1, 1]) {
+      const ox = nx * gap * sd, oy = ny * gap * sd;
+      ctx.globalAlpha = (1 - open) * (k < 0.05 ? k / 0.05 : 1);
+      ctx.strokeStyle = 'rgba(10,11,13,0.8)'; ctx.lineWidth = (e.w || 3) + 2; poly(ctx, [[a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy]]); ctx.stroke();
+      ctx.strokeStyle = e.brass ? `rgba(${RLN_BRASS_RGB},1)` : '#f2f6fa'; ctx.lineWidth = e.w || 3; poly(ctx, [[a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy]]); ctx.stroke();
+    }
   },
-  cut: (x, y, dir, big, dmg) => rnCut(x, y, dir, big, dmg, 1),
-  cutBig: (x, y, dir, big, dmg) => {
-    rnCut(x, y, dir, big, dmg, 1.35);
-    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 120, w: 5, color: RN_RGB, life: 0.3 });
-    rnPetals(x, y, 6, dir > 0 ? -40 : 220, 140, 420);
+};
+// a seta de latão do Ímpeto: um chevron curto no peito, apontando o rumo (aparece quando o rumo muda de faixa)
+FXD.rlnArrow = {
+  layer: 'front', life: 0.4,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), a = e.a || 0, r = (e.r || 46) + k * 26;
+    ctx.globalAlpha = (1 - k) * (e.alpha || 1);
+    ctx.translate(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.rotate(a);
+    const s = e.size || 1;
+    rlnDFill(ctx, [[10 * s, 0], [-6 * s, -9 * s], [-2 * s, 0], [-6 * s, 9 * s]], `rgba(${RLN_BRASS_RGB},0.95)`, RLN_INK, 1.4);
   },
-  // corte enorme: impact frame, clarão, linha branca cruzando o oponente e uma chuva de pétalas
-  cutHuge: (x, y, dir, big, dmg) => {
-    rnCut(x, y, dir, big, dmg, 1.8);
-    const a = (Math.random() - 0.5) * 1.2 + (dir > 0 ? 0.3 : 2.84);
-    Effects.spawn('rnLine', { a: [x - Math.cos(a) * 260, y - Math.sin(a) * 260], b: [x + Math.cos(a) * 260, y + Math.sin(a) * 260], life: 0.3 });
-    Effects.spawn('ring', { p: [x, y], r0: 20, r1: 240, w: 8, color: '255,120,130', life: 0.42 });
-    rnPetals(x, y, 16, dir > 0 ? -30 : 210, 160, 560);
-    bloodSpray(x, y, 14, dir, 720, 110);
-    ScreenFX.doInvert(2); ScreenFX.doFlash(0.2, '255,230,230'); Camera.shake(10, 0.35);
+};
+// texto no mundo: IAI, FLUXO, FREIO, SILÊNCIO, CORTOU
+FXD.rlnTag = {
+  life: 0.9,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env);
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : Math.min(1, k * 10);
+    // não sobe flutuando: fica e corta para o lado (a palavra é dita, não solta)
+    const dx = k > 0.7 ? (k - 0.7) * 60 * (e.dir || 1) : 0;
+    ctx.font = `700 ${e.size || 22}px "Bebas Neue", Impact, sans-serif`;
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 5; ctx.strokeStyle = RLN_INK; ctx.strokeText(e.text, x + dx, y);
+    ctx.fillStyle = e.color || '#dfe7ee'; ctx.fillText(e.text, x + dx, y);
   },
-});
-
-// linha de corte: um traço branco que atravessa a tela do golpe, com a borda vermelha, e some
-FXD.rnLine = {
-  life: 0.3,
+};
+// a linha de luz que corre no piso (a lâmina por baixo do chão, o fio pelo chão)
+FXD.rlnFloorRun = {
+  layer: 'front', life: 0.3,
   draw(ctx, e, age) {
-    const k = age / e.life, g = Ease.o(Math.min(1, age / 0.05));
-    const b = [lerp(e.a[0], e.b[0], g), lerp(e.a[1], e.b[1], g)];
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(${e.color || RN_RGB},${0.55 * (1 - k)})`; ctx.lineWidth = 9 * (1 - k) + 1;
-    poly(ctx, [e.a, b]); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 3 * (1 - k) + 0.6;
-    poly(ctx, [e.a, b]); ctx.stroke();
-  },
-};
-
-// clarão do desembainhe: um arco branco enorme que abre do cabo, com a borda vermelha
-FXD.iaiArc = {
-  life: 0.26,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env), R = e.r || 190, f = e.face || 1;
-    const a0 = (e.a0 !== undefined ? e.a0 : -130) * DEG, a1 = (e.a1 !== undefined ? e.a1 : 30) * DEG;
-    const sweep = Ease.o(Math.min(1, k * 2.4)), end = a0 + (a1 - a0) * sweep, start = a0 + (a1 - a0) * Math.max(0, sweep - 0.6 - k * 0.4);
-    ctx.save();
-    ctx.translate(x, y); ctx.scale(f, 1);
+    const k = age / e.life, x0 = e.x0, x1 = e.x1, head = lerp(x0, x1, Ease.o(Math.min(1, k * 1.6))), tail = lerp(x0, x1, Math.max(0, k * 1.6 - 0.5));
+    ctx.globalAlpha = 1 - k * k; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(10,11,13,0.7)'; ctx.lineWidth = 5; poly(ctx, [[tail, -2], [head, -2]]); ctx.stroke();
+    ctx.strokeStyle = `rgba(${RLN_STEEL_RGB},1)`; ctx.lineWidth = 2.6; poly(ctx, [[tail, -2], [head, -2]]); ctx.stroke();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = `rgba(${RN_RGB},${0.5 * (1 - k)})`;
-    ctx.beginPath(); ctx.arc(0, 0, R, start, end); ctx.arc(R * 0.1, 0, R * 0.72, end, start, true); ctx.closePath(); ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - k)})`;
-    ctx.beginPath(); ctx.arc(0, 0, R * 0.96, start, end); ctx.arc(R * 0.1, 0, R * 0.82, end, start, true); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, R, start, end); ctx.stroke();
-    ctx.restore();
+    const g = ctx.createRadialGradient(head, -4, 2, head, -4, 30); g.addColorStop(0, `rgba(${RLN_STEEL_RGB},0.8)`); g.addColorStop(1, `rgba(${RLN_STEEL_RGB},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(head, -4, 30, 10, 0, 0, TAU); ctx.fill();
+  },
+};
+// o clique da bainha: dois arcos de latão que fecham sobre a boca
+FXD.rlnClick = {
+  layer: 'front', life: 0.3,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), r = (e.r || 26) * (1.4 - Ease.o(Math.min(1, k * 3)) * 0.9);
+    ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+    for (const sd of [0, Math.PI]) {
+      ctx.strokeStyle = RLN_INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, r, sd + 0.3, sd + 1.9); ctx.stroke();
+      ctx.strokeStyle = `rgba(${RLN_BRASS_RGB},1)`; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(x, y, r, sd + 0.3, sd + 1.9); ctx.stroke();
+    }
   },
 };
 
-// ponto da cintura onde a bainha está presa (igual ao desenho)
-function rnBeltPt(S) {
-  const F = rnFrame(S), s = S.R.s;
-  return [S.hip[0] + F.nx * 7 * s + F.ux * 9 * s, S.hip[1] + F.ny * 7 * s + F.uy * 9 * s];
+// ---------- ajudas ----------
+const rlnSparks = (x, y, n, dir, speed = 640) => sparks(x, y, n, RLN_SPARK_ARR, dir, speed, 120);
+const rlnTag = (x, y, text, color, size = 22, dir = 1, life = 0.9) => Effects.spawn('rlnTag', { p: [x, y], text, color, size, dir, life });
+function rlnChest(F, view) {
+  const S = view && view.S;
+  return S ? [lerp(S.hip[0], S.neck[0], 0.6), lerp(S.hip[1], S.neck[1], 0.6)] : [F.x, F.y - 110];
 }
+function rlnTipOf(F, view) {
+  const ex = view && view.extra;
+  if (ex && ex.blade && ex.bladeOn) return ex.blade.t.slice();
+  const S = view && view.S;
+  return S ? [S.hF[0] + F.face * 120, S.hF[1]] : [F.x + F.face * 160, F.y - 120];
+}
+function rlnBladeMid(F, view) {
+  const ex = view && view.extra;
+  if (ex && ex.blade && ex.bladeOn) return rlnDMix(ex.blade.b, ex.blade.t, 0.6);
+  return rlnTipOf(F, view);
+}
+// o ângulo de tela de um arco do corte (graus) para quem olha para `dir`
+const rlnScreenA = (arc, dir) => (dir > 0 ? arc : 180 - arc);
 
+// ---------- impactos ----------
+function rlnHitCore(x, y, dir, dmg, s, big = 0) {
+  Effects.spawn('impact', { p: [x, y], size: 30 * s, color: RLN_STEEL_RGB, spikeColor: '255,255,255', spikes: 6, life: 0.16 });
+  bloodSpray(x, y, Math.max(1, Math.round(dmg / 16)), dir, 520);
+  rlnSparks(x, y, Math.round(3 + s * 4), dir);
+  if (big >= 2) {
+    if (rlnK4()) { Kairos.impactFrame(2, { ink: [10, 11, 13], paper: [228, 238, 248] }); Kairos.shot('slam', { dir }); }
+    Camera.shake(10, 0.28);
+  }
+}
+Object.assign(FXP.hitTypes, {
+  rlnCut: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 0.9 + big * 0.2, big);
+    Effects.spawn('rlnSlash', { p: [x, y], a: dir > 0 ? -28 : 208, len: 150 + big * 40, w: 5, bow: 10, life: 0.18 });
+  },
+  rlnHeavy: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 1.25 + big * 0.2, big);
+    Effects.spawn('rlnSlash', { p: [x, y], a: dir > 0 ? 62 : 118, len: 230, w: 9, bow: 16, life: 0.24 });
+    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 110, w: 4, color: RLN_STEEL_RGB, life: 0.2 });
+    if (rlnK4()) Kairos.light(x, y, RLN_STEEL_ARR, 260, 0.2, 0.5);
+    Camera.shake(6 + big * 2, 0.2);
+  },
+  rlnThrust: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 1, big);
+    Effects.spawn('rlnStill', { a0: [x - dir * 120, y], a1: [x + dir * 90, y], w: 3, hold: 0.25, gap: 5, life: 0.3 });
+  },
+  rlnRise: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 1 + big * 0.2, big);
+    Effects.spawn('rlnSlash', { p: [x, y - 20], a: -86 * (dir > 0 ? 1 : 1), len: 200, w: 7, bow: dir * 12, life: 0.22 });
+    Particles.burst(PT.DUST, x, -4, 4, { dir: -90, spread: 90, speed: 200, size: 12, life: 0.45, alpha: 0.3, grow: 1.5, drag: 3, rgb: DUST_RGB });
+  },
+  rlnLow: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 0.9, big);
+    Effects.spawn('rlnSlash', { p: [x, y], a: dir > 0 ? 8 : 172, len: 170, w: 5, bow: 6, life: 0.18 });
+    Particles.burst(PT.DUST, x, -2, 5, { dir: dir > 0 ? -20 : -160, spread: 40, speed: 260, size: 12, flat: 0.3, life: 0.45, alpha: 0.3, grow: 1.5, drag: 3, rgb: DUST_RGB });
+  },
+  // o corpo: sandália e joelho (poeira e estalo, sem fio)
+  rlnKick: (x, y, dir, big, dmg) => {
+    Effects.spawn('impact', { p: [x, y], size: 36 + big * 10, color: '230,226,214', spikes: 8, life: 0.18 });
+    Effects.spawn('ring', { p: [x, y], r0: 6, r1: 60 + big * 20, w: 3, color: '230,226,214', life: 0.16 });
+    bloodSpray(x, y, Math.max(1, Math.round(dmg / 24)), dir);
+    Particles.burst(PT.DUST, x, y, 4, { dir: dir > 0 ? 0 : 180, spread: 70, speed: 240, size: 12, life: 0.4, alpha: 0.28, grow: 1.5, drag: 3.4, rgb: DUST_RGB });
+  },
+  rlnFinishKick: (x, y, dir, big, dmg) => {
+    FXP.hitTypes.rlnKick(x, y, dir, 1, dmg);
+    Effects.spawn('ring', { p: [x, y], r0: 20, r1: 180, w: 6, color: '255,255,255', life: 0.28 });
+    Effects.spawn('speedlines', { dir, life: 0.25, n: 12, alpha: 0.35 });
+    if (rlnK4()) { Kairos.impactFrame(2, { ink: [10, 11, 13], paper: [236, 232, 220] }); Kairos.shot('slam', { dir }); }
+    Camera.shake(12, 0.3);
+  },
+  // a bainha: laca e latão batendo (estalo seco e lascas escuras)
+  rlnBlunt: (x, y, dir, big, dmg) => {
+    Effects.spawn('impact', { p: [x, y], size: 40 + big * 10, color: RLN_BRASS_RGB, spikeColor: '230,196,140', spikes: 5, life: 0.18 });
+    Particles.burst(PT.DEBRIS, x, y, 4, { dir: dir > 0 ? -30 : -150, spread: 90, speed: 360, size: 4, life: 0.6, drag: 0.6, grav: 1400, spin: 14, rgb: RLN_LACQ_ARR });
+    bloodSpray(x, y, Math.max(1, Math.round(dmg / 24)), dir);
+  },
+  rlnPommel: (x, y, dir, big, dmg) => {
+    FXP.hitTypes.rlnBlunt(x, y, dir, big, dmg);
+    Effects.spawn('rlnClick', { p: [x, y], r: 30, life: 0.26 });
+  },
+  rlnStake: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 1.2 + big * 0.2, big);
+    Effects.spawn('rlnSlash', { p: [x, y], a: 92, len: 230, w: 8, bow: 4, life: 0.22 });
+    Decals.crack(x, 40, 4, 2);
+    Particles.burst(PT.DEBRIS, x, -4, 6, { dir: -90, spread: 120, speed: 360, size: 5, life: 0.8, drag: 0.5, grav: 1500, spin: 14, rgb: [100, 98, 94] });
+    Camera.shake(7, 0.2);
+  },
+  // fim de combo fluido: o último fio fica parado no ar e só então abre
+  rlnFinish: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 1.4, Math.max(2, big));
+    Effects.spawn('rlnStill', { a0: [x - dir * 170, y + 60], a1: [x + dir * 170, y - 60], w: 4, hold: 0.4, gap: 10, life: 0.5 });
+    Effects.spawn('ring', { p: [x, y], r0: 20, r1: 200, w: 5, color: RLN_STEEL_RGB, life: 0.28 });
+    rlnSparks(x, y, 12, dir, 900);
+    if (rlnK4()) Kairos.debris('rlnSliver', x, y, 5, { speed: 700, size: 6, spread: 220, color: 0xe3eaf0, life: 1 });
+  },
+  rlnVooHit: (x, y, dir, big, dmg) => {
+    rlnHitCore(x, y, dir, dmg, 1.1, big);
+    Effects.spawn('rlnSlash', { p: [x, y], a: dir > 0 ? 0 : 180, len: 200, w: 6, bow: 4, life: 0.2 });
+  },
+});
+
+// ---------- a lâmina voando (Saque à Distância e Saque Celeste) ----------
+// a ōdachi inteira, ponta à frente no rumo do voo, com as riscas de velocidade e o fio que volta para os dedos
+PROJ.rlnVoo.draw = (ctx, P, x, y) => {
+  const a = (P.ang || 0) * DEG, f = P.face || 1, ux = Math.cos(a) * f, uy = Math.sin(a);
+  const b = [x - ux * RLN_LEN * 0.55, y - uy * RLN_LEN * 0.55], t = [x + ux * RLN_LEN * 0.45, y + uy * RLN_LEN * 0.45];
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const o = (i - 2) * 6, L = 70 + (i % 2) * 40, s0 = [b[0] - uy * o * f, b[1] + ux * o * f];
+    ctx.strokeStyle = `rgba(${RLN_STEEL_RGB},${0.5 - Math.abs(i - 2) * 0.12})`; ctx.lineWidth = 2;
+    poly(ctx, [s0, [s0[0] - ux * L, s0[1] - uy * L]]); ctx.stroke();
+  }
+  rlnDGlow(ctx, [x, y], 80, 0.5);
+  rlnBladeShape(ctx, b, t, 1, 1, { heat: 0.6, flow: 0 });
+  ctx.restore();
+};
+
+// ---------- movimento base e golpes ----------
 Object.assign(FXP.moves, {
-  // a cada quadro: os cortes no ar da entrada e da vitória (o clique de embainhar vem do aparelho da
-  // ōdachi, em draw-ronin.js) e uma pétala perdida de vez em quando
+  // a cada quadro: o zumbido do aço (altura pelo Ímpeto; some no Silêncio), a poeira da corrida, entrada e vitória
   'frame.ronin'(F, view) {
-    if (F.anim === 'victory' && F.af === 12) Sound.sfx('iaiCut', 0.6);
-    if (F.anim === 'intro' && F.af === 94) Sound.sfx('iaiCut', 0.8);
-    if (F.st === 'idle' && Math.random() < 0.008) rnPetals(F.x - F.face * 160, F.y - 140 - Math.random() * 60, 1, F.face > 0 ? -10 : 190, 30, 160);
-    void view;
+    if (!view || !view.S) return;
+    const ex = view.extra, t = ex ? ex.t : 0, I = F.rlnI || { x: 0, y: 0 }, m = Math.hypot(I.x, I.y);
+    if (m >= 0.2 && t % 12 === 0 && F.st !== 'cine' && typeof Sound !== 'undefined') Sound.sfx('rlnZumbido', 0.06 + 0.22 * m, { pitch: 0.8 + 0.9 * m });
+    if (F.st === 'run' && t % 7 === 0) Particles.burst(PT.DUST, F.x - F.face * 20, -4, 2, { dir: F.face > 0 ? 180 : 0, spread: 30, speed: 160, size: 10, flat: 0.3, life: 0.4, alpha: 0.24, grow: 1.4, drag: 3, rgb: DUST_RGB });
+    if (F.anim === 'intro') {
+      if (F.af === 46) Effects.spawn('rlnSlash', { p: [F.x + F.face * 14, F.y - 62], a: 0, len: 210, w: 3, bow: 2, life: 0.4 });
+      if (F.af === 100) { const p = ex && ex.sayaMouth ? ex.sayaMouth : rlnChest(F, view); Effects.spawn('rlnClick', { p, r: 22 }); Sound.sfx('rlnFecha', 0.8); }
+    }
+    if (F.anim === 'victory') {
+      if (F.af === 22) { const p = rlnTipOf(F, view); bloodSpray(p[0], p[1], 6, F.face, 380); Sound.sfx('rlnFio', 0.5); }
+      if (F.af === 62) { const p = ex && ex.sayaMouth ? ex.sayaMouth : rlnChest(F, view); Effects.spawn('rlnClick', { p, r: 26 }); Sound.sfx('rlnFecha', 1); }
+    }
   },
-  'land.ronin'(F) { rnPetals(F.x, -6, 2, -90, 150, 140); },
-  'jump.ronin'(F, view, e) { if (e.n > 1) { Effects.spawn('ring', { p: [F.x, F.y - 6], r0: 8, r1: 70, squash: 0.3, w: 4, color: RN_RGB, life: 0.26 }); rnPetals(F.x, F.y - 10, 5, 90, 120, 200); } },
-  'dash.ronin'(F) { rnPetals(F.x - F.face * 30, -6, 3, F.face > 0 ? 200 : -20, 60, 260); },
-  // desembainhe: brilho na tsuba e um risco de aço saindo da bainha
-  iaiDraw(F, view) {
-    const B = rnBeltPt(view.S);
-    Effects.spawn('ring', { p: B, r0: 6, r1: 54, w: 3, color: '255,240,240', life: 0.2, alpha: 0.8 });
-    rnSparks(B[0], B[1], 6, F.face, 420);
+  'land.ronin'(F, view, e) {
+    const v = e && e.v ? e.v : 600;
+    if (view && view.extra && view.extra.land) view.extra.land(v);
+    if (v > 900) Particles.burst(PT.DUST, F.x, -2, 5, { dir: -90, spread: 160, speed: 200, size: 12, flat: 0.3, life: 0.45, alpha: 0.28, grow: 1.5, drag: 3, rgb: DUST_RGB });
   },
-  // o clarão do iai: um arco branco enorme a partir do cabo, linhas de velocidade e um tremor curto
-  iaiFlash(F, view) {
-    const h = view.S.hF.slice();
-    Effects.spawn('iaiArc', { p: h, r: 200, face: F.face, a0: -140, a1: 24, life: 0.26 });
-    Effects.spawn('speedlines', { dir: F.face, life: 0.22, n: 14, alpha: 0.4 });
-    rnSparks(h[0] + F.face * 80, h[1], 8, F.face, 600);
-    Camera.shake(4, 0.2);
+  'jump.ronin'(F, view) { if (view && view.extra) view.extra.flick(0.4, false); },
+  'dash.ronin'(F, view) { if (view && view.extra) view.extra.flick(0.7, false); Effects.spawn('speedlines', { dir: F.face, life: 0.14, n: 6, alpha: 0.22 }); },
+
+  // os dois dedos saem da manga: um ponto de luz na ponta
+  rlnMindFx(F, view) { const S = view.S; Effects.spawn('ring', { p: S.hF.slice(), r0: 18, r1: 4, w: 2, color: RLN_STEEL_RGB, life: 0.14 }); },
+  rlnSaqueFx(F, view) {
+    const ex = view.extra, p = ex && ex.sayaMouth ? ex.sayaMouth : rlnChest(F, view);
+    const d = ex && ex.sayaD ? ex.sayaD : [F.face, 0];
+    Effects.spawn('rlnSlash', { p: [p[0] + d[0] * 30, p[1] + d[1] * 30], a: Math.atan2(d[1], d[0]) / DEG, len: 70, w: 3, bow: 2, life: 0.12 });
+    rlnSparks(p[0], p[1], 4, F.face, 420);
+    if (ex) ex.flick(0.8, false);
   },
-  // rastro curto do corte: meia-lua no meio da lâmina
-  bladeArc(F, view) {
-    const S = view.S, t = S.tip || S.hF, h = S.hF;
-    const x = lerp(h[0], t[0], 0.6), y = lerp(h[1], t[1], 0.6);
-    Effects.spawn('slash', { p: [x, y], r: 110, face: F.face, a0: -120, a1: 30, color: RN_RGB, life: 0.18 });
-    rnSparks(t[0], t[1], 3, F.face, 380);
+  rlnHeavyFx(F, view) { const p = rlnBladeMid(F, view); Effects.spawn('ring', { p, r0: 60, r1: 10, w: 3, color: RLN_STEEL_RGB, life: 0.16 }); },
+  rlnLineFx(F, view) { const S = view.S; Effects.spawn('rlnStill', { a0: [S.sh[0], S.sh[1] - 4], a1: [S.sh[0] + F.face * 250, S.sh[1] - 4], w: 2, hold: 0.5, life: 0.3 }); },
+  rlnRiseFx(F) { Effects.spawn('rlnFloorRun', { x0: F.x + F.face * 30, x1: F.x + F.face * 120, life: 0.18 }); },
+  rlnFloorFx(F) { Particles.burst(PT.DUST, F.x + F.face * 110, -2, 5, { dir: -90, spread: 70, speed: 200, size: 12, life: 0.4, alpha: 0.3, grow: 1.4, drag: 3, rgb: DUST_RGB }); Decals.crack(F.x + F.face * 110, 26, 3, 1); },
+  rlnFloorLineFx(F) { Effects.spawn('rlnFloorRun', { x0: F.x + F.face * 40, x1: F.x + F.face * 210, life: 0.22 }); },
+  rlnKickFx(F, view) { const S = view.S; Effects.spawn('ring', { p: S.fF.slice(), r0: 8, r1: 46, w: 3, squash: 0.6, color: '230,226,214', life: 0.14 }); },
+  rlnSweepFx(F) { Particles.burst(PT.DUST, F.x + F.face * 70, -2, 7, { dir: F.face > 0 ? -10 : -170, spread: 40, speed: 300, size: 12, flat: 0.3, life: 0.5, alpha: 0.3, grow: 1.5, drag: 3, rgb: DUST_RGB }); },
+  rlnPassoFx(F, view) {
+    Effects.spawn('speedlines', { dir: F.face, life: 0.2, n: 8, alpha: 0.3 });
+    Effects.spawn('rlnFloorRun', { x0: F.x - F.face * 40, x1: F.x + F.face * 220, life: 0.26 });
+    if (view.extra) view.extra.flick(1, false);
   },
-  // a lâmina afunda o chão: rachadura, anel, pedras, poeira e pétalas
-  bladeQuake(F, view) {
-    const S = view.S, t = S.tip || [F.x + F.face * 110, -4];
-    const x = t[1] > -80 ? t[0] : F.x + F.face * 110;
-    Decals.crack(x, 58, 6, 2);
-    Effects.spawn('ring', { p: [x, -4], r0: 10, r1: 160, squash: 0.18, w: 6, color: '230,230,240', life: 0.36 });
-    Particles.burst(PT.DEBRIS, x, -4, 9, { dir: -90, spread: 120, speed: 500, size: 6, life: 1.2, drag: 0.4, grav: 1500, spin: 14, rgb: [78, 76, 84] });
-    Particles.burst(PT.DUST, x, -4, 8, { dir: -90, spread: 170, speed: 300, size: 13, life: 0.55, alpha: 0.32, grow: 1.6, drag: 3, rgb: DUST_RGB });
-    rnSparks(x, -8, 10, F.face, 620);
-    rnPetals(x, -10, 5, -90, 100, 380);
-    Camera.shake(8, 0.28);
+  // Bainha Fechada: o clique na boca da bainha; SILÊNCIO
+  rlnClickFx(F, view) {
+    const ex = view.extra, p = ex && ex.sayaMouth ? ex.sayaMouth : rlnChest(F, view);
+    Effects.spawn('rlnClick', { p, r: 30 });
+    Effects.spawn('ring', { p, r0: 10, r1: 90, w: 2, color: '201,211,220', life: 0.3 });
   },
-  rnStep(F, view) {
-    const S = view.S, x = (S.fF[0] + S.fB[0]) / 2;
-    Particles.burst(PT.DUST, x, -2, 6, { dir: F.face > 0 ? 180 : 0, spread: 40, speed: 260, size: 11, flat: 0.25, rise: 10, life: 0.45, alpha: 0.3, grow: 1.5, drag: 3.5, rgb: DUST_RGB });
+  rlnLandShutFx(F, view) { FXP.moves.rlnClickFx(F, view); Particles.burst(PT.DUST, F.x, -2, 6, { dir: -90, spread: 160, speed: 220, size: 12, life: 0.45, alpha: 0.3, grow: 1.4, drag: 3, rgb: DUST_RGB }); },
+  // Mudra: os dedos saem, a bainha gira (o anel fino de quem está escutando)
+  rlnMudraFx(F, view) {
+    const c = rlnChest(F, view);
+    Effects.spawn('ring', { p: [c[0] + F.face * 80, c[1] - 10], r0: 110, r1: 30, w: 2, squash: 1.6, color: RLN_BRASS_RGB, life: 0.4 });
+    if (rlnK4()) Kairos.light(c[0] + F.face * 80, c[1], RLN_BRASS_ARR, 200, 0.4, 0.4);
   },
-  rnDash(F) {
-    Effects.spawn('speedlines', { dir: F.face, life: 0.3, alpha: 0.5 });
-    Particles.burst(PT.DUST, F.x - F.face * 20, -2, 8, { dir: F.face > 0 ? 180 : 0, spread: 30, speed: 340, size: 13, flat: 0.25, rise: 14, life: 0.5, alpha: 0.32, grow: 1.6, drag: 3.5, rgb: DUST_RGB });
-    rnPetals(F.x, -40, 4, F.face > 0 ? 200 : -20, 50, 300);
+  rlnDiveFx(F, view) { Effects.spawn('speedlines', { dir: F.face, life: 0.2, n: 8, alpha: 0.3 }); if (view.extra) view.extra.flick(0.8, false); },
+  rlnStakeFx(F, view) { const p = rlnBladeMid(F, view); Effects.spawn('rlnSlash', { p, a: 90, len: 160, w: 3, bow: 0, life: 0.14 }); },
+  rlnNapeFx(F) {
+    const G0 = typeof G !== 'undefined' ? G : null, O = G0 && G0.M ? G0.M.fighters[1 - F.slot] : null;
+    if (O) Effects.spawn('rlnSlash', { p: [O.x + F.face * 40, O.y - 210], a: F.face > 0 ? 200 : -20, len: 180, w: 3, bow: -24, life: 0.2 });
   },
-  rnCharge(F, view) { Effects.spawn('charge', { follow: () => view.S.hF, life: 0.3, r: 120, n: 20, color: '255,140,150' }); },
-  // o corte atrasado do passo da lua: a linha branca atravessa o lugar onde ele passou
-  lateCut(F, view) {
-    const S = view.S, y = S.hip[1] - 30;
-    Effects.spawn('rnLine', { a: [F.x + F.face * 40, y + 30], b: [F.x - F.face * 300, y - 30], life: 0.32 });
-    rnPetals(F.x - F.face * 140, y, 10, -90, 180, 300);
+  rlnRamFx(F, view) { const ex = view.extra, p = ex && ex.sayaEnd ? ex.sayaEnd : rlnChest(F, view); Effects.spawn('speedlines', { dir: F.face, life: 0.16, n: 6, alpha: 0.3 }); Effects.spawn('ring', { p, r0: 8, r1: 50, w: 3, color: RLN_BRASS_RGB, life: 0.14 }); },
+  rlnPlantFx(F) {
+    Effects.spawn('rlnSlash', { p: [F.x + F.face * 50, -40], a: 90, len: 120, w: 6, bow: 0, life: 0.2 });
+    rlnSparks(F.x + F.face * 50, -4, 10, F.face, 620);
+    Particles.burst(PT.DUST, F.x + F.face * 50, -2, 6, { dir: -90, spread: 140, speed: 240, size: 12, life: 0.4, alpha: 0.3, grow: 1.4, drag: 3, rgb: DUST_RGB });
   },
-  // contra-golpe: a mensagem é do iai, não da substituição do ninja
-  counterIai(F) {
-    Effects.list = Effects.list.filter(e => !(e.type === 'popText' && e.text === 'SUBSTITUIÇÃO!'));
-    Effects.spawn('popText', { p: [F.x, F.y - 230], text: 'IAI!', color: RN_RGB, size: 44, life: 0.9 });
-    ScreenFX.doFlash(0.16, '255,220,220');
-  },
-  // postura: um brilho na tsuba e pétalas parando no ar
-  stanceGlint(F, view) {
-    const B = rnBeltPt(view.S);
-    Effects.spawn('impact', { p: B, size: 22, spikes: 4, color: '255,255,255', life: 0.3 });
-    rnPetals(F.x + F.face * 40, -120, 4, -90, 80, 90);
-  },
-  // supremo: ele embainha e o mundo escurece em volta
-  rnX(F, view) {
-    const B = rnBeltPt(view.S);
-    Effects.spawn('ring', { p: B, r0: 8, r1: 90, w: 4, color: '255,255,255', life: 0.3 });
-    rnPetals(F.x, -140, 14, -90, 360, 160);
-  },
-  rnSheathClick(F, view) { const B = rnBeltPt(view.S); rnSparks(B[0], B[1], 4, F.face, 300); },
 });
 
-// ---------- projéteis ----------
-// lâmina de ar do iai: três arcos finos de ar distorcido com um núcleo branco
-PROJ.windCut.draw = (ctx, P, x, y) => {
-  const f = sgn(P.vx) || 1, a = 1 - P.t / P.life;
-  ctx.save();
-  ctx.lineCap = 'round';
-  for (let k = 0; k < 3; k++) {
-    ctx.strokeStyle = `rgba(${k ? '255,120,130' : '255,255,255'},${(0.85 - k * 0.22) * a})`;
-    ctx.lineWidth = 6 - k * 1.6;
-    ctx.beginPath();
-    ctx.ellipse(x - k * 14 * f, y, 18, 58, 0, -Math.PI / 2 + (f < 0 ? Math.PI : 0), Math.PI / 2 + (f < 0 ? Math.PI : 0), f < 0);
-    ctx.stroke();
-  }
-  ctx.restore();
-};
-// onda de choque da lâmina cravada: rachadura correndo pelo chão com poeira subindo
-PROJ.bladeQuake.draw = (ctx, P, x, y, G) => {
-  const r = 50 + P.t * 20, a = 1 - P.t / P.life, x1 = P.x + P.face * r;
-  const rr = rng(P.id * 13);
-  ctx.save();
-  ctx.lineCap = 'round';
-  const pts = [];
-  for (let i = 0; i <= 8; i++) pts.push([lerp(P.x, x1, i / 8), -2 - rr() * 5]);
-  ctx.strokeStyle = `rgba(60,60,70,${0.9 * a})`; ctx.lineWidth = 4; poly(ctx, pts); ctx.stroke();
-  ctx.strokeStyle = `rgba(255,255,255,${0.7 * a})`; ctx.lineWidth = 1.5; poly(ctx, pts); ctx.stroke();
-  const g = ctx.createLinearGradient(P.x, 0, x1, 0);
-  g.addColorStop(0, 'rgba(255,90,100,0)'); g.addColorStop(1, `rgba(255,120,130,${0.5 * a})`);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(P.x, 0); ctx.quadraticCurveTo(lerp(P.x, x1, 0.7), -60 * a, x1, -6); ctx.lineTo(x1, 0); ctx.closePath(); ctx.fill();
-  ctx.restore();
-  if (G.frame % 2 === 0) Particles.burst(PT.DUST, x1, -4, 2, { dir: -90, spread: 60, speed: 240, size: 10, life: 0.4, alpha: 0.3, grow: 1.5, drag: 3, rgb: DUST_RGB });
-  void y;
-};
-PROJ.bladeShock.draw = (ctx, P, x) => {
-  const r = 50 + P.t * 13, a = 1 - P.t / P.life, x1 = x + P.face * r;
-  ctx.save();
-  const g = ctx.createLinearGradient(x, 0, x1, 0);
-  g.addColorStop(0, 'rgba(230,230,240,0)'); g.addColorStop(1, `rgba(255,255,255,${0.6 * a})`);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(lerp(x, x1, 0.7), -44 * a, x1, -6); ctx.lineTo(x1, 0); ctx.closePath(); ctx.fill();
-  ctx.restore();
-};
-
-// ---------- cortes que florescem ----------
-// ossos em que uma marca pode ficar (o mais perto do corte)
-const RN_MARK_SEGS = [['hip', 'neck'], ['sh', 'eF'], ['eF', 'hF'], ['hip', 'kF'], ['kF', 'fF'], ['hip', 'kB'], ['kB', 'fB'], ['neck', 'head']];
-
-function rnNearestSeg(S, px, py) {
-  let best = null, bd = Infinity;
-  for (const [a, b] of RN_MARK_SEGS) {
-    const A = S[a], B = S[b];
-    if (!A || !B) continue;
-    const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1;
-    const u = clamp(((px - A[0]) * dx + (py - A[1]) * dy) / L2, 0.2, 0.8);
-    const d = Math.hypot(px - (A[0] + dx * u), py - (A[1] + dy * u));
-    if (d < bd) { bd = d; best = { a, b, u }; }
-  }
-  return best;
-}
-// posição e direção (do traço) de uma marca no esqueleto atual
-function rnMarkPos(S, m) {
-  const A = S[m.a], B = S[m.b];
-  if (!A || !B) return null;
-  const ang = Math.atan2(B[1] - A[1], B[0] - A[0]) + m.ang;
-  return { x: lerp(A[0], B[0], m.u), y: lerp(A[1], B[1], m.u), c: Math.cos(ang), s: Math.sin(ang) };
-}
-// o desenho das marcas de um oponente (um efeito por oponente, enquanto houver marcas)
-function rnWoundsOf(view, M, owner, target) {
-  let W = Effects.list.find(e => e.type === 'rnWounds' && e.view === view && e.owner === owner);
-  if (!W) W = Effects.spawn('rnWounds', { view, M, owner, target, marks: [], flare: 0, life: 1e6, layer: 'mid' + target });
-  return W;
-}
-function rnWoundAdd(W, n, rr) {
-  const S = W.view.S;
-  if (!S) return;
-  const c = rnLastCut && Effects.time - rnLastCut.t < 0.6 ? rnLastCut : { x: lerp(S.hip[0], S.neck[0], 0.55), y: lerp(S.hip[1], S.neck[1], 0.55) };
-  for (let i = 0; i < n; i++) {
-    const seg = rnNearestSeg(S, c.x + (i ? (rr() - 0.5) * 40 : 0), c.y + (i ? (rr() - 0.5) * 50 : 0));
-    if (!seg) return;
-    W.marks.push(Object.assign(seg, { ang: (0.6 + rr() * 0.9) * (rr() < 0.5 ? 1 : -1), len: 17 + rr() * 9, born: Effects.time }));
-    const p = rnMarkPos(S, W.marks[W.marks.length - 1]);
-    if (p) Effects.spawn('impact', { p: [p.x, p.y], size: 16, spikes: 4, color: RN_RGB, life: 0.14, layer: W.layer });
-  }
-}
-
-FXD.rnWounds = {
-  life: 1e6,
-  draw(ctx, e, age, env) {
-    const S = e.view.S, M = env.M || e.M;
-    if (!S || !M) return;
-    const F = M.fighters[e.owner];
-    const live = F && rnMarks(M, F) > 0;
-    const pending = M.projectiles.some(P => !P.dead && P.type === 'rnBloom' && P.owner === e.owner);
-    if (!live && !pending && !M.cine) e.marks.length = 0;
-    if (!e.marks.length) return;
-    // as marcas fecham nos últimos dois segundos de vida
-    const left = live ? RN_MARK_LIFE - (M.frame - F.rnMkF) : RN_MARK_LIFE;
-    const fade = clamp(left / 120, 0.25, 1);
-    const hot = pending ? 1 : e.flare;
-    e.flare = Math.max(0, e.flare - 0.02);
-    const t = env.time;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.globalCompositeOperation = 'lighter';
-    e.marks.forEach((m, i) => {
-      const p = rnMarkPos(S, m);
-      if (!p) return;
-      const fresh = Math.max(0, 1 - (Effects.time - m.born) / 0.25);
-      const pulse = 0.55 + 0.45 * Math.sin(t * (6 + hot * 10) + i * 1.7);
-      const L = m.len * (1 + fresh * 0.6 + hot * 0.25), a0 = [p.x - p.c * L, p.y - p.s * L], a1 = [p.x + p.c * L, p.y + p.s * L];
-      ctx.strokeStyle = `rgba(${RN_RGB},${(0.35 + 0.35 * pulse + hot * 0.3) * fade})`; ctx.lineWidth = 8 + hot * 5 + fresh * 5;
-      poly(ctx, [a0, a1]); ctx.stroke();
-      ctx.strokeStyle = `rgba(255,225,225,${(0.55 + 0.45 * pulse) * fade})`; ctx.lineWidth = 2.2 + hot;
-      poly(ctx, [a0, a1]); ctx.stroke();
-    });
-    ctx.restore();
-    // incandescendo: uma pétala se solta de vez em quando
-    if (hot > 0.3 && Math.random() < 0.25) {
-      const m = e.marks[(Math.random() * e.marks.length) | 0], p = rnMarkPos(S, m);
-      if (p) rnPetals(p.x, p.y, 1, -90, 120, 90);
+// ---------- eventos do Ímpeto ----------
+// a faixa do Ímpeto (Silêncio, embalo, Fluxo, cheio): a seta de latão aparece quando a faixa muda
+const rlnBand = m => (m < 0.2 ? 0 : m < 0.5 ? 1 : m < 0.85 ? 2 : 3);
+Object.assign(FXP.events, {
+  rlnCut(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], m = Math.hypot(e.ix, e.iy), pre = e.pre || 0;
+    if (rlnBand(m) !== rlnBand(pre) && m >= 0.2) {
+      const a = Math.atan2(e.iy, e.ix * (e.dir || F.face));
+      Effects.spawn('rlnArrow', { follow: () => rlnChest(F, v), a, size: 0.8 + m * 0.6, life: 0.4 });
     }
-    void age;
+    Sound.sfx('rlnZumbido', 0.12 + 0.3 * m, { pitch: 0.8 + 0.9 * m });
   },
-};
-
-// uma marca nova: o risco acende onde a lâmina entrou
-FXP.events.rnMark = (e, G) => {
-  const v = G.views[e.target];
-  if (!v) return;
-  const W = rnWoundsOf(v, G.M, e.slot, e.target);
-  const rr = rng((G.M.frame * 31 + e.n * 7) | 0);
-  // o desenho segue o total da simulação (marcas que fecharam saem da lista)
-  if (W.marks.length > e.n - e.add) W.marks.splice(0, W.marks.length - (e.n - e.add));
-  rnWoundAdd(W, e.add, rr);
-  Sound.sfx('rnMark', 0.5 + 0.12 * e.add);
-};
-// o clique da bainha com marcas abertas: elas incandescem e o ar para
-FXP.events.rnNoto = (e, G) => {
-  if (!e.n) return;
-  const v = G.views[e.target];
-  const W = v && Effects.list.find(x => x.type === 'rnWounds' && x.view === v && x.owner === e.slot);
-  if (W) W.flare = 1;
-  const F = G.M.fighters[e.slot];
-  Effects.spawn('ring', { p: [F.x, F.y - 110], r0: 6, r1: 60, w: 2, color: '255,240,240', life: 0.3, alpha: 0.7 });
-  Sound.sfx('rnNoto', 0.6 + 0.05 * e.n);
-};
-// a flor entra: cada marca explode ao mesmo tempo em pétalas, sangue e um risco branco
-FXP.events.rnBloomed = (e, G) => {
-  const v = G.views[e.target], D = G.M.fighters[e.target];
-  const W = v && Effects.list.find(x => x.type === 'rnWounds' && x.view === v && x.owner === e.slot);
-  const S = v && v.S;
-  const pts = W && S ? W.marks.map(m => rnMarkPos(S, m)).filter(Boolean) : [];
-  if (!pts.length && D) pts.push({ x: D.x, y: D.y - 110, c: 1, s: 0 });
-  pts.forEach((p, i) => {
-    const a = Math.atan2(p.s, p.c);
-    Effects.spawn('rnLine', { a: [p.x - p.c * 70, p.y - p.s * 70], b: [p.x + p.c * 70, p.y + p.s * 70], life: 0.28 + i * 0.02 });
-    Effects.spawn('impact', { p: [p.x, p.y], size: 30, spikes: 6, color: RN_RGB, spikeColor: '255,235,235', life: 0.2 });
-    rnPetals(p.x, p.y, 7, a * 180 / Math.PI - 90, 200, 380);
-    bloodSpray(p.x, p.y, 4, Math.random() < 0.5 ? 1 : -1, 520, 160);
-  });
-  if (W) W.marks.length = 0;
-  if (D) {
-    Effects.spawn('popText', { p: [D.x, D.y - 240], text: '花 ×' + e.n, color: RN_RGB, size: 36 + Math.min(16, e.n * 2), life: 1 });
-    Effects.spawn('ring', { p: [D.x, D.y - 110], r0: 20, r1: 140 + e.n * 18, w: 6, color: '255,130,140', life: 0.4 });
-  }
-  if (e.n >= 4) { ScreenFX.doInvert(2); Camera.shake(8 + e.n, 0.3); }
-};
-// golpe da flor (o impacto em si: os estouros ficam no evento acima)
-FXP.hitTypes.rnBloom = (x, y, dir, big) => {
-  Effects.spawn('ring', { p: [x, y], r0: 10, r1: 90 + big * 30, w: 4, color: '255,255,255', life: 0.25 });
-  ScreenFX.doFlash(0.12 + big * 0.05, '255,215,220');
-};
-
-Object.assign(FXP.moves, {
-  // chiburi: as gotas de sangue voam da lâmina num arco para a frente e caem no chão
-  rnChiburi(F, view) {
-    const S = view.S, t = S.tip || S.hF;
-    for (let i = 0; i < 12; i++) {
-      Particles.spawn(PT.BLOOD, lerp(S.hF[0], t[0], 0.4 + Math.random() * 0.6), lerp(S.hF[1], t[1], 0.4 + Math.random() * 0.6), F.face * (380 + Math.random() * 520), -120 - Math.random() * 240,
-        { life: 1.6, size: 2 + Math.random() * 2, drag: 0.2, grav: 1500, rgb: bloodRGB() });
-    }
-    Effects.spawn('slash', { p: lerp2(S.hF, t, 0.6), r: 90, face: F.face, a0: -40, a1: 60, color: RN_RGB, life: 0.16 });
+  // iai: a linha fica parada no ar e só depois abre; IAI
+  rlnIai(e, G) {
+    const F = G.M.fighters[e.slot];
+    Effects.spawn('rlnStill', { a0: [e.px - F.face * 160, e.py + 14], a1: [e.px + F.face * 160, e.py - 14], w: 3, hold: 0.55, gap: 12, life: 0.6 });
+    // a palavra é curta (é dita, não fica); quando o iai abre um combo fluido, ela sai menor e sem o quadro de impacto
+    // (senão quase todo combo parece um iai)
+    const mvd = F.st === 'attack' && typeof moveOf === 'function' ? moveOf(F) : null, combo = !!(mvd && mvd.multi);
+    rlnTag(e.px, e.py - 120, 'IAI', '#f2f6fa', combo ? 20 : 30, F.face, combo ? 0.32 : 0.45);
+    if (rlnK4()) { if (!combo) Kairos.impactFrame(1, { ink: [10, 11, 13], paper: [242, 246, 250] }); Kairos.light(e.px, e.py, RLN_STEEL_ARR, 300, 0.25, 0.7); }
+    Sound.sfx('rlnIai', 1);
   },
-  // a pausa: o ar para em volta dele, pétalas suspensas e um anel quase invisível
-  rnStill(F, view) {
-    const S = view.S;
-    Effects.spawn('ring', { p: [S.hip[0], S.hip[1] - 30], r0: 120, r1: 30, w: 2, color: '255,235,235', life: 0.4, alpha: 0.5 });
-    rnPetals(F.x + F.face * 60, -150, 3, -90, 60, 40);
+  rlnFluxo(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], c = rlnChest(F, v);
+    // os sopros encadeados sobem meio tom cada (a contagem é da vista, nunca do lutador)
+    const k = v && v.rlnFlowT !== undefined && G.M.frame - v.rlnFlowT < 40 ? Math.min(6, (v.rlnFlowN || 0) + 1) : 0;
+    if (v) { v.rlnFlowN = k; v.rlnFlowT = G.M.frame; }
+    rlnTag(c[0], c[1] - 150, 'FLUXO', '#e6c48c', 18, F.face);
+    Sound.sfx('rlnFluxo', 0.7, { pitch: Math.pow(2, k / 12) });
   },
-  // a lâmina arrancada do chão: terra e faíscas na ponta
-  rnPull(F, view) {
-    const x = F.x + F.face * 90;
-    Particles.burst(PT.DEBRIS, x, -4, 7, { dir: -90, spread: 80, speed: 380, size: 5, life: 1, drag: 0.4, grav: 1500, spin: 14, rgb: [78, 76, 84] });
-    rnSparks(x, -10, 6, F.face, 420);
-    void view;
+  rlnFreio(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], p = rlnBladeMid(F, v);
+    rlnSparks(p[0], p[1], 10, -F.face, 700);
+    rlnTag(p[0], p[1] - 90, 'FREIO', '#e08a5c', 18, -F.face);
+    if (v && v.extra) v.extra.flick(0.6, true);
+    Sound.sfx('rlnFreio', 0.9);
   },
-  // machado de calcanhar no poste: o chão racha sob o oponente
-  rnStomp(F) {
-    const x = F.x + F.face * 120;
-    Decals.crack(x, 50, 5, 2);
-    Particles.burst(PT.DUST, x, -4, 10, { dir: -90, spread: 170, speed: 300, size: 13, life: 0.55, alpha: 0.32, grow: 1.6, drag: 3, rgb: DUST_RGB });
-    Camera.shake(7, 0.25);
+  rlnFecha(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], c = rlnChest(F, v);
+    if (e.why !== 'pouso') rlnTag(c[0], c[1] - 140, 'SILÊNCIO', '#c9d3dc', 18, F.face);
+    Sound.sfx('rlnFecha', 0.6, { pitch: 1.1 });
   },
-  // deslize: rastro de poeira rente ao chão
-  rnSlide(F) {
-    Particles.burst(PT.DUST, F.x, -2, 12, { dir: F.face > 0 ? 180 : 0, spread: 30, speed: 300, size: 12, flat: 0.25, rise: 8, life: 0.55, alpha: 0.32, grow: 1.6, drag: 3.5, rgb: DUST_RGB });
+  rlnVolta(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot];
+    if (e.why === 'choque') { const p = rlnChest(F, v); rlnSparks(p[0] + F.face * 120, p[1], 8, -F.face, 500); }
+    Sound.sfx('rlnVolta', 0.5);
   },
-  // pousa embainhando: anel no chão e pétalas
-  rnLandNoto(F) {
-    Effects.spawn('ring', { p: [F.x, -4], r0: 8, r1: 110, squash: 0.2, w: 4, color: '255,235,235', life: 0.3 });
-    rnPetals(F.x, -20, 6, -90, 140, 260);
+  rlnBainha(e, G) {
+    const v = G.views[e.slot], ex = v && v.extra;
+    if (ex && ex.sayaMouth) Effects.spawn('rlnClick', { p: ex.sayaMouth.slice(), r: 18, life: 0.22 });
+    Sound.sfx('rlnBainha', 0.4, { pitch: 1.3 });
+  },
+  // levou golpe forte: o Ímpeto cai pela metade (a agulha treme)
+  rlnAbalo(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], c = rlnChest(F, v);
+    Effects.spawn('ring', { p: c, r0: 40, r1: 10, w: 2, color: RLN_BRASS_RGB, life: 0.2 });
+    Sound.sfx('rlnBainha', 0.3, { pitch: 0.7 });
+  },
+  // o Mudra cortou um projétil: ele se parte em dois e o Ímpeto vira o rumo dele
+  rlnCorta(e, G) {
+    const F = G.M.fighters[e.slot];
+    Effects.spawn('rlnStill', { a0: [e.px - 70, e.py + 60], a1: [e.px + 70, e.py - 60], w: 3, hold: 0.2, gap: 14, life: 0.35 });
+    rlnSparks(e.px, e.py, 14, -F.face, 800);
+    rlnTag(e.px, e.py - 80, 'CORTOU', '#e6c48c', 22, F.face);
+    Effects.spawn('rlnArrow', { p: [e.px, e.py], a: Math.atan2(e.iy, e.ix * F.face), r: 10, size: 1.4, life: 0.5 });
+    if (rlnK4()) Kairos.shot('tap', { dir: F.face });
+    Sound.sfx('rlnCorta', 1);
   },
 });
-function lerp2(a, b, u) { return [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]; }
-
-// gotas do chiburi voando rente ao chão
-PROJ.rnDrops.draw = (ctx, P, x, y) => {
-  const f = sgn(P.vx) || 1, a = 1 - P.t / P.life;
-  ctx.save();
-  for (let i = 0; i < 7; i++) {
-    const dx = -f * i * 13, dy = Math.sin(i * 1.9 + P.t * 0.4) * 9;
-    ctx.fillStyle = `rgba(${150 + i * 8},12,22,${0.9 * a})`;
-    ctx.beginPath(); ctx.ellipse(x + dx, y + dy, 6 - i * 0.5, 3.2 - i * 0.25, 0, 0, TAU); ctx.fill();
-  }
-  ctx.strokeStyle = `rgba(255,120,130,${0.5 * a})`; ctx.lineWidth = 2;
-  poly(ctx, [[x + f * 6, y], [x - f * 90, y + 4]]); ctx.stroke();
-  ctx.restore();
-};
-// a flor esperando o oponente levantar: um botão vermelho pulsando sobre ele
-PROJ.rnBloom.draw = (ctx, P, x, y, G) => {
-  const k = 0.5 + 0.5 * Math.sin(P.t * 0.5);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 40 + 10 * k);
-  g.addColorStop(0, `rgba(${RN_RGB},${0.22 + 0.12 * k})`); g.addColorStop(1, 'rgba(255,60,60,0)');
-  ctx.fillStyle = g; circle(ctx, x, y, 50); ctx.fill();
-  ctx.restore();
-  void G;
-};

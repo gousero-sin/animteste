@@ -1,87 +1,122 @@
-// Sons do Rōnin da Lâmina Longa: o desembainhe (aço deslizando na bainha e o "shing" da lâmina), o
-// corte de iai (assobio curto e seco), cortes fundos com a ōdachi, a pancada do pomo, o estalo da
-// bainha de laca, a lâmina cravando a pedra e o clique da bainha ao embainhar. Cortes que Florescem:
-// o tilintar fino de uma marca nova, o sopro tenso do noto com marcas abertas e a flor — baque surdo,
-// sangue espirrando e um brilho de sinos subindo; o chiburi (chicotada e gotas) e a pausa imóvel.
+// Rōnin da Lâmina Guiada — sons. Assinatura: o ZUMBIDO DO AÇO guiado, um tom fino de lâmina vibrando cuja altura sobe com
+// o Ímpeto e que some no Silêncio (o jogador ouve a lâmina embalar). O iai é um estalo seco e um corte curto; o Fluxo,
+// sopros encadeados (cada um meio tom acima: quem chama passa o pitch); o Freio, metal raspado e faísca; a Bainha
+// Fechada, o clique de madeira e latão; o Mudra, uma nota de arco grave; o corte de projétil, um chiado partido em dois.
+// No supremo: a abertura, as oito travessias, o clique e o silêncio (um sopro de ar quase inaudível, para o silêncio
+// ter corpo).
 'use strict';
 
+const rlnP = o => (o && o.pitch ? o.pitch : 1);
+// o aço que vibra: duas parciais finas e inarmônicas (lâmina, não sino), batendo de leve
+function rlnRing(X, t, g, f, dur) {
+  aTone(X, t, { f, d: dur, peak: 0.07 * g, a: 0.004, type: 'sine' }, X.sfx);
+  aTone(X, t, { f: f * 2.76, d: dur * 0.6, peak: 0.03 * g, a: 0.003, type: 'sine' }, X.sfx);
+  aTone(X, t, { f: f * 1.004, d: dur * 0.9, peak: 0.04 * g, a: 0.006, type: 'triangle' }, X.sfx);
+}
+// o ar cortado: ruído passa-banda que varre rápido (o sopro do fio)
+function rlnSwish(X, t, g, f0, f1, dur = 0.12) {
+  aNoise(X, t, dur, { type: 'bandpass', f: f0, f1, ft: dur * 0.7, q: 2.2, a: 0.004, peak: 0.34 * g, d: dur * 0.8 }, X.sfx);
+}
+// madeira laqueada e latão: o clique
+function rlnClack(X, t, g, p = 1) {
+  aNoise(X, t, 0.03, { type: 'bandpass', f: 2600 * p, q: 3, a: 0.0004, peak: 0.5 * g, d: 0.025 }, X.sfx);
+  aTone(X, t, { f: 980 * p, f1: 620 * p, ft: 0.02, d: 0.05, peak: 0.22 * g, a: 0.0005, type: 'triangle' }, X.sfx);
+  aTone(X, t + 0.012, { f: 3150 * p, d: 0.09, peak: 0.05 * g, a: 0.001, type: 'sine' }, X.sfx);
+}
+
 Object.assign(SFX, {
-  // desembainhe: ruído subindo (aço contra a boca da bainha) e o tilintar da lâmina livre
-  draw(X, t, g) {
-    aNoise(X, t, 0.16, { type: 'bandpass', f: 1600, f1: 6200, ft: 0.14, q: 2.2, a: 0.01, peak: 0.3 * g, d: 0.13 }, X.sfx);
-    [1, 2.5, 4.1].forEach((m, i) => aTone(X, t + 0.1, { f: 2100 * m, d: 0.45 - i * 0.1, peak: 0.07 * g / (1 + i), a: 0.001 }, X.sfx));
-    aNoise(X, t + 0.09, 0.05, { type: 'highpass', f: 5000, q: 0.7, a: 0.001, peak: 0.25 * g, d: 0.04 }, X.sfx);
+  // o zumbido contínuo: o frame toca curto e sempre de novo; o volume e a altura vêm do Ímpeto (gain e pitch)
+  rlnZumbido(X, t, g, o) {
+    const p = rlnP(o);
+    rlnRing(X, t, 0.9 * g, 620 * p, 0.32);
+    aNoise(X, t, 0.2, { type: 'bandpass', f: 4200 * p, q: 6, a: 0.04, peak: 0.03 * g, d: 0.16 }, X.sfx);
   },
-  // iai: assobio curtíssimo da lâmina rasgando o ar e um baque grave
-  iaiCut(X, t, g) {
-    aNoise(X, t, 0.09, { type: 'bandpass', f: 3200, f1: 9000, ft: 0.05, q: 1.4, a: 0.001, peak: 0.55 * g, d: 0.08 }, X.sfx);
-    aNoise(X, t + 0.02, 0.18, { type: 'bandpass', f: 900, f1: 300, ft: 0.15, q: 1, a: 0.002, peak: 0.3 * g, d: 0.16 }, X.sfx);
-    aTone(X, t, { f: 140, f1: 48, ft: 0.1, d: 0.14, peak: 0.45 * g, a: 0.002 }, X.sfx);
-    [1, 2.7].forEach((m, i) => aTone(X, t + 0.03, { f: 2600 * m, d: 0.3 - i * 0.1, peak: 0.05 * g / (1 + i), a: 0.001 }, X.sfx));
+  // o fio: o sopro do corte e o aço que fica vibrando um instante
+  rlnFio(X, t, g, o) {
+    const p = rlnP(o);
+    rlnSwish(X, t, g, 900 * p, 4200 * p, 0.11);
+    rlnRing(X, t + 0.03, 0.6 * g, 880 * p, 0.18);
   },
-  // corte fundo: o rasgar da carne com o aço
-  cut(X, t, g) {
-    SFX.slash(X, t, 0.8 * g);
-    aNoise(X, t + 0.01, 0.2, { type: 'lowpass', f: 1100, f1: 260, ft: 0.16, q: 2, a: 0.002, peak: 0.42 * g, d: 0.18 }, X.sfx);
-    aNoise(X, t, 0.06, { type: 'highpass', f: 4000, q: 0.7, a: 0.0005, peak: 0.3 * g, d: 0.05 }, X.sfx);
+  // o saque: a lâmina sai da boca (o raspado curto) e voa (o assobio que se afasta)
+  rlnSaque(X, t, g) {
+    aNoise(X, t, 0.06, { type: 'highpass', f: 3000, q: 0.8, a: 0.001, peak: 0.3 * g, d: 0.05 }, X.sfx);
+    rlnSwish(X, t + 0.03, g, 3000, 900, 0.3);
+    aTone(X, t + 0.03, { f: 1300, f1: 700, ft: 0.28, d: 0.3, peak: 0.06 * g, a: 0.01, type: 'sine' }, X.sfx);
   },
-  cutBig(X, t, g) {
-    SFX.cut(X, t, g);
-    SFX.H(X, t, 0.7 * g);
-    [1, 2.4].forEach((m, i) => aTone(X, t + 0.02, { f: 1700 * m, d: 0.5 - i * 0.15, peak: 0.08 * g / (1 + i), a: 0.001 }, X.sfx));
+  // iai: o estalo seco da tsuba e o corte curto, quase sem cauda
+  rlnIai(X, t, g) {
+    rlnClack(X, t, 0.9 * g, 1.2);
+    aNoise(X, t + 0.02, 0.07, { type: 'highpass', f: 5200, q: 0.8, a: 0.0005, peak: 0.42 * g, d: 0.05 }, X.sfx);
+    rlnRing(X, t + 0.03, 0.8 * g, 1240, 0.5);
+    aTone(X, t + 0.02, { f: 160, f1: 70, ft: 0.06, d: 0.1, peak: 0.36 * g, a: 0.001 }, X.sfx);
   },
-  // pancada do pomo: seca e curta
-  tsuka(X, t, g) {
-    aTone(X, t, { f: 240, f1: 90, ft: 0.07, d: 0.1, peak: 0.5 * g, a: 0.001 }, X.sfx);
-    aNoise(X, t, 0.05, { type: 'lowpass', f: 2200, f1: 500, ft: 0.04, q: 0.8, a: 0.001, peak: 0.4 * g, d: 0.045 }, X.sfx);
+  // Fluxo: o sopro encadeado (quem chama sobe meio tom a cada um)
+  rlnFluxo(X, t, g, o) {
+    const p = rlnP(o);
+    rlnSwish(X, t, 0.9 * g, 700 * p, 2600 * p, 0.16);
+    aTone(X, t, { f: 523 * p, d: 0.22, peak: 0.05 * g, a: 0.01, type: 'triangle' }, X.sfx);
   },
-  // bainha de laca: estalo de madeira oca
-  sayaHit(X, t, g) {
-    [1, 1.9, 3.3].forEach((m, i) => aTone(X, t, { f: 640 * m, d: 0.12 - i * 0.03, peak: 0.16 * g / (1 + i), a: 0.0008 }, X.sfx));
-    aNoise(X, t, 0.04, { type: 'bandpass', f: 1800, q: 1.5, a: 0.0005, peak: 0.35 * g, d: 0.035 }, X.sfx);
-    aTone(X, t, { f: 160, f1: 70, ft: 0.08, d: 0.1, peak: 0.35 * g }, X.sfx);
+  // Freio: o metal raspado e as faíscas
+  rlnFreio(X, t, g) {
+    aNoise(X, t, 0.24, { type: 'bandpass', f: 2400, f1: 1300, ft: 0.2, q: 4, a: 0.003, peak: 0.36 * g, d: 0.22 }, X.sfx);
+    for (let i = 0; i < 4; i++) aTone(X, t + 0.02 + i * 0.035, { f: 3800 + i * 400, d: 0.03, peak: 0.05 * g, a: 0.001, type: 'square' }, X.sfx);
+    rlnRing(X, t, 0.5 * g, 410, 0.3);
   },
-  // a lâmina cravando a pedra: clangor e pedras
-  bladeStab(X, t, g) {
-    SFX.clang(X, t, 0.6 * g);
-    SFX.stomp(X, t, 0.7 * g);
-    SFX.rock(X, t + 0.03, 0.5 * g);
+  // Bainha Fechada: o clique de madeira e latão
+  rlnFecha(X, t, g, o) {
+    rlnClack(X, t, g, rlnP(o));
+    aTone(X, t + 0.01, { f: 190, f1: 120, ft: 0.05, d: 0.08, peak: 0.2 * g, a: 0.001 }, X.sfx);
   },
-  // embainhar: a lâmina deslizando e o clique da tsuba na boca da bainha
-  sheathClick(X, t, g) {
-    aNoise(X, t, 0.22, { type: 'bandpass', f: 4200, f1: 1800, ft: 0.2, q: 3, a: 0.01, peak: 0.14 * g, d: 0.2 }, X.sfx);
-    aTone(X, t + 0.22, { f: 2400, f1: 1200, ft: 0.02, d: 0.06, peak: 0.22 * g, a: 0.0005 }, X.sfx);
-    aNoise(X, t + 0.22, 0.03, { type: 'bandpass', f: 3000, q: 2, a: 0.0004, peak: 0.3 * g, d: 0.025 }, X.sfx);
-    aTone(X, t + 0.23, { f: 180, f1: 90, ft: 0.05, d: 0.08, peak: 0.2 * g }, X.sfx);
+  // Mudra: uma nota de arco grave (fricção que cresce e o corpo da nota)
+  rlnMudra(X, t, g, o) {
+    const p = rlnP(o);
+    aTone(X, t, { f: 110 * p, d: 0.8, peak: 0.16 * g, a: 0.12, type: 'sawtooth' }, X.sfx);
+    aTone(X, t, { f: 220 * p, d: 0.7, peak: 0.05 * g, a: 0.14, type: 'triangle' }, X.sfx);
+    aNoise(X, t, 0.7, { type: 'bandpass', f: 900 * p, q: 5, a: 0.1, peak: 0.05 * g, d: 0.6 }, X.sfx);
   },
-  // marca nova: tilintar fino e curto, como aço raspando osso
-  rnMark(X, t, g) {
-    aTone(X, t, { f: 3400, f1: 2600, ft: 0.06, d: 0.09, peak: 0.09 * g, a: 0.0005 }, X.sfx);
-    aNoise(X, t, 0.04, { type: 'highpass', f: 5200, q: 0.8, a: 0.0004, peak: 0.16 * g, d: 0.035 }, X.sfx);
+  // o projétil cortado no ar: um chiado partido em dois
+  rlnCorta(X, t, g) {
+    aNoise(X, t, 0.1, { type: 'bandpass', f: 3200, f1: 5200, ft: 0.06, q: 2.4, a: 0.002, peak: 0.36 * g, d: 0.08 }, X.sfx);
+    aNoise(X, t + 0.09, 0.12, { type: 'bandpass', f: 2600, f1: 1200, ft: 0.1, q: 2.4, a: 0.002, peak: 0.3 * g, d: 0.1 }, X.sfx);
+    rlnRing(X, t + 0.04, 0.6 * g, 980, 0.3);
   },
-  // noto com marcas abertas: o ar puxado para dentro antes da flor
-  rnNoto(X, t, g) {
-    aNoise(X, t, 0.32, { type: 'bandpass', f: 600, f1: 2600, ft: 0.3, q: 2.5, a: 0.2, peak: 0.16 * g, d: 0.08 }, X.sfx);
-    aTone(X, t + 0.05, { f: 880, f1: 1320, ft: 0.25, d: 0.3, peak: 0.04 * g, a: 0.2 }, X.sfx);
+  // a lâmina volta (o sopro que se aproxima) e o puxão dos cortes de volta
+  rlnVolta(X, t, g, o) {
+    const p = rlnP(o);
+    rlnSwish(X, t, 0.8 * g, 600 * p, 2400 * p, 0.2);
+    aTone(X, t, { f: 300 * p, f1: 520 * p, ft: 0.18, d: 0.2, peak: 0.05 * g, a: 0.02, type: 'sine' }, X.sfx);
   },
-  // a flor: baque surdo, o sangue espirrando e sinos subindo
-  rnBloom(X, t, g) {
-    aTone(X, t, { f: 120, f1: 44, ft: 0.22, d: 0.3, peak: 0.55 * g, a: 0.002 }, X.sfx);
-    aNoise(X, t, 0.34, { type: 'lowpass', f: 1600, f1: 280, ft: 0.3, q: 1.6, a: 0.003, peak: 0.42 * g, d: 0.3 }, X.sfx);
-    aNoise(X, t + 0.02, 0.5, { type: 'bandpass', f: 900, f1: 3200, ft: 0.45, q: 1.2, a: 0.02, peak: 0.12 * g, d: 0.4 }, X.sfx);
-    [1, 1.5, 2.25, 3.37].forEach((m, i) => aTone(X, t + 0.04 + i * 0.05, { f: 1500 * m, d: 0.7 - i * 0.12, peak: 0.05 * g / (1 + i * 0.6), a: 0.002 }, X.sfx));
+  // a bainha batendo como aríete: a laca oca e o latão
+  rlnBainha(X, t, g, o) {
+    const p = rlnP(o);
+    aTone(X, t, { f: 260 * p, f1: 140 * p, ft: 0.05, d: 0.1, peak: 0.4 * g, a: 0.001, type: 'triangle' }, X.sfx);
+    aNoise(X, t, 0.06, { type: 'bandpass', f: 1400 * p, q: 2.2, a: 0.0005, peak: 0.3 * g, d: 0.05 }, X.sfx);
+    aTone(X, t + 0.01, { f: 2100 * p, d: 0.06, peak: 0.04 * g, a: 0.001, type: 'sine' }, X.sfx);
   },
-  // chiburi: a chicotada da lâmina e as gotas batendo no chão
-  rnFlick(X, t, g) {
-    aNoise(X, t, 0.08, { type: 'bandpass', f: 2400, f1: 7000, ft: 0.06, q: 1.6, a: 0.001, peak: 0.4 * g, d: 0.07 }, X.sfx);
-    [0.16, 0.21, 0.27].forEach((d, i) => aNoise(X, t + d, 0.03, { type: 'bandpass', f: 1300 - i * 200, q: 3, a: 0.001, peak: 0.12 * g, d: 0.025 }, X.sfx));
+  // o corpo: a sandália no chão e no rival (o baque abafado de pano)
+  rlnPasso(X, t, g, o) {
+    const p = rlnP(o);
+    aTone(X, t, { f: 130 * p, f1: 60 * p, ft: 0.06, d: 0.1, peak: 0.42 * g, a: 0.001 }, X.sfx);
+    aNoise(X, t, 0.08, { brown: true, type: 'lowpass', f: 900, q: 0.7, a: 0.001, peak: 0.3 * g, d: 0.07 }, X.sfx);
+    aNoise(X, t + 0.01, 0.06, { type: 'bandpass', f: 1800, q: 1, a: 0.002, peak: 0.08 * g, d: 0.05 }, X.sfx);
   },
-  // gotas voando: respingo curto
-  rnDrops(X, t, g) {
-    aNoise(X, t, 0.12, { type: 'bandpass', f: 1800, f1: 700, ft: 0.1, q: 2, a: 0.002, peak: 0.22 * g, d: 0.1 }, X.sfx);
+  // ---- supremo ----
+  // a abertura: o saque com o aço cantando longo
+  rlnXAbre(X, t, g) {
+    rlnSwish(X, t, g, 4000, 700, 0.35);
+    rlnRing(X, t + 0.05, g, 660, 1.1);
+    aTone(X, t, { f: 90, f1: 46, ft: 0.3, d: 0.5, peak: 0.6 * g, a: 0.002 }, X.sfx);
   },
-  // a pausa imóvel: um sino quase inaudível
-  rnStill(X, t, g) {
-    [1, 2.76].forEach((m, i) => aTone(X, t, { f: 1760 * m, d: 1.1 - i * 0.4, peak: 0.035 * g / (1 + i), a: 0.01 }, X.sfx));
+  // cada travessia: o fio que passa e o tremor do rival
+  rlnXCorte(X, t, g, o) {
+    const p = rlnP(o);
+    rlnSwish(X, t, g, 1200 * p, 5200 * p, 0.09);
+    aTone(X, t + 0.02, { f: 140, f1: 80, ft: 0.05, d: 0.08, peak: 0.3 * g, a: 0.001 }, X.sfx);
+  },
+  // o clique da bainha no fim da volta
+  rlnXClique(X, t, g) { rlnClack(X, t, g, 0.9); rlnClack(X, t + 0.03, 0.4 * g, 1.3); },
+  // o silêncio: um sopro de ar quase inaudível
+  rlnXSilencio(X, t, g) {
+    aNoise(X, t, 0.18, { type: 'highpass', f: 7000, q: 0.5, a: 0.05, peak: 0.015 * g, d: 0.15 }, X.sfx);
   },
 });

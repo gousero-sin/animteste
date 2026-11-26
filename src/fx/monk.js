@@ -1,269 +1,321 @@
-// Visual do Monge da Gravidade: ondulações violeta, poço gravitacional, pedras flutuantes,
-// campo que desacelera o tempo e o Colapso Gravitacional.
+// Monge da Gravidade: impactos, o fio de prumo do rival no palco e os eventos da mecânica.
+// Linguagem: PESO QUE DESCE (o anel rente ao chão, a poeira que assenta em vez de subir, o tranco curto da câmera),
+// CHUMBO E MADEIRA (contas que estalam, o ferro que chicoteia num arco escuro com fio amaranto) e o FIO DE PRUMO: sobre
+// o rival, uma linha fina amaranto do umbigo até o chão com um prumo-fantasma na ponta, que se afasta da base com o
+// Prumo para o lado do Tombo; entre os pés dele, o traço da base, que treme a partir de 70. Nada de pedra nem de órbita.
+// Combos fluidos em fx/monk-combo.js; o supremo em fx/monk-cine.js.
 'use strict';
 
-const GRAV_RGB = '150,120,255';
+const grvK4 = () => typeof Kairos !== 'undefined';
+const GRV_AMA_ARR = [194, 51, 122], GRV_DUST_ARR = [168, 160, 146], GRV_LEAD_ARR = [74, 72, 86];
+// conta de chumbo do Kairos: um nódulo facetado (as contas que voam no tombo e no supremo)
+if (grvK4()) Kairos.defineKind('grvLead', T => new T.IcosahedronGeometry(0.62, 0));
 
-function drawRock(ctx, x, y, r, seed, rot, glow) {
-  const rr = rng(seed);
-  const n = 7;
-  if (glow > 0.02) {
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2);
-    g.addColorStop(0, `rgba(${GRAV_RGB},${0.45 * glow})`); g.addColorStop(1, `rgba(${GRAV_RGB},0)`);
-    ctx.fillStyle = g; circle(ctx, x, y, r * 2); ctx.fill(); ctx.restore();
-  }
-  ctx.beginPath();
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const a = rot + i / n * TAU, rad = r * (0.7 + rr() * 0.45);
-    pts.push([x + Math.cos(a) * rad, y + Math.sin(a) * rad]);
-  }
-  poly(ctx, pts); ctx.closePath();
-  ctx.fillStyle = '#6d6c74'; ctx.fill();
-  ctx.strokeStyle = '#3a3940'; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  poly(ctx, [pts[0], pts[1], pts[2], [x, y]]); ctx.closePath(); ctx.fill();
-}
+Object.assign(MVFX_SFX, {
+  grvPalmFx: ['grvPalm', 0.2], grvSettleFx: ['grvHeavy', 0.3], grvGatherFx: ['grvBead', 0.35], grvStepFx: ['grvStomp', 0.25], grvSinkFx: ['grvCord', 0.25],
+  grvCordFx: ['grvCord', 0.6], grvArcFx: ['grvIron', 0.4], grvKaoFx: ['grvHeavy', 0.5], grvShimFx: ['grvShim', 0.4], grvReachFx: ['grvCord', 0.4],
+  grvSwingFx: ['grvCord', 0.6], grvStompFx: ['grvStomp', 0.6], grvGrabFx: ['grvThrow', 0.4], grvHipFx: ['grvCord', 0.5], grvHangFx: ['grvBead', 0.4],
+  grvSkirtFx: ['grvCord', 0.4], grvTileFx: ['grvXDiag', 0.5], grvTileLandFx: ['grvHeavyLand', 0.8], grvSleeveFx: ['grvCord', 0.35], grvRockFx: ['grvRock', 0.5],
+  grvBeadFx: ['grvBead', 0.6], grvCountFx: ['grvIron', 0.7], grvDropFx: ['grvHeavyLand', 0.6], grvHammerFx: ['grvHeavy', 0.4], grvTwinFx: ['grvHeavy', 0.3],
+});
+Object.assign(ELEMENT_SFX, { grvPalm: 'grvPalm', grvHeavy: 'grvHeavy', grvShin: 'grvPalm', grvLift: 'grvHeavy', grvIron: 'grvIron', grvStomp: 'grvStomp', grvShim: 'grvShim', grvBead: 'grvBead', grvTake: 'grvTopBack', grvXHit: 'grvXCrash' });
 
-function ripple(x, y, s, n) {
-  for (let i = 0; i < n; i++) Effects.spawn('ring', { p: [x, y], r0: 10 + i * 18, r1: (90 + i * 40) * s, w: 4 - i, color: GRAV_RGB, life: 0.3 + i * 0.08, alpha: 0.85 - i * 0.2 });
+// ---------- peças ----------
+// o fio de prumo do rival: sempre vivo enquanto o monge luta (renovado a cada quadro pelo frame.monk)
+FXD.grvPlumb = {
+  layer: 'front', life: 0.3,
+  draw(ctx, e, age, env) {
+    const M = env.M;
+    if (!M || !M.fighters) return;
+    const A = M.fighters[e.slot], O = M.fighters[1 - e.slot], GG = typeof G !== 'undefined' && G ? G : null;
+    if (!A || !O || A.char !== 'monk' || O.grvPrumo === undefined) return;
+    const P = O.grvPrumo, k = e.vis !== undefined ? e.vis : 1;
+    if (P < 10 && !(O.grvTomboT > 0)) return;
+    const views = GG && GG.views ? GG.views : null, S = views && views[O.slot] ? views[O.slot].S : null;
+    const nav = S && S.hip && S.neck ? [lerp(S.hip[0], S.neck[0], 0.25), lerp(S.hip[1], S.neck[1], 0.25)] : [O.x, O.y - 80];
+    const side = grvTopSide(A, O), toward = sgn(A.x - O.x) || 1, dir = side === 'front' ? toward : -toward;
+    const off = dir * P * 0.62, gy = O.y >= -2 ? 0 : O.y, a = clamp(k * (0.55 + P / 220), 0, 1);
+    const tx = O.x + off, hot = P >= GRV_FORA, shake = hot ? Math.sin((M.frame || 0) * 1.7) * 2 : 0;
+    ctx.save(); ctx.lineCap = 'round';
+    // o traço da base entre os pés (treme a partir de 70): tinta por baixo, amaranto por cima
+    const base = [[O.x - 36 + shake, gy - 1], [O.x + 36 + shake, gy - 1]];
+    ctx.strokeStyle = `rgba(12,11,16,${0.55 * a})`; ctx.lineWidth = 5; poly(ctx, base); ctx.stroke();
+    ctx.strokeStyle = `rgba(${hot ? '255,140,200' : GRV_AMA_RGB},${0.85 * a})`; ctx.lineWidth = 2.6; poly(ctx, base); ctx.stroke();
+    if (O.grvTomboT > 0) { ctx.restore(); return; }
+    // o fio: do umbigo até o chão, afastado da base para o lado em que ele cairia (tinta, cor e um fio de luz)
+    const wire = () => { ctx.beginPath(); ctx.moveTo(nav[0], nav[1]); ctx.quadraticCurveTo(lerp(nav[0], tx, 0.4), lerp(nav[1], gy, 0.6), tx, gy - 18); };
+    // a partir do Vacila (40) o fio engrossa: lê de longe, na câmera aberta
+    const thick = P >= GRV_VACILA ? 1 : 0;
+    ctx.strokeStyle = `rgba(12,11,16,${0.5 * a})`; ctx.lineWidth = 4.2 + thick * 1.6; wire(); ctx.stroke();
+    ctx.strokeStyle = `rgba(${GRV_AMA_RGB},${a})`; ctx.lineWidth = 2.2 + thick * 1; wire(); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,200,228,${0.5 * a})`; ctx.lineWidth = 0.8; wire(); ctx.stroke();
+    // o prumo-fantasma na ponta (uma gota facetada amaranto translúcida) e a marca onde ele cairia
+    ctx.translate(tx, gy - 18);
+    ctx.fillStyle = `rgba(${GRV_AMA_RGB},${0.7 * a})`; ctx.strokeStyle = `rgba(12,11,16,${0.85 * a})`; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(7, 3); ctx.lineTo(0, 15); ctx.lineTo(-7, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,200,228,${0.7 * a})`; ctx.lineWidth = 1; poly(ctx, [[-3, 1], [0, -5]]); ctx.stroke();
+    ctx.restore();
+    if (Math.abs(off) > 8) {
+      ctx.strokeStyle = `rgba(${GRV_AMA_RGB},${0.6 * a})`; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(tx, gy, 12, 3, 0, 0, TAU); ctx.stroke();
+    }
+  },
+};
+// o fio que estala no Tombo: dois pedaços que caem para os lados
+FXD.grvSnap = {
+  layer: 'front', life: 0.45,
+  draw(ctx, e, age) {
+    const k = age / e.life, a = 1 - k, g = 900 * age * age;
+    ctx.strokeStyle = `rgba(${GRV_AMA_RGB},${a})`; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      const x0 = e.x + s * 6, y0 = e.y + (s > 0 ? 40 : 0);
+      ctx.beginPath(); ctx.moveTo(x0, y0 + g); ctx.quadraticCurveTo(x0 + s * 30 * k, y0 + 30 + g, x0 + s * 50 * k, y0 + 60 + g * 1.2); ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(255,255,255,${a})`; circle(ctx, e.x, e.y + 20, 4 * (1 - k)); ctx.fill();
+  },
+};
+// anel de choque rente ao chão (o pisão, o pouso preso): elipse achatada que corre e some
+FXD.grvShock = {
+  layer: 'back', life: 0.35,
+  draw(ctx, e, age) {
+    const k = age / e.life, R = lerp(e.r0 || 20, e.r1 || 170, Ease.o(k)), a = (1 - k) * (e.a || 0.9);
+    ctx.strokeStyle = `rgba(${e.rgb || GRV_AMA_RGB},${a})`; ctx.lineWidth = (e.w || 5) * (1 - k * 0.7);
+    ctx.beginPath(); ctx.ellipse(e.x, -2, R, R * 0.14, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = `rgba(12,11,16,${0.5 * a})`; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(e.x, -1, R * 0.9, R * 0.12, 0, 0, TAU); ctx.stroke();
+  },
+};
+// o arco escuro do ferro: uma meia-lua de chumbo com o fio amaranto na borda
+FXD.grvIronArc = {
+  layer: 'front', life: 0.2,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), R = e.r || 110, f = e.face || 1;
+    const a0 = (e.a0 !== undefined ? e.a0 : 60) * DEG, a1 = (e.a1 !== undefined ? e.a1 : -70) * DEG, u = Ease.o(Math.min(1, k * 2.6));
+    const end = lerp(a0, a1, u), start = lerp(a0, a1, Math.max(0, u - 0.55 - k * 0.3)), W = (e.w || 16) * (1 - k * 0.5);
+    const inner = [], outer = [];
+    for (let i = 0; i <= 14; i++) {
+      const v = i / 14, a = lerp(start, end, v), w = W * Math.sin(Math.PI * Math.min(1, v * 1.1));
+      inner.push([x + Math.cos(a) * (R - w / 2) * f, y + Math.sin(a) * (R - w / 2)]);
+      outer.push([x + Math.cos(a) * (R + w / 2) * f, y + Math.sin(a) * (R + w / 2)]);
+    }
+    ctx.globalAlpha = 1 - k;
+    poly(ctx, inner.concat(outer.reverse())); ctx.closePath();
+    ctx.fillStyle = 'rgba(36,37,43,0.85)'; ctx.fill();
+    ctx.strokeStyle = `rgba(${GRV_AMA_RGB},0.95)`; ctx.lineWidth = 2; poly(ctx, outer); ctx.stroke();
+  },
+};
+// rótulo que sobe e some (TOMBO!, VACILA, FORA DO PRUMO)
+FXD.grvTag = {
+  layer: 'front', life: 1,
+  draw(ctx, e, age) {
+    const k = age / e.life, y = e.p[1] - 40 * Ease.o(k);
+    ctx.globalAlpha = Math.min(1, (1 - k) * 2.4);
+    ctx.font = `bold ${e.size || 24}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(12,11,16,0.92)'; ctx.strokeText(e.text, e.p[0], y);
+    ctx.fillStyle = e.color || '#ff8cc8'; ctx.fillText(e.text, e.p[0], y);
+  },
+};
+// as contas que estalam: três discos de chumbo que piscam em volta de um ponto
+FXD.grvClick = {
+  layer: 'front', life: 0.18,
+  draw(ctx, e, age) {
+    const k = age / e.life;
+    for (let i = 0; i < 3; i++) {
+      const a = (e.a || 0) + i * 2.1, r = 10 + 16 * k;
+      const x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r;
+      ctx.fillStyle = `rgba(${GRV_LEAD_RGB},${1 - k})`; circle(ctx, x, y, 4 * (1 - k * 0.5)); ctx.fill();
+      ctx.strokeStyle = `rgba(255,140,200,${0.8 * (1 - k)})`; ctx.lineWidth = 1; ctx.stroke();
+    }
+  },
+};
+
+const grvTag = (x, y, text, color, size = 24) => Effects.spawn('grvTag', { p: [x, y], text, color, size, life: 1 });
+// poeira pesada: assenta (sobe pouco, espalha rente)
+function grvDust(x, n = 6, speed = 220) {
+  Particles.burst(PT.DUST, x, -4, n, { dir: -90, spread: 170, speed, size: 16, flat: 0.25, rise: 1, life: 0.6, alpha: 0.34, grow: 1.7, drag: 4.2, rgb: GRV_DUST_ARR });
 }
-function gravHit(x, y, dir, big, dmg, s) {
-  const k = (1 + big * 0.4) * s;
-  Effects.spawn('impact', { p: [x, y], size: 44 * k, spikes: 9, color: GRAV_RGB, spikeColor: '235,228,255', life: 0.2 });
-  ripple(x, y, k, 3);
-  Particles.burst(PT.GLOW, x, y, 5, { spread: 360, speed: 140 * k, size: 26 * k, life: 0.35, drag: 4, alpha: 0.6, rgb: [150, 120, 255] });
-  sparks(x, y, 8, [220, 210, 255], dir, 600);
-  bloodSpray(x, y, Math.max(1, Math.round(dmg / 16)), dir);
+const grvHandOf = view => (view && view.S && view.S.hF ? view.S.hF.slice() : [0, -100]);
+const grvIronOf = (F, view) => (view && view.extra && view.extra.iron && grvFinite(view.extra.iron) ? view.extra.iron.slice() : grvHandOf(view));
+
+// ---------- impactos ----------
+function grvHitCore(x, y, dir, dmg, s, big = 0) {
+  Effects.spawn('impact', { p: [x, y], size: 32 * s, color: GRV_GLOW_RGB, spikeColor: '242,236,224', spikes: 6 });
+  bloodSpray(x, y, Math.max(1, Math.round(dmg / 22)), dir);
+  if (big >= 2) {
+    if (grvK4()) { Kairos.impactFrame(2, { ink: [18, 12, 20], paper: [236, 226, 230] }); Kairos.shot('slam', { dir }); Kairos.wave(x, y, { amp: 20, r: 300, life: 0.3 }); }
+    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 140, w: 6, color: GRV_AMA_RGB, life: 0.26 });
+    Camera.shake(12, 0.3);
+  }
 }
 Object.assign(FXP.hitTypes, {
-  gravity: (x, y, dir, big, dmg) => gravHit(x, y, dir, big, dmg, 1),
-  gravityBig: (x, y, dir, big, dmg) => gravHit(x, y, dir, big, dmg, 1.35),
-  gravityHuge: (x, y, dir, big, dmg) => { gravHit(x, y, dir, big, dmg, 1.7); ScreenFX.doFlash(0.25, '200,185,255'); Effects.spawn('speedlines', { dir, life: 0.35 }); },
-  gravityUp: (x, y, dir, big, dmg) => { gravHit(x, y, dir, big, dmg, 1.2); Particles.burst(PT.DEBRIS, x, 0, 8, { dir: -90, spread: 40, speed: 700, size: 6, life: 1.2, drag: 0.8, grav: 900, spin: 10, rgb: [100, 100, 108] }); },
-  rock: (x, y, dir, big, dmg) => {
-    Effects.spawn('impact', { p: [x, y], size: 40, spikes: 8, life: 0.18 });
-    Particles.burst(PT.DEBRIS, x, y, 10, { spread: 300, dir: -90, speed: 520, size: 7, life: 1.2, drag: 0.4, grav: 1500, spin: 14, rgb: [100, 100, 108] });
-    Particles.burst(PT.DUST, x, y, 5, { spread: 360, speed: 180, size: 16, life: 0.5, alpha: 0.4, grow: 1.5, drag: 3, rgb: DUST_RGB });
-    bloodSpray(x, y, Math.max(1, Math.round(dmg / 14)), dir);
+  grvPalm: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 0.8 + big * 0.2, big);
+    Effects.spawn('ring', { p: [x, y], r0: 6, r1: 46, w: 3, color: '242,236,224', life: 0.14 });
+  },
+  grvHeavy: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 1.15 + big * 0.25, big);
+    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 90 + big * 30, w: 5, color: GRV_AMA_RGB, life: 0.2 });
+    grvDust(x, 4 + big * 2);
+    if (big) Camera.shake(5 + big * 3, 0.2);
+  },
+  grvShin: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 0.95 + big * 0.2, big);
+    Effects.spawn('slash', { p: [x - dir * 30, y], r: 54, face: dir, a0: 70, a1: -50, color: '168,160,146', life: 0.14 });
+  },
+  grvLift: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 1 + big * 0.2, big);
+    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 80, w: 4, squash: 0.4, rot: 0, color: GRV_AMA_RGB, life: 0.2 });
+    Particles.burst(PT.STREAK, x, y, 6, { dir: -90, spread: 50, speed: 520, size: 2, life: 0.25, drag: 2, alpha: 0.8, rgb: GRV_AMA_ARR });
+  },
+  grvIron: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 1.25 + big * 0.25, big);
+    Effects.spawn('grvIronArc', { p: [x - dir * 60, y + 10], r: 70, face: dir, a0: 80, a1: -60, w: 14, life: 0.18 });
+    Particles.burst(PT.SPARK || PT.STREAK, x, y, 8, { spread: 360, speed: 420, size: 2, life: 0.25, drag: 2, alpha: 0.9, rgb: [242, 214, 140] });
+    if (grvK4() && big) { Kairos.light(x, y, [255, 140, 200], 220, 0.2, 0.5); Kairos.debris('grvLead', x, y, 2 + big, { speed: 420, size: 7, spread: 200, color: 0x3a3c44, life: 1 }); }
+    if (big) Camera.shake(6 + big * 3, 0.22);
+  },
+  grvStomp: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 1.2 + big * 0.25, big);
+    Effects.spawn('grvShock', { x, r0: 14, r1: 120 + big * 30, w: 5, life: 0.3 });
+    grvDust(x, 6 + big * 2, 260);
+    Decals.crack(x, 36 + big * 10, 4, 1);
+  },
+  grvShim: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 0.9, big);
+    Effects.spawn('grvShock', { x, r0: 6, r1: 50, w: 4, rgb: '210,166,74', life: 0.22 });
+    grvDust(x, 4, 160);
+  },
+  grvBead: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 0.75, big);
+    Effects.spawn('grvClick', { x, y, a: dmg });
+  },
+  grvTake: (x, y, dir, big, dmg) => {
+    grvHitCore(x, y, dir, dmg, 1.3, Math.max(1, big));
+    Effects.spawn('grvIronArc', { p: [x, y + 20], r: 90, face: -dir, a0: -150, a1: 30, w: 18, life: 0.24 });
+    grvDust(x, 8, 280);
+    Camera.shake(9, 0.26);
   },
 });
 
-PROJ.gravWell.draw = (ctx, P, x, y, G) => {
-  const grow = Math.min(1, P.t / 8), implode = P.t >= 40 ? (P.t - 40) / 8 : 0;
-  const R = 46 * grow * (1 - implode * 0.8);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, R * 3);
-  g.addColorStop(0, 'rgba(120,90,255,0.0)'); g.addColorStop(0.35, `rgba(${GRAV_RGB},0.45)`); g.addColorStop(1, 'rgba(120,90,255,0)');
-  ctx.fillStyle = g; circle(ctx, P.x, P.y, R * 3); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#16121f';
-  circle(ctx, P.x, P.y, R * 0.6); ctx.fill();
-  ctx.strokeStyle = `rgba(${GRAV_RGB},0.9)`; ctx.lineWidth = 2.5;
-  for (let i = 0; i < 3; i++) {
-    const rr = R * (0.9 + i * 0.5), a = -G.time * (6 - i) + i;
-    ctx.beginPath(); ctx.ellipse(P.x, P.y, rr, rr * 0.4, 0.3, a, a + 4); ctx.stroke();
-  }
-  if (P.t < 40 && G.frame % 2 === 0) {
-    const a = Math.random() * TAU, d = 180 + Math.random() * 120;
-    Particles.spawn(PT.STREAK, P.x + Math.cos(a) * d, P.y + Math.sin(a) * d * 0.6, -Math.cos(a) * 900, -Math.sin(a) * 540, { life: 0.2, size: 2, drag: 0, alpha: 0.8, rgb: [190, 170, 255] });
-  }
-};
-
-PROJ.gravWave.draw = (ctx, P, x) => {
-  const dir = sgn(P.vx);
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    const ox = x - dir * i * 22, a = 0.85 - i * 0.2;
-    ctx.strokeStyle = `rgba(${GRAV_RGB},${a})`; ctx.lineWidth = 7 - i * 1.3;
-    ctx.beginPath(); ctx.ellipse(ox, -95, 34, 95, 0, dir > 0 ? -1.3 : Math.PI - 1.3, dir > 0 ? 1.3 : Math.PI + 1.3); ctx.stroke();
-  }
-  if (Math.random() < 0.6) Particles.spawn(PT.DUST, x, -4, -dir * 120, -40, { life: 0.5, size: 14, grow: 1.4, drag: 3, alpha: 0.3, rgb: [130, 130, 130] });
-};
-
-PROJ.rockFall.draw = (ctx, P, x, y) => {
-  const floating = P.t <= 40;
-  drawRock(ctx, P.x, P.y, 26, P.seed, P.t * (floating ? 0.04 : 0.15), floating ? 0.9 : 0.2);
-  if (!floating) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(P.x, P.y - 40); ctx.lineTo(P.x, P.y - 90); ctx.stroke();
-  }
-};
-PROJ.rockShot.draw = (ctx, P, x, y) => drawRock(ctx, x, y, 22, P.seed, P.t * 0.2, 0.6);
-
-PROJ.gravField.draw = (ctx, P, x, y, G) => {
-  const fade = Math.min(1, P.t / 8) * Math.min(1, (P.life - P.t) / 16);
-  ctx.save();
-  const g = ctx.createRadialGradient(P.x, -60, 20, P.x, -60, P.r * 1.2);
-  g.addColorStop(0, `rgba(120,95,255,${0.08 * fade})`); g.addColorStop(0.8, `rgba(120,95,255,${0.18 * fade})`); g.addColorStop(1, 'rgba(120,95,255,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.ellipse(P.x, -60, P.r * 1.2, P.r * 1.4, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = `rgba(${GRAV_RGB},${0.7 * fade})`; ctx.lineWidth = 2;
-  for (let i = 0; i < 3; i++) {
-    const k = ((G.time * 0.6 + i / 3) % 1);
-    ctx.globalAlpha = (1 - k) * fade;
-    ctx.beginPath(); ctx.ellipse(P.x, 0, P.r * k, P.r * k * 0.16, 0, 0, TAU); ctx.stroke();
-  }
-  ctx.globalAlpha = fade;
-  const rr = rng(P.id);
-  for (let i = 0; i < 6; i++) {
-    const px = P.x + (rr() - 0.5) * P.r * 1.6, py = -40 - rr() * 260 + Math.sin(G.time * 1.5 + i) * 10;
-    drawRock(ctx, px, py, 6 + rr() * 6, P.id * 7 + i, G.time * 0.3 + i, 0.4);
-  }
-  ctx.restore();
-};
-
-PROJ.gravShock.draw = (ctx, P) => {
-  const r = 70 + P.t * 10, k = P.t / P.life;
-  ctx.strokeStyle = `rgba(${GRAV_RGB},${1 - k})`; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.ellipse(P.x, 0, r, r * 0.18, 0, 0, TAU); ctx.stroke();
-};
-
-PROJ.gravSuper.draw = (ctx, P, x, y, G) => {
-  const k = Math.min(1, P.t / 6);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const R = 120 * k;
-  const g = ctx.createRadialGradient(P.x, P.y, R * 0.2, P.x, P.y, R);
-  g.addColorStop(0, 'rgba(120,90,255,0)'); g.addColorStop(0.7, `rgba(${GRAV_RGB},0.5)`); g.addColorStop(1, 'rgba(120,90,255,0)');
-  ctx.fillStyle = g; circle(ctx, P.x, P.y, R); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = `rgba(${GRAV_RGB},0.9)`; ctx.lineWidth = 3;
-  circle(ctx, P.x, P.y, R * 0.9); ctx.stroke();
-  void G;
-};
-
-// pedras orbitando a vítima durante o Colapso
-FXD.rockOrbit = {
-  layer: 'front', life: 3,
-  draw(ctx, e, age, env) {
-    const M = env.M, c = M.cine;
-    const D = M.fighters[e.target];
-    const f = c && c.id === 'gravityCollapse' ? c.f + env.alpha : 999;
-    if (f > 96) { e.life = age; return; }
-    const squeeze = f < 54 ? 1 : f < 92 ? 1 - (f - 54) / 38 * 0.75 : 0.25;
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * TAU + age * (1.4 + (i % 3) * 0.3);
-      const R = (150 + (i % 3) * 30) * squeeze;
-      const rise = Math.min(1, age / 0.5);
-      const px = D.x + Math.cos(a) * R, py = lerp(0, D.y - 110 + Math.sin(a) * R * 0.5, rise);
-      drawRock(ctx, px, py, 14 + (i % 4) * 4, e.seed + i, age * 2 + i, 0.6);
-    }
-  },
-};
-
+// ---------- movimento base e golpes ----------
 Object.assign(FXP.moves, {
-  gravPulse(F, view) { const h = view.S.hF; ripple(h[0], h[1], 1.1, 3); },
-  rocksUp(F) { Particles.burst(PT.DEBRIS, F.x + F.face * 60, -4, 12, { dir: -90, spread: 50, speed: 620, size: 7, life: 0.8, drag: 1.5, grav: 300, spin: 6, rgb: [100, 100, 108] }); Decals.crack(F.x + F.face * 60, 50, 6, 3); },
-});
-
-Object.assign(Supreme.extra, {
-  rocksRise(e, G) { Effects.spawn('rockOrbit', { target: e.target, life: 3 }); Sound.sfx('rumbleLow', 1); },
-  compress(e, G, A, D) { ripple(D.x, D.y - 110, 1.6, 4); ScreenFX.doFlash(0.2, '200,185,255'); Camera.shake(14, 0.35); Sound.sfx('gravity', 1); },
-  gravSlam(e, G, A, D) {
-    Decals.crack(D.x, 140, 12, 8); Decals.scorch(D.x, 160, '40,30,70', 0.45);
-    ripple(D.x, 0, 2.2, 4);
-    Effects.spawn('ring', { p: [D.x, 0], r0: 20, r1: 360, squash: 0.18, w: 10, color: '200,185,255', life: 0.55 });
-    Particles.burst(PT.DEBRIS, D.x, -6, 26, { dir: -90, spread: 150, speed: 760, size: 9, life: 1.5, drag: 0.4, grav: 1500, spin: 16, rgb: [96, 96, 104] });
-    FXP.landDust(D.x, 2200);
-    ScreenFX.doFlash(0.3, '210,200,255');
-    Camera.shake(24, 0.6); Sound.sfx('boom', 1); Sound.sfx('rock', 1);
-  },
-});
-
-Object.assign(PROJ_SFX, { gravWell: 'gravity', gravWave: 'gravity', rockFall: 'rock', rockShot: 'rock', gravField: 'gravity', gravShock: 'gravHit', gravSuper: 'gravity' });
-Object.assign(MVFX_SFX, { gravPulse: ['gravity', 0.6], rocksUp: ['rock', 0.8] });
-
-// ---------- locomoção e golpes novos ----------
-// pedras girando em volta do monge por um instante
-FXD.rockCircle = {
-  layer: 'front', life: 0.6,
-  draw(ctx, e, age) {
-    const c = e.follow(), k = age / e.life;
-    for (let i = 0; i < 5; i++) {
-      const a = age * 9 + i * TAU / 5;
-      const r = 70 + 20 * Math.sin(age * 6 + i);
-      drawRock(ctx, c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r * 0.45, 9 + (i % 2) * 4, e.seed + i, a, 0.6 * (1 - k));
-    }
-  },
-};
-
-Object.assign(FXP.moves, {
-  'jump.monk'(F, view, e) {
+  // a cada quadro: renova o fio de prumo do rival; a entrada, a vitória e os gestos soltos
+  'frame.monk'(F, view) {
+    if (!view || !view.S) return;
     const S = view.S;
-    ripple(F.x, e.n === 1 ? -4 : Math.max(S.fF[1], S.fB[1]), e.n === 1 ? 1 : 0.8, 3);
-    if (e.n === 1) Particles.burst(PT.DUST, F.x, -2, 10, { dir: -90, spread: 170, speed: 220, size: 14, flat: 0.25, life: 0.6, alpha: 0.32, grow: 1.6, drag: 3, rgb: DUST_RGB });
-    Sound.sfx('gravity', 0.6);
-  },
-  'land.monk'(F) {
-    ripple(F.x, -4, 1.2, 2);
-    for (const dir of [180, 0]) Particles.burst(PT.DUST, F.x, -2, 6, { dir, spread: 20, speed: 420, size: 14, flat: 0.25, life: 0.6, alpha: 0.35, grow: 1.6, drag: 3, rgb: DUST_RGB });
-  },
-  'dash.monk'(F) { ripple(F.x, F.y - 90, 0.8, 2); Sound.sfx('gravity', 0.5); },
-  'airdash.monk'(F, view, dx) { ripple(view.S.hip[0] - dx * 30, view.S.hip[1], 0.9, 3); Sound.sfx('gravity', 0.6); },
-  'wallGrab.monk'(F, view, e) { ripple(e.side * WALL_FACE, F.y - 120, 0.7, 2); },
-  'wallJump.monk'(F, view, e) { ripple(e.side * WALL_FACE, F.y - 110, 1, 3); Sound.sfx('gravity', 0.6); },
-  rockSpin(F, view) { Effects.spawn('rockCircle', { follow: () => [view.S.hip[0], view.S.hip[1] - 30], life: 0.6 }); Sound.sfx('rock', 0.5); },
-});
-
-PROJ.gravCrush.draw = (ctx, P) => {
-  const k = P.t / P.life;
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(P.x, -10, 0, P.x, -10, 110);
-  g.addColorStop(0, `rgba(170,140,255,${0.5 * (1 - k)})`); g.addColorStop(1, 'rgba(120,80,255,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(P.x, -10, 110, 40, 0, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  if (P.t === 1) { ripple(P.x, -4, 1.3, 3); Decals.crack(P.x, 70, 8, 4); Decals.scorch(P.x, 90, '40,30,70', 0.4); Particles.burst(PT.DEBRIS, P.x, -4, 10, { dir: -90, spread: 120, speed: 420, size: 6, life: 1.1, drag: 0.4, grav: 1500, spin: 12, rgb: [100, 100, 108] }); Camera.shake(8, 0.25); }
-};
-PROJ.repulseRing.draw = (ctx, P) => {
-  const r = 70 + P.t * 14, k = P.t / P.life;
-  ctx.strokeStyle = `rgba(${GRAV_RGB},${0.9 * (1 - k)})`; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.arc(P.x, P.y, r, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = `rgba(235,228,255,${0.6 * (1 - k)})`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(P.x, P.y, r * 0.8, 0, TAU); ctx.stroke();
-};
-PROJ.boulderDrop.draw = (ctx, P, x, y, G) => {
-  drawRock(ctx, x, y, 46, P.seed * 13 + 5, G.frame * 0.05, 0.6);
-  if (G.frame % 2 === 0) Particles.spawn(PT.DUST, x + (Math.random() - 0.5) * 60, y - 40, 0, -60, { life: 0.4, size: 12, alpha: 0.25, grow: 1.4, drag: 3, rgb: DUST_RGB });
-};
-Object.assign(PROJ_SFX, { gravCrush: 'gravHit', repulseRing: 'gravity', boulderDrop: 'rumbleLow' });
-Object.assign(MVFX_SFX, { rockSpin: ['whoosh', 0.6] });
-
-// ---------- sequências por direção ----------
-Object.assign(FXP.moves, {
-  // atração: riscos de gravidade correndo do oponente até a mão
-  gravPull(F, view) {
-    const O = G.M.fighters[1 - F.slot], h = view.S.hF;
-    for (let i = 0; i < 12; i++) {
-      const x = O.x + (Math.random() - 0.5) * 60, y = O.y - 30 - Math.random() * 140;
-      Particles.spawn(PT.STREAK, x, y, (h[0] - x) * 3.4, (h[1] - y) * 3.4, { life: 0.22, size: 2.2, drag: 0, alpha: 0.85, rgb: [190, 170, 255] });
+    let e = view.grvPlumbE;
+    if (!e || !Effects.list.includes(e)) e = view.grvPlumbE = Effects.spawn('grvPlumb', { slot: F.slot, life: 0.3, layer: 'mid' + (1 - F.slot) });
+    if (e) e.life = Effects.time - e.t0 + 0.3;
+    const idle = view.m45Idle && view.m45Idle.fid;
+    if (idle && idle.f && idle.f.anim === 'fid.grvBead' && view.m45Idle.fidT === 16) { Effects.spawn('grvClick', { x: S.hF[0], y: S.hF[1], a: 1 }); Sound.sfx('grvBead', 0.35); }
+    if (idle && idle.f && idle.f.anim === 'fid.grvIron' && view.m45Idle.fidT === 36) Sound.sfx('grvIron', 0.25, { pitch: 1.2 });
+    if (idle && idle.f && idle.f.anim === 'fid.grvRock' && view.m45Idle.fidT === 8) Sound.sfx('grvRock', 0.3);
+    if (F.anim === 'intro') {
+      if (F.af === 34) { const p = grvIronOf(F, view); Effects.spawn('grvShock', { x: p[0], r0: 6, r1: 70, w: 3, rgb: GRV_LEAD_RGB, life: 0.3 }); grvDust(p[0], 3, 120); Sound.sfx('grvIron', 0.6); }
+      if (F.af === 118) { Effects.spawn('grvShock', { x: F.x, r0: 20, r1: 150, w: 5, life: 0.35 }); grvDust(F.x, 8); Camera.shake(6, 0.2); Sound.sfx('grvStomp', 0.8); }
     }
-    ripple(h[0], h[1], 0.9, 3);
+    if (F.anim === 'victory' && F.af === 98) { Effects.spawn('ring', { p: S.head.slice(), r0: 10, r1: 60, w: 3, color: GRV_GLOW_RGB, life: 0.3 }); Sound.sfx('grvXSettle', 0.7); }
   },
-  // inversão: anel no chão, pedras subindo e um clarão violeta
-  gravFlip(F, view) {
-    const S = view.S;
-    ripple(S.hip[0], S.hip[1] - 120, 1.5, 4);
-    Effects.spawn('ring', { p: [F.x, 0], r0: 20, r1: 240, squash: 0.18, w: 6, color: GRAV_RGB, life: 0.45 });
-    Particles.burst(PT.DEBRIS, F.x, -4, 10, { dir: -90, spread: 70, speed: 560, size: 6, life: 1, drag: 1.2, grav: 600, spin: 8, rgb: [100, 100, 108] });
-    ScreenFX.doFlash(0.12, '200,185,255');
+  'land.monk'(F, view, e) {
+    const v = e && e.v ? e.v : 600;
+    if (view && view.extra && view.extra.land) view.extra.land(v);
+    if (v > 700) { Effects.spawn('grvShock', { x: F.x, r0: 10, r1: 70 + v * 0.04, w: 3, rgb: '168,160,146', life: 0.3 }); grvDust(F.x, Math.round(3 + v / 400)); Sound.sfx('grvHeavyLand', clamp(v / 2600, 0.25, 0.7)); }
   },
-  // esmagamento: a gravidade afunda o chão à frente
-  gravStomp(F) {
-    const x = F.x + F.face * 110;
-    ripple(x, -4, 1.4, 3);
-    Decals.crack(x, 80, 8, 4); Decals.scorch(x, 100, '40,30,70', 0.4);
-    Effects.spawn('ring', { p: [x, 0], r0: 10, r1: 200, squash: 0.16, w: 7, color: '200,185,255', life: 0.4 });
-    Particles.burst(PT.DEBRIS, x, -4, 14, { dir: -90, spread: 120, speed: 520, size: 7, life: 1.2, drag: 0.4, grav: 1500, spin: 12, rgb: [100, 100, 108] });
-    Camera.shake(10, 0.3);
+  'jump.monk'(F) { grvDust(F.x, 4, 180); },
+  'dash.monk'(F) { grvDust(F.x - F.face * 20, 4, 200); Decals.skid && Decals.skid(F.x, 24, F.face); },
+
+  grvPalmFx(F, view) { const p = grvHandOf(view); Effects.spawn('ring', { p, r0: 6, r1: 40, w: 3, color: GRV_AMA_RGB, life: 0.12 }); },
+  grvSettleFx(F, view) { const p = view.S.eB.slice(); Effects.spawn('ring', { p, r0: 40, r1: 6, w: 3, color: '242,236,224', life: 0.14 }); grvDust(F.x, 3, 140); },
+  // junta o peso: três anéis que se fecham nas mãos
+  grvGatherFx(F, view) {
+    const S = view.S, c = [lerp(S.hF[0], S.hB[0], 0.5), lerp(S.hF[1], S.hB[1], 0.5)];
+    for (let i = 0; i < 3; i++) Effects.spawn('ring', { p: c, r0: 80 - i * 18, r1: 6, w: 2.2, color: GRV_GLOW_RGB, life: 0.2 + i * 0.05, alpha: 0.7 });
   },
-  // pouso pesado depois de cravar o oponente no chão
-  gravLand(F) {
-    ripple(F.x, -4, 1.2, 3);
-    FXP.landDust(F.x, 1400);
-    Decals.crack(F.x, 50, 6, 3);
+  grvTwinFx(F, view) {
+    const p = grvHandOf(view);
+    Effects.spawn('ring', { p, r0: 12, r1: 110, w: 6, squash: 1.5, rot: 0, color: GRV_AMA_RGB, life: 0.22 });
+    Effects.spawn('speedlines', { dir: F.face, life: 0.16, n: 7, alpha: 0.25 });
   },
+  grvStepFx(F) { grvDust(F.x - F.face * 30, 3, 160); Effects.spawn('grvShock', { x: F.x, r0: 6, r1: 50, w: 2, rgb: '168,160,146', life: 0.2 }); },
+  grvShoulderFx(F, view) { const p = view.S.sh.slice(); Effects.spawn('ring', { p: [p[0] + F.face * 20, p[1]], r0: 10, r1: 90, w: 5, squash: 1.6, rot: 0, color: GRV_AMA_RGB, life: 0.2 }); Effects.spawn('speedlines', { dir: F.face, life: 0.2, n: 8, alpha: 0.3 }); },
+  grvSinkFx(F) { grvDust(F.x, 4, 140); },
+  grvLiftFx(F, view) { const p = grvHandOf(view); Particles.burst(PT.STREAK, p[0], p[1], 6, { dir: -90, spread: 40, speed: 480, size: 2, life: 0.22, drag: 2, alpha: 0.8, rgb: GRV_AMA_ARR }); },
+  grvKickArc(F, view) { Effects.spawn('slash', { p: view.S.hip.slice(), r: 90, face: F.face, a0: 70, a1: -60, color: '168,160,146', life: 0.14 }); },
+  grvSweepFx(F) { Effects.spawn('slash', { p: [F.x, -30], r: 100, face: F.face, a0: 170, a1: 10, color: '168,160,146', life: 0.18 }); grvDust(F.x + F.face * 70, 5, 240); },
+  grvHammerFx(F, view) { const p = grvHandOf(view); Effects.spawn('ring', { p, r0: 10, r1: 70, w: 4, color: GRV_AMA_RGB, life: 0.18 }); },
+  grvCordFx(F, view) { const p = grvIronOf(F, view); Effects.spawn('ring', { p, r0: 4, r1: 30, w: 2, color: '163,169,182', life: 0.12 }); },
+  // o ferro sobe num arco: a meia-lua escura com o fio amaranto
+  grvArcFx(F, view) { const sh = view.S.sh; Effects.spawn('grvIronArc', { p: [sh[0], sh[1] + 10], r: 120, face: F.face, a0: 60, a1: -80, w: 18, life: 0.2 }); },
+  grvSwingFx(F, view) { const sh = view.S.sh; Effects.spawn('grvIronArc', { p: [sh[0], sh[1] + 20], r: 125, face: F.face, a0: 170, a1: 0, w: 18, life: 0.22 }); },
+  grvKaoFx(F, view) { const p = view.S.neck.slice(); Effects.spawn('ring', { p: [p[0] + F.face * 30, p[1] + 20], r0: 14, r1: 110, w: 6, squash: 1.4, rot: 0, color: GRV_AMA_RGB, life: 0.22 }); Camera.shake(5, 0.15); },
+  grvShimFx(F, view) { const p = grvHandOf(view); Effects.spawn('grvShock', { x: p[0], r0: 4, r1: 46, w: 3, rgb: '210,166,74', life: 0.2 }); grvDust(p[0], 3, 120); },
+  grvReachFx(F, view) { const p = grvHandOf(view); Effects.spawn('ring', { p, r0: 40, r1: 6, w: 3, color: GRV_AMA_RGB, life: 0.14 }); },
+  grvStompFx(F) {
+    Effects.spawn('grvShock', { x: F.x, r0: 20, r1: 175, w: 6, life: 0.32 });
+    Effects.spawn('grvShock', { x: F.x, r0: 10, r1: 120, w: 3, rgb: '168,160,146', life: 0.4 });
+    grvDust(F.x, 10, 300); Decals.crack(F.x, 60, 6, 2);
+    if (grvK4()) Kairos.wave(F.x, -10, { amp: 12, r: 220, life: 0.26 });
+    Camera.shake(8, 0.22);
+  },
+  grvGrabFx(F, view) { const p = grvHandOf(view); Effects.spawn('ring', { p, r0: 30, r1: 4, w: 3, color: GRV_AMA_RGB, life: 0.14 }); },
+  grvHipFx(F, view) { const p = view.S.hip; Effects.spawn('grvIronArc', { p: [p[0], p[1] - 30], r: 100, face: F.face, a0: 10, a1: -170, w: 12, life: 0.3 }); },
+  grvThrowFx(F) { grvDust(F.x - F.face * 70, 10, 300); Camera.shake(8, 0.24); },
+  grvHangFx(F, view) { const p = view.S.hip; Effects.spawn('ring', { p: p.slice(), r0: 60, r1: 20, w: 3, color: '163,169,182', life: 0.2 }); },
+  grvSkirtFx(F, view) { const p = view.S.hip; Effects.spawn('ring', { p: [p[0], p[1] + 30], r0: 20, r1: 60, w: 2, squash: 0.4, rot: 0, color: GRV_LEAD_RGB, life: 0.2 }); },
+  grvTileFx(F) { Effects.spawn('speedlines', { dir: F.face, life: 0.24, n: 8, alpha: 0.3 }); },
+  grvTileLandFx(F, view, e) {
+    const r = e && e.o && e.o.r ? e.o.r : 90;
+    Effects.spawn('grvShock', { x: F.x, r0: 16, r1: r * 1.8, w: 6, life: 0.34 });
+    grvDust(F.x, 10, 300); Decals.crack(F.x, 50, 5, 2);
+    if (grvK4()) Kairos.wave(F.x, -10, { amp: 14, r: r * 2.4, life: 0.28 });
+    Camera.shake(8, 0.22);
+  },
+  grvSleeveFx(F, view) { const p = grvHandOf(view); Effects.spawn('slash', { p, r: 50, face: -F.face, a0: -40, a1: 40, color: GRV_LEAD_RGB, life: 0.14 }); },
+  grvSoleFx(F, view) { const p = view.S.fF.slice(); Effects.spawn('ring', { p, r0: 10, r1: 70, w: 5, squash: 1.5, rot: 90, color: '242,236,224', life: 0.18 }); },
+  grvRockFx(F, view) { if (view && view.grvRockV !== undefined) view.grvRockV += F.face * 0.04; },
+  grvBeadFx(F, view) { const p = grvHandOf(view); Effects.spawn('grvClick', { x: p[0], y: p[1], a: F.mf || 0 }); },
+  grvCountFx(F, view) {
+    const p = grvIronOf(F, view);
+    Effects.spawn('grvIronArc', { p: view.S.sh.slice(), r: 100, face: F.face, a0: -140, a1: 20, w: 16, life: 0.22 });
+    Effects.spawn('ring', { p, r0: 10, r1: 90, w: 5, color: GRV_AMA_RGB, life: 0.2 });
+  },
+  grvDropFx(F) { Effects.spawn('grvShock', { x: F.x + F.face * 60, r0: 10, r1: 120, w: 5, life: 0.3 }); grvDust(F.x + F.face * 60, 8, 260); },
 });
-Object.assign(MVFX_SFX, { gravPull: ['gravity', 0.8], gravFlip: ['gravity', 1], gravStomp: ['boom', 0.6], gravLand: ['rock', 0.6] });
+
+// ---------- eventos da mecânica ----------
+const grvPlumbTop = (O, G) => { const v = G.views[O.slot]; return v && v.S && v.S.hip ? [v.S.hip[0], v.S.hip[1]] : [O.x, O.y - 90]; };
+Object.assign(FXP.events, {
+  // atravessou 40 ou 70: o rangido e o rótulo sobre o rival
+  grvTilt(e, G) {
+    const O = G.M.fighters[e.slot];
+    if (e.band === 2) { grvTag(O.x, O.y - 250, 'FORA DO PRUMO', '#ff8cc8', 24); Sound.sfx('grvEdge', 0.8); }
+    else { grvTag(O.x, O.y - 240, 'VACILA', '#e7c3d6', 20); Sound.sfx('grvTilt', 0.7); }
+  },
+  grvSettle() {},
+  // o dash custou: o fio volta um pouco (a poeira dos pés)
+  grvShake(e, G) { const O = G.M.fighters[e.slot]; grvDust(O.x, 3, 140); },
+  // pouso preso: anel curto de poeira nos pés e o baque abafado
+  grvHeavyLand(e, G) {
+    const O = G.M.fighters[e.slot];
+    Effects.spawn('grvShock', { x: O.x, r0: 10, r1: 90, w: 4, life: 0.3 });
+    grvDust(O.x, 6, 220);
+    Sound.sfx('grvHeavyLand', 0.8);
+  },
+  // o Tombo: o fio estala, a tela pesa e o monge abre os olhos
+  grvTopple(e, G) {
+    const O = G.M.fighters[e.slot], A = G.M.fighters[e.by], top = grvPlumbTop(O, G), vA = G.views[e.by];
+    Effects.spawn('grvSnap', { x: top[0], y: top[1] });
+    grvTag(O.x, O.y - 270, 'TOMBO!', '#ff4fa0', 34);
+    Effects.spawn('grvShock', { x: O.x, r0: 20, r1: 200, w: 7, life: 0.4 });
+    grvDust(O.x, 12, 320);
+    if (grvK4()) { Kairos.grade({ sat: 0.8, tint: [1.08, 0.94, 1.02], contrast: 1.12 }, 0.6, 0.6); Kairos.ramp(0.35, 0.3); Kairos.debris('grvLead', O.x, O.y - 120, 4, { speed: 380, size: 7, spread: 260, color: 0x3a3c44, life: 1.1 }); }
+    if (vA && vA.extra) vA.extra.eye = 50;
+    Sound.sfx(e.side === 'front' ? 'grvTopFront' : 'grvTopBack', 1);
+    void A;
+  },
+  grvTake(e, G) { const O = G.M.fighters[e.slot]; if (e.had >= 10) grvTag(O.x, O.y - 240, '−' + e.had, '#ff8cc8', 22); },
+  grvShimmed(e, G) { const O = G.M.fighters[e.slot]; grvTag(O.x, O.y - 230, 'CALÇADO', '#f0d68a', 20); },
+  grvAnkle(e, G) { const A = G.M.fighters[e.slot], v = G.views[e.slot]; const p = grvHandOf(v); Effects.spawn('ring', { p, r0: 50, r1: 6, w: 4, color: GRV_AMA_RGB, life: 0.16 }); void A; Sound.sfx('grvCord', 0.8); },
+  grvGrab(e, G) { Sound.sfx('grvThrow', 0.6); void G; },
+  grvCross(e, G) { const F = G.M.fighters[e.slot]; grvDust(F.x, 4, 160); Sound.sfx('grvRock', 0.6); },
+});

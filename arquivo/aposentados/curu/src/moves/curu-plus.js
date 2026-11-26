@@ -1,0 +1,2 @@
+// (em construção)
+'use strict';

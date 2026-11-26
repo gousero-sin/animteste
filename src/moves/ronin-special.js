@@ -1,294 +1,297 @@
-// Rōnin da Lâmina Longa — especiais, golpes aéreos e supremo (com cinemática). Todos giram em volta
-// dos Cortes que Florescem (ronin.js): uns abrem marcas, outros embainham e fazem florescer.
-// Especiais: o Passo da Lua Cortada (atravessa o oponente num passo de iai sem acertar na passagem;
-// ele embainha de costas e só no clique o corte "entra", com duas marcas que florescem na hora), a
-// Lua Crescente (corte ascendente de desembainhe que lança; ele embainha no alto e o oponente
-// floresce no ar), o Chiburi (↓: sacode o sangue da lâmina — as gotas voam rente ao chão e marcam — e
-// embainha: tudo o que estiver aberto floresce, de qualquer distância) e a Postura da Bainha
-// (contra-golpe: atingido na janela, responde com um iai que marca e embainha florescendo; se nada
-// vier, bate com o pomo). No ar: bainha, chute, o Corte Mergulhante, o iai celeste (duas marcas), a
-// bainha para baixo, a Queda da Lâmina, o mergulho e o iai cadente (embainha no ar). Supremo:
-// Mil Lâminas do Rōnin — o clique do começo faz florescer o que houver; ele dá um passo e some em
-// cortes; reaparece do outro lado, embainha devagar e só então o oponente explode em sangue.
+// Rōnin da Lâmina Guiada — especiais, aéreos com especial, o supremo e a IA.
+//   especial      Saque à Distância     a lâmina voa (PROJ.rlnVoo) no rumo do Ímpeto: para cima é antiaéreo, para baixo
+//                                       rasa o chão; em Silêncio, reta
+//   → especial    Passo do Fio          desliza 200 com a lâmina à frente na altura do peito: dois cortes
+//   ↓ especial    Bainha Fechada        a lâmina volta e fecha (clique): Silêncio na hora; o pomo bate
+//   ↑ especial    Lâmina Vertical       a lâmina sobe de pé a 110 dele, o corpo invulnerável no começo
+//   ← especial    Mudra                 recarga 45: o direcional gira o Ímpeto; a lâmina corta projétil (o Ímpeto vira
+//                                       o rumo do voo dele)
+//   no ar         Saque Celeste         a lâmina voa para baixo (35° em Silêncio)
+//   no ar ↓       Queda Embainhando     mergulho a 60° com a lâmina abaixo; no pouso embainha (Silêncio)
+//   supremo       Estrela de Oito Cortes  CINE.rlnX
 'use strict';
 
-Object.assign(CHAR_DEFS.ronin.poses, rnPoses({
-  // ---- passo da lua cortada ----
-  rsLunaW: { hip: [-18, -66], ln: 14, hd: -2, hF: [22, 48], hB: [-16, 38], fF: [34, 0], fB: [-56, 0], aux: 1 },
-  rsLunaDash: { hip: [30, -58], ln: 42, hd: -14, hF: [66, 10], hB: [-40, 24], fF: [84, 0], fB: [-60, 0], spear: 1, sa: 12, sg: 52, sbw: 0, sw: 1, swa: 196, glow: 1 },
-  rsLunaPass: { hip: [20, -66], ln: 24, hd: -6, hF: [30, -2], hB: [-36, 24], fF: [70, 0], fB: [-54, 0], spear: 1, sa: 176, sg: 52, sbw: 0, sw: 1, swa: 190, glow: 1 },
-  rsLunaCut: { hip: [8, -74], ln: 6, hd: 24, hF: [-26, 10], hB: [-30, 30], fF: [50, 0], fB: [-46, 0], spear: 1, sa: 196, sg: 54, sbw: 0, sw: 1, swa: 170, glow: 1 },
-  // do outro lado, de costas: a lâmina desliza para a bainha e o clique, com o olhar por cima do ombro
-  rsLunaNoto: { hip: [12, -72], ln: 10, hd: 26, hF: [30, 30], hB: [-14, 40], fF: [56, 0], fB: [-50, 0], spear: 1, sa: -202, sg: 56, sbw: 0, glow: 0.6 },
-  rsLunaClick: { hip: [8, -76], ln: 4, hd: 28, hF: [22, 48], hB: [-10, 42], fF: [54, 0], fB: [-48, 0], aux: 1, glow: 0.5 },
-  // ---- lua crescente ----
-  rsMoonW: { hip: [-6, -58], ln: 22, hd: 2, hF: [26, 44], hB: [-14, 40], fF: [38, 0], fB: [-44, 0], aux: 1 },
-  rsMoonHit: { hip: [6, -92], ln: -10, hd: -14, hF: [50, -24], fF: [26, -22], fB: [-14, -4], spear: 1, sa: -72, sg: 54, sb: 14, sbw: 1, glow: 1 },
-  rsMoonTop: { hip: [2, -94], ln: -16, hd: -20, hF: [18, -66], fF: [22, -30], fB: [-12, -10], spear: 1, sa: -134, sg: 54, sb: 14, sbw: 1, glow: 0.8 },
-  // embainhar no ar: a lâmina desce por trás das costas até a boca da bainha
-  rsAirNoto: { hip: [0, -92], ln: 4, hd: -10, hF: [30, 26], hB: [-12, 36], fF: [22, -34], fB: [-14, -18], spear: 1, sa: -204, sg: 56, sbw: 0, glow: 0.6 },
-  // ---- chiburi ----
-  // a lâmina sai um palmo e é sacudida para baixo e para a frente: o sangue voa
-  rsFlick: { hip: [14, -64], ln: 22, hd: -4, hF: [62, 12], hB: [-20, 36], fF: [60, 0], fB: [-50, 0], spear: 1, sa: 34, sg: 56, sbw: 0, glow: 0.7 },
-  // ---- lâmina cravada ----
-  rsStabW: { hip: [-6, -88], ln: -10, hd: -10, hF: [14, -66], fF: [34, 0], fB: [-38, 0], spear: 1, sa: -96, sg: 50, sb: 12, sbw: 1, glow: 0.5 },
-  rsStab: { hip: [4, -52], ln: 36, hd: 10, hF: [42, 4], fF: [44, 0], fB: [-46, 0], spear: 1, sa: 86, sg: 46, sb: 10, sbw: 1, glow: 1 },
-  // ---- postura da bainha ----
-  rsStance: { hip: [-12, -70], ln: 2, hd: 0, hF: [32, 38], hB: [12, 26], fF: [40, 0], fB: [-50, 0], aux: 1, glow: 0.3 },
-  rsStanceHit: { hip: [10, -72], ln: 16, hd: -2, hF: [60, 16], hB: [-10, 30], fF: [52, 0], fB: [-46, 0], aux: 1 },
-  rsCounterW: { hip: [-14, -62], ln: 12, hd: -4, hF: [18, 46], hB: [-20, 40], fF: [36, 0], fB: [-54, 0], aux: 1, glow: 1 },
-  rsCounter: { hip: [30, -64], ln: 28, hd: -10, hF: [74, -10], hB: [-40, 26], fF: [84, 0], fB: [-54, 0], spear: 1, sa: -8, sg: 52, sbw: 0, sw: 1, swa: 192, glow: 1 },
-  rsCounterEnd: { hip: [22, -70], ln: 16, hd: -6, hF: [26, -48], hB: [-30, 32], fF: [74, 0], fB: [-50, 0], spear: 1, sa: -96, sg: 52, sbw: 0, sw: 1, swa: 170, glow: 0.3 },
-  // ---- no ar ----
-  rsAirSayaW: { hip: [0, -90], ln: -6, hd: 2, hF: [-10, -40], hB: [-28, 6], fF: [24, -30], fB: [-14, -14], spear: 1, sa: -164, sg: 50, sbw: 0, sw: 1, swa: 210 },
-  rsAirSaya: { hip: [0, -88], ln: 18, hd: 6, hF: [-14, -42], hB: [58, 2], fF: [20, -36], fB: [-22, -16], spear: 1, sa: -172, sg: 50, sbw: 0, sw: 1, swa: 4 },
-  rsAirKickW: { hip: [0, -88], ln: 10, hd: 2, hF: [22, 12], hB: [-14, 20], fF: [26, -46], fB: [-6, -30] },
-  rsAirKick: { hip: [0, -88], ln: -18, hd: 4, hF: [16, 10], hB: [-20, 18], fF: [86, -24], fB: [-8, -36] },
-  rsAirCutW: { hip: [0, -92], ln: -12, hd: -8, hF: [-2, -64], fF: [22, -30], fB: [-14, -16], spear: 1, sa: -164, sg: 54, sb: 12, sbw: 1, glow: 0.4 },
-  rsAirCut: { hip: [0, -86], ln: 34, hd: 10, hF: [58, 24], fF: [10, -36], fB: [-24, -20], spear: 1, sa: 70, sg: 56, sb: 14, sbw: 1, glow: 1 },
-  rsAirIaiW: { hip: [0, -90], ln: 6, hd: 0, hF: [18, 40], hB: [-20, 30], fF: [22, -30], fB: [-14, -14], aux: 1 },
-  rsAirIai: { hip: [0, -88], ln: 22, hd: -6, hF: [70, -4], hB: [-38, 22], fF: [26, -36], fB: [-22, -16], spear: 1, sa: -4, sg: 52, sbw: 0, sw: 1, swa: 190, glow: 1 },
-  rsAirIaiEnd: { hip: [0, -90], ln: 14, hd: -4, hF: [32, -44], hB: [-30, 26], fF: [22, -32], fB: [-18, -16], spear: 1, sa: -84, sg: 52, sbw: 0, sw: 1, swa: 170, glow: 0.3 },
-  rsAirSayaDownW: { hip: [0, -92], ln: -4, hd: -4, hF: [-8, -44], hB: [20, -40], fF: [22, -32], fB: [-12, -18], spear: 1, sa: -166, sg: 50, sbw: 0, sw: 1, swa: -110 },
-  rsAirSayaDown: { hip: [0, -88], ln: 18, hd: 12, hF: [-14, -40], hB: [42, 30], fF: [18, -38], fB: [-14, -22], spear: 1, sa: -174, sg: 50, sbw: 0, sw: 1, swa: 74 },
-  rsPlungeW: { hip: [0, -94], ln: -6, hd: -10, hF: [14, -68], fF: [24, -34], fB: [-16, -28], spear: 1, sa: -94, sg: 50, sb: 12, sbw: 1, glow: 0.6 },
-  rsPlunge: { hip: [0, -96], ln: 8, hd: 14, hF: [26, 26], fF: [12, -30], fB: [-12, -26], spear: 1, sa: 92, sg: 48, sb: 10, sbw: 1, glow: 1 },
-  rsDiveKick: { hip: [0, -88], ln: -30, hd: 14, hF: [-4, -30], hB: [-20, -14], fF: [62, 10], fB: [-20, -40] },
-  rsAirDiagW: { hip: [0, -92], ln: -8, hd: -6, hF: [-6, -60], fF: [24, -34], fB: [-16, -28], spear: 1, sa: -158, sg: 54, sb: 12, sbw: 1, glow: 0.6 },
-  rsAirDiag: { hip: [0, -90], ln: 28, hd: 12, hF: [52, 32], fF: [26, -44], fB: [-18, -40], spear: 1, sa: 50, sg: 56, sb: 14, sbw: 1, glow: 1 },
-  // ---- supremo e cinemática ----
-  rsXSheath: { hip: [-6, -78], ln: 4, hd: 8, hF: [24, 46], hB: [-12, 42], fF: [38, 0], fB: [-40, 0], aux: 1, glow: 0.4 },
-  rsXStep: { hip: [-18, -64], ln: 16, hd: -4, hF: [24, 46], hB: [-18, 36], fF: [36, 0], fB: [-58, 0], aux: 1, glow: 1 },
-  rsXCut: { hip: [30, -62], ln: 34, hd: -12, hF: [72, -6], hB: [-40, 24], fF: [86, 0], fB: [-58, 0], spear: 1, sa: -6, sg: 52, sbw: 0, sw: 1, swa: 194, glow: 1 },
-  rsXLand: { hip: [10, -60], ln: 30, hd: -8, hF: [30, 0], hB: [-38, 30], fF: [60, 0], fB: [-54, 0], spear: 1, sa: 172, sg: 52, sbw: 0, sw: 1, swa: 180, glow: 1 },
-  rsXNoto: { hip: [-2, -78], ln: 6, hd: 10, hF: [40, 22], hB: [-12, 36], fF: [40, 0], fB: [-40, 0], spear: 1, sa: 150, sg: 56, sbw: 0, sw: 1, swa: 176, glow: 0.4 },
-  rsXNoto2: { hip: [-4, -78], ln: 4, hd: 12, hF: [24, 44], hB: [-12, 40], fF: [40, 0], fB: [-40, 0], spear: 1, sa: 158, sg: 56, sbw: 0, sw: 1, swa: 170, glow: 0.1 },
-  rsXClick: { hip: [-4, -80], ln: 2, hd: 16, hF: [24, 56], hB: [-10, 58], fF: [22, 0], fB: [-22, 0], aux: 1 },
-}));
+const RLN_MUDRA_CD = 45, RLN_MUDRA_ROT = 8, RLN_MUDRA_GROW = 0.04, RLN_MUDRA_BOX = [30, -210, 170, 210];
+const RLN_X_LEN = 300, RLN_X_CUTS = 8, RLN_X_CUT0 = 58, RLN_X_STEP = 15, RLN_X_CUT_DMG = 18, RLN_X_FINAL = 231, RLN_X_OPEN = 10;
+// total 264 = abertura (10) + oito travessias (8 × 18) + a estrela (110). A ficha dá 120 à estrela sem contar a abertura;
+// a estrela fica com 110 para o total ser 264
+const RLN_X_FINAL_DMG = 264 - RLN_X_OPEN - RLN_X_CUTS * RLN_X_CUT_DMG;
+const RLN_X_CUT_F = Array.from({ length: RLN_X_CUTS }, (_, k) => RLN_X_CUT0 + k * RLN_X_STEP);
 
-const RS_AIR = 'rFall';
+const RLN_CUT_SF1 = rlnCut(232, 0, 24, -12, -10, -130);
+const RLN_CUT_SF2 = rlnCut(236, -30, 30, -16, -30, -140);
+const RLN_CUT_SU1 = rlnCut(124, -90, 30, -90, -90, -130, { back: 2.4 });
+const RLN_CUT_SU2 = rlnCut(124, -90, 46, -90, -90, -186);
+const RLN_CUT_JSD = { A: [44, 46, 64], Z: [44, 74, 64] };
+// a abertura do supremo varre de junto do peito até 234: a lâmina de pé atravessa toda a frente dele (com 40 de
+// curso, a caixa só existia entre 190 e 234 e o supremo errava quem estava colado)
+const RLN_CUT_X = rlnCut(234, 0, 150, -82, -80, -128, { back: 0.3 });
+
+Object.assign(RLN_DEF.poses, rlnPoses(Object.assign(
+  rlnCutPoses('rlnSF1', rlnBody({ hip: [6, -80], ln: 8, hd: -2, fF: [34, 0], fB: [-40, -4] }), RLN_CUT_SF1),
+  rlnCutPoses('rlnSF2', rlnBody({ hip: [10, -80], ln: 8, hd: -4, fF: [36, 0], fB: [-40, -6] }), RLN_CUT_SF2),
+  rlnCutPoses('rlnSU1', rlnBody({ hip: [-4, -84], ln: -2, hd: -4 }), RLN_CUT_SU1),
+  rlnCutPoses('rlnSU2', rlnBody({ hip: [-4, -86], ln: -6, hd: -12 }), RLN_CUT_SU2),
+  rlnCutPoses('rlnX', rlnBody({ hip: [0, -84], ln: 4, hd: 0 }), RLN_CUT_X),
+  {
+    // o saque: os dois dedos sobem até a boca da bainha e saltam para a frente (a lâmina sai voando)
+    rlnSaqueW: { hip: [-6, -85], ln: -2, hd: 2, hF: [30, -26], hB: [16, 40], fF: [24, 0], fB: [-24, 0], glow: 0.4 },
+    rlnSaque: { hip: [2, -84], ln: 4, hd: -2, hF: [56, -12], hB: [16, 40], fF: [28, 0], fB: [-24, 0], glow: 0.8 },
+    // bainha fechada: a mão de trás sai da manga e bate o pomo da bainha para a frente
+    rlnShutW: { hip: [-4, -85], ln: 0, hd: 6, hF: [14, 42], hB: [6, 20], fF: [24, 0], fB: [-22, 0], sw: 0.7, swa: 170 },
+    rlnShut: { hip: [6, -82], ln: 8, hd: 8, hF: [14, 42], hB: [34, -6], fF: [30, 0], fB: [-22, 0], sw: 0.7, swa: 180 },
+    // mudra: a lâmina de pé à frente, guardando; a mão aponta
+    rlnMudraG: { hip: [-6, -80], ln: -2, hd: 0, hB: [16, 40], fF: [28, 0], fB: [-28, 0], glow: 0.6, bl: [108, -116, -92] },
+    // no ar: o saque celeste e o mergulho com a lâmina embaixo
+    rlnAirSaque: { hip: [0, -90], ln: 16, hd: 8, hF: [50, 20], hB: [16, 30], fF: [22, -40], fB: [-4, -28], glow: 0.7 },
+    rlnDiveW: { hip: [0, -92], ln: -10, hd: 4, hB: [16, 30], fF: [18, -44], fB: [-8, -30], bl: [36, -20, 40] },
+    rlnDiveA: { hip: [0, -90], ln: 24, hd: 14, hB: [16, 30], fF: [-10, -36], fB: [-26, -24], bl: RLN_CUT_JSD.A },
+    rlnDiveZ: { hip: [0, -90], ln: 26, hd: 14, hB: [16, 30], fF: [-10, -36], fB: [-26, -24], bl: RLN_CUT_JSD.Z },
+    // supremo: a expiração (a bainha sobe atrás), os dedos que regem a lâmina, de costas, e o clique
+    rlnXBreath: { hip: [-2, -86], ln: -4, hd: -8, hF: [20, 20], hB: [18, 36], fF: [20, 0], fB: [-20, 0], glow: 1 },
+    rlnXRule: { hip: [-2, -85], ln: 0, hd: 2, hF: [50, -24], hB: [16, 40], fF: [24, 0], fB: [-22, 0], glow: 1 },
+    rlnXRule2: { hip: [-2, -85], ln: 2, hd: 4, hF: [44, 10], hB: [16, 40], fF: [24, 0], fB: [-22, 0], glow: 1 },
+    rlnXWalkA: { hip: [0, -86], ln: 2, hd: 4, hF: [14, 42], hB: [18, 40], fF: [26, 0], fB: [-18, -6] },
+    rlnXWalkB: { hip: [0, -86], ln: 2, hd: 4, hF: [14, 42], hB: [18, 40], fF: [18, -6], fB: [-26, 0] },
+  },
+)));
+
+// o direcional pressionado no referencial da linha (null = neutro)
+function rlnHeldDir(F, O) {
+  const b = inAt(F, 0), d = rlnDir(F, O);
+  if (b & IN.UP) return { x: 0, y: -1 };
+  if (b & IN.DOWN) return { x: 0, y: 1 };
+  if (b & IN.RIGHT) return { x: d > 0 ? 1 : -1, y: 0 };
+  if (b & IN.LEFT) return { x: d > 0 ? -1 : 1, y: 0 };
+  return null;
+}
+// o Mudra gira o Ímpeto 8° por quadro para o rumo apertado e o módulo cresce 0,04 por quadro até 1
+function rlnMudraTurn(F, O) {
+  const want = rlnHeldDir(F, O), I = F.rlnI, m = rlnMag(I);
+  if (!want && m < 1e-6) return;
+  const cur = m > 1e-6 ? Math.atan2(I.y, I.x) : Math.atan2(want.y, want.x);
+  let a = cur;
+  if (want) a = cur + clamp(wrap180((Math.atan2(want.y, want.x) - cur) / DEG), -RLN_MUDRA_ROT, RLN_MUDRA_ROT) * DEG;
+  const nm = Math.min(1, m + RLN_MUDRA_GROW);
+  rlnSetI(F, Math.cos(a) * nm, Math.sin(a) * nm);
+  F.rlnQuiet = 0; // a lâmina está trabalhando: nada assenta durante o Mudra
+}
+// a lâmina corta projétil que um choque mataria; o Ímpeto vira o rumo do voo dele, com módulo 1
+function rlnMudraGuard(M, F, O) {
+  const box = worldBox(F, RLN_MUDRA_BOX);
+  for (const P of M.projectiles) {
+    const pd = PROJ[P.type];
+    if (P.dead || P.owner === F.slot || P.hold || pd.solid || pd.noClash) continue;
+    if (!overlapBox(projBox(P), box)) continue;
+    killProj(M, P, 'clash');
+    const vx = P.vx || 0, vy = P.vy || 0, v = Math.hypot(vx, vy), d = rlnDir(F, O);
+    const lx = v > 1 ? vx / v * d : -1, ly = v > 1 ? vy / v : 0;
+    rlnSetI(F, lx, ly);
+    F.rlnQuiet = 0;
+    emit(M, 'rlnCorta', F, { px: P.x, py: P.y, ptype: P.type, ix: F.rlnI.x, iy: F.rlnI.y });
+    return true;
+  }
+  return false;
+}
 
 Object.assign(MOVES.ronin, {
-  // passo da lua cortada: atravessa o oponente num passo de iai sem acertar na passagem; do outro
-  // lado, de costas, embainha — e só no clique o corte "entra" (a caixa fica atrás dele), deixando
-  // duas marcas que florescem no mesmo instante junto com as que já estavam abertas
+  SN: {
+    name: 'Saque à Distância', s: 12, a: 2, r: 18, special: true, rlnBlade: true,
+    desc: 'A lâmina sai da bainha voando no rumo do Ímpeto (480): para cima vira antiaéreo, para baixo rasa o chão; em Silêncio, reta. Fica fora até voltar.',
+    anim: [[0, 'rlnReady'], [6, 'rlnSaqueW', 'o'], [12, 'rlnSaque', 'snap'], [18, 'rlnSaque'], [24, 'rlnZanshin', 'o'], [32, 'rlnReady', 'sine']],
+    script(M, F, O, f) { if (f === 12) rlnThrow(M, F, O, rlnVooAngle(F, -60, 25, 0), 40, false); },
+    ev: [[6, 'rlnMindFx'], [12, 'rlnSaqueFx']],
+    cancel: ['X'], cw: [12, 26],
+  },
   SF: {
-    name: 'Passo da Lua Cortada', s: 20, a: 4, r: 18, special: true,
+    name: 'Passo do Fio', s: 10, a: 10, r: 22, special: true, rlnBlade: true,
+    desc: 'Desliza 200 para a frente com a lâmina deitada à frente, na altura do peito: um corte reto e um que sobe.',
     anim: [
-      [0, 'ready'], [5, { p: 'rsLunaW', gh: 0.2 }, 'o'], [7, { p: 'rsLunaW', hip: [-22, -62] }], [8, { p: 'rsLunaDash', gh: 1 }, 'snap'],
-      [15, { p: 'rsLunaDash', gh: 1 }], [17, { p: 'rsLunaNoto', gh: 0.6 }, 'o'], [20, { p: 'rsLunaClick', gh: 0.4 }, 'snap'], [26, { p: 'rsLunaClick', hd: 30 }],
-      [33, { p: 'rsLunaClick', hd: 18, glow: 0 }, 'sine'], [42, 'ready', 'sine'],
+      [0, 'rlnReady'], [5, 'rlnSF1W', 'o'], [10, 'rlnSF1A', 'snap'], [12, 'rlnSF1Z', 'l'], [14, 'rlnSF2W', 'o'], [15, 'rlnSF2A', 'snap'], [18, 'rlnSF2Z', 'l'],
+      [24, 'rlnSF2F', 'o'], [42, 'rlnReady', 'sine'],
     ],
-    vel: [[0, 0], [7, 0], [8, 1900], [15, 1900], [16, 0]],
-    noPush: [7, 17], inv: [8, 15],
-    // colado no oponente, o passo para logo depois de passar por ele (o corte atrasado alcança 160 atrás)
-    script(M, F, O, f) { if (f >= 8 && f <= 15 && (F.x - O.x) * F.face > 90) F.vx = 0; },
-    hits: [{ f: 20, n: 4, box: [-160, -180, 300, 180], dmg: 84, stun: 30, bstun: 16, kb: [720, -320], akb: [720, -380], wb: true, stop: 11, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, chip: 5, mk: 2 }],
-    ev: [[8, 'iaiFlash'], [8, 'rnDash'], [20, 'lateCut']],
-    bloom: 21,
-    cancel: ['X'], cw: [21, 34],
-  },
-  // lua crescente: corte ascendente de desembainhe que lança o oponente com duas marcas (invencível
-  // no começo); no alto, ainda subindo, ele embainha e o oponente floresce no ar
-  SU: {
-    name: 'Lua Crescente', s: 7, a: 6, r: 26, special: true, landEnds: true, landLag: 10,
-    anim: [
-      [0, 'ready'], [3, { p: 'rsMoonW', gh: 0.2 }, 'o'], [5, { p: 'rsMoonW', hip: [-8, -54] }], [7, { p: 'rsMoonHit', hF: [62, -4], sa: -22, gh: 1 }, 'snap'], [10, { p: 'rsMoonTop', sa: -104, gh: 0.9 }, 'l'],
-      [13, { p: 'rsMoonTop', sa: -150, gh: 0.5 }], [16, { p: 'rsAirNoto', gh: 0.2 }, 'o'], [19, { p: 'rsAirIaiW', hd: 8, glow: 0.5 }, 'snap'], [27, { p: RS_AIR, gh: 0 }, 'o'], [39, RS_AIR],
+    vel: [[0, 0], [9, 0], [10, 1300], [18, 1000], [22, 0]],
+    hits: [
+      { f: 10, n: 3, seg: RLN_SEG, pad: RLN_PAD, dmg: 32, stun: 22, bstun: 12, kb: [60, 0], stop: 4, h: 'mid', fx: 'rlnCut', sfx: 'rlnFio', rlnArc: 0 },
+      { f: 15, n: 4, seg: RLN_SEG, pad: RLN_PAD, dmg: 38, stun: 22, bstun: 14, kb: [180, -120], stop: 6, h: 'mid', fx: 'rlnCut', sfx: 'rlnFio', big: 1, rlnArc: -30 },
     ],
-    impulse: [[7, -980, 140]],
-    inv: [1, 8],
-    hits: [{ f: 7, n: 6, seg: RN_LINE, pad: 18, dmg: 70, stun: 30, bstun: 14, kb: [60, -1200], akb: [60, -1100], stop: 8, h: 'mid', fx: 'cutBig', sfx: 'H', big: 1, jp: 0, chip: 4, mk: 2 }],
-    ev: [[3, 'iaiDraw'], [7, 'iaiFlash']],
-    bloom: 19,
-    jc: true, cancel: ['X'], cw: [7, 24],
+    ev: [[9, 'rlnPassoFx']],
+    cancel: ['X'], cw: [15, 30],
   },
-  // chiburi: o rōnin desembainha só um palmo e sacode o sangue da lâmina — as gotas voam rente ao
-  // chão (corte baixo e uma marca em quem pegarem) — e embainha devagar: no clique, tudo o que estiver
-  // aberto floresce, perto ou do outro lado da tela
   SD: {
-    name: 'Chiburi: Gotas Vermelhas', s: 9, a: 3, r: 26, special: true,
-    anim: [
-      [0, 'ready'], [4, { p: 'rIaiW', hip: [-12, -64], gh: 0.2 }, 'o'], [9, { p: 'rsFlick', gh: 0.9 }, 'snap'], [13, { p: 'rsFlick', gh: 0.3 }],
-      [19, { p: 'rVicNoto', sa: -205, hF: [26, 30], hd: 10 }, 'o'], [24, { p: 'rsXClick', hd: 12, glow: 0.6 }, 'snap'], [30, { p: 'rsXClick', hd: 18 }], [38, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [6, 80], [9, 260], [12, 0]],
-    hits: [{ f: 9, n: 3, seg: RN_LINE, pad: 16, dmg: 40, stun: 24, bstun: 12, kb: [300, 0], stop: 6, h: 'low', fx: 'cut', sfx: 'slash', chip: 3, mk: 1 }],
-    proj: [[10, 'rnDrops']],
-    ev: [[4, 'iaiDraw'], [9, 'rnChiburi']],
-    bloom: 24,
-    cancel: ['X'], cw: [9, 30],
+    name: 'Bainha Fechada', s: 8, a: 3, r: 14, special: true,
+    desc: 'A lâmina volta e fecha com um clique: zera o Ímpeto (Silêncio na hora) e chama de volta a lâmina que estava fora. O pomo bate de perto.',
+    anim: [[0, 'rlnReady'], [4, 'rlnShutW', 'o'], [5, { p: 'rlnShutW', aux: 1 }, 'snap'], [8, 'rlnShut', 'snap'], [11, 'rlnShut'], [16, 'rlnNoto', 'o'], [25, 'rlnReady', 'sine']],
+    script(M, F, O, f) { if (f === 5) rlnSheathe(M, F, 'bainha'); },
+    hits: [{ f: 8, n: 3, box: [40, -150, 70, 56], dmg: 24, stun: 16, bstun: 10, kb: [120, 0], stop: 5, h: 'mid', fx: 'rlnPommel', sfx: 'rlnFecha' }],
+    ev: [[5, 'rlnClickFx']],
+    cancel: ['X'], cw: [8, 20],
   },
-  // postura da bainha: a mão no cabo, esperando; atingido na janela, responde com um iai devastador
-  // (contra-golpe); se nada vier, só a pancada com o pomo
+  SU: {
+    name: 'Lâmina Vertical', s: 5, a: 8, r: 24, special: true, rlnBlade: true,
+    desc: 'A lâmina sobe do chão de pé, a 110 dele, em dois cortes para o alto; o corpo é invulnerável no começo: pega quem vem de cima.',
+    anim: [[0, 'rlnReady'], [3, 'rlnSU1W', 'o'], [5, { p: 'rlnSU1A', glow: 0.6 }, 'snap'], [7, 'rlnSU1Z', 'l'], [9, 'rlnSU2A', 'snap'], [12, 'rlnSU2Z', 'l'], [18, 'rlnSU2F', 'o'], [37, 'rlnReady', 'sine']],
+    inv: [1, 6],
+    hits: [
+      { f: 5, n: 3, seg: RLN_SEG, pad: RLN_PAD + 4, dmg: 26, stun: 26, bstun: 12, kb: [30, -600], akb: [30, -760], stop: 5, h: 'mid', fx: 'rlnRise', sfx: 'rlnFio', rlnArc: -90 },
+      { f: 9, n: 4, seg: RLN_SEG, pad: RLN_PAD + 4, dmg: 32, stun: 28, bstun: 14, kb: [40, -820], akb: [40, -880], stop: 7, h: 'mid', fx: 'rlnRise', sfx: 'rlnFio', big: 1, rlnArc: -90 },
+    ],
+    ev: [[3, 'rlnFloorFx'], [5, 'rlnRiseFx']],
+    cancel: ['X'], cw: [9, 26],
+  },
   SB: {
-    name: 'Postura da Bainha', s: 4, a: 26, r: 14, special: true,
-    anim: [[0, 'ready'], [4, { p: 'rsStance', gh: 0.3 }, 'o'], [26, { p: 'rsStance', hd: 2, hip: [-14, -68] }, 'sine'], [28, { p: 'rsStanceHit', gh: 0.5 }, 'snap'], [31, 'rsStanceHit'], [44, 'ready', 'sine']],
-    counter: [4, 27], counterMove: 'SB2',
-    hits: [{ f: 27, n: 3, seg: RN_FIST, pad: 18, dmg: 30, stun: 18, bstun: 10, kb: [240, 0], stop: 4, h: 'mid', fx: 'saya', sfx: 'K' }],
-    ev: [[4, 'stanceGlint']],
+    name: 'Mudra', s: 4, a: 30, r: 14, special: true, cd: RLN_MUDRA_CD,
+    desc: 'Dois dedos fora da manga: o direcional gira o Ímpeto (↑ sobe, → afasta, ← traz, ↓ desce) e ele cresce. A lâmina corta o projétil que chegar, e o Ímpeto vira o rumo dele.',
+    anim: [[0, 'rlnReady'], [4, 'rlnMudraG', 'o'], [20, { p: 'rlnMudraG', hd: -2 }, 'sine'], [34, 'rlnMudraG', 'sine'], [38, 'rlnZanshin', 'o'], [48, 'rlnReady', 'sine']],
+    hits: [],
+    script(M, F, O, f) {
+      if (f >= 6 && f <= 34) rlnMudraTurn(F, O);
+      if (f >= 4 && f <= 30 && rlnMudraGuard(M, F, O)) { F.mf = F.af = moveOf(F).total - 11; }
+    },
+    ev: [[4, 'rlnMudraFx']],
+    cancel: ['X'], cw: [6, 40],
   },
-  // o contra-golpe: aparece atrás de quem o atingiu, o iai sai inteiro de um lado ao outro (duas
-  // marcas) e ele embainha na hora: tudo floresce antes de o oponente tocar o chão
-  SB2: {
-    name: 'Iai: Trovão Silencioso', s: 3, a: 4, r: 24, special: true,
-    anim: [
-      [0, { p: 'rsCounterW', gh: 1 }], [3, { p: 'rsCounter', gh: 1 }, 'snap'], [7, 'rsCounter'], [10, { p: 'rsCounterEnd', gh: 0.3 }, 'o'],
-      [14, { p: 'rVicNoto', sa: -205, hF: [26, 30], hd: 12 }, 'o'], [17, { p: 'rsXClick', hd: 14, glow: 0.6 }, 'snap'], [31, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [2, 0], [3, 300], [6, 0]],
-    hits: [{ f: 3, n: 4, seg: RN_LINE, pad: 20, dmg: 100, stun: 32, bstun: 16, kb: [700, -440], akb: [700, -480], wb: true, stop: 11, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2, chip: 6, mk: 2 }],
-    ev: [[1, 'counterIai'], [3, 'iaiFlash']],
-    bloom: 17,
-    cancel: ['X'], cw: [3, 16],
-  },
-
   // ---------- no ar ----------
-  JL: {
-    name: 'Bainha no Ar', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, RS_AIR], [3, 'rsAirSayaW', 'o'], [5, { p: 'rsAirSaya', gh: 0.4 }, 'snap'], [9, 'rsAirSaya'], [20, RS_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: RN_SAYA, pad: 16, dmg: 34, stun: 18, kb: [200, -180], akb: [180, -360], stop: 4, h: 'high', fx: 'saya', sfx: 'K' }],
-    cancel: ['JK', 'JH', 'JS', 'JLD', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
-  },
-  JK: {
-    name: 'Chute Aéreo do Rōnin', s: 6, a: 6, r: 12, air: true, landLag: 6,
-    anim: [[0, RS_AIR], [4, 'rsAirKickW', 'o'], [6, { p: 'rsAirKick', gh: 0.5 }, 'snap'], [12, 'rsAirKick'], [24, RS_AIR, 'sine']],
-    hits: [{ f: 6, n: 6, seg: RN_LEG, pad: 20, dmg: 48, stun: 20, kb: [320, -120], akb: [280, -340], stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
-    cancel: ['JH', 'JS', 'JHD', 'JSD'], cw: [6, 18],
-  },
-  // corte mergulhante: a ōdachi sobe atrás das costas no ar e desce num arco enorme, cravando para baixo
-  JH: {
-    name: 'Corte Mergulhante', s: 9, a: 8, r: 15, air: true, landLag: 9,
-    anim: [[0, RS_AIR], [4, { p: 'rsAirCutW', gh: 0.2 }, 'o'], [9, { p: 'rsAirCut', gh: 1 }, 'snap'], [14, { p: 'rsAirCut', sa: 88 }], [17, { p: 'rsAirCut', sa: 92, gh: 0.3 }], [32, RS_AIR, 'sine']],
-    hits: [{ f: 9, n: 8, seg: RN_LINE, pad: 18, dmg: 64, stun: 22, kb: [240, -220], akb: [200, 900], gb: true, stop: 8, h: 'high', fx: 'cutBig', sfx: 'H', big: 1, mk: 1 }],
-    ev: [[4, 'iaiDraw'], [9, 'bladeArc']],
-    cancel: ['JS', 'JSD'], cw: [9, 24],
-  },
-  // iai celeste: desembainha no ar com um corte horizontal (duas marcas; ele continua com a lâmina fora)
   JS: {
-    name: 'Iai Celeste', s: 7, a: 3, r: 17, air: true, special: true, landLag: 8,
-    anim: [[0, RS_AIR], [4, { p: 'rsAirIaiW', gh: 0.2 }, 'o'], [7, { p: 'rsAirIai', gh: 1 }, 'snap'], [10, 'rsAirIai'], [16, { p: 'rsAirIaiEnd', gh: 0.3 }, 'o'], [27, RS_AIR, 'sine']],
-    impulse: [[7, -160, 220]],
-    hits: [{ f: 7, n: 3, seg: RN_LINE, pad: 18, dmg: 60, stun: 24, bstun: 13, kb: [420, -260], akb: [400, -420], stop: 7, h: 'high', fx: 'cutBig', sfx: 'slash', big: 1, chip: 4, mk: 2 }],
-    ev: [[7, 'iaiFlash']],
+    name: 'Saque Celeste', s: 8, a: 2, r: 12, air: true, special: true, landLag: 6, rlnBlade: true,
+    desc: 'No ar, a lâmina sai voando para baixo: a 35° em Silêncio; com Ímpeto, no rumo dele, entre 0° e 70° para baixo.',
+    anim: [[0, 'rlnFall'], [4, { p: 'rlnSaqueW', fF: [20, -40], fB: [-6, -28] }, 'o'], [8, 'rlnAirSaque', 'snap'], [14, 'rlnAirSaque'], [22, 'rlnFall', 'sine']],
+    script(M, F, O, f) { if (f === 8) rlnThrow(M, F, O, rlnVooAngle(F, 0, 70, 35), 36, true); },
+    ev: [[8, 'rlnSaqueFx']],
   },
-  JLD: {
-    name: 'Bainha Descendente', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, RS_AIR], [3, 'rsAirSayaDownW', 'o'], [5, { p: 'rsAirSayaDown', gh: 0.5 }, 'snap'], [9, 'rsAirSayaDown'], [20, RS_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: RN_SAYA, pad: 16, dmg: 36, stun: 18, kb: [150, -100], akb: [150, 320], stop: 4, h: 'high', fx: 'saya', sfx: 'K' }],
-    cancel: ['JK', 'JH', 'JS', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
-  },
-  // queda da lâmina: desce com a ōdachi apontada para o chão; ao cravar, uma onda de choque corre para os dois lados
-  JHD: {
-    name: 'Queda da Lâmina', s: 8, a: 14, r: 12, air: true, landEnds: true, landLag: 12,
-    anim: [[0, RS_AIR], [5, { p: 'rsPlungeW', gh: 0.3 }, 'o'], [8, { p: 'rsPlunge', gh: 1 }, 'snap'], [22, { p: 'rsPlunge', gh: 0.5 }], [34, { p: RS_AIR, gh: 0 }, 'sine']],
-    impulse: [[8, 1650, 120]],
-    hits: [{ f: 8, n: 14, seg: [RN_BLADE, RN_LEG], pad: 22, dmg: 66, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 8, h: 'high', fx: 'cutBig', sfx: 'H', big: 1, mk: 1 }],
-    ev: [[5, 'iaiDraw'], [8, 'bladeArc']],
-    onLand(M, F, O) { spawnProjectile(M, F, O, 'bladeShock', { side: 1 }); spawnProjectile(M, F, O, 'bladeShock', { side: -1 }); emit(M, 'mvfx', F, { name: 'bladeQuake', o: {}, mv: 'JHD' }); },
-  },
-  // mergulho do rōnin: chute em diagonal que quica no alvo e o devolve ao ar
-  JKD: {
-    name: 'Mergulho do Rōnin', s: 6, a: 16, r: 10, air: true, landEnds: true, landLag: 8,
-    anim: [[0, RS_AIR], [4, { p: 'rTuck' }, 'o'], [6, { p: 'rsDiveKick', gh: 0.7 }, 'snap'], [22, { p: 'rsDiveKick', gh: 0.4 }], [32, RS_AIR, 'sine']],
-    impulse: [[6, 1150, 860]],
-    hitBounce: [240, 780],
-    hits: [{ f: 6, n: 16, seg: RN_LEG, pad: 22, dmg: 48, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
-  },
-  // iai cadente: desembainha num corte em diagonal para baixo (uma marca) e o tranco devolve o rōnin
-  // para cima; ainda subindo ele embainha e o clique faz florescer o que estiver aberto embaixo dele
   JSD: {
-    name: 'Iai Cadente', s: 8, a: 4, r: 18, air: true, special: true, landLag: 8,
-    anim: [[0, RS_AIR], [4, { p: 'rsAirDiagW', gh: 0.2 }, 'o'], [8, { p: 'rsAirDiag', gh: 1 }, 'snap'], [12, 'rsAirDiag'], [17, { p: 'rsAirNoto', gh: 0.2 }, 'o'], [22, { p: 'rsAirIaiW', glow: 0.6 }, 'snap'], [30, RS_AIR, 'sine']],
-    impulse: [[8, -760, 80]],
-    hits: [{ f: 8, n: 4, seg: RN_LINE, pad: 20, dmg: 52, stun: 24, bstun: 12, kb: [160, -240], akb: [120, 900], gb: true, stop: 7, h: 'high', fx: 'cutBig', sfx: 'slash', big: 1, chip: 4, mk: 1 }],
-    ev: [[4, 'iaiDraw'], [8, 'iaiFlash']],
-    bloom: 22,
+    name: 'Queda Embainhando', s: 10, a: 20, r: 6, air: true, special: true, landEnds: true, landLag: 16, rlnBlade: true,
+    desc: 'Mergulho a 60° com a lâmina abaixo dele, cortando para baixo. No pouso, embainha: o Ímpeto volta ao Silêncio.',
+    anim: [[0, 'rlnFall'], [5, 'rlnDiveW', 'o'], [10, 'rlnDiveA', 'snap'], [29, 'rlnDiveZ', 'l'], [36, 'rlnFall', 'sine']],
+    impulse: [[10, 1039, 600]],
+    hits: [{ f: 10, n: 20, seg: RLN_SEG, pad: RLN_PAD + 2, dmg: 34, stun: 20, bstun: 12, kb: [140, 0], akb: [120, 380], stop: 6, h: 'high', fx: 'rlnHeavy', sfx: 'rlnFio', rlnArc: 90 }],
+    ev: [[5, 'rlnMindFx'], [10, 'rlnDiveFx']],
+    onLand(M, F) { rlnSheathe(M, F, 'pouso'); emit(M, 'mvfx', F, { name: 'rlnLandShutFx', o: {}, mv: 'JSD' }); },
   },
-
   // ---------- supremo ----------
-  // ele embainha (clique), dá um passo rasteiro e o iai que conecta abre a cinemática
   X: {
-    name: 'Mil Lâminas do Rōnin', super: true, special: true, freeze: 44,
-    s: 46, a: 8, r: 30,
-    anim: [
-      [0, 'ready'], [6, { p: 'rsXSheath' }, 'o'], [14, { p: 'rsXSheath', hd: 12, glow: 0.8 }, 'sine'], [36, { p: 'rsXSheath', hd: 14, glow: 1 }, 'sine'], [40, { p: 'rsXStep' }, 'o'],
-      [46, { p: 'rsXCut', gh: 1 }, 'snap'], [54, { p: 'rsXCut', gh: 0.3 }], [84, { p: 'ready', gh: 0 }, 'sine'],
-    ],
-    vel: [[0, 0], [41, 0], [42, 900], [46, 400], [50, 0]],
-    hits: [{ f: 46, n: 8, box: [-20, -210, 250, 210], dmg: 40, stun: 40, bstun: 26, kb: [200, -200], stop: 10, h: 'mid', fx: 'cutHuge', sfx: 'H', chip: 30, g: 60, big: 2, cine: 'thousandBlades' }],
-    ev: [[6, 'rnX'], [12, 'rnSheathClick'], [44, 'iaiFlash'], [44, 'rnDash']],
-    // o clique do começo faz florescer o que estiver aberto (a flor entra quando o tempo volta)
-    bloom: 12,
+    name: 'Estrela de Oito Cortes', super: true, special: true, freeze: 20, rlnBlade: true,
+    desc: 'Tudo para. A lâmina cruza o rival oito vezes, cada vez girada 45°, e deixa oito linhas de aço paradas no ar; ele dá as costas e anda três passos; o clique da bainha fecha as oito linhas numa estrela.',
+    s: 24, a: 4, r: 20,
+    anim: [[0, 'rlnReady'], [8, 'rlnXBreath', 'o'], [16, 'rlnXW', 'o'], [24, { p: 'rlnXA', glow: 1 }, 'snap'], [27, 'rlnXZ', 'l'], [34, 'rlnXF', 'o'], [48, 'rlnReady', 'sine']],
+    hits: [{ f: 24, n: 4, seg: RLN_SEG, pad: RLN_PAD + 4, dmg: RLN_X_OPEN, stun: 40, bstun: 24, kb: [60, 0], stop: 10, h: 'mid', fx: 'rlnCut', sfx: 'rlnXAbre', chip: 20, g: 60, big: 2, unblock: true, cine: 'rlnX', rlnArc: 0 }],
+    ev: [[2, 'rlnXCall'], [24, 'rlnSaqueFx']],
   },
 });
 
-// ---------- projéteis ----------
-// gotas do chiburi: o sangue sacudido voa rente ao chão até um pouco mais longe que a lâmina e marca
-PROJ.rnDrops = {
-  life: 15, hits: 1, noReflect: true,
-  hit: { dmg: 20, stun: 22, bstun: 10, kb: [180, 0], stop: 4, h: 'low', fx: 'cut', sfx: 'slash', chip: 2, g: 8 },
-  init(M, P, F) { P.x = F.x + F.face * 130; P.y = -40; P.vx = F.face * 1150; },
-  box(P) { return [P.x - 40, -80, 80, 80]; },
-  onContact(M, P, r, A, D) { if (r === 'hit') rnAddMarks(M, A, D, 1); },
-};
-// onda de choque da lâmina cravada (golpes que fincam a ōdachi): corre rente ao chão e levanta
-PROJ.bladeQuake = {
-  life: 12, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 48, stun: 26, bstun: 12, kb: [220, -760], akb: [220, -700], stop: 6, h: 'low', fx: 'cut', sfx: 'slash', chip: 4, g: 20, big: 1 },
-  init(M, P, F) { P.face = F.face; P.x = F.x + F.face * 60; P.y = 0; },
-  box(P) { const r = 50 + P.t * 20; return P.face > 0 ? [P.x, -90, r, 90] : [P.x - r, -90, r, 90]; },
-};
-// onda de choque da queda da lâmina (uma para cada lado)
-PROJ.bladeShock = {
-  life: 14, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 26, stun: 18, bstun: 10, kb: [320, -420], stop: 4, h: 'low', fx: 'cut', sfx: 'slash', chip: 3 },
-  init(M, P, F, O, o) { P.face = o.side || 1; P.x = F.x; P.y = 0; },
-  box(P) { const r = 50 + P.t * 13; return P.face > 0 ? [P.x, -80, r, 80] : [P.x - r, -80, r, 80]; },
-};
-
-// ---------- cinemática do supremo ----------
-// cortes a cada seis quadros enquanto o rōnin está sumido
-const RN_X_SLASH = [14, 20, 26, 32, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104];
-
-CHAR_DEFS.ronin.anims['cine.thousandBlades'] = {
+// ---------- cinemática do supremo: Estrela de Oito Cortes ----------
+RLN_DEF.anims['cine.rlnX'] = {
   k: [
-    // o corte que conectou; ele some num borrão
-    [0, { p: 'rsXCut', glow: 1 }], [6, { p: 'rsXCut', glow: 1, gh: 1 }], [8, { p: 'rsLunaDash', vis: 0, gh: 1 }, 'snap'],
-    [112, { p: 'rsXLand', vis: 0 }], [114, { p: 'rsXLand', vis: 1, gh: 1 }], [120, { p: 'rsXLand', gh: 0.4 }], [128, { p: 'rsXLand', hd: 4, gh: 0 }, 'sine'],
-    // de costas para o oponente, embainha devagar; o clique da bainha é o golpe final
-    [134, { p: 'rsXNoto' }, 'o'], [160, { p: 'rsXNoto2' }, 'sine'], [166, { p: 'rsXClick' }, 'snap'], [186, { p: 'rsXClick', hd: 20 }, 'sine'],
+    [0, 'rlnZanshin'], [14, { p: 'rlnZanshin', glow: 0.4 }, 'sine'], [30, 'rlnXBreath', 'sine'], [48, 'rlnXBreath', 'sine'],
+    ...RLN_X_CUT_F.map((f, k) => [f - 2, k % 2 ? 'rlnXRule2' : 'rlnXRule', 'snap']),
+    [168, { p: 'rlnZanshin', glow: 0.6 }, 'o'],
+    // vira de costas e anda três passos (a lâmina faz um arco longo e volta para a bainha)
+    [176, { p: 'rlnReady', turn: 1 }, 'io'], [184, { p: 'rlnXWalkA', turn: 1 }, 'sine'], [194, { p: 'rlnXWalkB', turn: 1 }, 'sine'], [204, { p: 'rlnXWalkA', turn: 1 }, 'sine'],
+    [212, { p: 'rlnReady', turn: 1 }, 'sine'], [220, { p: 'rlnNoto', turn: 1, aux: 1 }, 'snap'], [232, { p: 'rlnNoto', turn: 1, aux: 0 }],
+    [270, { p: 'rlnNoto', turn: 1 }], [288, { p: 'rlnReady', turn: 2 }, 'io'], [RLN_X_LEN, { p: 'rlnReady', turn: 2 }],
   ],
-  blend: 1,
+  blend: 2,
 };
 
-CINE.thousandBlades = {
-  len: 186, aAnim: 'cine.thousandBlades',
-  vAnim: [[0, 'cineHit'], [10, 'cineHitLoop'], [108, 'cineHit']],
+CINE.rlnX = {
+  len: RLN_X_LEN, aAnim: 'cine.rlnX',
+  vAnim: [[0, 'cineHit'], [RLN_X_CUT0 - 2, 'cineHitLoop'], [170, 'cineHit'], [RLN_X_FINAL - 1, 'airHit']],
   setup(M, A, D) {
-    const f = A.face, lim = ARENA.half - ARENA.wallPad - 60;
-    const vx = clamp(D.x, -lim, lim);
-    // reaparece do outro lado do oponente (encurralado na parede, volta pelo lado de cá)
-    let bx = vx + f * 160;
-    if (Math.abs(bx) > lim) bx = vx - f * 160;
+    const f = A.face, lim = ARENA.half - ARENA.wallPad - 40;
+    const vx = clamp(D.x, -lim + 200, lim - 200), ax = clamp(vx - f * 190, -lim, lim);
+    emit(M, 'rlnXSetup', A, { target: D.slot, cx: vx, side: f, ix: A.rlnPre.x, iy: A.rlnPre.y });
     return {
-      a: [[0, A.x, 0], [8, A.x, 0], [9, bx, 0], [186, bx, 0]],
-      v: [[0, D.x, D.y], [8, vx, -70, 'o'], [112, vx, -70], [166, vx, -70]],
+      a: [[0, A.x, 0], [24, ax, 0, 'o'], [176, ax, 0], [184, ax - f * 34, 0, 'sine'], [194, ax - f * 70, 0, 'sine'], [204, ax - f * 106, 0, 'sine'], [212, ax - f * 120, 0, 'o'], [RLN_X_LEN, ax - f * 120, 0]],
+      v: [[0, D.x, D.y], [20, vx, -24, 'o'], [RLN_X_FINAL - 1, vx, -30, 'sine']],
     };
   },
-  events: [[8, 'rnVanish']]
-    .concat(RN_X_SLASH.map(f => [f, 'dmg', { dmg: 11, fx: 'cut', sfx: 'slash' }]))
-    .concat(RN_X_SLASH.map(f => [f, 'rnSlashX']))
-    .concat([[114, 'rnAppear'], [134, 'rnNoto'], [162, 'rnClick'], [166, 'rnBurst']]),
-  final: { f: 166, hit: { dmg: 112, stun: 44, kb: [560, -900], stop: 18, h: 'mid', fx: 'cutHuge', sfx: 'H', big: 2 } },
-  cam: [[0, 'mid', 1.1], [8, 'victim', 1.35], [108, 'victim', 1.3], [114, 'mid', 1.0], [134, 'attacker', 1.25], [160, 'mid', 1.05], [166, 'victim', 1.3], [180, 'mid', 1.0]],
+  events: [
+    [2, 'rlnXStop'], [30, 'rlnXBreath'],
+    ...RLN_X_CUT_F.map((f, k) => [f - 3, 'rlnXCorte', { k }]),
+    ...RLN_X_CUT_F.map(f => [f, 'dmg', { dmg: RLN_X_CUT_DMG, fx: 'rlnXCut', sfx: 'rlnXCorte', big: 1 }]),
+    [172, 'rlnXTurn'], [196, 'rlnXReturn'], [220, 'rlnXClique'], [221, 'rlnXSilencio'], [RLN_X_FINAL, 'rlnXStar'], [262, 'rlnXSettle'],
+  ],
+  // a direção do arremesso final é o Ímpeto de antes do supremo, com módulo 1; em Silêncio o rival sobe reto (e cai
+  // atrás dele, que já andou). Depois: Ímpeto zero
+  step(M, A, D, f) {
+    if (f === RLN_X_FINAL + 1 && D.st === 'juggle') {
+      const I = A.rlnPre || { x: 0, y: 0 }, m = rlnMag(I), wt = statsOf(D).weight || 1;
+      if (m >= RLN_SILENCE) {
+        const ux = I.x / m, uy = I.y / m;
+        D.vx = A.face * ux * 1050 / wt; D.vy = Math.min(-420, uy * 1050 - 380) / Math.sqrt(wt);
+        if (ux >= 0.7) D.wb = true;
+        if (uy > 0.5) D.gb = true;
+      } else { D.vx = 0; D.vy = -1150 / Math.sqrt(wt); }
+    }
+    if (f === RLN_X_LEN - 2) { rlnSetI(A, 0, 0); A.rlnQuiet = 99; }
+  },
+  final: { f: RLN_X_FINAL, hit: { dmg: RLN_X_FINAL_DMG, stun: 46, kb: [0, -900], akb: [0, -900], stop: 22, h: 'high', fx: 'rlnXStar', sfx: 'rlnXAbre', big: 2 } },
+  cam: [[0, 'mid', 1.05], [22, 'victim', 1.12], [52, 'victim', 0.96], [168, 'mid', 0.9], [218, 'mid', 1.0], [RLN_X_FINAL, 'victim', 1.22], [262, 'mid', 0.88], [RLN_X_LEN, 'mid', 1.0]],
 };
 
-// a IA marca de longe com o iai e o faz florescer com o chiburi, usa a lua crescente como
-// anti-aéreo, o passo da lua para chegar e a postura como contra-golpe; nas rotas, cortes que marcam
-// terminam em golpes que embainham
-Object.assign(AI_DATA.ronin, {
-  far: ['SN', 'SN', 'SD', 'SF'], mid: ['SN', 'SD', 'HF', 'SF'], antiAir: ['SU', 'HU', 'LU'], counter: 'SB', approach: ['SF', 'HF'],
-  combos: AI_DATA.ronin.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'L3', 'SD'], ['HF', 'SD'], ['L1', 'L2', 'HU', 'J', 'JS', 'JSD']]),
-  punish: AI_DATA.ronin.punish.concat([['L1', 'L2', 'SF'], ['SF'], ['L1', 'L2', 'L3', 'SD']]),
-});
+// ---------- IA ----------
+// o Ímpeto é o centro: perto da parede prefere cortes de arco 0 (wb); longe, os que puxam (HB, LB); rival no ar, os que
+// sobem; projétil vindo a menos de 300: Mudra; Ímpeto entre 0,2 e 0,5 contra o objetivo: Bainha Fechada
+const RLN_AI_NEAR = [['L1', 'L2', 'LC'], ['K', 'K2', 'KC'], ['LU', 'LU2', 'LCU'], ['KD', 'KD2', 'KCD'], ['L1', 'L2', 'H'], ['KU', 'KU2', 'KCU'], ['H']];
+const RLN_AI_MID = [['L1', 'L2', 'LC'], ['LD', 'LD2', 'LCD'], ['LU', 'LU2', 'LCU'], ['LF', 'LF2', 'LCF'], ['L1', 'L2', 'SF'], ['H'], ['KF', 'KF2', 'KCF']];
+const RLN_AI_FAR = [['LF', 'LF2', 'LCF'], ['LB', 'LB2', 'LCB'], ['LD', 'LD2', 'LCD'], ['H'], ['HB']];
+const RLN_AI_NEAR_D = 110, RLN_AI_MID_D = 165, RLN_AI_FAR_D = 235, RLN_AI_OPEN_K = 0.03;
+const RLN_AI_NO_OPEN = new Set(['attack', 'down', 'tech', 'getup', 'airRecover', 'juggle', 'air']);
+// no neutro, com o rival no chão e sem golpe saindo dele (aí quem decide é a defesa)
+function rlnAiOpen(AI, M, F, O, dist) {
+  if (dist >= RLN_AI_FAR_D || O.y < -20 || RLN_AI_NO_OPEN.has(O.st)) return undefined;
+  if (aiRand(AI) >= AI.cfg.aggr * RLN_AI_OPEN_K * AI.cfg.combo) return undefined;
+  const routes = dist < RLN_AI_NEAR_D ? RLN_AI_NEAR : dist < RLN_AI_MID_D ? RLN_AI_MID : RLN_AI_FAR;
+  return aiStartCombo(AI, M, F, O, aiRoute(AI, F, routes));
+}
+const RLN_AI_X_ST = new Set(['idle', 'walk', 'run', 'attack', 'hitstun', 'parried', 'gbreak', 'block', 'blockstun', 'land', 'brake']);
+function rlnAiHook(AI, M, F, O, dist) {
+  if (F.rlnRound !== M.round || !aiFree(F)) return undefined;
+  const R = () => aiRand(AI), C = charOf(F), I = F.rlnI, m = rlnMag(I);
+  // supremo só com o rival ao alcance da abertura e num estado que leva o corte (rolando, levantando ou no ar, erra)
+  if (F.meter >= 100 && dist < 225 && O.y > -40 && !(O.inv > 0) && RLN_AI_X_ST.has(O.st) && R() < 0.05) return IN.SUPER;
+  // projétil chegando: Mudra, segurando o rumo que traz o dono
+  const shot = M.projectiles.find(P => P.owner === O.slot && !PROJ[P.type].solid && !PROJ[P.type].noClash && Math.abs(P.x - F.x) < 300 && (P.vx === 0 || sgn(F.x - P.x) === sgn(P.vx)));
+  if (shot && !(F.cd.SB > 0) && R() < 0.35) {
+    const back = backBit(F);
+    AI.plan = [{ bits: IN.SPECIAL | back, n: 2 }, { bits: back, n: 30 }];
+    return IN.SPECIAL | back;
+  }
+  // a lâmina fora: só o corpo (chutes) de perto; de longe, chama a lâmina de volta com a Bainha Fechada
+  if (F.rlnFora > 0) {
+    if (dist < 130) return aiPress(AI, F, R() < 0.5 ? 'K' : R() < 0.5 ? 'KD' : 'KF');
+    return R() < 0.25 ? aiPress(AI, F, 'SD') : 0;
+  }
+  // antiaéreo: o que sobe
+  if (O.y < -90 && O.vy < 300 && dist < 200 && R() < 0.12) return aiPress(AI, F, R() < 0.5 ? 'SU' : 'HU');
+  const wall = Math.abs(O.x) > ARENA.half - ARENA.wallPad - 160 && sgn(O.x) === sgn(O.x - F.x);
+  const goal = wall ? { x: 1, y: 0 } : dist > 260 ? { x: -1, y: 0 } : null;
+  // Ímpeto pequeno e contra o objetivo: embainha para o próximo ser iai
+  if (goal && m > RLN_SILENCE && m < 0.5 && (I.x * goal.x + I.y * goal.y) < 0 && dist > 200 && R() < 0.05) return aiPress(AI, F, 'SD');
+  if (wall && dist < 230 && R() < 0.05) return aiPress(AI, F, R() < 0.5 ? 'LF' : 'HF');
+  if (!wall && dist > 200 && dist < 270 && R() < 0.03) return aiPress(AI, F, 'HB');
+  if (!wall && dist > 140 && dist < 185 && R() < 0.02) return aiPress(AI, F, 'LB');
+  // abertura escolhida pela distância: cada corte tem a faixa em que a lâmina passa pelo rival (o Fio Adiante e o
+  // Fio de Volta erram colado; o leve e o chute não chegam a 170)
+  const open = rlnAiOpen(AI, M, F, O, dist);
+  if (open !== undefined) return open;
+  // colado: a lâmina não cabe, quem trabalha é o corpo (sandália, rasteira, a bainha que fecha)
+  if (dist < 85 && O.y > -20 && R() < 0.06) return aiPress(AI, F, R() < 0.4 ? 'K' : R() < 0.6 ? 'KD' : 'SD');
+  // gira o Ímpeto no Mudra quando está longe e sem nada vindo
+  if (dist > 320 && !(F.cd.SB > 0) && R() < 0.012 && C.moves.SB) {
+    const fwd = fwdBit(F);
+    AI.plan = [{ bits: IN.SPECIAL | backBit(F), n: 2 }, { bits: fwd, n: 30 }];
+    return IN.SPECIAL | backBit(F);
+  }
+  if (dist > 280 && dist < 470 && R() < 0.025) return aiPress(AI, F, 'SN');
+  return undefined;
+}
+
+AI_PLUS.ronin = {
+  plan: 'poke', range: 150, keep: 200,
+  poke: ['L1', 'LF', 'LD'], far: ['SN'], mid: ['SF', 'HF', 'LF'], approach: ['SF'], antiAir: ['SU', 'HU'], reflect: 'SB',
+  combos: [['L1', 'L2', 'LC'], ['LF', 'LF2', 'LCF'], ['LD', 'LD2', 'LCD'], ['LU', 'LU2', 'LCU'], ['LB', 'LB2', 'LCB'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'],
+    ['KD', 'KD2', 'KCD'], ['KU', 'KU2', 'KCU'], ['KB', 'KB2', 'KCB'], ['L1', 'L2', 'H'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['K', 'HF'], ['HD'], ['HB']],
+  punish: [['L1', 'L2', 'HU'], ['H'], ['L1', 'L2', 'LC'], ['K', 'K2', 'KC']],
+  aiHook: rlnAiHook,
+};

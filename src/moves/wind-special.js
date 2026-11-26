@@ -1,284 +1,293 @@
-// Monge do Vento — especiais, golpes aéreos e supremo (com cinemática).
-// Especiais: rajada girando o bastão, redemoinho que sobe, muralha de vento que rebate projéteis e
-// sopro reverso que puxa. No ar: estocada, chute, roda de bambu, lâmina, mergulhos e rajada para
-// baixo. Supremo: o Furacão do Monge prende o oponente num tornado, sobe atrás dele e o crava.
+// Monge do Vento — especiais, ↓ e ← pesado, aéreos com especial, o supremo e a IA. Cada um diz em palavras para onde
+// sopra (o sopro decide se soma Força ou vira o vento):
+//   especial      Lufada do Tessen      lâmina de ar larga (720; a favor até 880, contra até 432) · empurra
+//   → especial    Estouro de Proa       avança 110 (a Vela soma) e abre o tessen no peito · empurra; Força 9+ a favor: quica
+//   ↓ especial    Ancorar               crava o tessen e aguenta um golpe; segurou: Força +2 e ancorado (o vento não cai);
+//                                       o tessen sai do chão (30; ancorado 50 e quica) · empurra, nunca vira
+//   ↑ especial    Meia-Lua do Tessen    anti-aéreo sem giro e sem subir: o arco de ferro a 45° à frente · ergue
+//   ← especial    Vela à Ré             abre o tessen atrás como vela, é soprado 200 para trás e solta uma Lufada curta
+//   ↓ pesado      Varrida de Través     rasteira em dois tempos; Força 6+: o segundo derruba · empurra
+//   ← pesado      Bordada               passo para trás e corte de revés que puxa um pouco · puxa (a Virada de meia
+//                                       distância)
+//   no ar         Asa de Ferro          lâmina de ar curta e recuo
+//   no ar ↓       Âncora que Cai        desce reto de ponta; no chão o tessen abre e solta a rajada rasteira só no rumo
+//   supremo       Cavalo do Vento       CINE.vntLungta
 'use strict';
 
-Object.assign(CHAR_DEFS.wind.poses, {
-  // ---- especiais ----
-  wsRushW: { hip: [-14, -62], ln: 20, hd: 0, hF: [-12, 24], fF: [40, 0], fB: [-50, 0], spear: 1, sa: 190, sg: 95, sb: 40, sbw: 0, glow: 0.8 },
-  wsRush: { hip: [20, -66], ln: 34, hd: -10, hF: [64, -8], fF: [70, 0], fB: [-56, 0], spear: 1, sa: 0, sg: 95, sb: 40, sbw: 0, glow: 1 },
-  wsRushEnd: { hip: [26, -62], ln: 30, hd: -8, hF: [84, 0], fF: [80, 0], fB: [-54, 0], spear: 1, sa: -2, sg: 82, sb: 20, sbw: 1, glow: 1 },
-  wsWhirlW: { hip: [-2, -50], ln: 18, hd: 4, hF: [30, 20], fF: [36, 0], fB: [-36, 0], spear: 1, sa: 0, sg: 95, sb: 40, sbw: 0, glow: 0.8 },
-  wsWhirl: { hip: [0, -94], ln: -4, hd: -12, hF: [20, -60], fF: [10, -8], fB: [-12, -16], spear: 1, sa: 0, sg: 95, sb: 40, sbw: 0, glow: 1 },
-  wsWallSpin: { hip: [-4, -80], ln: 4, hd: 0, hF: [44, -22], fF: [38, 0], fB: [-38, 0], spear: 1, sa: 0, sg: 95, sb: 40, sbw: 0, glow: 1 },
-  wsWallPush: { hip: [10, -74], ln: 14, hd: -4, hF: [70, -12], fF: [52, 0], fB: [-44, 0], spear: 1, sa: -90, sg: 95, sb: 40, sbw: 1, glow: 1 },
-  wsPullW: { hip: [8, -70], ln: 16, hd: -4, hF: [66, -10], fF: [50, 0], fB: [-44, 0], spear: 1, sa: -4, sg: 60, sb: 20, sbw: 1, glow: 1 },
-  wsPull: { hip: [-16, -80], ln: -18, hd: -8, hF: [-16, -50], fF: [40, 0], fB: [-46, 0], spear: 1, sa: 210, sg: 100, sb: 40, sbw: 1, glow: 1 },
-  // ---- no ar ----
-  wsAirThrustW: { hip: [0, -90], ln: -6, hd: 2, hF: [6, 6], fF: [24, -30], fB: [-14, -14], spear: 1, sa: 6, sg: 130, sb: 60, sbw: 1 },
-  wsAirThrust: { hip: [0, -88], ln: 22, hd: 6, hF: [62, 10], fF: [20, -36], fB: [-22, -16], spear: 1, sa: 8, sg: 90, sb: 26, sbw: 1 },
-  wsAirKickW: { hip: [0, -88], ln: 10, hd: 2, hF: [16, 6], fF: [26, -46], fB: [-6, -30], spear: 1, sa: -110, sg: 104, sb: 40, sbw: 1 },
-  wsAirKick: { hip: [0, -88], ln: -18, hd: 4, hF: [10, 4], fF: [82, -24], fB: [-8, -36], spear: 1, sa: -122, sg: 104, sb: 40, sbw: 1 },
-  wsWheel: { hip: [0, -90], ln: 10, hd: 2, hF: [44, -12], fF: [20, -36], fB: [-12, -20], spear: 1, sa: -90, sg: 95, sb: 40, sbw: 0, glow: 0.6 },
-  wsWheelEnd: { hip: [0, -90], ln: 28, hd: 8, hF: [50, 22], fF: [22, -40], fB: [-16, -22], spear: 1, sa: 70, sg: 95, sb: 40, sbw: 0, glow: 0.8 },
-  wsCastAir: { hip: [0, -88], ln: 16, hd: 4, hF: [56, 16], fF: [22, -36], fB: [-10, -20], spear: 1, sa: 30, sg: 70, sb: 24, sbw: 1, glow: 1 },
-  wsCastAirW: { hip: [0, -90], ln: -10, hd: -4, hF: [-14, -24], fF: [22, -30], fB: [-14, -16], spear: 1, sa: 220, sg: 100, sb: 40, sbw: 1, glow: 1 },
-  wsStabDownW: { hip: [0, -90], ln: -4, hd: -2, hF: [24, -30], fF: [20, -30], fB: [-12, -16], spear: 1, sa: -60, sg: 120, sb: 50, sbw: 1 },
-  wsStabDown: { hip: [0, -88], ln: 18, hd: 10, hF: [34, 36], fF: [18, -38], fB: [-14, -22], spear: 1, sa: 80, sg: 80, sb: 24, sbw: 1 },
-  wsPillar: { hip: [0, -96], ln: 2, hd: 10, hF: [12, 10], fF: [12, -30], fB: [-12, -26], spear: 1, sa: 92, sg: 60, sb: 26, sbw: 1, glow: 0.8 },
-  wsDiveKick: { hip: [0, -88], ln: -30, hd: 14, hF: [-6, -40], fF: [62, 10], fB: [-20, -40], spear: 1, sa: -150, sg: 100, sb: 40, sbw: 1 },
-  wsBlastW: { hip: [0, -92], ln: -4, hd: -8, hF: [20, -50], fF: [24, -34], fB: [-16, -28], spear: 1, sa: -90, sg: 100, sb: 40, sbw: 1, glow: 1 },
-  wsBlast: { hip: [0, -96], ln: 6, hd: 12, hF: [16, 24], fF: [26, -44], fB: [-18, -40], spear: 1, sa: 90, sg: 60, sb: 24, sbw: 1, glow: 1 },
-  // ---- supremo ----
-  wsGather: { hip: [0, -86], ln: -4, hd: -14, hF: [16, -70], fF: [30, 0], fB: [-30, 0], spear: 1, sa: 0, sg: 95, sb: 40, sbw: 0, glow: 1 },
-  wsCastW: { hip: [-14, -68], ln: -10, hd: 0, hF: [-30, 4], fF: [40, 0], fB: [-46, 0], spear: 1, sa: 200, sg: 95, sb: 40, sbw: 1, glow: 1 },
-  wsLeap: { hip: [0, -92], ln: 14, hd: -10, hF: [36, -36], fF: [24, -40], fB: [-20, -10], spear: 1, sa: -60, sg: 95, sb: 40, sbw: 0, glow: 1 },
-  wsAirStrikeA: { hip: [0, -90], ln: 20, hd: 4, hF: [56, -6], fF: [24, -30], fB: [-18, -20], spear: 1, sa: 30, sg: 95, sb: 40, sbw: 0, glow: 1 },
-  wsAirStrikeB: { hip: [0, -90], ln: -10, hd: -4, hF: [40, -40], fF: [20, -24], fB: [-20, -30], spear: 1, sa: -140, sg: 95, sb: 40, sbw: 0, glow: 1 },
-  wsOverhead: { hip: [0, -94], ln: -16, hd: -10, hF: [6, -74], fF: [18, -24], fB: [-16, -30], spear: 1, sa: -160, sg: 110, sb: 40, sbw: 1, glow: 1 },
-  wsVictory: { hip: [0, -88], ln: 2, hd: -6, hF: [20, -4], fF: [12, 0], fB: [-12, 0], spear: 1, sa: -90, sg: 150, sb: 60, sbw: 0, glow: 0.4 },
-});
+const VNT_X_LEN = 300, VNT_X_FINAL = 230, VNT_X_OPEN = 6, VNT_X_FINAL_DMG = 134, VNT_X_PER_FORCA = 4, VNT_X_AFTER = 6;
+// as quatro rajadas: [quadro, dano, ponto cardeal, cor da bandeira]
+const VNT_X_GUSTS = [[60, 26, 'leste', 0], [92, 30, 'sul', 2], [124, 34, 'oeste', 1], [156, 38, 'norte', 3]];
+// total: 6 (o toque que abre) + 26 + 30 + 34 + 38 + 134 (o cavalo) = 268; mais 4 por ponto de Força que havia antes
+const VNT_X_TOTAL = VNT_X_OPEN + VNT_X_GUSTS.reduce((s, g) => s + g[1], 0) + VNT_X_FINAL_DMG;
 
-const WS_AIR = 'wFall';
-const WS_ARM_STAFF = ['eF', 'hF', 'tip'];
+Object.assign(VNT_DEF.poses, vntPoses({
+  // a Lufada: o tessen aberto recolhe no ombro de trás e corta horizontal
+  vntGustW: { hip: [-10, -76], ln: -4, hd: -2, hF: [-10, -24], hB: [24, 6], fF: [36, 0], fB: [-46, 0], pa: -170, aux: 1, glow: 0.3 },
+  vntGustCut: { hip: [16, -72], ln: 20, hd: -10, hF: [62, -16], hB: [-30, 12], fF: [52, 0], fB: [-38, -4], pa: 10, aux: 1, glow: 0.8 },
+  vntGustEnd: { hip: [12, -72], ln: 14, hd: -8, hF: [48, 6], hB: [-26, 14], fF: [50, 0], fB: [-38, 0], pa: 40, aux: 0.6 },
+  // estouro de proa: de ponta, rente, o corpo atrás; no peito do rival o leque estoura aberto
+  vntBowW: { hip: [-16, -64], ln: 24, hd: -10, hF: [10, 10], hB: [-30, 2], fF: [30, 0], fB: [-56, 0], pa: 0 },
+  vntBowRam: { hip: [24, -60], ln: 44, hd: -20, hF: [62, -2], hB: [-44, -8], fF: [64, 0], fB: [-58, -12], pa: 0, glow: 0.6 },
+  vntBowBurst: { hip: [24, -62], ln: 36, hd: -16, hF: [62, -12], hB: [-40, -14], fF: [66, 0], fB: [-54, -8], pa: -14, aux: 1, glow: 1 },
+  // ancorar: o tessen cravado, o peso todo na base
+  vntAnchorW: { hip: [-4, -70], ln: 4, hd: -4, hF: [20, -46], hB: [16, -20], fF: [44, 0], fB: [-48, 0], pa: -90, glow: 0.2 },
+  vntAnchorUp: { hip: [14, -80], ln: 2, hd: -12, hF: [56, -32], hB: [-24, 12], fF: [56, 0], fB: [-44, 0], pa: -50, aux: 1, glow: 1 },
+  // meia-lua do tessen: o arco de ferro do pé da frente até acima da cabeça, a 45° à frente (sem girar, sem subir)
+  vntMoonW: { hip: [-8, -64], ln: 22, hd: -6, hF: [22, 44], hB: [-26, 18], fF: [42, 0], fB: [-44, 0], pa: 120, aux: 1 },
+  vntMoonA: { hip: [4, -72], ln: 12, hd: -14, hF: [52, 14], hB: [-30, 12], fF: [46, 0], fB: [-42, 0], pa: 20, aux: 1, glow: 0.6 },
+  vntMoonB: { hip: [8, -80], ln: -6, hd: -24, hF: [42, -46], hB: [-32, 4], fF: [46, 0], fB: [-40, 0], pa: -48, aux: 1, glow: 1 },
+  vntMoonEnd: { hip: [4, -80], ln: -10, hd: -18, hF: [18, -60], hB: [-30, 6], fF: [44, 0], fB: [-40, 0], pa: -96, aux: 0.6 },
+  // vela à ré: o tessen aberto atrás como vela, o corpo tomba para a frente e desliza para trás
+  vntSternW: { hip: [-4, -74], ln: 10, hd: -6, hF: [8, -30], hB: [16, 8], fF: [40, 0], fB: [-44, 0], pa: -120, aux: 0.6 },
+  vntStern: { hip: [-14, -70], ln: 24, hd: -12, hF: [-40, -36], hB: [26, 6], fF: [44, 0], fB: [-30, -6], pa: -160, aux: 1, glow: 0.4 },
+  vntSternCut: { hip: [6, -72], ln: 14, hd: -10, hF: [60, -14], hB: [-26, 12], fF: [46, 0], fB: [-40, 0], pa: 8, aux: 1, glow: 0.7 },
+  // varrida de través: baixo, o tessen fechado raspando o chão em dois tempos
+  vntRakeW: { hip: [-6, -50], ln: 30, hd: -6, hF: [-12, 40], hB: [26, 20], fF: [40, 0], fB: [-44, 0], pa: 170 },
+  vntRakeA: { hip: [12, -42], ln: 40, hd: -12, hF: [56, 48], hB: [-26, 18], fF: [60, 0], fB: [-42, 0], pa: 10, glow: 0.4 },
+  vntRakeB: { hip: [18, -38], ln: 44, hd: -14, hF: [10, 52], hB: [-30, 16], fF: [104, -4], fB: [-36, 0], pa: 150, glow: 0.6 },
+  // bordada: o passo para trás e o revés aberto
+  vntTackW: { hip: [-18, -76], ln: -10, hd: 4, hF: [-22, -6], hB: [24, 10], fF: [26, 0], fB: [-52, 0], pa: -170, aux: 0.6 },
+  vntTack: { hip: [10, -72], ln: 16, hd: -10, hF: [62, -4], hB: [-30, 10], fF: [50, 0], fB: [-40, -2], pa: 30, aux: 1, glow: 0.6 },
+  vntTackEnd: { hip: [6, -74], ln: 10, hd: -8, hF: [40, 16], hB: [-26, 14], fF: [46, 0], fB: [-40, 0], pa: 70, aux: 0.6 },
+  // asa de ferro: no ar, o corte horizontal
+  vntWingW: { hip: [0, -90], ln: -10, hd: 0, hF: [-12, -20], hB: [26, 0], fF: [20, -40], fB: [-10, -22], pa: -170, aux: 1 },
+  vntWing: { hip: [0, -88], ln: 18, hd: -10, hF: [62, -6], hB: [-30, 6], fF: [26, -38], fB: [-14, -16], pa: 6, aux: 1, glow: 0.7 },
+  // âncora que cai: de ponta para baixo, o tessen fechado como a pata da âncora
+  vntDropW: { hip: [0, -92], ln: -16, hd: 10, hF: [18, -52], hB: [-4, -40], fF: [18, -42], fB: [-14, -28], pa: -90 },
+  vntDrop: { hip: [0, -90], ln: 8, hd: 10, hF: [18, 46], hB: [-18, -30], fF: [12, -10], fB: [-10, -18], pa: 90, glow: 0.8 },
+  vntDropLand: { hip: [0, -48], ln: 30, hd: -6, hF: [56, 30], hB: [-34, 10], fF: [40, 0], fB: [-42, 0], pa: 0, aux: 1, glow: 0.6 },
+  // supremo: crava o tessen e junta as mãos; abre os braços quando o cavalo passa
+  vntXPlant: { hip: [0, -78], ln: 14, hd: 4, hF: [26, 50], hB: [18, 32], fF: [34, 0], fB: [-36, 0], pa: 90, glow: 0.5 },
+  vntXPray: { hip: [0, -86], ln: 2, hd: 4, hF: [14, -18], hB: [12, -16], fF: [30, 0], fB: [-30, 0], pa: -90, glow: 0.7 },
+  vntXPoint: { hip: [-4, -84], ln: -4, hd: -12, hF: [56, -30], hB: [-8, -20], fF: [34, 0], fB: [-34, 0], pa: -40, aux: 1, glow: 1 },
+  vntXWide: { hip: [0, -90], ln: -10, hd: -20, hF: [40, -52], hB: [-40, -50], fF: [30, 0], fB: [-30, 0], pa: -80, aux: 1, glow: 1 },
+}));
 
 Object.assign(MOVES.wind, {
-  // rajada: dispara no vento com o bastão girando à frente (vários acertos) e fecha com uma estocada
+  SN: {
+    name: 'Lufada do Tessen', s: 10, a: 3, r: 20, special: true,
+    desc: 'Um corte horizontal do tessen solta uma lâmina de ar larga que empurra. A favor do vento voa até 880; contra, emperra até 432.',
+    anim: [[0, 'ready'], [5, { p: 'vntGustW', gh: 0.2 }, 'o'], [8, { p: 'vntGustW', hip: [-12, -76] }], [10, { p: 'vntGustCut', gh: 0.8 }, 'snap'], [14, 'vntGustCut'], [21, 'vntGustEnd', 'o'], [33, 'ready', 'sine']],
+    proj: [[11, 'vntGust']],
+    ev: [[5, 'vntFanOpenFx'], [10, 'vntGustFx']],
+    cancel: ['X'], cw: [10, 24],
+  },
   SF: {
-    name: 'Rajada do Bambu', s: 9, a: 16, r: 18, special: true, multi: true,
-    anim: [
-      [0, 'ready'], [6, { p: 'wsRushW', gh: 0.4 }, 'o'], [9, { p: 'wsRush', sa: -40, gh: 1 }, 'snap'], [12, { p: 'wsRush', sa: 140, gh: 1 }, 'l'],
-      [15, { p: 'wsRush', sa: 320, gh: 1 }, 'l'], [18, { p: 'wsRush', sa: 500, gh: 1 }, 'l'], [21, { p: 'wsRushEnd', sa: 718, gh: 1 }, 'snap'],
-      [26, { p: 'wsRushEnd', sa: 718, gh: 0.4 }], [43, { p: 'ready', sa: 695, gh: 0 }, 'sine'],
-    ],
-    vel: [[0, 0], [8, 0], [9, 1250], [18, 1050], [21, 420], [25, 0]],
-    inv: [7, 12],
-    hits: [
-      { f: 10, n: 3, box: [-30, -200, 200, 200], dmg: 22, stun: 20, bstun: 12, kb: [90, 0], stop: 3, h: 'mid', fx: 'wind', sfx: 'L', chip: 3 },
-      { f: 14, n: 3, box: [-30, -200, 200, 200], dmg: 22, stun: 20, bstun: 12, kb: [90, 0], stop: 3, h: 'mid', fx: 'wind', sfx: 'L', chip: 3 },
-      { f: 18, n: 3, box: [-30, -200, 200, 200], dmg: 22, stun: 22, bstun: 12, kb: [90, 0], stop: 3, h: 'mid', fx: 'wind', sfx: 'L', chip: 3 },
-      { f: 21, n: 4, seg: WD_LINE, pad: 18, dmg: 46, stun: 26, bstun: 14, kb: [560, -260], stop: 7, h: 'mid', fx: 'windBig', sfx: 'H', chip: 5, big: 1 },
-    ],
-    ev: [[9, 'gustTrail'], [9, 'wsRush']],
-    cancel: ['X'], cw: [21, 32],
+    name: 'Estouro de Proa', s: 8, a: 8, r: 18, special: true,
+    desc: 'Avança como a proa (a Vela soma) com o tessen fechado de ponta e o abre no peito do rival: empurra longe. Com Força 9 ou mais e a favor do vento, ele quica na parede.',
+    anim: [[0, 'ready'], [4, { p: 'vntBowW', gh: 0.3 }, 'o'], [8, { p: 'vntBowRam', gh: 1 }, 'snap'], [11, { p: 'vntBowRam', gh: 0.9 }], [13, { p: 'vntBowBurst', gh: 0.8 }, 'snap'], [18, 'vntBowBurst'], [24, { p: 'vntThrustEnd', gh: 0 }, 'o'], [34, 'ready', 'sine']],
+    vel: [[0, 0], [7, 0], [8, 1000], [14, 700], [19, 0]],
+    hits: [{ f: 9, n: 7, seg: VNT_ARM, pad: 26, dmg: 58, stun: 26, bstun: 14, kb: [600, -120], stop: 8, h: 'mid', fx: 'vntBurst', sfx: 'vntHeavy', big: 1, chip: 4 }],
+    ev: [[4, 'vntSailFx'], [8, 'vntRushFx'], [13, 'vntFanOpenFx']],
+    cancel: ['X'], cw: [12, 28],
   },
-  // redemoinho: sobe girando dentro de um tornado (anti-aéreo, invencível no começo)
-  SU: {
-    name: 'Redemoinho Celeste', s: 4, a: 18, r: 14, special: true, multi: true, landEnds: true, landLag: 12, keepMomentum: true,
-    anim: [
-      [0, 'ready'], [3, 'wsWhirlW', 'o'], [5, { p: 'wsWhirl', turn: 0.5, gh: 1 }, 'snap'], [9, { p: 'wsWhirl', turn: 1.5, gh: 1 }, 'l'],
-      [13, { p: 'wsWhirl', turn: 2.5, gh: 1 }, 'l'], [17, { p: 'wsWhirl', turn: 3.5, gh: 0.8 }, 'l'], [22, { p: 'wsWheelEnd', turn: 4, gh: 0.4 }, 'o'],
-      [36, { p: WS_AIR, turn: 4, gh: 0 }, 'sine'],
-    ],
-    impulse: [[4, -1250, 0]],
-    vel: [[0, 0], [3, 0], [4, 300], [16, 200], [22, 0]],
-    inv: [1, 9],
-    hits: [
-      { f: 5, n: 7, box: [-60, -300, 210, 300], dmg: 30, stun: 26, bstun: 12, kb: [60, -900], akb: [60, -900], stop: 4, h: 'mid', fx: 'wind', sfx: 'L', chip: 3, jp: 0 },
-      { f: 14, n: 7, box: [-60, -320, 210, 320], dmg: 44, stun: 28, bstun: 14, kb: [240, -720], akb: [240, -720], stop: 6, h: 'mid', fx: 'windBig', sfx: 'H', chip: 4, big: 1 },
-    ],
-    ev: [[4, 'wsWhirl']],
-  },
-  // muralha de vento: o bastão gira tão rápido à frente que vira parede e rebate projéteis
   SD: {
-    name: 'Muralha de Vento', s: 4, a: 26, r: 16, special: true, multi: true,
-    anim: [
-      [0, 'ready'], [4, { p: 'wsWallSpin', sa: 0 }, 'o'], [10, { sa: 360, hF: [46, -28] }, 'l'], [16, { sa: 720, hF: [44, -18] }, 'l'],
-      [22, { sa: 1080, hF: [46, -26] }, 'l'], [27, { p: 'wsWallSpin', sa: 1380 }, 'l'], [31, { p: 'wsWallPush', sa: 1350, gh: 0.6 }, 'snap'],
-      [46, { p: 'ready', sa: 1415, gh: 0 }, 'sine'],
-    ],
-    reflect: [4, 30], reflectBox: [-30, -240, 220, 240], pinv: [4, 30],
-    hits: [
-      { f: 7, n: 3, seg: WD_STAFF, pad: 14, dmg: 16, stun: 14, bstun: 9, kb: [120, 0], stop: 3, h: 'mid', fx: 'wind', sfx: 'L', chip: 2 },
-      { f: 14, n: 3, seg: WD_STAFF, pad: 14, dmg: 16, stun: 14, bstun: 9, kb: [120, 0], stop: 3, h: 'mid', fx: 'wind', sfx: 'L', chip: 2 },
-      { f: 21, n: 3, seg: WD_STAFF, pad: 14, dmg: 16, stun: 14, bstun: 9, kb: [120, 0], stop: 3, h: 'mid', fx: 'wind', sfx: 'L', chip: 2 },
-      { f: 31, n: 4, box: [0, -220, 210, 220], dmg: 30, stun: 22, bstun: 14, kb: [760, -140], stop: 6, h: 'mid', fx: 'windBig', sfx: 'H', chip: 4, big: 1, push: 2 },
-    ],
-    ev: [[4, 'wsWall'], [31, 'gustTrail']],
+    name: 'Ancorar', s: 22, a: 4, r: 16, special: true, cd: 150,
+    desc: 'Crava o tessen no chão e firma o corpo como mastro: aguenta um golpe sem reagir. Se aguentar, Força +2 e o vento não cai por três segundos; no fim o tessen sai do chão num golpe curto que empurra (mais forte e quica se ancorou). Nunca vira o vento.',
+    anim: [[0, 'ready'], [3, { p: 'vntAnchorW', gh: 0.2 }, 'o'], [6, { p: 'vntAnchor', sq: 0.92 }, 'snap'], [10, { p: 'vntAnchor', sq: 1 }, 'o'], [20, { p: 'vntAnchor', hd: 6 }, 'sine'],
+      [22, { p: 'vntAnchorUp', gh: 0.8 }, 'snap'], [26, 'vntAnchorUp'], [32, { p: 'vntGustEnd', gh: 0 }, 'o'], [42, 'ready', 'sine']],
+    armor: [3, 20],
+    hits: [{ f: 22, n: 4, box: [0, -170, 140, 170], dmg: 30, stun: 24, bstun: 13, kb: [420, -160], stop: 7, h: 'mid', fx: 'vntHeavy', sfx: 'vntAnchor', big: 1, vnt: 'out', vntNoTurn: true }],
+    ev: [[6, 'vntAnchorFx'], [22, 'vntAnchorPull']],
+    cancel: ['X'], cw: [22, 34],
   },
-  // sopro reverso: aponta o bastão e gira para trás; o vácuo puxa o oponente para perto
+  SU: {
+    name: 'Meia-Lua do Tessen', s: 5, a: 9, r: 18, special: true,
+    desc: 'Anti-aéreo sem giro e sem subir: o tessen aberto corta uma meia-lua de ferro do pé da frente até acima da cabeça, a 45° à frente, invulnerável no começo. Ergue.',
+    anim: [[0, 'ready'], [3, { p: 'vntMoonW', gh: 0.2 }, 'o'], [5, { p: 'vntMoonA', gh: 0.9 }, 'snap'], [8, { p: 'vntMoonA', gh: 0.9, pa: -10 }, 'l'], [10, { p: 'vntMoonB', gh: 1 }, 'snap'],
+      [14, { p: 'vntMoonB', pa: -60 }], [22, { p: 'vntMoonEnd', gh: 0.2 }, 'o'], [32, 'ready', 'sine']],
+    inv: [1, 5],
+    hits: [
+      { f: 5, n: 4, seg: [['eF', 'hF', 'sigil']], pad: 30, dmg: 24, stun: 26, bstun: 12, kb: [80, -620], akb: [100, -700], stop: 5, h: 'mid', fx: 'vntUp', sfx: 'vntSnap', vnt: 'up' },
+      { f: 10, n: 4, seg: [['eF', 'hF', 'sigil']], pad: 30, dmg: 30, stun: 30, bstun: 13, kb: [160, -820], akb: [180, -860], stop: 7, h: 'mid', fx: 'vntUp', sfx: 'vntSweep', big: 1, vnt: 'up' },
+    ],
+    ev: [[5, 'vntCrescentFx'], [10, 'vntCrescentFx']],
+    cancel: ['X'], cw: [10, 26],
+  },
   SB: {
-    name: 'Sopro Reverso', s: 12, a: 2, r: 20, special: true,
-    anim: [[0, 'ready'], [6, { p: 'wsPullW', gh: 0.3 }, 'o'], [12, { p: 'wsPull', gh: 0.8 }, 'snap'], [18, 'wsPull'], [34, 'ready', 'sine']],
-    proj: [[12, 'windPull']],
-    ev: [[12, 'wsPull']],
+    name: 'Vela à Ré', s: 4, a: 15, r: 16, special: true, cd: 120,
+    desc: 'Abre o tessen atrás como uma vela e é soprado 200 para trás (a Vela soma se o vento sopra para trás), quase intocável; no fim o leque volta e solta uma Lufada curta que empurra.',
+    anim: [[0, 'ready'], [2, { p: 'vntSternW', gh: 0.2 }, 'o'], [4, { p: 'vntStern', gh: 0.8 }, 'snap'], [14, { p: 'vntStern', gh: 0.6, hip: [-16, -68] }], [16, { p: 'vntSternW', gh: 0.4 }, 'o'],
+      [18, { p: 'vntSternCut', gh: 0.8 }, 'snap'], [24, 'vntSternCut'], [35, 'ready', 'sine']],
+    vel: [[0, 0], [3, -1000], [12, -800], [17, 0]],
+    pinv: [4, 14],
+    proj: [[18, 'vntGustShort']],
+    hits: [],
+    ev: [[4, 'vntSailFx'], [18, 'vntGustFx']],
+    cancel: ['X'], cw: [18, 30],
   },
-
-  // ---------- no ar ----------
-  // estocada aérea com as duas mãos
-  JL: {
-    name: 'Estocada Aérea', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, WS_AIR], [3, 'wsAirThrustW', 'o'], [5, { p: 'wsAirThrust', gh: 0.4 }, 'snap'], [9, 'wsAirThrust'], [20, WS_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: WS_ARM_STAFF, pad: 16, dmg: 38, stun: 18, kb: [200, -180], akb: [180, -360], stop: 4, h: 'high', fx: 'wind', sfx: 'L' }],
-    cancel: ['JK', 'JH', 'JS'], cw: [5, 16],
-  },
-  // chute no ar com o bastão erguido atrás
-  JK: {
-    name: 'Chute Aéreo do Vento', s: 6, a: 6, r: 12, air: true, landLag: 6,
-    anim: [[0, WS_AIR], [4, 'wsAirKickW', 'o'], [6, { p: 'wsAirKick', gh: 0.5 }, 'snap'], [12, 'wsAirKick'], [24, WS_AIR, 'sine']],
-    hits: [{ f: 6, n: 6, seg: WD_LEG, pad: 20, dmg: 50, stun: 20, kb: [320, -120], akb: [280, -340], stop: 5, h: 'high', fx: 'wind', sfx: 'K' }],
-    cancel: ['JH', 'JS'], cw: [6, 18],
-  },
-  // roda de bambu: uma volta inteira do bastão numa mão; o segundo acerto crava para baixo
-  JH: {
-    name: 'Roda de Bambu', s: 8, a: 12, r: 14, air: true, multi: true, landLag: 9,
-    anim: [
-      [0, WS_AIR], [5, { p: 'wsWheel', sa: -150 }, 'o'], [8, { p: 'wsWheel', sa: -60, gh: 0.8 }, 'snap'], [12, { p: 'wsWheel', sa: 60, gh: 0.8 }, 'l'],
-      [16, { p: 'wsWheelEnd', sa: 150, gh: 0.8 }, 'l'], [20, { p: 'wsWheelEnd', sa: 210, gh: 0.3 }, 'o'], [34, { p: WS_AIR, sa: 346, gh: 0 }, 'sine'],
-    ],
+  // varrida de través: dois tempos rasteiros com o tessen fechado; Força 6+: o segundo derruba (vntModHit)
+  HD: {
+    name: 'Varrida de Través', s: 9, a: 12, r: 18,
+    desc: 'Rasteira em dois tempos com o tessen fechado raspando o chão, as duas baixas, que empurram. Com Força 6 ou mais o segundo tempo derruba.',
+    anim: [[0, 'ready'], [5, { p: 'vntRakeW', gh: 0.2 }, 'o'], [9, { p: 'vntRakeA', gh: 0.8 }, 'snap'], [13, 'vntRakeA'], [15, { p: 'vntRakeW', hip: [6, -46], gh: 0.4 }, 'o'], [17, { p: 'vntRakeB', gh: 1 }, 'snap'],
+      [22, 'vntRakeB'], [30, 'vntSweepW', 'o'], [39, 'ready', 'sine']],
+    vel: [[0, 0], [6, 220], [10, 80], [15, 260], [19, 0]],
     hits: [
-      { f: 8, n: 4, seg: WD_STAFF, pad: 16, dmg: 32, stun: 20, kb: [200, -240], akb: [200, -300], stop: 4, h: 'high', fx: 'wind', sfx: 'L' },
-      { f: 14, n: 5, seg: WD_STAFF, pad: 18, dmg: 46, stun: 22, kb: [220, -200], akb: [150, 1000], gb: true, stop: 8, h: 'high', fx: 'windBig', sfx: 'H', big: 1 },
+      { f: 9, n: 3, seg: VNT_FAN, pad: 24, dmg: 28, stun: 22, bstun: 12, kb: [140, 0], stop: 4, h: 'low', fx: 'vntKick', sfx: 'vntSweep' },
+      { f: 17, n: 4, seg: [VNT_LEG, VNT_FAN], pad: 22, dmg: 32, stun: 24, bstun: 13, kb: [260, 0], stop: 7, h: 'low', fx: 'vntHeavy', sfx: 'vntSweep', big: 1 },
     ],
-    cancel: ['JS'], cw: [14, 24],
+    ev: [[9, 'vntSweepFx'], [17, 'vntSweepFx']],
+    cancel: ['S', 'X'], cw: [17, 30],
   },
-  // lâmina de vento no ar: sai em diagonal para baixo
+  // bordada: o passo de 90 para trás e o revés de tessen aberto que puxa um pouco (sem pullTo)
+  HB: {
+    name: 'Bordada', s: 13, a: 4, r: 18,
+    desc: 'Passo largo para trás e corte de revés com o tessen aberto, que puxa o rival um pouco: vira o vento para o lado do monge.',
+    anim: [[0, 'ready'], [3, { p: 'vntTackW', gh: 0.3 }, 'o'], [10, { p: 'vntTackW', hip: [-20, -74] }, 'sine'], [13, { p: 'vntTack', gh: 1 }, 'snap'], [17, 'vntTack'], [24, 'vntTackEnd', 'o'], [35, 'ready', 'sine']],
+    vel: [[0, 0], [2, -700], [9, -500], [11, 0], [12, 420], [15, 200], [17, 0]],
+    hits: [{ f: 13, n: 4, seg: VNT_ARM, pad: 28, dmg: 42, stun: 26, bstun: 14, kb: [-140, 0], stop: 7, h: 'mid', fx: 'vntPull', sfx: 'vntTurn', big: 1 }],
+    ev: [[3, 'vntSailFx'], [13, 'vntPullFx']],
+    cancel: ['S', 'X'], cw: [13, 28],
+  },
+  // ---------- no ar ----------
   JS: {
-    name: 'Lâmina Cadente', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
-    anim: [[0, WS_AIR], [5, { p: 'wsCastAirW', gh: 0.3 }, 'o'], [8, { p: 'wsCastAir', gh: 0.8 }, 'snap'], [12, 'wsCastAir'], [28, WS_AIR, 'sine']],
-    proj: [[8, 'windBladeAir']],
+    name: 'Asa de Ferro', s: 6, a: 4, r: 16, air: true, special: true, landLag: 6,
+    desc: 'No ar, um corte horizontal do tessen solta uma lâmina de ar curta que empurra, e o tranco o leva um pouco para trás.',
+    anim: [[0, 'vntFall'], [3, { p: 'vntWingW', gh: 0.2 }, 'o'], [6, { p: 'vntWing', gh: 0.8 }, 'snap'], [12, { p: 'vntWing', gh: 0.4 }], [26, { p: 'vntFall', gh: 0 }, 'sine']],
+    impulse: [[7, -180, -360]],
+    proj: [[7, 'vntGustAir']],
+    ev: [[6, 'vntGustFx']],
   },
-  // estocada para baixo
-  JLD: {
-    name: 'Estocada Descendente', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, WS_AIR], [3, 'wsStabDownW', 'o'], [5, { p: 'wsStabDown', gh: 0.5 }, 'snap'], [9, 'wsStabDown'], [20, WS_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: WS_ARM_STAFF, pad: 16, dmg: 36, stun: 18, kb: [150, -100], akb: [150, 320], stop: 4, h: 'high', fx: 'wind', sfx: 'L' }],
-  },
-  // pilar do céu: desce reto com o bastão cravado; ao pousar, onda de vento para os dois lados
-  JHD: {
-    name: 'Pilar do Céu', s: 9, a: 14, r: 12, air: true, landEnds: true, landLag: 12,
-    anim: [[0, WS_AIR], [6, { p: 'wsBlastW', glow: 0.8 }, 'o'], [9, { p: 'wsPillar', gh: 0.8 }, 'snap'], [23, { p: 'wsPillar', gh: 0.5 }], [35, WS_AIR, 'sine']],
-    impulse: [[9, 1650, 60]],
-    hits: [{ f: 9, n: 14, seg: [WD_STAFF, WD_LEG], pad: 22, dmg: 64, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 7, h: 'high', fx: 'windBig', sfx: 'H', big: 1 }],
-    onLand(M, F, O) { spawnProjectile(M, F, O, 'windShock', { side: 1 }); spawnProjectile(M, F, O, 'windShock', { side: -1 }); },
-  },
-  // mergulho do vento: chute em diagonal que quica no alvo e devolve o monge ao ar
-  JKD: {
-    name: 'Mergulho do Vento', s: 6, a: 16, r: 10, air: true, landEnds: true, landLag: 8,
-    anim: [[0, WS_AIR], [4, { p: 'wTuck', sa: -60 }, 'o'], [6, { p: 'wsDiveKick', gh: 0.7 }, 'snap'], [22, { p: 'wsDiveKick', gh: 0.4 }], [32, WS_AIR, 'sine']],
-    impulse: [[6, 1150, 860]],
-    hitBounce: [240, 780],
-    hits: [{ f: 6, n: 16, seg: WD_LEG, pad: 22, dmg: 50, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'wind', sfx: 'K' }],
-  },
-  // rajada para baixo: o bastão bate no ar embaixo e o vento empurra o monge para cima
   JSD: {
-    name: 'Rajada Descendente', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
-    anim: [[0, WS_AIR], [5, { p: 'wsBlastW', gh: 0.3 }, 'o'], [8, { p: 'wsBlast', gh: 0.8 }, 'snap'], [14, 'wsBlast'], [28, WS_AIR, 'sine']],
-    impulse: [[8, -900, 0]],
-    proj: [[8, 'windDown']],
+    name: 'Âncora que Cai', s: 7, a: 30, r: 10, air: true, special: true, landEnds: true, landLag: 8,
+    desc: 'Desce reto com o tessen fechado de ponta, como âncora. No chão o leque abre de lado e solta uma rajada rasteira que empurra só para o lado em que o vento sopra (sempre a favor).',
+    anim: [[0, 'vntFall'], [4, { p: 'vntDropW', gh: 0.3 }, 'o'], [7, { p: 'vntDrop', gh: 1 }, 'snap'], [30, { p: 'vntDrop', gh: 0.7 }], [40, { p: 'vntFall', gh: 0 }, 'sine']],
+    impulse: [[7, 1400, 0]],
+    hits: [{ f: 7, n: 30, seg: VNT_ARM, pad: 24, dmg: 34, stun: 22, bstun: 13, kb: [220, -200], akb: [160, 700], gb: true, stop: 7, h: 'high', fx: 'vntPierce', sfx: 'vntHeavy', big: 1, chip: 3 }],
+    ev: [[4, 'vntCoilFx'], [7, 'vntDropFx']],
+    onLand(M, F) {
+      const O = M.fighters[1 - F.slot];
+      spawnProjectile(M, F, O, 'vntFloorGust', {});
+      emit(M, 'mvfx', F, { name: 'vntFloorGustFx', o: { rumo: F.vntRumo || F.face }, mv: 'JSD' });
+    },
   },
-
   // ---------- supremo ----------
-  // o vento se junta no bastão girando sobre a cabeça; a estocada solta um furacão que prende o oponente
   X: {
-    name: 'Furacão do Monge', super: true, special: true, freeze: 44,
-    s: 50, a: 2, r: 34,
-    anim: [
-      [0, 'ready'], [8, { p: 'wsGather', sa: 0 }, 'o'], [18, { p: 'wsGather', sa: 540 }, 'l'], [28, { p: 'wsGather', sa: 1080 }, 'l'],
-      [38, { p: 'wsGather', sa: 1620 }, 'l'], [46, { p: 'wsCastW', sa: 1640 }, 'o'], [50, { p: 'wCast', sa: 1786, gh: 1 }, 'snap'],
-      [66, { p: 'wCast', sa: 1786, gh: 0.3 }], [86, { p: 'ready', sa: 1775, gh: 0 }, 'sine'],
-    ],
-    proj: [[50, 'hurricane']],
-    ev: [[8, 'wsGather']],
+    name: 'Cavalo do Vento', super: true, special: true, freeze: 20,
+    desc: 'Crava o tessen e junta as mãos: o cordão se multiplica em cinco cordões de bandeiras, o céu vira céu de altitude, o vento ergue o rival, quatro rajadas dos quatro pontos cardeais o enrolam nas cores das bandeiras e o Cavalo do Vento passa por dentro dele. Mais forte quanto mais Força havia.',
+    s: 16, a: 8, r: 24,
+    anim: [[0, 'ready'], [4, { p: 'vntGustW', gh: 0.3 }, 'o'], [10, { p: 'vntDash', gh: 0.6, glow: 1 }, 'o'], [16, { p: 'vntBowRam', gh: 1, glow: 1 }, 'snap'], [22, { p: 'vntBowBurst', gh: 0.8 }], [32, { p: 'vntBrake', gh: 0 }, 'o'], [48, 'ready', 'sine']],
+    // agacha no flash e dispara ainda com o tempo parado; para rente ao rival
+    script(M, F, O, f) {
+      if (f < 8) F.vx = 0;
+      else if (f <= 23) chaseTo(F, O, 46, 1500);
+      else F.vx *= 0.8;
+    },
+    hits: [{ f: 16, n: 8, seg: [VNT_ARM, VNT_LEG_HIP], pad: 30, dmg: VNT_X_OPEN, stun: 40, bstun: 26, kb: [60, -200], stop: 10, h: 'mid', fx: 'vntBurst', sfx: 'vntHeavy', chip: 24, g: 60, big: 2, cine: 'vntLungta', vnt: 'up' }],
+    ev: [[2, 'vntXCall'], [8, 'vntSailFx'], [16, 'vntFanOpenFx']],
   },
 });
 
-// ---------- projéteis ----------
-// lâmina de vento do ar: diagonal para baixo, some ao tocar o chão
-PROJ.windBladeAir = {
-  life: 50, hits: 1, w: 70, h: 70,
-  hit: { dmg: 44, stun: 18, bstun: 11, kb: [240, -200], akb: [200, 600], stop: 5, h: 'high', fx: 'wind', sfx: 'slash', chip: 5, g: 16 },
-  init(M, P, F) { P.x = F.x + F.face * 60; P.y = F.y - 80; P.vx = F.face * 860; P.vy = 640; },
-  step(M, P) { P.x += P.vx * DT; P.y += P.vy * DT; if (P.y >= -6) killProj(M, P, 'ground'); },
-};
-// vácuo do sopro reverso: viaja e puxa quem pegar para perto do monge
-PROJ.windPull = {
-  life: 24, hits: 1, noClash: true,
-  hit: { dmg: 30, stun: 30, bstun: 14, kb: [0, 0], pullTo: 96, stop: 5, h: 'mid', fx: 'wind', sfx: 'whoosh', chip: 3, g: 10 },
-  init(M, P, F) { P.x = F.x + F.face * 80; P.y = F.y; P.vx = F.face * 1000; },
-  box(P) { return [P.x - 50, P.y - 190, 100, 190]; },
-};
-// onda de vento no chão quando o pilar crava (uma para cada lado)
-PROJ.windShock = {
-  life: 14, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 28, stun: 18, bstun: 10, kb: [320, -420], stop: 4, h: 'low', fx: 'wind', sfx: 'whoosh', chip: 3 },
-  init(M, P, F, O, o) { P.face = o.side || 1; P.x = F.x; P.y = 0; },
-  box(P) { const r = 50 + P.t * 14; return P.face > 0 ? [P.x, -70, r, 70] : [P.x - r, -70, r, 70]; },
-};
-// coluna de vento embaixo do monge (rajada descendente): acompanha o dono por alguns quadros
-PROJ.windDown = {
-  life: 14, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 40, stun: 20, bstun: 12, kb: [160, -220], akb: [100, 900], gb: true, stop: 5, h: 'high', fx: 'windBig', sfx: 'whoosh', chip: 4 },
-  init(M, P, F) { P.x = F.x; P.y = F.y; },
-  step(M, P) { const F = M.fighters[P.owner]; P.x = F.x; P.y = F.y; },
-  box(P) { return [P.x - 56, P.y - 30, 112, Math.max(40, -P.y + 30)]; },
-};
-// furacão do supremo: tornado que corre pelo chão e prende quem tocar
-PROJ.hurricane = {
-  life: 52, hits: 1, noReflect: true, noClash: true,
-  hit: { dmg: 40, stun: 40, bstun: 26, kb: [100, -200], stop: 10, h: 'mid', fx: 'windHuge', sfx: 'H', chip: 35, g: 60, big: 2, cine: 'windHurricane' },
-  init(M, P, F) { P.x = F.x + F.face * 90; P.y = 0; P.vx = F.face * 760; },
-  box(P) { return [P.x - 70, -260, 140, 260]; },
+// a rajada rasteira da Âncora que Cai: de 0 a 160 só para o lado do rumo, baixa, sempre a favor (o vx do projétil é o rumo)
+PROJ.vntFloorGust = {
+  life: 6, hits: 1, noReflect: true, noClash: true,
+  hit: { dmg: 24, stun: 22, bstun: 12, kb: [360, -60], akb: [300, -300], stop: 6, h: 'low', fx: 'vntGust', sfx: 'vntGust', vnt: 'out' },
+  init(M, P, F) { P.rumo = F.vntRumo || F.face || 1; P.x = F.x; P.y = -24; P.vx = P.rumo; P.face = P.rumo; },
+  step() {},
+  box(P) { return [P.rumo > 0 ? P.x : P.x - 160, -60, 160, 60]; },
 };
 
-// ---------- cinemática do supremo ----------
-CHAR_DEFS.wind.anims['cine.hurricane'] = {
+// ---------- cinemática do supremo: Cavalo do Vento ----------
+VNT_DEF.anims['cine.vntLungta'] = {
   k: [
-    [0, { p: 'wCast', glow: 1 }], [26, { p: 'wCast', glow: 1, hd: -10 }], [36, { p: 'wCrouch', glow: 1 }, 'o'], [42, { p: 'wsLeap', glow: 1, gh: 1, rot: -40 }, 'o'],
-    [52, { p: 'wsAirStrikeB', glow: 1, gh: 0.8, rot: -360 }, 'i2'],
-    [58, { p: 'wsAirStrikeA', gh: 1, rot: -360 }, 'snap'], [62, { p: 'wsAirStrikeB', rot: -360 }, 'o'],
-    [66, { p: 'wsAirStrikeA', gh: 1, rot: -360 }, 'snap'], [70, { p: 'wsAirStrikeB', rot: -360 }, 'o'],
-    [74, { p: 'wsAirStrikeA', gh: 1, rot: -360 }, 'snap'], [78, { p: 'wsAirStrikeB', rot: -360 }, 'o'],
-    [82, { p: 'wsAirStrikeA', gh: 1, rot: -360 }, 'snap'], [86, { p: 'wsAirStrikeB', rot: -360 }, 'o'],
-    [90, { p: 'wsAirStrikeA', gh: 1, rot: -360 }, 'snap'], [100, { p: 'wsOverhead', gh: 0.4, rot: -360 }, 'o'],
-    [112, { p: 'wsOverhead', gh: 1, rot: -360 }], [116, { p: 'wOver', gh: 1, rot: -360 }, 'snap'], [132, { p: 'wOver', gh: 0.3, rot: -360 }],
-    [170, { p: 'ready', rot: -360, glow: 0.2 }, 'sine'],
+    // crava o tessen e junta as mãos
+    [0, { p: 'vntBowBurst', gh: 0.6 }], [8, { p: 'vntXPlant', sq: 0.94, gh: 0.3 }, 'o'], [14, { p: 'vntXPlant', sq: 1 }, 'o'], [26, 'vntXPray', 'sine'],
+    // cada rajada: o braço aponta o ponto cardeal de onde ela vem e volta à prece
+    ...VNT_X_GUSTS.flatMap(([f], i) => [[f - 10, { p: 'vntXPoint', hF: i % 2 ? [-20, -56] : [56, -30], pa: i % 2 ? -120 : -40 }, 'o'], [f + 4, { p: 'vntXPray', glow: 1 }, 'sine']]),
+    // o cavalo se forma e vem do fundo: os braços se abrem
+    [172, { p: 'vntXPray', glow: 1 }, 'sine'], [190, { p: 'vntXWide', gh: 0.5 }, 'o'], [VNT_X_FINAL - 4, { p: 'vntXWide', hd: -26 }, 'sine'], [VNT_X_FINAL, { p: 'vntXPoint', gh: 1 }, 'snap'],
+    [250, { p: 'vntOpen', gh: 0.2 }, 'o'], [270, { p: 'vntBow', aux: 0 }, 'sine'], [VNT_X_LEN, 'ready', 'sine'],
   ],
   blend: 2,
 };
 
-CINE.windHurricane = {
-  len: 170, aAnim: 'cine.hurricane',
-  vAnim: [[0, 'cineHit'], [10, 'cineSpin'], [56, 'cineHitLoop'], [100, 'cineSpin'], [112, 'cineFall']],
+CINE.vntLungta = {
+  len: VNT_X_LEN, aAnim: 'cine.vntLungta',
+  vAnim: [[0, 'cineHit'], [24, 'airHit'], [56, 'cineSpin'], [164, 'cineHeld'], [VNT_X_FINAL - 6, 'airHit']],
   setup(M, A, D) {
-    const f = A.face, lim = ARENA.half - ARENA.wallPad - 70;
-    const vx = clamp(D.x, -lim, lim), dx = clamp(vx + f * 40, -lim, lim);
-    const ax = clamp(vx - f * 100, -lim, lim), bx = clamp(vx - f * 40, -lim, lim);
+    vntInit(M, A, D);
+    A.vntXForca = A.vntForca;
+    const f = A.face, lim = ARENA.half - ARENA.wallPad - 40;
+    const vx = clamp(D.x, -lim + 260, lim - 260), ax = vx - f * 190;
+    emit(M, 'vntXSetup', A, { target: D.slot, cx: vx, side: f, forca: A.vntForca });
+    const sway = (k, s) => vx + f * s * (k % 2 ? -26 : 26);
     return {
-      // o oponente sobe em espiral dentro do tornado
-      v: [[0, D.x, D.y], [16, vx + f * 34, -130, 'o'], [30, vx - f * 34, -250], [44, vx + f * 24, -360], [56, vx, -420],
-        [100, vx, -440], [112, dx, -40, 'i'], [116, dx, 0, 'l'], [170, dx, 0]],
-      // o monge salta atrás dele, golpeia no ar e o crava no chão
-      a: [[0, A.x, 0], [40, A.x, 0], [52, ax, -400, 'o'], [100, ax, -430], [110, bx, -200, 'i'], [116, bx, 0, 'l'], [170, bx, 0]],
+      a: [[0, A.x, 0], [10, ax, 0, 'o'], [VNT_X_LEN, ax, 0]],
+      v: [[0, D.x, D.y], [24, vx, -90, 'o'], [52, vx, -210, 'sine'],
+        // cada rajada torce o rival de um lado
+        ...VNT_X_GUSTS.flatMap(([g], k) => [[g, sway(k, 1), -230 - k * 14, 'o'], [g + 14, vx, -220 - k * 14, 'sine']]),
+        [200, vx, -250, 'sine'], [VNT_X_FINAL - 1, vx, -220, 'sine']],
     };
   },
   events: [
-    [6, 'windRise'],
-    [20, 'dmg', { dmg: 16, fx: 'wind', sfx: 'L' }], [32, 'dmg', { dmg: 16, fx: 'wind', sfx: 'L' }], [44, 'dmg', { dmg: 16, fx: 'wind', sfx: 'L' }],
-    [58, 'dmg', { dmg: 20, fx: 'wind', sfx: 'L' }], [66, 'dmg', { dmg: 20, fx: 'wind', sfx: 'K' }], [74, 'dmg', { dmg: 20, fx: 'wind', sfx: 'L' }],
-    [82, 'dmg', { dmg: 22, fx: 'wind', sfx: 'K' }], [90, 'dmg', { dmg: 26, fx: 'windBig', sfx: 'H', big: 1 }],
-    [100, 'windCharge'], [110, 'windDive'], [116, 'dmg', { dmg: 30, fx: 'windHuge', sfx: 'H', big: 2 }], [116, 'windSlam'],
+    [2, 'vntXFlags'], [14, 'vntXSky'],
+    ...VNT_X_GUSTS.map(([f, , dir, c]) => [f - 6, 'vntXGust', { dir, c }]),
+    ...VNT_X_GUSTS.map(([f, dmg, , c]) => [f, 'dmg', { dmg, fx: 'vntWrap', sfx: 'vntXGust', big: 1, c }]),
+    [170, 'vntXHorse'], [VNT_X_FINAL - 8, 'vntXCharge'], [VNT_X_FINAL + 30, 'vntXSettle'],
   ],
-  final: { f: 118, hit: { dmg: 120, stun: 44, kb: [520, -720], stop: 16, h: 'mid', fx: 'windHuge', sfx: 'H', big: 2 } },
-  cam: [[0, 'victim', 1.0], [30, 'victim', 0.86], [56, 'mid', 1.1], [100, 'mid', 1.05], [110, 'victim', 1.2], [118, 'victim', 1.4], [140, 'mid', 1.0]],
+  // mais 4 por ponto de Força que havia antes (no quadro do cavalo, antes do golpe final; o nocaute fica com ele)
+  // e, no fim, o rumo do monge para o rival com Força 6
+  step(M, A, D, f) {
+    // o bônus entra pelo mesmo caminho das rajadas (evento cineHit): o contador de dano do HUD soma; como todo dano de
+    // cinemática, não passa pelo escalonamento de combo nem tira o último ponto de vida (o nocaute é do golpe final)
+    if (f === VNT_X_FINAL) {
+      const bonus = VNT_X_PER_FORCA * (A.vntXForca || 0);
+      if (bonus > 0 && D.hp > 1) {
+        const d = Math.min(bonus, D.hp - 1);
+        D.hp -= d; D.comboDmg += d;
+        emit(M, 'cineHit', A, { target: D.slot, px: D.x, py: D.y - 110, dmg: d, fx: 'vntXBonusHit', sfx: 'vntBell', big: 0, combo: D.comboHits, dir: M.cine.face, ls: 0 });
+        emit(M, 'vntXBonus', A, { target: D.slot, dmg: d, px: D.x, py: D.y - 110 });
+      }
+    }
+    if (f === VNT_X_LEN - 2) {
+      A.vntRumo = sgn(D.x - A.x) || A.face;
+      vntSetForca(M, A, VNT_X_AFTER, 'super');
+      A.vntIdleT = 0;
+      emit(M, 'vntTurn', A, { rumo: A.vntRumo, forca: A.vntForca, from: A.vntXForca || 0, px: A.x, py: A.y - 120 });
+    }
+  },
+  final: { f: VNT_X_FINAL, hit: { dmg: VNT_X_FINAL_DMG, stun: 44, kb: [900, -520], akb: [900, -560], wb: true, stop: 20, h: 'high', fx: 'vntXHit', sfx: 'vntXHit', big: 2 } },
+  // nas rajadas, plano conjunto (o monge inteiro embaixo, o rival torcido em cima)
+  cam: [[0, 'mid', 1.05], [20, 'victim', 0.95], [48, 'mid', 0.9], [150, 'mid', 0.9], [172, 'mid', 0.72], [212, 'mid', 0.8], [VNT_X_FINAL, 'victim', 1.22],
+    [252, 'mid', 0.85], [VNT_X_LEN, 'mid', 1.0]],
 };
 
-// ---------- entrada e vitória ----------
-CHAR_DEFS.wind.anims.intro = {
-  k: [
-    [0, { p: 'wGlide', hip: [0, -110] }], [30, { p: 'wGlide', hip: [0, -96] }, 'sine'], [44, { p: 'wLand', sq: 0.92 }, 'i2'],
-    [52, { p: 'wLand', sq: 1 }, 'o'], [64, { p: 'wsGather', sa: 0 }, 'o'], [80, { p: 'wsGather', sa: 720 }, 'l'], [92, { p: 'wsGather', sa: 1080 }, 'o'],
-    [110, { p: 'ready', sa: 1055 }, 'sine'],
-  ],
-  blend: 2,
-};
-CHAR_DEFS.wind.anims.victory = {
-  k: [[0, 'ready'], [10, { p: 'wsGather', sa: 0 }, 'o'], [22, { p: 'wsGather', sa: 540 }, 'l'], [34, { p: 'wsVictory', sa: 630 }, 'back'], [90, { p: 'wsVictory', sa: 630, hd: -10 }]],
-  blend: 3,
-};
+// ---------- IA ----------
+// Contra quem atira: põe o rumo para o rival (qualquer 'out' que acerte) e entra de dash. Contra quem pressiona: a Bordada
+// ou o Barlavento viram o rumo para ele, recua com a Vela à Ré e solta Lufadas lentas. Força 5+ com o rumo para ele:
+// Esteira de Popa ou Bordada de perto (o Vento Cruzado). Ancora contra pesado lido. Em Calmaria joga seguro.
+function vntAiHook(AI, M, F, O, dist) {
+  if (F.vntRound !== M.round || !aiFree(F)) return undefined;
+  const R = () => aiRand(AI), toFoe = sgn(O.x - F.x) || F.face, rumoFoe = F.vntRumo === toFoe;
+  if (F.meter >= 100 && dist < 240 && F.vntForca >= 4 && R() < 0.06) return IN.SUPER;
+  // anti-aéreo: a meia-lua
+  if (O.y < -90 && O.vy < 300 && dist < 210 && R() < 0.14) return aiPress(AI, F, 'SU');
+  // pesado lido de perto: ancora
+  const omv = O.st === 'attack' ? moveOf(O) : null;
+  if (omv && !omv.air && omv.tier >= 3 && O.mf < omv.s && dist < 200 && !(F.cd.SD > 0) && R() < 0.18) return aiPress(AI, F, 'SD');
+  // o Vento Cruzado: Força 5+, o rumo para o monge e o rival perto (o sopro que vira é o que empurra)
+  if (F.vntForca >= VNT_CROSS_MIN && !rumoFoe && F.vntCrossT <= 0 && dist < 150 && R() < 0.1) return aiStartCombo(AI, M, F, O, R() < 0.6 ? ['KB', 'KB2', 'KCB'] : ['K', 'K2', 'KC']);
+  if (F.vntForca >= VNT_CROSS_MIN && !rumoFoe && F.vntCrossT <= 0 && dist < 190 && R() < 0.06) return aiPress(AI, F, 'SF');
+  // rival que atira: o vento para cima dele (os tiros dele emperram) e entra
+  const shooter = M.projectiles.some(P => !P.dead && P.owner === O.slot);
+  if (shooter && rumoFoe && dist > 220 && R() < 0.08) { const fw = fwdBit(F); AI.plan = [{ bits: fw, n: 2 }, { bits: 0, n: 2 }, { bits: fw, n: 2 }]; return 0; }
+  if (shooter && !rumoFoe && dist > 260 && dist < 700 && R() < 0.05) return aiPress(AI, F, 'SN');
+  // rival que pressiona: vira o rumo para o monge com a Bordada; recua com a Vela à Ré
+  if (rumoFoe && dist < 180 && O.st === 'attack' && R() < 0.06) return aiPress(AI, F, 'HB');
+  if (!rumoFoe && dist < 170 && !(F.cd.SB > 0) && F.hp < O.hp && R() < 0.03) return aiPress(AI, F, 'SB');
+  // meia distância: Lufada com o vento a favor
+  if (rumoFoe && dist > 320 && dist < 820 && F.vntForca > 0 && R() < 0.035) return aiPress(AI, F, 'SN');
+  // calmaria: joga seguro (guarda e cutucada)
+  if (F.vntForca === 0 && dist < 180 && R() < 0.05) return aiPress(AI, F, 'L1');
+  return undefined;
+}
 
-// a IA sabe usar o redemoinho como anti-aéreo, a muralha contra projéteis e a rajada para chegar
-Object.assign(AI_DATA.wind, {
-  antiAir: ['HU', 'SU', 'LU'], reflect: 'SD', approach: ['SF', 'HF'], far: ['SN', 'SB'], mid: ['SN', 'HF', 'SF', 'SB'],
-});
+AI_PLUS.wind = {
+  plan: 'poke', range: 160, keep: 230,
+  poke: ['L1', 'LF', 'LD', 'K', 'KD', 'KF'], far: ['SN', 'SF'], mid: ['SF', 'HF', 'SN', 'HD', 'HB'], approach: ['HF', 'LF', 'KF', 'SF'],
+  antiAir: ['SU', 'HU', 'LU', 'KU'],
+  combos: [['L1', 'L2', 'LC'], ['LF', 'LF2', 'LCF'], ['LD', 'LD2', 'LCD'], ['LU', 'LU2', 'LCU'], ['LB', 'LB2', 'LCB'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['KD', 'KD2', 'KCD'], ['KU', 'KU2', 'KCU'], ['KB', 'KB2', 'KCB'], ['L1', 'L2', 'H'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['K', 'HF'], ['HD'], ['HB']],
+  punish: [['L1', 'L2', 'LC'], ['K', 'K2', 'KC'], ['KB', 'KB2', 'KCB'], ['HF'], ['L1', 'L2', 'H'], ['L1', 'L2', 'SF'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH']],
+  aiHook: vntAiHook,
+};

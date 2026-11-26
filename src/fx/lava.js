@@ -49,7 +49,10 @@ function drawLavaColumn(ctx, x, h, w, alpha, t) {
     const u = i / 8, y = -h * u;
     ctx.lineTo(x + w * (1 - u * 0.5) + Math.sin(t * 17 + i * 2.1) * 6, y);
   }
-  ctx.closePath(); ctx.fill();
+  ctx.closePath();
+  // contorno de crosta escura por baixo (a coluna não some em palco claro)
+  ctx.strokeStyle = '#3a1006'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.fill();
   ctx.globalCompositeOperation = 'lighter';
   const gl = ctx.createRadialGradient(x, -h * 0.5, 0, x, -h * 0.5, w * 3 + h * 0.3);
   gl.addColorStop(0, 'rgba(255,150,60,0.4)'); gl.addColorStop(1, 'rgba(255,90,20,0)');
@@ -58,26 +61,64 @@ function drawLavaColumn(ctx, x, h, w, alpha, t) {
   ctx.restore();
 }
 
+// língua de fogo baixa (opaca, com contorno): o chão em brasa lambe o ar
+function lvGroundFlame(ctx, x, h, w, sway) {
+  const tongue = (k, col) => {
+    const ww = w * k, hh = h * (0.45 + 0.55 * k);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x - ww, 1);
+    ctx.quadraticCurveTo(x - ww * 1.1, -hh * 0.45, x + sway * k, -hh);
+    ctx.quadraticCurveTo(x + ww * 1.1, -hh * 0.45, x + ww, 1);
+    ctx.closePath(); ctx.fill();
+  };
+  tongue(1.25, '#6e1806'); tongue(1, '#e0401a'); tongue(0.68, '#ff9426'); tongue(0.34, '#ffe17a');
+}
+
+// chão em brasa: crosta chamuscada opaca com borda irregular, rachaduras de lava pulsando e chamas baixas
 PROJ.emberPatch.draw = (ctx, P, x, y, G) => {
   const fade = Math.min(1, P.t / 6) * Math.min(1, (P.life - P.t) / 30);
-  const rr = rng(P.id * 31);
+  if (fade <= 0.01) return;
+  const rr = rng(P.id * 31), w = P.w, t = G.frame, pulse = 0.75 + 0.25 * Math.sin(t * 0.2 + P.id);
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(P.x, 0, 0, P.x, 0, P.w * 0.6);
-  g.addColorStop(0, `rgba(255,120,40,${0.45 * fade})`); g.addColorStop(1, 'rgba(255,80,20,0)');
+  // calor tingindo o chão em volta
+  const g = ctx.createRadialGradient(P.x, 0, 0, P.x, 0, w * 0.75);
+  g.addColorStop(0, `rgba(255,110,30,${0.32 * fade})`); g.addColorStop(1, 'rgba(255,80,20,0)');
   ctx.fillStyle = g;
-  ctx.beginPath(); ctx.ellipse(P.x, 2, P.w * 0.6, 14, 0, 0, TAU); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = `rgba(255,${(150 + 60 * Math.sin(G.frame * 0.2)) | 0},60,${0.9 * fade})`;
-  ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) {
-    const x0 = P.x + (rr() - 0.5) * P.w;
-    ctx.beginPath(); ctx.moveTo(x0, 2);
-    ctx.lineTo(x0 + (rr() - 0.5) * 40, 2 + (rr() - 0.5) * 6); ctx.lineTo(x0 + (rr() - 0.5) * 60, 1 + (rr() - 0.5) * 6);
-    ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(P.x, 2, w * 0.75, 18, 0, 0, TAU); ctx.fill();
+  // crosta
+  ctx.globalAlpha = fade;
+  const crust = [];
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * TAU, k = 0.78 + rr() * 0.3;
+    crust.push([P.x + Math.cos(a) * w * 0.52 * k, 3 + Math.sin(a) * 8 * k]);
   }
+  ctx.fillStyle = '#1e110d'; poly(ctx, crust); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#3d1c12'; ctx.lineWidth = 2; ctx.stroke();
+  // rachaduras: contorno escuro, lava e miolo
+  const cracks = [];
+  for (let i = 0; i < 5; i++) {
+    const x0 = P.x + (rr() - 0.5) * w * 0.7, d = rr() < 0.5 ? -1 : 1;
+    cracks.push([[x0, 2 + (rr() - 0.5) * 6], [x0 + d * (10 + rr() * 18), 2 + (rr() - 0.5) * 7], [x0 + d * (24 + rr() * 26), 2 + (rr() - 0.5) * 6]]);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [col, lw] of [['#120806', 4.6], [`rgb(255,${(110 + 60 * pulse) | 0},30)`, 2.6], ['#fff0b8', 0.9 * pulse]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw;
+    for (const c of cracks) { poly(ctx, c); ctx.stroke(); }
+  }
+  // chamas baixas
+  const n = Math.max(2, Math.round(w / 45));
+  for (let i = 0; i < n; i++) {
+    const fx = P.x + (rr() - 0.5) * w * 0.8, ph = rr() * TAU;
+    const h = (12 + rr() * 16) * (0.65 + 0.35 * Math.sin(t * 0.33 + ph)) * fade;
+    lvGroundFlame(ctx, fx, h, 5 + rr() * 3, Math.sin(t * 0.21 + ph) * 5);
+  }
+  ctx.restore();
   if (G.frame % 4 === 0 && fade > 0.3) {
     Particles.spawn(PT.EMBER, P.x + (Math.random() - 0.5) * P.w, -2, (Math.random() - 0.5) * 30, -60 - Math.random() * 90, { life: 0.9 + Math.random() * 0.6, size: 2.5 + Math.random() * 2.5, drag: 0.6, grav: -40, alpha: 0.9, rgb: [255, 150, 50] });
+  }
+  if (G.frame % 9 === 0 && fade > 0.5) {
+    Particles.spawn(PT.SMOKE, P.x + (Math.random() - 0.5) * P.w * 0.6, -6, (Math.random() - 0.5) * 20, -40 - Math.random() * 30, { life: 1.2, size: 14, grow: 1.8, drag: 1, alpha: 0.16, rgb: [60, 48, 44] });
   }
 };
 
@@ -98,6 +139,37 @@ PROJ.lavaBurst.draw = (ctx, P) => {
   ctx.lineWidth = 6;
   ctx.beginPath(); ctx.ellipse(P.x, 0, r, r * 0.18, 0, 0, TAU); ctx.stroke();
 };
+
+// Traço incandescente segue a manopla física e desaparece rapidamente.
+FXD.lavaFistTrail = {
+  life: 0.14,
+  draw(ctx, e, age) {
+    const fade = Math.max(0, 1 - age / e.life);
+    ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(255,110,25,${0.6 * fade})`; ctx.lineWidth = 10 * fade;
+    poly(ctx, [e.a, e.b]); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,230,150,${0.8 * fade})`; ctx.lineWidth = 3 * fade;
+    poly(ctx, [e.a, e.b]); ctx.stroke();
+  },
+};
+
+function lavaFistTrail(F, view) {
+  if (F.st !== 'attack' && F.st !== 'cine') return;
+  const frame = F.st === 'cine' ? F.af : F.mf;
+  if (!Number.isFinite(frame) || frame % 2) return;
+  const S = view.S, prev = view.Sprev;
+  if (!S || !prev || !S.hip || !prev.hip) return;
+  for (const hand of ['hF', 'hB']) {
+    if (!S[hand] || !prev[hand]) continue;
+    const dx = S[hand][0] - prev[hand][0], dy = S[hand][1] - prev[hand][1];
+    const rel = Math.hypot(dx - (S.hip[0] - prev.hip[0]), dy - (S.hip[1] - prev.hip[1]));
+    if (rel < 12 || Math.hypot(dx, dy) > 120) continue;
+    const key = `${F.aseq}:${F.anim}:${frame}:${hand}`;
+    if (view.lavaTrailKeys && view.lavaTrailKeys[hand] === key) continue;
+    view.lavaTrailKeys = Object.assign({}, view.lavaTrailKeys, { [hand]: key });
+    Effects.spawn('lavaFistTrail', { a: prev[hand].slice(), b: S[hand].slice(), layer: 'mid' + F.slot });
+  }
+}
 
 Object.assign(FXP.moves, {
   fistBurst(F, view) { const h = view.S.hB; fireBurst(h[0], h[1], F.face, 12, 1); },
@@ -203,6 +275,7 @@ Object.assign(FXP.moves, {
   // passos pesados levantam poeira; parado, brasas escapam das manoplas
   'frame.lava'(F, view) {
     if (!view.S) return;
+    lavaFistTrail(F, view);
     if ((F.st === 'walk' || F.st === 'run') && F.sf % (F.st === 'run' ? 9 : 14) === 0) {
       const f = view.S.fF[1] > view.S.fB[1] ? view.S.fF : view.S.fB;
       Particles.burst(PT.DUST, f[0], -2, 4, { dir: -90, spread: 160, speed: 120, size: 12, flat: 0.3, life: 0.45, alpha: 0.3, grow: 1.4, drag: 3, rgb: DUST_RGB });

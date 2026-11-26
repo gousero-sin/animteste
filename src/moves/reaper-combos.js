@@ -1,299 +1,315 @@
-// Ceifador de Sangue — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada direção).
-// A foice faz o trabalho: avança ceifando, fisga os pés, sobe em roda atrás do oponente e, com a
-// corrente, joga o oponente por cima do ombro. Os chutes são de carrasco: joelhadas, coices e machado.
+// Ceifador de Sangue — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada direção). Todo combo fluido
+// abre sangria com os cortes do meio e fecha numa COLHEITA (`reap: 1`, reaper.js): a última lâmina arranca a ferida inteira,
+// que vira dano, vida e sangue no Cálice.
+// Leve: → a foice marcha cortando e a Volta Completa manda o oponente para a parede; ↓ três cortes rasteiros, a lâmina
+// fisga e ergue o oponente e a Ceifada o enterra no chão; ↑ no ar, três cortes e a Roda da Morte desce colhendo; ← um corte,
+// some na névoa, reaparece atrás e varre para o outro lado.
+// Chute: parado é a Dança do Coveiro (três botas, o gancho que arrasta de joelhos e a ceifada); → bota, joelhada, o gume
+// curto, a voadora e a Volta Completa; ↓ a pá, a joelhada, a lâmina que sobe e fisga no ar e a Ceifada que enterra; ↑ tesoura
+// no ar, o corte, o oponente pendurado na lâmina e a Foice Cadente; ← a bota, a névoa, o gancho do outro lado e a ceifa.
 'use strict';
 
-Object.assign(CHAR_DEFS.reaper.poses, {
-  // foice
-  rHookFwd: { hip: [6, -74], ln: 14, hd: -2, hF: [64, -6], hB: [-28, 26], fF: [54, 0], fB: [-44, 0], spear: 1, sa: 2, sg: 26, sb: -1 },
-  rYank: { hip: [-20, -72], ln: -16, hd: 8, hF: [30, 6], hB: [-30, 22], fF: [30, 0], fB: [-52, 0], spear: 1, sa: -4, sg: 26, sb: -1 },
-  rHookLow: { hip: [-6, -58], ln: 18, hd: 0, hF: [58, 34], hB: [-26, 30], fF: [46, 0], fB: [-46, 0], spear: 1, sa: 22, sg: 26, sb: -1 },
-  rYankUp: { hip: [-18, -76], ln: -14, hd: -10, hF: [34, -24], hB: [-30, 16], fF: [32, 0], fB: [-50, 0], spear: 1, sa: -36, sg: 30, sb: -1 },
-  rOverhead: { hip: [-12, -84], ln: -26, hd: -16, hF: [-4, -66], hB: [-26, -10], fF: [34, 0], fB: [-40, 0], spear: 1, sa: -158, sg: 46, sb: -1 },
-  rThrowDown: { hip: [6, -62], ln: 38, hd: 14, hF: [-26, 30], hB: [-30, 24], fF: [44, 0], fB: [-42, 0], spear: 1, sa: 150, sg: 40, sb: -1 },
-  rReapWide: { hip: [26, -60], ln: 30, hd: -6, hF: [72, -2], hB: [-34, 18], fF: [70, 0], fB: [-54, 0], spear: 1, sa: 14, sg: 28, sb: -1 },
-  rKneelSlash: { hip: [8, -38], ln: 40, hd: -12, hF: [60, 46], hB: [-22, 36], fF: [52, 0], fB: [-34, 0], spear: 1, sa: 6, sg: 36, sb: -1 },
-  rLeapSlash: { hip: [10, -90], ln: 6, hd: -10, hF: [60, -36], hB: [-26, 18], fF: [30, -36], fB: [-12, -20], spear: 1, sa: -50, sg: 40, sb: -1 },
-  rLeapSlash2: { hip: [4, -92], ln: -12, hd: -16, hF: [40, -66], hB: [-28, 16], fF: [24, -40], fB: [-12, -24], spear: 1, sa: -112, sg: 44, sb: -1 },
-  rCrescent: { hip: [0, -88], ln: -24, hd: -6, hF: [16, 6], hB: [-38, 8], fF: [66, -150], fB: [-10, 0], spear: 1, sa: -100, sg: 40, sb: -1 },
-  // chutes
-  rRoundhouse: { hip: [-8, -90], ln: -28, hd: 10, hF: [14, 12], hB: [-40, 4], fF: [88, -112], fB: [-6, 0], spear: 1, sa: -110, sg: 40, sb: -1 },
-  rLegSweep: { hip: [-6, -40], ln: 34, hd: -8, hF: [20, 40], hB: [-6, 44], fF: [98, -10], fB: [-30, 0], spear: 1, sa: 120, sg: 40, sb: -1 },
-  rLegSweepB: { hip: [6, -40], ln: 34, hd: -8, hF: [20, 40], hB: [-6, 44], fF: [30, 0], fB: [-98, -10], spear: 1, sa: 120, sg: 40, sb: -1 },
-  rAxeUp: { hip: [-4, -92], ln: -20, hd: -6, hF: [20, 0], hB: [-36, 10], fF: [44, -176], fB: [-8, 0], spear: 1, sa: -100, sg: 40, sb: -1 },
-  rAxeDown: { hip: [8, -78], ln: 20, hd: 8, hF: [26, 16], hB: [-34, 18], fF: [74, -40], fB: [-14, 0], spear: 1, sa: -70, sg: 40, sb: -1 },
-  rDropkick: { hip: [0, -96], ln: -70, hd: 30, hF: [-20, -6], hB: [-40, 6], fF: [92, -96], fB: [84, -82], spear: 1, sa: 170, sg: 40, sb: -1 },
-  rFlipKick: { hip: [0, -90], ln: -40, hd: 20, hF: [10, 20], hB: [-30, 10], fF: [40, -190], fB: [-10, -60], spear: 1, sa: 150, sg: 40, sb: -1 },
-  rHookKick: { hip: [-6, -90], ln: 26, hd: 10, hF: [20, 30], hB: [-10, 30], fF: [16, 0], fB: [-96, -100], spear: 1, sa: 150, sg: 40, sb: -1 },
-  // coice duplo apoiado na foice cravada (usado de costas: turn 1)
-  rMule: { hip: [-4, -82], ln: 62, hd: 16, hF: [40, 30], hB: [34, 34], fF: [-98, -72], fB: [-90, -58], spear: 1, sa: 76, sg: 30, sbw: 1, sb: 44 },
-});
+Object.assign(CHAR_DEFS.reaper.poses, cfPoses({
+  // corte que sobe no ar (lâmina torcida)
+  ccAirUpW: { hip: [0, -90], ln: 10, hd: 6, hF: [30, 24], hB: [-20, 20], fF: [24, -36], fB: [-14, -16], sa: 70, sg: 96, aux: 1 },
+  ccAirUp: { hip: [0, -90], ln: -10, hd: -14, hF: [44, -30], hB: [-26, 10], fF: [24, -36], fB: [-14, -16], sa: -64, sg: 96, aux: 1 },
+  // botas (a foice atrás, no braço)
+  ccRound: { hip: [6, -86], ln: -24, hd: 8, hF: [-20, 0], hB: [-30, 20], fF: [96, -96], fB: [-10, 0], sa: -150, sg: 60 },
+  ccVaultW: { hip: [6, -70], ln: 24, hd: -4, hF: [-10, 10], hB: [-30, 24], fF: [36, 0], fB: [-40, -10], sa: -150, sg: 60 },
+  ccFlyKick: { hip: [16, -110], ln: -40, hd: 14, hF: [-24, -4], hB: [-30, -12], fF: [112, -96], fB: [86, -82], sa: -160, sg: 60 },
+  ccScoopW: { hip: [-2, -52], ln: 24, hd: 2, hF: [-20, 20], hB: [-30, 30], fF: [30, 0], fB: [-36, 0], sa: -130, sg: 60 },
+  ccScoop: { hip: [6, -60], ln: 20, hd: -12, hF: [-20, 20], hB: [-30, 30], fF: [82, -58], fB: [-42, 0], sa: -130, sg: 60 },
+  ccAirKickUp: { hip: [0, -88], ln: -28, hd: -14, hF: [-20, -20], hB: [-30, -10], fF: [54, -156], fB: [-8, -40], sa: -150, sg: 60 },
+  ccScissorA: { hip: [0, -88], ln: -20, hd: -8, hF: [-14, -30], hB: [-26, -10], fF: [80, -132], fB: [-24, -30], sa: -150, sg: 60 },
+  ccScissorB: { hip: [0, -88], ln: -24, hd: -8, hF: [-14, -30], hB: [-26, -10], fF: [-10, -40], fB: [76, -140], sa: -150, sg: 60 },
+  ccHookKick: { hip: [8, -90], ln: 26, hd: 10, hF: [-16, 10], hB: [-30, 24], fF: [22, 0], fB: [-106, -96], sa: -150, sg: 60 },
+}));
 
-const RC_LEG = ['kF', 'fF'], RC_LEGB = ['kB', 'fB'], RC_LEGS = [['kF', 'fF'], ['kB', 'fB']];
+// atravessa na névoa: reaparece do outro lado do oponente (longe dele, só chega perto)
+function cfMistCross(M, F, O, gap) {
+  const x0 = F.x;
+  if (Math.abs(O.x - F.x) < 420) crossUp(M, F, O, gap);
+  else { F.x = clamp(O.x - F.face * gap, -cfLim(), cfLim()); F.face = sgn(O.x - F.x) || F.face; }
+  emit(M, 'mvfx', F, { name: 'cfMistOut', o: { x0, x1: F.x }, mv: F.mv });
+}
 
 Object.assign(MOVES.reaper, {
-  // → leve ×2: avança com um corte diagonal de cima para baixo
+  // ---------- leve → : avanço ----------
   LF2: {
-    name: 'Corte Cruzado', s: 6, a: 3, r: 17,
-    anim: [[0, 'rLunge'], [3, { p: 'rChopHigh', hip: [8, -80] }, 'o'], [6, { p: 'rChop', gh: 0.6 }, 'snap'], [9, { p: 'rChop', gh: 0.2 }], [16, { p: 'rChop', hip: [14, -62], gh: 0 }, 'o'], [26, 'ready', 'sine']],
-    vel: [[0, 0], [2, 560], [7, 200], [10, 0]],
-    hits: [{ f: 6, n: 3, seg: R_SC, pad: 18, dmg: 32, stun: 21, bstun: 12, kb: [200, 0], stop: 4, h: 'high', fx: 'slash', sfx: 'slash', ls: 0.15 }],
+    name: 'Segundo Passo', s: 6, a: 3, r: 15,
+    anim: [[0, 'cpLF'], [2, { p: 'cpLFW', gh: 0.3 }, 'o'], [6, { p: 'cpLF', hip: [26, -62], gh: 0.9 }, 'snap'], [9, { p: 'cpLF', gh: 0.3 }], [16, { p: 'cpLF', sa: -40, gh: 0 }, 'o'], [24, 'ready', 'sine']],
+    vel: [[0, 0], [2, 640], [7, 260], [10, 0]],
+    hits: [{ f: 6, n: 3, seg: CF_SCL, pad: 17, dmg: 30, stun: 21, bstun: 11, kb: [200, 0], stop: 4, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 6 }],
+    ev: [[2, 'cfStep'], [6, 'cfSwing']],
   },
-  // → leve ×3: cortes de ida e volta andando, um giro inteiro e a ceifada que arremessa longe
+  // marcha da foice: três cortes andando e a Volta Completa que colhe tudo e arremessa até a parede
   LCF: {
-    name: 'Ceifa em Marcha', s: 3, a: 42, r: 18, multi: true,
+    name: 'Marcha da Foice', s: 4, a: 24, r: 28, multi: true,
     anim: [
-      [0, 'ready'], [2, { p: 'rWindBack', hip: [6, -74] }, 'o'], [4, { p: 'rSlash', gh: 0.7 }, 'snap'],
-      [7, { p: 'rLow', sa: 40, gh: 0.2 }, 'o'], [9, { p: 'rBack', gh: 0.7 }, 'snap'],
-      [12, { p: 'rChopHigh', gh: 0.2 }, 'o'], [14, { p: 'rChop', gh: 0.7 }, 'snap'],
-      [18, { p: 'rWindBack', turn: 0.1, gh: 0.3 }, 'o'], [21, { p: 'rSpinWide', turn: 0.7, sa: 80, gh: 0.8 }, 'i2'],
-      [24, { p: 'rSpinWide', turn: 1.3, sa: 220, gh: 1 }], [27, { p: 'rSpinWide', turn: 1.9, sa: 350, gh: 0.8 }],
-      [31, { p: 'rWindBack', turn: 2, sa: 210, gh: 0.3 }, 'o'], [37, { p: 'rWindBack', turn: 2, sa: 210, hip: [-14, -76], gh: 0 }],
-      [41, { p: 'rReapWide', turn: 2, sa: 374, gh: 1 }, 'snap'], [46, { p: 'rReapWide', turn: 2, sa: 380, gh: 0.4 }],
-      [52, { p: 'rReapWide', turn: 2, sa: 380, hip: [20, -64], gh: 0 }, 'o'], [63, { p: 'ready', turn: 2 }, 'sine'],
+      [0, 'cpLF'], [2, { p: 'cfL1W', gh: 0.2 }, 'o'], [4, { p: 'cfL1', gh: 1 }, 'snap'],
+      [6, { p: 'cpLFW', gh: 0.2 }, 'o'], [8, { p: 'cpLF', gh: 1 }, 'snap'],
+      [10, { p: 'cfL2W', gh: 0.2 }, 'o'], [12, { p: 'cfL2', gh: 1 }, 'snap'],
+      [14, { p: 'cpSpinW', gh: 0.2 }, 'o'], [19, { p: 'cpSpinW', hip: [-14, -74], glow: 1 }], [23, { p: 'cpSpin', gh: 1, glow: 1 }, 'snap'],
+      [30, { p: 'cpSpin', sa: -50, gh: 0.4 }], [42, { p: 'cpSpin', sa: -60, gh: 0 }, 'o'], [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 260], [16, 220], [20, 140], [28, 160], [33, 0], [39, 0], [41, 720], [46, 120], [49, 0]],
+    vel: [[0, 0], [2, 240], [13, 200], [14, 0], [19, 0], [21, 900], [26, 500], [30, 0]],
     hits: [
-      { f: 4, n: 2, seg: R_SC, pad: 16, dmg: 20, stun: 18, bstun: 10, kb: [80, 0], stop: 3, h: 'mid', fx: 'slash', sfx: 'slash', ls: 0.15 },
-      { f: 9, n: 2, seg: R_SC, pad: 16, dmg: 20, stun: 18, bstun: 10, kb: [80, 0], stop: 3, h: 'mid', fx: 'slash', sfx: 'slash', ls: 0.15 },
-      { f: 14, n: 3, seg: R_SC, pad: 16, dmg: 22, stun: 22, bstun: 10, kb: [90, 0], stop: 3, h: 'high', fx: 'blood', sfx: 'slash', ls: 0.15 },
-      { f: 22, n: 5, seg: R_ALL, pad: 18, dmg: 22, stun: 26, bstun: 12, kb: [60, 0], stop: 4, h: 'mid', fx: 'blood', sfx: 'slash', ls: 0.15 },
-      { f: 41, n: 5, seg: R_SC, pad: 20, dmg: 46, stun: 30, bstun: 16, kb: [820, -420], akb: [820, -420], wb: true, stop: 10, h: 'mid', fx: 'bloodHuge', sfx: 'H', big: 2, ls: 0.3 },
+      { f: 4, n: 2, seg: CF_SCL, pad: 17, dmg: 18, stun: 22, bstun: 9, kb: [140, 0], stop: 3, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 5 },
+      { f: 8, n: 2, seg: CF_SCL, pad: 17, dmg: 18, stun: 22, bstun: 9, kb: [140, 0], stop: 3, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 5 },
+      { f: 12, n: 2, seg: CF_TW, pad: 19, dmg: 20, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 6 },
+      { f: 23, n: 5, seg: CF_SCL, pad: 20, dmg: 58, stun: 36, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    ev: [[21, 'reapWind'], [41, 'bloodGeyser']],
-    cancel: ['X'], cw: [45, 56],
+    ev: [[2, 'cfStep'], [4, 'cfSwing'], [8, 'cfSwing'], [12, 'cfSwing'], [14, 'cfSpinStart'], [23, 'cfReapFlash']],
+    cancel: ['X'], cw: [24, 48],
   },
-  // ↓ leve ×2: ajoelha e passa a lâmina rente ao chão
+
+  // ---------- leve ↓ : rasteira ----------
   LD2: {
-    name: 'Ceifa Ajoelhada', s: 6, a: 3, r: 16,
-    anim: [[0, 'rSweepLow'], [3, { p: 'rLow', sa: -30, hip: [-8, -52] }, 'o'], [6, { p: 'rKneelSlash', gh: 0.6 }, 'snap'], [9, { p: 'rKneelSlash', gh: 0.2 }], [15, { p: 'rKneelSlash', hip: [4, -42], gh: 0 }, 'o'], [25, 'ready', 'sine']],
-    vel: [[0, 0], [3, 260], [7, 0]],
-    hits: [{ f: 6, n: 3, seg: R_SC, pad: 16, dmg: 30, stun: 21, bstun: 12, kb: [150, 0], stop: 4, h: 'low', fx: 'slash', sfx: 'slash', ls: 0.12 }],
+    name: 'Ceifa Ajoelhada', s: 6, a: 3, r: 15,
+    anim: [[0, 'cpLD'], [3, { p: 'cpLDW', gh: 0.3 }, 'o'], [6, { p: 'cpLD', hip: [18, -42], gh: 0.9 }, 'snap'], [9, { p: 'cpLD', gh: 0.3 }], [16, { p: 'cpLD', sa: -10, gh: 0 }, 'o'], [24, 'ready', 'sine']],
+    vel: [[0, 0], [2, 260], [7, 0]],
+    hits: [{ f: 6, n: 3, seg: CF_SCL, pad: 18, dmg: 28, stun: 21, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'cfCut', sfx: 'cfSlash', cut: 6 }],
+    ev: [[6, 'cfSwing']],
   },
-  // ↓ leve ×3: ceifas rasteiras, fisga os pés, ergue a foice e crava o oponente no chão
+  // cova aberta: duas ceifas nas canelas, a lâmina sobe e fisga o oponente no ar, a foice o leva por cima e a Ceifada o
+  // enterra no chão colhendo a sangria
   LCD: {
-    name: 'Colheita Rasteira', s: 3, a: 32, r: 20, multi: true,
+    name: 'Cova Aberta', s: 4, a: 23, r: 29, multi: true,
     anim: [
-      [0, 'rKneelSlash'], [2, { p: 'rLow', sa: 60 }, 'o'], [4, { p: 'rSweepLow', gh: 0.7 }, 'snap'],
-      [7, { p: 'rLow', sa: -20, hip: [-8, -50] }, 'o'], [9, { p: 'rKneelSlash', gh: 0.7 }, 'snap'],
-      [13, { p: 'rHookLow', gh: 0.4 }, 'o'], [15, { p: 'rHookLow', gh: 0.6 }], [18, { p: 'rYankUp', gh: 0.4 }, 'o'],
-      [23, { p: 'rChopHigh', hip: [-10, -90], sa: -150, gh: 0 }, 'o'], [27, { p: 'rChopHigh', hip: [-10, -92], sa: -160 }],
-      [29, { p: 'rExecute', gh: 1 }, 'snap'], [34, { p: 'rExecute', gh: 0.4 }], [42, { p: 'rExecute', hip: [16, -58], gh: 0 }], [55, 'ready', 'sine'],
+      [0, 'cpLD'], [2, { p: 'cpLDW', gh: 0.2 }, 'o'], [4, { p: 'cpLD', gh: 1 }, 'snap'],
+      [6, { p: 'cpHDW', gh: 0.2 }, 'o'], [9, { p: 'cpHD', gh: 1 }, 'snap'],
+      [11, { p: 'cfHUW', gh: 0.2 }, 'o'], [13, { p: 'cfHUMid', gh: 1 }, 'snap'],
+      [16, { p: 'cfHW', gh: 0.3 }, 'o'], [20, { p: 'cfHW', hip: [-20, -90], glow: 1 }], [22, { p: 'cfHHit', gh: 1, glow: 1 }, 'snap'],
+      [28, { p: 'cfHHit', gh: 0.4 }], [34, { p: 'cfReapPull', gh: 0 }, 'o'], [44, 'cfHEnd'], [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [3, 220], [12, 140], [16, 0], [26, 0], [28, 260], [31, 0]],
+    vel: [[0, 0], [2, 220], [10, 160], [12, 0], [21, 0], [22, 160], [24, 0]],
+    script(M, F, O, f) { cfGrip(M, F, O, f, 14, 22, { mask: 4, joint: 'blade', dy: 70, k: 0.55 }); },
     hits: [
-      { f: 4, n: 2, seg: R_SC, pad: 16, dmg: 20, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'low', fx: 'slash', sfx: 'slash', ls: 0.12 },
-      { f: 9, n: 2, seg: R_SC, pad: 16, dmg: 20, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'low', fx: 'slash', sfx: 'slash', ls: 0.12 },
-      { f: 15, n: 4, seg: R_SC, pad: 18, dmg: 22, stun: 30, bstun: 12, kb: [0, -600], akb: [0, -420], pullTo: 70, stop: 4, h: 'low', fx: 'blood', sfx: 'chainHit', ls: 0.15 },
-      { f: 29, n: 5, seg: R_SC, pad: 20, dmg: 50, stun: 30, bstun: 16, kb: [140, -300], akb: [140, 1000], gb: true, stop: 10, h: 'high', fx: 'bloodHuge', sfx: 'H', big: 2, ls: 0.3 },
+      { f: 4, n: 2, seg: CF_SCL, pad: 18, dmg: 16, stun: 22, bstun: 9, kb: [70, 0], stop: 3, h: 'low', fx: 'cfCut', sfx: 'cfSlash', cut: 5 },
+      { f: 9, n: 2, seg: CF_SCL, pad: 18, dmg: 18, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'low', fx: 'cfCut', sfx: 'cfSlash', cut: 5 },
+      { f: 13, n: 3, seg: CF_TW, pad: 20, dmg: 20, stun: 28, bstun: 10, kb: [40, -380], akb: [40, -380], stop: 4, h: 'mid', fx: 'cfHook', sfx: 'cfHook', cut: 6 },
+      { f: 22, n: 5, seg: CF_SCL, pad: 22, dmg: 58, stun: 34, bstun: 16, kb: [80, 950], akb: [80, 1000], kd: true, gb: true, stop: 10, h: 'high', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    ev: [[29, 'scytheChop']],
-    proj: [[30, 'bloodRing']],
-    cancel: ['X'], cw: [33, 44],
+    ev: [[4, 'cfSwing'], [9, 'cfSweepDust'], [13, 'cfRiseArc'], [16, 'cfRaise'], [22, 'scytheChop']],
+    cancel: ['X'], cw: [27, 50],
   },
-  // ↑ leve ×2: salta atrás do oponente lançado num corte ascendente
+
+  // ---------- leve ↑ : lançador ----------
   LU2: {
-    name: 'Salto Rubro', s: 6, a: 4, r: 24, landEnds: true, landLag: 6,
-    anim: [[0, 'rUpper'], [3, { p: 'rCrouch', sa: 60 }, 'o'], [6, { p: 'rLeapSlash', gh: 0.7 }, 'snap'], [10, { p: 'rLeapSlash2', gh: 0.3 }, 'o'], [20, { p: R_CARRY, gh: 0 }, 'o'], [34, R_FALL, 'sine']],
-    vel: [[0, 0], [4, 0], [5, 240], [14, 120], [24, 60]],
-    impulse: [[5, -760]],
-    hits: [{ f: 6, n: 4, seg: R_SC, pad: 18, dmg: 32, stun: 26, bstun: 12, kb: [60, -700], akb: [60, -640], stop: 4, h: 'high', fx: 'blood', sfx: 'slash', ls: 0.15 }],
+    name: 'Salto Rubro', s: 7, a: 4, r: 19, landEnds: true, landLag: 6,
+    anim: [[0, 'cpLU'], [2, { p: 'cfCrouch', gh: 0.2 }, 'o'], [4, { p: 'ccAirUpW', gh: 0.4 }, 'o'], [7, { p: 'ccAirUp', gh: 0.9 }, 'snap'], [11, { p: 'ccAirUp', gh: 0.3 }], [20, { p: CF_AIR, gh: 0 }, 'sine'], [30, CF_AIR]],
+    script(M, F, O, f) {
+      if (f === 3) leapAfter(F, O, -780, 420);
+      if (f >= 3 && f <= 10) chaseTo(F, O, 64, 520);
+    },
+    hits: [{ f: 7, n: 4, seg: CF_TW, pad: 20, dmg: 30, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 6 }],
+    ev: [[3, 'cfStep'], [7, 'cfRiseArc']],
   },
-  // ↑ leve ×3: vira uma roda de lâminas no ar e desce empalando o oponente no chão
+  // lua pendurada: três cortes no ar, a Roda da Morte desce girando com o oponente e o crava no chão colhendo
   LCU: {
-    name: 'Lua Sangrenta', s: 3, a: 33, r: 14, multi: true, landEnds: true, landLag: 10,
+    name: 'Lua Pendurada', s: 3, a: 23, r: 24, multi: true, landEnds: true, landLag: 10,
     anim: [
-      [0, R_CARRY], [2, { p: 'rWheel', rot: 0, gh: 0.6 }, 'o'], [6, { p: 'rWheel', rot: 180, gh: 1 }, 'l'], [10, { p: 'rWheel', rot: 360, gh: 1 }, 'l'],
-      [14, { p: 'rWheel', rot: 540, gh: 1 }, 'l'], [18, { p: 'rWheel', rot: 720, gh: 0.6 }, 'l'],
-      [22, { p: 'rAirWind', rot: 720, sa: -170, gh: 0.2 }, 'o'], [26, { p: 'rStake', rot: 720, gh: 1 }, 'snap'], [40, { p: 'rStake', rot: 720, gh: 0.5 }], [50, { ...R_FALL, rot: 720, gh: 0 }, 'sine'],
+      [0, 'ccAirUp'], [1, { p: 'ccAirUpW', gh: 0.2 }, 'o'], [3, { p: 'ccAirUp', gh: 1 }, 'snap'],
+      [5, { p: 'cfJW', gh: 0.2 }, 'o'], [7, { p: 'cfJL', gh: 1 }, 'snap'],
+      [9, { p: 'ccAirUpW', gh: 0.2 }, 'o'], [11, { p: 'ccAirUp', gh: 1 }, 'snap'],
+      [14, { p: 'cfTuck', gh: 0.3, glow: 1 }, 'o'], [16, { p: 'cfWheel', rot: 0, gh: 1, glow: 1 }, 'snap'], [19, { p: 'cfWheel', rot: 200, gh: 1 }, 'l'],
+      [22, { p: 'cfWheel', rot: 360, gh: 1 }, 'l'], [28, { p: 'cfWheel', rot: 420, gh: 0.4 }], [40, { p: CF_AIR, rot: 360, gh: 0 }, 'sine'], [50, { p: CF_AIR, rot: 360 }],
     ],
-    impulse: [[1, -760], [19, -420], [26, 1500]],
-    // persegue o oponente no ar e fica por cima dele para o mergulho
-    script(M, F, O, f) { if (f < 26) F.vx = clamp((O.x - F.face * 70 - F.x) * 7, -480, 480); },
+    impulse: [[1, -640, 40], [14, -260, 20], [20, 1150, 40]],
+    script(M, F, O, f) { cfGrip(M, F, O, f, 13, 22, { mask: 4, joint: 'hip', dy: 70, dx: 56, k: 0.5 }); },
     hits: [
-      { f: 2, n: 3, seg: R_ALL, pad: 18, dmg: 22, stun: 24, bstun: 10, kb: [30, -420], akb: [30, -300], stop: 3, h: 'high', fx: 'slash', sfx: 'slash', ls: 0.15 },
-      { f: 10, n: 3, seg: R_ALL, pad: 18, dmg: 22, stun: 24, bstun: 10, kb: [30, -420], akb: [30, -280], stop: 3, h: 'high', fx: 'slash', sfx: 'slash', ls: 0.15 },
-      { f: 18, n: 3, seg: R_ALL, pad: 18, dmg: 24, stun: 26, bstun: 10, kb: [30, -420], akb: [30, -240], stop: 4, h: 'high', fx: 'blood', sfx: 'slash', ls: 0.15 },
-      { f: 26, n: 10, seg: R_SC, pad: 22, dmg: 50, stun: 30, bstun: 16, kb: [140, -300], akb: [140, 1150], gb: true, stop: 10, h: 'high', fx: 'bloodHuge', sfx: 'H', big: 2, ls: 0.35 },
+      { f: 3, n: 2, seg: CF_TW, pad: 20, dmg: 18, stun: 26, kb: [30, -500], akb: [30, -500], stop: 3, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 5 },
+      { f: 7, n: 2, seg: CF_SC, pad: 20, dmg: 18, stun: 26, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 5 },
+      { f: 11, n: 2, seg: CF_TW, pad: 20, dmg: 20, stun: 28, kb: [30, -460], akb: [30, -460], stop: 3, h: 'mid', fx: 'cfHook', sfx: 'cfHook', cut: 6 },
+      { f: 22, n: 5, seg: [CF_SC, ['hip', 'neck'], CF_LEG], pad: 24, dmg: 56, stun: 36, kb: [160, 900], akb: [160, 1000], gb: true, stop: 10, h: 'high', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    ev: [[2, 'reapWind']],
-    onLand(M, F, O) { spawnProjectile(M, F, O, 'bloodRing', {}); },
-    cancel: ['X'], cw: [30, 40],
+    ev: [[3, 'cfRiseArc'], [7, 'cfSwing'], [11, 'cfRiseArc'], [16, 'cfWhirl'], [22, 'cfReapFlash']],
+    cancel: ['X'], cw: [21, 34],
   },
-  // ← leve ×2: gira a foice inteira e fisga o oponente de volta para perto
+
+  // ---------- leve ← : contra-giro ----------
   LB2: {
-    name: 'Foice Giratória', s: 8, a: 5, r: 18,
-    anim: [[0, 'rYank'], [3, { p: 'rWindBack', turn: 0.15 }, 'o'], [6, { p: 'rSpinWide', turn: 0.75, sa: 120, gh: 0.6 }, 'i2'], [8, { p: 'rSpinWide', turn: 1.15, sa: 200, gh: 1 }],
-      [11, { p: 'rSpinWide', turn: 1.7, sa: 300, gh: 0.8 }], [13, { p: 'rHookFwd', turn: 2, sa: 362, gh: 0.4 }, 'o'], [17, { p: 'rYank', turn: 2, sa: 356, gh: 0 }, 'o'], [31, { p: 'ready', turn: 2 }, 'sine']],
-    vel: [[0, 0], [4, 300], [12, 120], [14, 0]],
-    hits: [{ f: 8, n: 5, seg: R_ALL, pad: 20, dmg: 32, stun: 26, bstun: 14, kb: [0, 0], pullTo: 70, stop: 5, h: 'mid', fx: 'blood', sfx: 'slash', ls: 0.15 }],
-    ev: [[6, 'reapWind']],
+    name: 'Gancho de Volta', s: 8, a: 4, r: 17,
+    anim: [[0, 'cpHop'], [2, { p: 'cfL3W', turn: 0.15 }, 'o'], [5, { p: 'cfL3W', turn: 0.85, gh: 0.6 }, 'i2'], [8, { p: 'cfL3', turn: 2, gh: 0.9 }, 'o'], [11, { p: 'cfL3', turn: 2, gh: 0.3 }], [15, { p: 'cfL3Pull', turn: 2, gh: 0.5 }, 'o'], [29, { p: 'ready', turn: 2, gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 420], [8, 140], [10, 0]],
+    hits: [{ f: 8, n: 4, seg: CF_SCL, pad: 20, dmg: 30, stun: 26, bstun: 12, kb: [0, 0], pullTo: 84, stop: 4, h: 'mid', fx: 'cfHook', sfx: 'cfHook', cut: 6 }],
+    ev: [[8, 'cfYank']],
   },
-  // ← leve ×3: fisga, puxa, joga o oponente por cima do ombro e ceifa do outro lado
+  // travessia da névoa: um corte, some na névoa, reaparece atrás com o gancho, a volta do cabo e a ceifa que manda o
+  // oponente embora do novo lado
   LCB: {
-    name: 'Arremesso do Ceifador', s: 3, a: 46, r: 18, multi: true,
+    name: 'Travessia da Névoa', s: 3, a: 23, r: 28, multi: true,
     anim: [
-      [0, 'rYank'], [2, { p: 'rWindBack' }, 'o'], [4, { p: 'rHookFwd', gh: 0.6 }, 'snap'], [8, { p: 'rYank', gh: 0.3 }, 'o'],
-      [11, { p: 'rHookFwd', gh: 0.2 }, 'o'], [13, { p: 'rHookFwd', hip: [0, -76], gh: 0.6 }], [17, { p: 'rOverhead', gh: 0.8 }, 'i2'], [23, { p: 'rThrowDown', gh: 0.6 }, 'o'],
-      [30, { p: 'rWindBack', gh: 0 }, 'sine'], [38, { p: 'rWindBack', hip: [-14, -76] }],
-      [43, { p: 'rReapWide', gh: 1 }, 'snap'], [48, { p: 'rReapWide', gh: 0.4 }], [54, { p: 'rReapWide', hip: [18, -64], gh: 0 }, 'o'], [67, 'ready', 'sine'],
+      [0, 'cfL3Pull'], [1, { p: 'cfL1W', gh: 0.2 }, 'o'], [3, { p: 'cfL1', gh: 1 }, 'snap'], [5, { p: 'cfMist', gh: 0 }, 'o'], [7, { p: 'cfMist', vis: 0 }, 'snap'],
+      [9, { p: 'cfHookW', vis: 0 }], [10, { p: 'cfHookW', vis: 1, gh: 0.6 }, 'snap'], [11, { p: 'cfHook', gh: 1 }, 'snap'],
+      [13, { p: 'cfL2W', gh: 0.2 }, 'o'], [15, { p: 'cfL2', gh: 1 }, 'snap'],
+      [17, { p: 'cpSpinW', gh: 0.2 }, 'o'], [20, { p: 'cpSpinW', hip: [-14, -74], glow: 1 }], [22, { p: 'cpSpin', gh: 1, glow: 1 }, 'snap'],
+      [28, { p: 'cpSpin', sa: -50, gh: 0.4 }], [40, { p: 'cpSpin', sa: -60, gh: 0 }, 'o'], [54, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 120], [6, 0], [8, -140], [11, 0], [40, 0], [42, 640], [47, 80], [50, 0]],
-    script(M, F, O, f) {
-      // arco por cima do ombro: o corpo fisgado passa por cima da cabeça e cai atrás do ceifador
-      if (f >= 16 && f <= 30 && (F.hitMask & 4) && O.st === 'juggle') {
-        const u = Ease.sine((f - 16) / 14);
-        O.x = F.x + F.face * lerp(72, -140, u);
-        O.y = Math.min(-2, lerp(-70, -10, u) - 220 * Math.sin(Math.PI * u));
-        O.vx = -F.face * 600; O.vy = f === 30 ? 900 : 0;
-      }
-      // vira para o lado onde o oponente caiu
-      if (f === 31) F.face = -F.face;
-    },
+    vel: [[0, 0], [21, 0], [22, 260], [26, 0]],
+    noPush: [5, 11],
+    script(M, F, O, f) { if (f === 8) cfMistCross(M, F, O, 84); },
     hits: [
-      { f: 4, n: 3, seg: R_SC, pad: 18, dmg: 22, stun: 30, bstun: 12, kb: [0, 0], pullTo: 75, stop: 4, h: 'mid', fx: 'blood', sfx: 'chainHit', ls: 0.15 },
-      { f: 9, n: 2, seg: R_SC, pad: 18, dmg: 18, stun: 30, bstun: 12, kb: [0, 0], pullTo: 60, stop: 3, h: 'mid', fx: 'slash', sfx: 'slash', ls: 0.15 },
-      { f: 13, n: 3, seg: R_SC, pad: 22, dmg: 26, stun: 46, bstun: 14, kb: [-100, -600], akb: [-100, -600], gb: true, stop: 5, h: 'mid', fx: 'bloodBig', sfx: 'H', ls: 0.15, big: 1 },
-      { f: 43, n: 6, seg: R_SC, pad: 20, dmg: 48, stun: 30, bstun: 16, kb: [800, -420], akb: [800, -420], wb: true, stop: 10, h: 'mid', fx: 'bloodHuge', sfx: 'H', big: 2, ls: 0.35 },
+      { f: 3, n: 2, seg: CF_SCL, pad: 17, dmg: 18, stun: 40, bstun: 10, kb: [0, 0], stop: 3, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 5 },
+      { f: 11, n: 3, seg: CF_SCL, pad: 22, dmg: 22, stun: 36, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'cfHook', sfx: 'cfHook', cut: 6 },
+      { f: 15, n: 2, seg: CF_TW, pad: 20, dmg: 20, stun: 30, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 6 },
+      { f: 22, n: 4, seg: CF_SCL, pad: 20, dmg: 56, stun: 34, bstun: 16, kb: [980, -240], akb: [980, -260], wb: true, stop: 10, h: 'mid', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    ev: [[13, 'chainWhip']],
-    cancel: ['X'], cw: [47, 58],
+    ev: [[3, 'cfSwing'], [5, 'cfMistIn'], [15, 'cfSwing'], [22, 'cfReapFlash']],
+    cancel: ['X'], cw: [23, 46],
   },
-  // chute ×2: entra com um chute circular alto
+
+  // ---------- chute parado ----------
   K2: {
-    name: 'Chute Circular do Carrasco', s: 7, a: 4, r: 16,
-    anim: [[0, 'kick'], [3, { p: 'kickChamber', spear: 1, sa: -100, turn: 0.2 }, 'o'], [7, { p: 'rRoundhouse', gh: 0.5 }, 'snap'], [11, { p: 'rRoundhouse', gh: 0.2 }], [18, { p: 'rLow', gh: 0 }, 'o'], [27, 'ready', 'sine']],
-    vel: [[0, 0], [2, 440], [7, 200], [10, 0]],
-    hits: [{ f: 7, n: 4, seg: RC_LEG, pad: 22, dmg: 42, stun: 22, bstun: 13, kb: [300, 0], stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
+    name: 'Segunda Bota', s: 7, a: 4, r: 17,
+    anim: [[0, 'cfK'], [3, { p: 'cfKCh', gh: 0.2 }, 'o'], [7, { p: 'ccRound', gh: 0.7 }, 'snap'], [11, { p: 'ccRound', gh: 0.3 }], [18, { p: 'cfKCh', gh: 0 }, 'o'], [28, 'ready', 'sine']],
+    vel: [[0, 0], [3, 300], [8, 140], [11, 0]],
+    hits: [{ f: 7, n: 4, seg: CF_LEG_HIP, pad: 20, dmg: 40, stun: 23, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'cfKick', sfx: 'cfKick' }],
   },
-  // chute ×3: joelhada, chute de empurrão, chute girando e coice duplo apoiado na foice cravada
+  // dança do coveiro: três botas, o gancho que arrasta o oponente de joelhos e a ceifada que colhe
   KC: {
-    name: 'Dança do Carrasco', s: 3, a: 34, r: 20, multi: true,
+    name: 'Dança do Coveiro', s: 3, a: 29, r: 22, multi: true,
     anim: [
-      [0, 'ready'], [2, { p: 'kickChamber', spear: 1, sa: -90 }, 'o'], [4, { p: 'rPushKick', gh: 0.6 }, 'snap'], [7, { p: 'rPushKick', gh: 0.2 }],
-      [9, { p: 'rCrouch', sa: -60 }, 'o'], [11, { p: 'rKnee', gh: 0.6 }, 'snap'], [14, { p: 'rKnee', gh: 0.2 }],
-      [16, { p: 'kickChamber', spear: 1, sa: -60, turn: 0.5 }, 'i2'], [19, { p: 'rBackKick', turn: 1, gh: 0.6 }, 'snap'], [22, { p: 'rBackKick', turn: 1.1, gh: 0.2 }],
-      [27, { p: 'rMule', turn: 1, fF: [-30, -30], fB: [-24, -20], gh: 0 }, 'o'],
-      [30, { p: 'rMule', turn: 1, gh: 1 }, 'snap'], [36, { p: 'rMule', turn: 1, gh: 0.4 }], [44, { p: 'rLow', turn: 1.5, sa: 120 }, 'o'], [57, { p: 'ready', turn: 2 }, 'sine'],
+      [0, 'ccRound'], [1, { p: 'cfKCh', gh: 0.2 }, 'o'], [3, { p: 'cfK', gh: 0.7 }, 'snap'],
+      [5, { p: 'cpChamber', gh: 0.2 }, 'o'], [7, { p: 'ccRound', gh: 0.7 }, 'snap'],
+      [9, { p: 'cpChamber', turn: 0.5 }, 'i2'], [11, { p: 'cpBackKick', turn: 1, gh: 0.8 }, 'snap'],
+      [13, { p: 'cfL3W', turn: 1.6, gh: 0.2 }, 'i2'], [16, { p: 'cfL3', turn: 2, gh: 1 }, 'snap'], [19, { p: 'cfL3Pull', turn: 2, gh: 0.5 }, 'o'],
+      [22, { p: 'cfHW', turn: 2, glow: 1, gh: 0.2 }, 'o'], [26, { p: 'cfHW', turn: 2, hip: [-20, -90], glow: 1 }], [28, { p: 'cfHHit', turn: 2, gh: 1, glow: 1 }, 'snap'],
+      [34, { p: 'cfHHit', turn: 2, gh: 0.4 }], [44, { p: 'cfHEnd', turn: 2, gh: 0 }], [54, { p: 'ready', turn: 2 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 420], [5, 120], [7, 300], [11, 120], [13, 40], [16, 160], [21, 0], [28, 0], [30, 160], [34, 0]],
+    vel: [[0, 0], [1, 220], [8, 120], [9, 0], [12, 120], [14, 0], [26, 0], [27, 200], [30, 0]],
+    script(M, F, O, f) { cfGrip(M, F, O, f, 18, 26, { mask: 8, joint: 'hF', ground: true, dx: 78, k: 0.4 }); },
     hits: [
-      { f: 4, n: 3, seg: RC_LEG, pad: 22, dmg: 24, stun: 22, bstun: 10, kb: [60, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 11, n: 3, seg: ['hip', 'kF'], pad: 24, dmg: 24, stun: 22, bstun: 10, kb: [80, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 19, n: 3, seg: RC_LEGB, pad: 22, dmg: 26, stun: 24, bstun: 12, kb: [100, 0], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 30, n: 4, seg: RC_LEGS, pad: 24, dmg: 56, stun: 30, bstun: 16, kb: [820, -420], akb: [820, -420], wb: true, stop: 10, h: 'mid', fx: 'bloodBig', sfx: 'K', big: 2 },
+      { f: 3, n: 2, seg: CF_LEG_HIP, pad: 20, dmg: 22, stun: 22, bstun: 10, kb: [110, 0], stop: 4, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 7, n: 2, seg: CF_LEG, pad: 22, dmg: 22, stun: 26, bstun: 10, kb: [90, 0], stop: 4, h: 'high', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 11, n: 2, seg: CF_HEEL_HIP, pad: 22, dmg: 22, stun: 26, bstun: 10, kb: [80, 0], stop: 4, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 16, n: 3, seg: CF_SCL, pad: 22, dmg: 24, stun: 30, bstun: 12, kb: [40, 0], pullTo: 70, stop: 5, h: 'high', fx: 'cfHook', sfx: 'cfHook', cut: 8 },
+      { f: 28, n: 4, seg: CF_SCL, pad: 22, dmg: 54, stun: 34, bstun: 16, kb: [560, -640], akb: [560, -660], stop: 10, h: 'high', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    ev: [[27, 'scytheChop']],
-    cancel: ['X'], cw: [34, 44],
+    ev: [[16, 'cfYank'], [22, 'cfRaise'], [28, 'scytheChop']],
+    cancel: ['X'], cw: [29, 46],
   },
-  // → chute ×2: corre e acerta uma joelhada voadora
+
+  // ---------- chute → : avanço ----------
   KF2: {
-    name: 'Joelhada em Corrida', s: 7, a: 4, r: 18,
-    anim: [[0, 'rPushKick'], [3, { p: 'run', gh: 0.8, ln: 34 }, 'o'], [7, { p: 'rKnee', gh: 0.8, hip: [16, -100] }, 'snap'], [11, { p: 'rKnee', gh: 0.2 }], [18, { p: 'rLow', gh: 0 }, 'o'], [29, 'ready', 'sine']],
-    vel: [[0, 0], [2, 980], [7, 700], [10, 100], [12, 0]],
-    hits: [{ f: 7, n: 4, seg: ['hip', 'kF'], pad: 26, dmg: 44, stun: 24, bstun: 13, kb: [300, 0], stop: 5, h: 'mid', fx: 'hit', sfx: 'K', big: 1 }],
+    name: 'Bota em Corrida', s: 7, a: 5, r: 18,
+    anim: [[0, 'cpSideKick'], [3, { p: 'ccVaultW', gh: 0.3 }, 'o'], [7, { p: 'ccFlyKick', gh: 0.8 }, 'snap'], [12, { p: 'ccFlyKick', gh: 0.3 }], [19, { p: 'cfLand', gh: 0 }, 'o'], [30, 'ready', 'sine']],
+    vel: [[0, 0], [3, 780], [10, 520], [14, 0]],
+    impulse: [[4, -420]],
+    hits: [{ f: 7, n: 5, seg: [CF_LEG, CF_HEEL], pad: 22, dmg: 42, stun: 22, bstun: 13, kb: [380, 0], akb: [380, -200], stop: 5, h: 'mid', fx: 'cfKick', sfx: 'cfKick' }],
+    ev: [[3, 'cfStep']],
   },
-  // → chute ×3: chutes andando e uma voadora de dois pés que arremessa longe
+  // marcha do coveiro: bota, joelhada, o gume curto (sangria), a voadora e a Volta Completa que colhe e arremessa
   KCF: {
-    name: 'Voadora do Carrasco', s: 3, a: 30, r: 16, multi: true, landEnds: true, landLag: 12,
+    name: 'Marcha do Coveiro', s: 3, a: 23, r: 30, multi: true,
     anim: [
-      [0, 'ready'], [2, { p: 'kickChamber', spear: 1, sa: -80 }, 'o'], [4, { p: 'rPushKick', gh: 0.6 }, 'snap'], [7, { p: 'rPushKick', gh: 0.2 }],
-      [9, { p: 'kickChamber', spear: 1, sa: -100, turn: 0.2 }, 'o'], [11, { p: 'rRoundhouse', gh: 0.6 }, 'snap'], [14, { p: 'rRoundhouse', gh: 0.2 }],
-      [17, { p: 'rCrouch', sa: -60 }, 'o'], [19, { p: 'rKnee', gh: 0.6 }, 'snap'], [22, { p: 'tuck', spear: 1, sa: 170, gh: 0.4 }, 'o'],
-      [25, { p: 'rDropkick', gh: 1 }, 'snap'], [31, { p: 'rDropkick', gh: 0.5 }], [40, { ...R_FALL, gh: 0 }, 'sine'],
+      [0, 'ccFlyKick'], [1, { p: 'cpCrane', gh: 0.2 }, 'o'], [3, { p: 'cpSideKick', gh: 0.7 }, 'snap'],
+      [5, { p: 'cpKneeW', gh: 0.2 }, 'o'], [7, { p: 'cpKnee', fF: [50, -64], gh: 0.7 }, 'snap'],
+      [9, { p: 'cfL1W', gh: 0.2 }, 'o'], [11, { p: 'cfL1', gh: 1 }, 'snap'],
+      [13, { p: 'ccVaultW', gh: 0.2 }, 'o'], [17, { p: 'ccFlyKick', gh: 1 }, 'snap'],
+      [19, { p: 'cpSpinW', glow: 1, gh: 0.2 }, 'o'], [22, { p: 'cpSpin', gh: 1, glow: 1 }, 'snap'], [28, { p: 'cpSpin', sa: -50, gh: 0.3 }],
+      [40, { p: 'cfLand', gh: 0 }, 'o'], [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 220], [16, 200], [18, 120], [20, 640], [26, 600], [32, 200], [40, 200]],
-    impulse: [[20, -560]],
+    vel: [[0, 0], [1, 260], [12, 220], [13, 0], [15, 620], [22, 380], [26, 0]],
+    impulse: [[14, -480]],
     hits: [
-      { f: 4, n: 3, seg: RC_LEG, pad: 22, dmg: 26, stun: 22, bstun: 10, kb: [100, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 11, n: 3, seg: RC_LEG, pad: 22, dmg: 24, stun: 22, bstun: 10, kb: [100, 0], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 19, n: 3, seg: ['hip', 'kF'], pad: 24, dmg: 24, stun: 24, bstun: 10, kb: [60, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 25, n: 6, seg: RC_LEGS, pad: 24, dmg: 54, stun: 30, bstun: 16, kb: [860, -400], akb: [860, -400], wb: true, stop: 10, h: 'mid', fx: 'bloodBig', sfx: 'K', big: 2 },
+      { f: 3, n: 2, seg: CF_LEG_HIP, pad: 20, dmg: 22, stun: 20, bstun: 10, kb: [140, 0], stop: 4, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 7, n: 2, seg: ['hip', 'kF', 'fF'], pad: 22, dmg: 20, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 11, n: 2, seg: CF_SCL, pad: 18, dmg: 20, stun: 24, bstun: 10, kb: [130, 0], stop: 4, h: 'high', fx: 'cfCut', sfx: 'cfSlash', cut: 8 },
+      { f: 17, n: 3, seg: [CF_LEG, CF_HEEL], pad: 22, dmg: 24, stun: 26, bstun: 10, kb: [110, 0], akb: [110, -300], stop: 4, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 22, n: 4, seg: CF_SCL, pad: 20, dmg: 56, stun: 36, bstun: 16, kb: [1050, -260], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    cancel: ['X'], cw: [29, 40],
+    ev: [[13, 'cfStep'], [19, 'cfSpinStart'], [22, 'cfReapFlash']],
+    cancel: ['X'], cw: [23, 50],
   },
-  // ↓ chute ×2: rasteira de perna que pega o oponente antes de ele cair
+
+  // ---------- chute ↓ : rasteira ----------
   KD2: {
-    name: 'Rasteira do Carrasco', s: 5, a: 4, r: 18,
-    anim: [[0, 'rSweepLow'], [2, { p: 'rLow', sa: 120, hip: [-6, -52] }, 'o'], [5, { p: 'rLegSweep', gh: 0.7 }, 'snap'], [9, { p: 'rLegSweep', gh: 0.2 }], [16, { p: 'rLow', sa: 120, gh: 0 }, 'o'], [27, 'ready', 'sine']],
-    vel: [[0, 0], [2, 380], [7, 120], [9, 0]],
-    hits: [{ f: 5, n: 4, seg: RC_LEG, pad: 24, dmg: 40, stun: 26, bstun: 12, kb: [80, -460], akb: [80, -520], stop: 5, h: 'low', fx: 'hit', sfx: 'K' }],
+    name: 'Pá da Cova', s: 5, a: 4, r: 17,
+    anim: [[0, 'cfKD'], [2, { p: 'ccScoopW', gh: 0.2 }, 'o'], [5, { p: 'ccScoop', gh: 0.8 }, 'snap'], [9, { p: 'ccScoop', gh: 0.3 }], [16, { p: 'ccScoopW', gh: 0 }, 'o'], [26, 'ready', 'sine']],
+    vel: [[0, 0], [2, 340], [6, 60], [8, 0]],
+    hits: [{ f: 5, n: 4, seg: CF_LEG, pad: 22, dmg: 38, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'cfKick', sfx: 'cfKick' }],
   },
-  // ↓ chute ×3: duas rasteiras girando, machado de calcanhar que crava no chão e a foice no quique
+  // enterro: a pá levanta, a joelhada mantém no ar, a lâmina sobe e fisga o oponente lá em cima e a Ceifada o enterra
   KCD: {
-    name: 'Machado do Carrasco', s: 3, a: 26, r: 22, multi: true,
+    name: 'Enterro', s: 3, a: 22, r: 31, multi: true,
     anim: [
-      [0, 'rLegSweep'], [2, { p: 'kickChamber', spear: 1, sa: -90 }, 'o'], [5, { p: 'rCrescent', gh: 0.8 }, 'snap'], [8, { p: 'rCrescent', fF: [30, -170], gh: 0.3 }],
-      [10, { p: 'rAxeUp', gh: 0.3 }, 'o'], [13, { p: 'rAxeDown', gh: 1 }, 'snap'], [17, { p: 'rAxeDown', gh: 0.3 }],
-      [20, { p: 'rLow', sa: -40 }, 'o'], [22, { p: 'rChopHigh', hip: [-6, -84] }, 'o'], [24, { p: 'rChop', gh: 1 }, 'snap'], [29, { p: 'rChop', gh: 0.3 }], [38, { p: 'rChop', hip: [14, -62], gh: 0 }], [51, 'ready', 'sine'],
+      [0, 'ccScoop'], [1, { p: 'ccScoopW', gh: 0.2 }, 'o'], [3, { p: 'ccScoop', gh: 0.8 }, 'snap'],
+      [5, { p: 'cpKneeW', gh: 0.2 }, 'o'], [7, { p: 'cpKnee', gh: 0.8 }, 'snap'],
+      [9, { p: 'cfHUW', gh: 0.2 }, 'o'], [11, { p: 'cfHUMid', gh: 1 }, 'snap'],
+      [14, { p: 'cfHW', gh: 0.3 }, 'o'], [18, { p: 'cfHW', hip: [-20, -90], glow: 1 }], [20, { p: 'cfHHit', gh: 1, glow: 1 }, 'snap'],
+      [26, { p: 'cfHHit', gh: 0.4 }], [32, { p: 'cfReapPull', gh: 0 }, 'o'], [44, 'cfHEnd'], [56, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 420], [8, 300], [12, 160], [15, 0], [21, 0], [23, 260], [26, 0]],
+    vel: [[0, 0], [1, 240], [8, 120], [9, 0], [19, 0], [20, 160], [22, 0]],
+    script(M, F, O, f) { cfGrip(M, F, O, f, 12, 20, { mask: 4, joint: 'blade', dy: 70, k: 0.55 }); },
     hits: [
-      { f: 5, n: 3, seg: RC_LEG, pad: 26, dmg: 34, stun: 28, bstun: 10, kb: [40, -480], akb: [40, -340], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 13, n: 4, seg: RC_LEG, pad: 28, dmg: 56, stun: 30, bstun: 16, kb: [120, -300], akb: [120, 1000], gb: true, stop: 9, h: 'high', fx: 'hit', sfx: 'stomp', big: 2 },
-      { f: 24, n: 5, seg: R_SC, pad: 20, dmg: 36, stun: 26, bstun: 12, kb: [540, -320], akb: [540, -320], stop: 7, h: 'mid', fx: 'bloodBig', sfx: 'H', big: 1, ls: 0.25 },
+      { f: 3, n: 2, seg: CF_LEG, pad: 22, dmg: 24, stun: 26, bstun: 10, kb: [30, -300], akb: [30, -280], stop: 4, h: 'low', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 7, n: 2, seg: CF_LEG_HIP, pad: 22, dmg: 26, stun: 26, bstun: 10, kb: [40, -320], akb: [40, -320], stop: 4, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 11, n: 2, seg: CF_TW, pad: 22, dmg: 26, stun: 28, bstun: 10, kb: [20, -300], akb: [20, -300], stop: 4, h: 'mid', fx: 'cfHook', sfx: 'cfHook', cut: 8 },
+      { f: 20, n: 5, seg: CF_SCL, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [80, 950], akb: [80, 1000], kd: true, gb: true, stop: 10, h: 'high', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    ev: [[13, 'heelCrack']],
-    cancel: ['X'], cw: [28, 40],
+    ev: [[14, 'cfRaise'], [20, 'scytheChop']],
+    cancel: ['X'], cw: [25, 50],
   },
-  // ↑ chute ×2: joga a corrente para o alto, é puxado por ela e acerta um chute de bicicleta
+
+  // ---------- chute ↑ : lançador ----------
   KU2: {
-    name: 'Corrente Ascendente', s: 6, a: 5, r: 22, landEnds: true, landLag: 8,
-    anim: [[0, 'rKnee'], [2, { p: 'rChainUp', gh: 0.3 }, 'o'], [5, { p: 'rPulled', gh: 0.6 }, 'o'], [6, { p: 'rFlipKick', gh: 0.7 }, 'snap'], [11, { p: 'rFlipKick', gh: 0.2 }], [20, { p: R_CARRY, gh: 0 }, 'o'], [33, R_FALL, 'sine']],
-    impulse: [[4, -1250, 100]],
-    hits: [{ f: 6, n: 5, seg: RC_LEG, pad: 26, dmg: 42, stun: 28, bstun: 13, kb: [60, -700], akb: [60, -640], stop: 5, h: 'high', fx: 'hit', sfx: 'K', big: 1 }],
-    ev: [[2, 'chainRise']],
+    name: 'Subida do Coveiro', s: 6, a: 4, r: 18, landEnds: true, landLag: 8,
+    anim: [[0, 'cpKnee'], [2, { p: 'cfTuck', gh: 0.3 }, 'o'], [6, { p: 'ccAirKickUp', gh: 0.8 }, 'snap'], [10, { p: 'ccAirKickUp', gh: 0.3 }], [18, { p: CF_AIR, gh: 0 }, 'o'], [28, CF_AIR]],
+    script(M, F, O, f) { if (f === 2) leapAfter(F, O, -1150, 260); },
+    hits: [{ f: 6, n: 4, seg: CF_LEG, pad: 24, dmg: 40, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'mid', fx: 'cfKick', sfx: 'cfKick' }],
+    ev: [[2, 'cfStep']],
   },
-  // ↑ chute ×3: chutes de bicicleta girando no ar e o pisão que crava o oponente no chão
+  // forca: tesoura no ar, um corte, o oponente pendurado na lâmina e a Foice Cadente que o crava no chão colhendo
   KCU: {
-    name: 'Queda do Carrasco', s: 3, a: 33, r: 14, multi: true, landEnds: true, landLag: 10,
+    name: 'Forca', s: 3, a: 23, r: 24, multi: true, landEnds: true, landLag: 10,
     anim: [
-      [0, R_CARRY], [2, { p: 'tuck', spear: 1, sa: -120 }, 'o'], [4, { p: 'rFlipKick', gh: 0.7 }, 'snap'], [7, { p: 'rFlipKick', gh: 0.2 }],
-      [9, { p: 'rFlipKick', fF: [-10, -60], fB: [40, -190], gh: 0.7 }, 'snap'], [12, { p: 'tuck', spear: 1, sa: -120, rot: 180 }, 'o'],
-      [15, { p: 'airKick', spear: 1, sa: -120, rot: 360, gh: 0.7 }, 'snap'], [18, { p: 'airKick', spear: 1, sa: -120, rot: 360 }],
-      [22, { p: 'rAxeUp', rot: 360, gh: 0.3 }, 'o'], [26, { p: 'rStomp', rot: 360, gh: 1 }, 'snap'], [40, { p: 'rStomp', rot: 360, gh: 0.4 }], [47, { ...R_FALL, rot: 360 }, 'sine'],
+      [0, 'ccAirKickUp'], [1, { p: 'cfTuck', gh: 0.3 }, 'o'], [3, { p: 'ccScissorA', gh: 0.8 }, 'snap'],
+      [5, { p: 'cfTuck' }, 'o'], [7, { p: 'ccScissorB', gh: 0.8 }, 'snap'],
+      [9, { p: 'cfJW', gh: 0.2 }, 'o'], [11, { p: 'cfJL', gh: 1 }, 'snap'],
+      [14, { p: 'cfJHW', glow: 1, gh: 0.3 }, 'o'], [18, { p: 'cfJHW', glow: 1 }], [21, { p: 'cfJH', gh: 1, glow: 1 }, 'snap'],
+      [26, { p: 'cfJH', gh: 0.4 }], [40, { p: CF_AIR, gh: 0 }, 'sine'], [50, CF_AIR],
     ],
-    impulse: [[1, -780], [19, -560], [26, 1400]],
-    // acompanha o oponente no ar e fica por cima dele para o pisão
-    script(M, F, O, f) { if (f < 26) F.vx = clamp((O.x - F.face * 60 - F.x) * 7, -480, 480); },
+    impulse: [[1, -680, 40], [14, -260, 20], [21, 1100, 40]],
+    script(M, F, O, f) { cfGrip(M, F, O, f, 12, 20, { mask: 4, joint: 'blade', dy: 80, k: 0.5 }); },
     hits: [
-      { f: 4, n: 3, seg: RC_LEG, pad: 24, dmg: 28, stun: 26, bstun: 10, kb: [30, -420], akb: [30, -260], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 9, n: 3, seg: RC_LEGB, pad: 24, dmg: 24, stun: 26, bstun: 10, kb: [30, -420], akb: [30, -220], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 15, n: 3, seg: RC_LEG, pad: 24, dmg: 26, stun: 26, bstun: 10, kb: [40, -400], akb: [40, -160], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 26, n: 10, seg: RC_LEGS, pad: 28, dmg: 56, stun: 30, bstun: 16, kb: [120, -300], akb: [120, 1150], gb: true, stop: 10, h: 'high', fx: 'bloodBig', sfx: 'stomp', big: 2 },
+      { f: 3, n: 2, seg: [CF_LEG, CF_HEEL], pad: 22, dmg: 24, stun: 26, kb: [30, -500], akb: [30, -500], stop: 3, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 7, n: 2, seg: [CF_LEG, CF_HEEL], pad: 22, dmg: 24, stun: 26, kb: [30, -500], akb: [30, -500], stop: 3, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 11, n: 3, seg: CF_SC, pad: 20, dmg: 26, stun: 30, kb: [30, -520], akb: [30, -520], stop: 4, h: 'mid', fx: 'cfHook', sfx: 'cfHook', cut: 8 },
+      { f: 21, n: 5, seg: CF_SC, pad: 22, dmg: 58, stun: 36, kb: [160, 900], akb: [160, 1000], gb: true, stop: 10, h: 'high', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    onLand(M, F, O) { spawnProjectile(M, F, O, 'bloodRing', {}); },
-    cancel: ['X'], cw: [30, 40],
+    ev: [[11, 'cfSwing'], [14, 'cfRaise'], [21, 'cfReapFlash']],
+    cancel: ['X'], cw: [22, 36],
   },
-  // ← chute ×2: chute gancho girando que puxa o oponente pela cabeça
+
+  // ---------- chute ← : contra-giro ----------
   KB2: {
-    name: 'Gancho Giratório', s: 8, a: 5, r: 18,
-    anim: [[0, 'ready'], [3, { p: 'kickChamber', spear: 1, sa: -60, turn: 0.4 }, 'i2'], [6, { p: 'rHookKick', turn: 0.85, gh: 0.5 }, 'o'], [8, { p: 'rHookKick', turn: 1.1, gh: 0.9 }],
-      [12, { p: 'rHookKick', turn: 1.45, gh: 0.5 }], [16, { p: 'rLow', sa: 120, turn: 2, gh: 0 }, 'o'], [31, { p: 'ready', turn: 2 }, 'sine']],
-    vel: [[0, 0], [3, 420], [10, 200], [13, 0]],
-    hits: [{ f: 8, n: 5, seg: RC_LEGB, pad: 24, dmg: 40, stun: 26, bstun: 13, kb: [0, 0], pullTo: 70, stop: 5, h: 'high', fx: 'hit', sfx: 'K', big: 1 }],
+    name: 'Calcanhar Fisgador', s: 6, a: 4, r: 18,
+    anim: [[0, { p: 'cpBackKick', turn: 2 }], [3, { p: 'cpChamber', turn: 2.5, gh: 0.4 }, 'i2'], [6, { p: 'ccHookKick', turn: 3, gh: 0.9 }, 'snap'], [10, { p: 'ccHookKick', turn: 3.15, gh: 0.3 }], [17, { p: 'ready', turn: 4, gh: 0 }, 'o'], [28, { p: 'ready', turn: 4 }, 'sine']],
+    vel: [[0, 0], [2, 960], [7, 360], [10, 0]],
+    hits: [{ f: 6, n: 4, seg: CF_HEEL, pad: 22, dmg: 40, stun: 26, bstun: 13, kb: [0, 0], akb: [0, -300], pullTo: 80, stop: 5, h: 'high', fx: 'cfKick', sfx: 'cfKick' }],
+    ev: [[2, 'cfStep']],
   },
-  // ← chute ×3: chute, vira névoa de sangue, atravessa o oponente e dá o coice duplo do outro lado
+  // passo da meia-noite: a bota, a névoa, o gancho do outro lado, a bota alta e a ceifa que colhe e manda o oponente embora
   KCB: {
-    name: 'Passo da Meia-Noite', s: 3, a: 34, r: 18, multi: true,
+    name: 'Passo da Meia-Noite', s: 3, a: 25, r: 26, multi: true,
     anim: [
-      [0, 'ready'], [2, { p: 'kickChamber', spear: 1, sa: -80 }, 'o'], [4, { p: 'rPushKick', gh: 0.6 }, 'snap'], [7, 'rPushKick'],
-      [9, { p: 'rMist', vis: 0.15, gh: 1 }, 'o'], [15, { p: 'rMist', vis: 0.15, gh: 1 }], [17, { p: 'rLow', vis: 1, gh: 0.5 }, 'snap'],
-      [19, { p: 'kickChamber', spear: 1, sa: -60, turn: 0.5 }, 'i2'], [21, { p: 'rBackKick', turn: 1, gh: 0.7 }, 'snap'], [24, { p: 'rBackKick', turn: 1.1 }],
-      [28, { p: 'rMule', turn: 1, fF: [-30, -30], fB: [-24, -20], gh: 0 }, 'o'], [31, { p: 'rMule', turn: 1, gh: 1 }, 'snap'], [36, { p: 'rMule', turn: 1, gh: 0.4 }],
-      [44, { p: 'rLow', turn: 1.5, sa: 120 }, 'o'], [55, { p: 'ready', turn: 2 }, 'sine'],
+      [0, 'ccHookKick'], [1, { p: 'cfKCh', gh: 0.2 }, 'o'], [3, { p: 'cfK', gh: 0.7 }, 'snap'], [5, { p: 'cfMist', gh: 0 }, 'o'], [7, { p: 'cfMist', vis: 0 }, 'snap'],
+      [9, { p: 'cfHookW', vis: 0 }], [10, { p: 'cfHookW', vis: 1, gh: 0.6 }, 'snap'], [12, { p: 'cfHook', gh: 1 }, 'snap'],
+      [14, { p: 'cpChamber', gh: 0.2 }, 'o'], [16, { p: 'ccRound', fF: [86, -110], gh: 0.8 }, 'snap'],
+      [19, { p: 'cpSpinW', gh: 0.2 }, 'o'], [22, { p: 'cpSpinW', hip: [-14, -74], glow: 1 }], [24, { p: 'cpSpin', gh: 1, glow: 1 }, 'snap'],
+      [30, { p: 'cpSpin', sa: -50, gh: 0.4 }], [42, { p: 'cpSpin', sa: -60, gh: 0 }, 'o'], [54, 'ready', 'sine'],
     ],
-    inv: [9, 16],
-    vel: [[0, 0], [2, 160], [6, 0]],
-    script(M, F, O, f) {
-      if (f === 13) { crossUp(M, F, O, 80); emit(M, 'mvfx', F, { name: 'bloodStep', o: {}, mv: F.mv }); }
-    },
+    vel: [[0, 0], [23, 0], [24, 260], [28, 0]],
+    noPush: [5, 11],
+    script(M, F, O, f) { if (f === 8) cfMistCross(M, F, O, 80); },
     hits: [
-      { f: 4, n: 3, seg: RC_LEG, pad: 22, dmg: 30, stun: 32, bstun: 10, kb: [40, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 21, n: 3, seg: RC_LEGB, pad: 22, dmg: 32, stun: 26, bstun: 12, kb: [80, 0], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 31, n: 4, seg: RC_LEGS, pad: 24, dmg: 62, stun: 30, bstun: 16, kb: [840, -420], akb: [840, -420], wb: true, stop: 10, h: 'mid', fx: 'bloodBig', sfx: 'K', big: 2 },
+      { f: 3, n: 2, seg: CF_LEG_HIP, pad: 20, dmg: 24, stun: 40, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 12, n: 2, seg: CF_SCL, pad: 22, dmg: 26, stun: 36, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'cfHook', sfx: 'cfHook', cut: 8 },
+      { f: 16, n: 2, seg: CF_LEG, pad: 24, dmg: 24, stun: 30, bstun: 10, kb: [20, -420], akb: [20, -420], stop: 4, h: 'high', fx: 'cfKick', sfx: 'cfKick' },
+      { f: 24, n: 4, seg: CF_SCL, pad: 22, dmg: 58, stun: 34, bstun: 16, kb: [980, -260], akb: [980, -260], wb: true, stop: 10, h: 'mid', fx: 'cfCutHuge', sfx: 'cfHeavy', big: 2, reap: 1 },
     ],
-    ev: [[9, 'bloodMist'], [27, 'scytheChop']],
-    cancel: ['X'], cw: [33, 44],
+    ev: [[5, 'cfMistIn'], [24, 'cfReapFlash']],
+    cancel: ['X'], cw: [25, 48],
   },
 });

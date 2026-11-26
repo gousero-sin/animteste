@@ -4,25 +4,30 @@
 // o pulo-foguete por cima do oponente para bater do outro lado.
 'use strict';
 
-Object.assign(CHAR_DEFS.lava.poses, {
-  lvBodyWind: { hip: [-6, -58], ln: 24, hd: 6, hF: [34, -8], hB: [-24, 16], fF: [46, 0], fB: [-44, 0], glow: 0.6 },
-  lvBodyHook: { hip: [12, -56], ln: 34, hd: 4, hF: [30, -4], hB: [70, 22], fF: [54, 0], fB: [-44, 0], glow: 0.7 },
-  lvRocketUpper: { hip: [6, -94], ln: -10, hd: -16, hF: [44, -80], hB: [-20, 18], fF: [16, -24], fB: [-20, -8], glow: 1 },
-  lvAirCross: { hip: [0, -88], ln: 16, hd: 0, hF: [22, 6], hB: [84, -8], fF: [26, -32], fB: [-12, -16], glow: 0.8 },
-  lvAirHook: { hip: [0, -88], ln: 20, hd: 2, hF: [70, -22], hB: [12, 8], fF: [20, -34], fB: [-14, -18], glow: 0.9 },
-  lvHookReach: { hip: [16, -68], ln: 26, hd: 0, hF: [88, -18], hB: [18, -4], fF: [54, 0], fB: [-40, 0], glow: 0.9 },
-  lvHookPull: { hip: [4, -70], ln: 10, hd: 4, hF: [36, -22], hB: [22, -6], fF: [46, 0], fB: [-44, 0], glow: 0.7 },
-  lvSuplexLift: { hip: [-8, -84], ln: -30, hd: -20, hF: [12, -92], hB: [2, -88], fF: [40, 0], fB: [-36, 0], glow: 0.8 },
-  lvSuplexArch: { hip: [-16, -80], ln: -52, hd: -30, hF: [-20, -86], hB: [-30, -80], fF: [44, 0], fB: [-30, 0], glow: 1 },
-  lvKneeSwitch: { hip: [12, -92], ln: -4, hd: -2, hF: [44, -16], hB: [30, -6], fF: [-12, 0], fB: [52, -58], glow: 0.6 },
-  lvRoundhouse: { hip: [-8, -88], ln: -28, hd: 8, hF: [24, -4], hB: [-38, 10], fF: [98, -100], fB: [-12, 0], glow: 0.8 },
-  lvKneeDrive: { hip: [16, -92], ln: 10, hd: -4, hF: [-22, 18], hB: [40, -12], fF: [58, -66], fB: [-36, -12], glow: 0.8 },
-  lvDropKick: { hip: [0, -80], ln: -62, hd: 22, hF: [-24, -10], hB: [-34, 0], fF: [100, -34], fB: [90, -18], glow: 0.9 },
-  lvLowSweepK: { hip: [-8, -40], ln: 34, hd: 2, hF: [30, 34], hB: [-24, 44], fF: [100, -4], fB: [-24, 0], glow: 0.4 },
-  lvRisingKick: { hip: [0, -90], ln: -26, hd: -10, hF: [30, -20], hB: [-34, 10], fF: [62, -112], fB: [-10, -20], glow: 1 },
-  lvHeelDrop: { hip: [0, -88], ln: 24, hd: 14, hF: [22, 22], hB: [-30, 4], fF: [66, 26], fB: [-22, -42], glow: 1 },
+Object.assign(CHAR_DEFS.lava.poses, lvFitLib({
+  // gancho no corpo: desce o quadril, gira o tronco e enterra a manopla de trás no fígado
+  lvBodyWind: { hip: [-10, -54], ln: 20, hd: 12, hF: [36, 6], hB: [-26, 18], fF: [48, 0], fB: [-50, 0], glow: 0.6 },
+  lvBodyHook: { hip: [14, -52], ln: 36, hd: 10, hF: [28, 8], hB: [58, 24], fF: [58, 0], fB: [-46, 0], glow: 0.7 },
+  lvRocketUpper: { hip: [6, -94], ln: -12, hd: -18, hF: [34, -54], hB: [-18, 22], fF: [16, -24], fB: [-20, -8], glow: 1 },
+  lvAirCross: { hip: [0, -88], ln: 20, hd: 8, hF: [20, 16], hB: [60, -6], fF: [26, -32], fB: [-12, -16], glow: 0.8 },
+  lvAirHook: { hip: [0, -88], ln: 24, hd: 8, hF: [56, -22], hB: [16, 16], fF: [20, -34], fB: [-14, -18], glow: 0.9 },
+  // gancho que fisga: estica para pegar e arranca de volta com o corpo todo
+  lvHookReach: { hip: [18, -64], ln: 28, hd: 6, hF: [62, -14], hB: [20, 14], fF: [62, 0], fB: [-42, 0], glow: 0.9 },
+  lvHookPull: { hip: [-6, -64], ln: 4, hd: 10, hF: [30, -2], hB: [22, 16], fF: [46, 0], fB: [-52, 0], glow: 0.7 },
+  // suplex: abraça, ergue com as costas e arqueia até cravar do outro lado
+  lvSuplexLift: { hip: [-10, -80], ln: -30, hd: -16, hF: [12, -56], hB: [2, -52], fF: [40, 0], fB: [-36, 0], glow: 0.8 },
+  lvSuplexArch: { hip: [-18, -74], ln: -58, hd: -30, hF: [-26, -50], hB: [-34, -44], fF: [42, 0], fB: [-28, 0], glow: 1 },
+  // joelhada trocada de clinche: as manoplas seguram, o joelho de trás sobe
+  lvKneeSwitch: { hip: [14, -86], ln: -6, hd: 6, hF: [48, -2], hB: [38, 8], fF: [-10, 0], fB: [52, -56], glow: 0.6 },
+  // chute circular de peso: o tronco cai para trás para a perna subir, a manopla de trás equilibra
+  lvRoundhouse: { hip: [-10, -86], ln: -32, hd: 10, hF: [26, 2], hB: [-40, 6], fF: [92, -98], fB: [-12, 0], glow: 0.8 },
+  lvKneeDrive: { hip: [18, -90], ln: 14, hd: -2, hF: [-18, 22], hB: [42, -10], fF: [60, -62], fB: [-36, -10], glow: 0.8 },
+  lvDropKick: { hip: [0, -80], ln: -64, hd: 24, hF: [-20, -6], hB: [-30, 4], fF: [98, -32], fB: [90, -18], glow: 0.9 },
+  lvLowSweepK: { hip: [-8, -40], ln: 36, hd: 4, hF: [32, 36], hB: [-22, 44], fF: [98, -4], fB: [-26, 0], glow: 0.4 },
+  lvRisingKick: { hip: [0, -90], ln: -28, hd: -10, hF: [30, -20], hB: [-34, 10], fF: [60, -112], fB: [-10, -20], glow: 1 },
+  lvHeelDrop: { hip: [0, -88], ln: 26, hd: 14, hF: [22, 22], hB: [-30, 4], fF: [66, 26], fB: [-22, -42], glow: 1 },
   lvHookKick: { hip: [-6, -90], ln: -30, hd: 10, hF: [20, 0], hB: [-30, 10], fF: [10, 0], fB: [98, -82], glow: 0.6 },
-});
+}));
 
 const LV_KNEE = ['hip', 'kF'], LV_LEG = ['kF', 'fF'], LV_LEGB = ['kB', 'fB'];
 const LV_LIM = () => ARENA.half - ARENA.wallPad;
@@ -73,7 +78,7 @@ Object.assign(MOVES.lava, {
   // ↓ leve ×2: gancho baixo no fígado com a mão de trás
   LD2: {
     name: 'Gancho no Fígado', s: 6, a: 3, r: 15,
-    anim: [[0, 'lvLowPunch'], [3, { p: 'lvBodyWind', hip: [-6, -50] }, 'o'], [6, { p: 'lvBodyHook', gh: 0.5 }, 'snap'], [9, { p: 'lvBodyHook', gh: 0.2 }], [16, { p: 'lvBodyHook', hip: [8, -54], gh: 0 }, 'o'], [24, 'ready', 'sine']],
+    anim: [[0, 'lvLowPunch'], [3, { p: 'lvBodyWind', hip: [-18, -46], ln: -18, hF: [-10, 20] }, 'o'], [6, { p: 'lvBodyHook', gh: 0.5 }, 'snap'], [9, { p: 'lvBodyHook', gh: 0.2 }], [16, { p: 'lvBodyHook', hip: [8, -54], gh: 0 }, 'o'], [24, 'ready', 'sine']],
     vel: [[0, 0], [3, 220], [7, 0]],
     hits: [{ f: 6, n: 3, seg: LV_B, pad: 24, dmg: 30, stun: 21, bstun: 12, kb: [160, 0], stop: 5, h: 'low', fx: 'fire', sfx: 'L' }],
   },
@@ -98,7 +103,7 @@ Object.assign(MOVES.lava, {
   // ↑ leve ×2: soca o chão e o foguete sobe com o gancho atrás do oponente
   LU2: {
     name: 'Gancho Foguete', s: 6, a: 6, r: 18, landEnds: true, landLag: 6,
-    anim: [[0, 'uppercut'], [2, { p: 'upperWind', glow: 1 }, 'o'], [4, { p: 'lvPunchDown', gh: 0.3 }, 'snap'], [6, { p: 'lvRocketUpper', gh: 0.8 }, 'snap'], [12, { p: 'lvRocketUpper', gh: 0.3 }], [20, { p: 'lvRise', gh: 0 }, 'o'], [30, 'lvFall', 'sine']],
+    anim: [[0, 'uppercut'], [2, { p: 'upperWind', hip: [-12, -47], ln: 42, glow: 1 }, 'o'], [4, { p: 'lvPunchDown', gh: 0.3 }, 'snap'], [6, { p: 'lvRocketUpper', gh: 0.8 }, 'snap'], [12, { p: 'lvRocketUpper', gh: 0.3 }], [20, { p: 'lvRise', gh: 0 }, 'o'], [30, 'lvFall', 'sine']],
     impulse: [[5, -900]],
     script(M, F, O, f) {
       if (f >= 2 && f <= 11) F.vx = clamp((O.x - F.face * 52 - F.x) * 12, -820, 820);

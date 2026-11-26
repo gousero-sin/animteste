@@ -1,9 +1,12 @@
-// Carcereiro do Inferno — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada
-// direção). Leve: a marcha dos condenados termina no chicote que arremessa (→); a corrente pega as
-// canelas e a bola de ferro crava o oponente no chão (↓); as duas correntes giram como hélice no ar
-// e a bola desce (↑); o gancho fisga o pescoço e o carcereiro passa por cima pendurado na corrente,
-// como um pêndulo (←). Chute: a bota pesada — ciranda de chutes, voo puxado pela corrente, pá que
-// levanta, machado do alto, tesoura no ar e a roda por cima do oponente.
+// Carcereiro do Inferno — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada direção).
+// Cada combo fluido usa a corrente de um jeito próprio. Leve: parado é o oito do carrasco (a corrente desenha um
+// oito no ar, fisga e traz o oponente até a bola, à queima-roupa, e ele voa preso); → o gancho fisga e ele sai
+// correndo com o oponente na ponta, até plantar os pés e chicotear; ↓ a corrente arranca as canelas, ele pisa em
+// quem caiu e a bola desce do alto; ↑ ele sobe pela corrente, as duas giram em hélice e a bola crava; ← o gancho
+// fica preso no pescoço e ele passa por cima como um pêndulo. Chute: parado é a ciranda, com as correntes abertas
+// girando; → ele lança o gancho e voa pela corrente, duas vezes, com as botas à frente; ↓ pisa na corrente, e o
+// oponente sobe e desce como um ioiô até o machado de calcanhar; ↑ a corrente segura o oponente no ar e o traz de
+// volta para cada chute; ← rola por cima enrolando a corrente, estica do outro lado e manda embora.
 'use strict';
 
 Object.assign(CHAR_DEFS.infernal.poses, ifPoses({
@@ -37,8 +40,53 @@ Object.assign(CHAR_DEFS.infernal.poses, ifPoses({
   jCStompDown: { hip: [0, -88], ln: 6, hd: 12, hF: [26, -34], hB: [-14, -20], fF: [16, 10], fB: [-12, 4] },
 }));
 
+// oito do carrasco
+Object.assign(CHAR_DEFS.infernal.poses, ifPoses({
+  jeEightHi: { hip: [8, -76], ln: 14, hd: -4, hF: [58, -30], hB: [-16, 26], fF: [50, 0], fB: [-44, 0], cl: 142, ca: -18 },
+  jeEightLo: { hip: [12, -68], ln: 24, hd: 0, hF: [62, 14], hB: [-10, 30], fF: [54, 0], fB: [-46, 0], cl: 142, ca: 14 },
+  jeEightOver: { hip: [-6, -80], ln: -6, hd: 2, hF: [20, -48], hB: [12, 26], fF: [40, 0], fB: [-44, 0], cl: 90, ca: -130 },
+  jeEightUnder: { hip: [-6, -66], ln: 16, hd: 2, hF: [10, 26], hB: [16, 26], fF: [42, 0], fB: [-44, 0], cl: 90, ca: 150 },
+  // as duas mãos trazem a corrente para o peito: o corpo inteiro faz força para trás
+  jeReel: { hip: [-18, -74], ln: -20, hd: 8, hF: [30, -6], hB: [12, 4], fF: [52, 0], fB: [-52, 0], cl: 96, ca: 0 },
+  // a bola à queima-roupa: sobe da cintura, com o quadril entrando
+  jeGutW: { hip: [-8, -60], ln: 18, hd: 2, hF: [36, 4], hB: [-30, 34], fF: [44, 0], fB: [-46, 0], bl: 46, ba: 130, glow: 1 },
+  jeGut: { hip: [20, -82], ln: 10, hd: -10, hF: [24, 10], hB: [66, -36], fF: [62, 0], fB: [-46, 0], bl: 92, ba: -34, glow: 1 },
+  // marcha: correndo com o oponente na ponta da corrente, passada de um lado e de outro
+  jeHaulA: { hip: [18, -72], ln: 28, hd: -8, hF: [66, -12], hB: [44, -2], fF: [62, -8], fB: [-46, -2], cl: 112, ca: -4 },
+  jeHaulB: { hip: [18, -78], ln: 28, hd: -8, hF: [64, -16], hB: [46, -6], fF: [-34, -4], fB: [62, -10], cl: 112, ca: -8 },
+  // plantar os pés: o corpo vai para trás antes do chicote
+  jePlant: { hip: [-22, -66], ln: -16, hd: 6, hF: [-20, -34], hB: [18, 22], fF: [62, 0], fB: [-60, 0], cl: 90, ca: 200, glow: 1 },
+  // o oponente arrancado pelas canelas: as duas mãos puxam para baixo e para trás
+  jeShinPull: { hip: [-14, -58], ln: 10, hd: 6, hF: [28, 24], hB: [8, 34], fF: [50, 0], fB: [-52, 0], cl: 96, ca: 24 },
+  // pisão em quem caiu
+  jeTreadW: { hip: [8, -92], ln: -6, hd: 8, hF: [24, 14], hB: [-20, 18], fF: [70, -56], fB: [-30, 0], bl: 40, ba: -120 },
+  jeTread: { hip: [24, -76], ln: 16, hd: 14, hF: [22, 22], hB: [-18, 26], fF: [84, 0], fB: [-34, 0], bl: 40, ba: 170 },
+  // subindo pela corrente: o gancho lá em cima e as mãos trazendo o corpo
+  jeClimb: { hip: [0, -86], ln: -6, hd: -14, hF: [26, -60], hB: [20, -24], fF: [16, -30], fB: [-14, -48], cl: 84, ca: -78 },
+  // pêndulo: as duas mãos na corrente, as pernas passando por cima
+  jePend: { hip: [-6, -92], ln: -30, hd: -4, hF: [52, -6], hB: [34, 2], fF: [60, -76], fB: [34, -60], cl: 68, ca: 26, glow: 0.6 },
+  // ciranda: braços abertos e as duas correntes para fora, girando com o corpo
+  jeWhirl: { hip: [4, -84], ln: -10, hd: 6, hF: [56, -14], hB: [-52, -12], fF: [30, -46], fB: [-10, 0], cl: 126, bl: 106 },
+  jeWhirlK: { hip: [8, -86], ln: -24, hd: 8, hF: [50, -22], hB: [-52, -20], fF: [96, -82], fB: [-10, 0], cl: 126, bl: 106 },
+  jeWhirlB: { hip: [6, -86], ln: 26, hd: 10, hF: [46, 4], hB: [-46, 8], fF: [24, 0], fB: [-102, -84], cl: 126, bl: 106 },
+  // voo: o gancho vai à frente e as mãos puxam, com as botas por baixo da corrente
+  jeCast: { hip: [14, -70], ln: 22, hd: -6, hF: [66, -22], hB: [-22, 22], fF: [56, 0], fB: [-50, 0], cl: 150, ca: -2 },
+  jeRebound: { hip: [-4, -92], ln: -18, hd: 6, hF: [40, -14], hB: [-30, 2], fF: [10, -48], fB: [-20, -30], cl: 100, ca: 10, glow: 0.6 },
+  // pisa a corrente: o pé desce e a corrente vai do pé até o oponente
+  jeChainStompW: { hip: [-2, -92], ln: -6, hd: 6, hF: [44, -16], hB: [-16, 18], fF: [40, -66], fB: [-22, 0], cl: 112, ca: -10 },
+  jeChainStomp: { hip: [14, -58], ln: 30, hd: 14, hF: [66, 8], hB: [-10, 30], fF: [66, 0], fB: [-42, 0], cl: 96, ca: 34, glow: 0.7 },
+  // no ar: chute para cima segurando a corrente (ioiô)
+  jeYoKickA: { hip: [0, -88], ln: -22, hd: -8, hF: [52, -6], hB: [-12, -24], fF: [80, -130], fB: [-24, -30], cl: 80, ca: -20 },
+  jeYoKickB: { hip: [0, -88], ln: -26, hd: -8, hF: [52, 0], hB: [-14, -24], fF: [-10, -40], fB: [78, -138], cl: 80, ca: -16 },
+  jeYoPull: { hip: [0, -86], ln: 14, hd: 8, hF: [40, 22], hB: [-18, -14], fF: [24, -46], fB: [4, -40], cl: 74, ca: 62 },
+  // enrola: de cabeça para baixo, a corrente passa em volta do pescoço dele; do outro lado, estica
+  jeWrapTaut: { hip: [-16, -70], ln: -18, hd: 8, hF: [28, -14], hB: [12, -2], fF: [50, 0], fB: [-50, 0], cl: 88, ca: -10, glow: 0.8 },
+}));
+
 const IC_FEET = [IF_LEG, ['kB', 'fB']];
 const IC_HEEL = ['kB', 'fB'];
+const IF_FLIGHT_GAP = 100, IF_FLIGHT_V = 1400, IF_REBOUND_V = 380;   // os dois voos do → chute
+const IF_DRAG_LOW = [[9, -8], [29, -8]], IF_DRAG_DX = 122;   // arrancado pelas canelas: arrastado rente ao chão
 
 // pêndulo na corrente por cima do oponente (quadros f0..f0+n-1, altura h): aterrissa do outro lado,
 // a `gap` dele, e vira para ele; encurralado na parede, volta do mesmo lado
@@ -69,26 +117,28 @@ Object.assign(MOVES.infernal, {
     ev: [[2, 'emberStep']],
   },
   // marcha dos condenados: gancho, bola, gancho, bola avançando e o chicote em brasa que arremessa
+  // o gancho estala, a bola soca andando, o gancho fisga e ele dispara com o oponente na ponta da corrente:
+  // planta os pés e o chicote em brasa manda embora
   LCF: {
-    name: 'Marcha dos Condenados', s: 4, a: 27, r: 19, multi: true,
+    name: 'Marcha dos Condenados', s: 4, a: 28, r: 18, multi: true,
     anim: [
       [0, 'jPStep'], [2, { p: 'jLashW', gh: 0.2 }, 'o'], [4, { p: 'jLash', gh: 0.7 }, 'snap'],
-      [6, { p: 'jBallW', gh: 0.2 }, 'o'], [8, { p: 'jBall', gh: 0.7 }, 'snap'],
-      [10, { p: 'jLashW', gh: 0.2 }, 'o'], [12, { p: 'jLash', hF: [60, -16], gh: 0.7 }, 'snap'],
-      [14, { p: 'jBallW', gh: 0.2 }, 'o'], [16, { p: 'jBall', hB: [56, -26], ba: -30, gh: 0.7 }, 'snap'],
-      [19, { p: 'jWhipW', gh: 0.3 }, 'o'], [23, { p: 'jWhipW', hip: [-18, -74] }],
-      [25, { p: 'jWhip', gh: 1 }, 'snap'], [31, { p: 'jWhip', gh: 0.6 }], [37, { p: 'jWhip', hip: [18, -68], cl: 150, ca: 40, gh: 0 }, 'o'], [50, 'ready', 'sine'],
+      [7, { p: 'jBallW', gh: 0.2 }, 'o'], [10, { p: 'jBall', gh: 0.7 }, 'snap'],
+      [12, { p: 'jPBackhandW', gh: 0.2 }, 'o'], [14, { p: 'jeCast', gh: 0.8 }, 'snap'],
+      [17, { p: 'jeHaulA', gh: 0.6 }, 'o'], [20, { p: 'jeHaulB', gh: 0.7 }], [23, { p: 'jeHaulA', gh: 0.7 }], [25, { p: 'jeHaulB', gh: 0.6 }],
+      [28, { p: 'jePlant', gh: 0.3 }, 'o'], [32, { p: 'jWhip', gh: 1 }, 'snap'], [38, { p: 'jWhip', gh: 0.5 }], [42, { p: 'jWhip', hip: [18, -68], cl: 150, ca: 40, gh: 0 }, 'o'], [50, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 150], [17, 140], [19, 0], [23, 0], [24, 1100], [29, 700], [32, 100], [34, 0]],
+    vel: [[0, 0], [2, 180], [11, 180], [14, 60], [16, 820], [26, 820], [28, 120], [30, 0], [32, 260], [36, 0]],
+    script(M, F, O, f) { ifGrip(M, F, O, f, 14, 30, 0.5); },
     hits: [
-      { f: 4, n: 2, seg: IF_HOOK, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 8, n: 2, seg: IF_BALL, pad: 18, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 12, n: 2, seg: IF_HOOK, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 16, n: 2, seg: IF_BALL, pad: 18, dmg: 17, stun: 24, bstun: 10, kb: [90, 0], stop: 3, h: 'high', fx: 'hell', sfx: 'K' },
-      { f: 25, n: 6, seg: IF_HOOK, pad: 20, dmg: 56, stun: 34, bstun: 16, kb: [1050, -220], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'H', big: 2 },
+      { f: 4, n: 2, seg: IF_HOOK, pad: 16, dmg: 18, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 10, n: 2, seg: IF_BALL, pad: 18, dmg: 18, stun: 18, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
+      { f: 14, n: 3, seg: IF_HOOK, pad: 20, dmg: 18, stun: 34, bstun: 10, kb: [60, 0], stop: 4, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 22, n: 3, seg: IF_HOOK, pad: 24, dmg: 16, stun: 30, bstun: 10, kb: [0, 0], stop: 3, h: 'mid', fx: 'hell', sfx: 'K', ifNoLink: true },
+      { f: 32, n: 5, seg: IF_HOOK, pad: 20, dmg: 58, stun: 34, bstun: 16, kb: [1100, -220], akb: [1100, -260], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'H', big: 2 },
     ],
-    ev: [[19, 'chainTrail'], [24, 'emberStep']],
-    cancel: ['X'], cw: [26, 40],
+    ev: [[14, 'ifTug'], [16, 'emberStep'], [20, 'emberStep'], [25, 'emberStep'], [28, 'chainTrail'], [32, 'ifFinish']],
+    cancel: ['X'], cw: [33, 44],
   },
 
   // ---------- leve ↓ : rasteira ----------
@@ -102,25 +152,27 @@ Object.assign(MOVES.infernal, {
   },
   // corrente nas canelas, bola subindo, bota para o alto e a bola de ferro do alto que crava o
   // oponente no chão em brasa (quica)
+  // a corrente pega as canelas, as mãos arrancam os pés dele do chão e o arrastam deitado; o pé pisa no peito e a
+  // bola de ferro sobe bem alto e desce no mesmo lugar, abrindo o chão (quica)
   LCD: {
-    name: 'Âncora no Chão', s: 4, a: 26, r: 22, multi: true,
+    name: 'Âncora no Chão', s: 4, a: 28, r: 20, multi: true,
     anim: [
       [0, 'jPLow'], [2, { p: 'jPLowW', gh: 0.2 }, 'o'], [4, { p: 'jPLow', gh: 0.8 }, 'snap'],
-      [7, { p: 'jPLow', hip: [-2, -48] }, 'o'], [9, { p: 'jRise2', hip: [8, -80], hB: [56, -10], ba: -10, gh: 0.8 }, 'snap'],
-      [12, { p: 'jRise2' }, 'o'], [15, { p: 'jCKickUp', gh: 0.8 }, 'snap'],
-      [19, { p: 'jSlamW', hip: [-4, -90], glow: 1, gh: 0.2 }, 'o'], [23, { p: 'jSlamW', hip: [0, -96], glow: 1 }],
-      [26, { p: 'jSlam', gh: 0.9, glow: 1 }, 'snap'], [34, { p: 'jSlam', gh: 0 }], [40, { p: 'jSlam', hip: [10, -60] }], [52, 'ready', 'sine'],
+      [7, { p: 'jeShinPull', gh: 0.3 }, 'o'], [9, { p: 'jeShinPull', hip: [-20, -54], gh: 0.8 }, 'snap'],
+      [13, { p: 'jeTreadW', gh: 0.2 }, 'o'], [16, { p: 'jeTread', gh: 0.8 }, 'snap'],
+      [20, { p: 'jSlamW', hip: [-2, -92], bl: 96, ba: -116, glow: 1, gh: 0.2 }, 'o'], [26, { p: 'jSlamW', hip: [-8, -100], hB: [-4, -74], bl: 118, ba: -128, glow: 1 }],
+      [30, { p: 'jSlam', bl: 136, ba: 26, gh: 1, glow: 1 }, 'snap'], [36, { p: 'jSlam', gh: 0.2 }], [42, { p: 'jSlam', hip: [10, -60] }], [52, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [16, 160], [18, 0], [24, 0], [26, 220], [28, 0]],
-    impulse: [[19, -380]],
+    vel: [[0, 0], [2, 200], [6, 0], [13, 0], [15, 320], [18, 0], [28, 0], [30, 160], [32, 0]],
+    script(M, F, O, f) { ifYoYo(M, F, O, f, 9, 29, IF_DRAG_LOW, IF_DRAG_DX, 0.36, 'ifHeldLow'); },
     hits: [
-      { f: 4, n: 2, seg: IF_HOOK, pad: 15, dmg: 20, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'low', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 9, n: 3, seg: IF_BALL, pad: 18, dmg: 22, stun: 24, bstun: 10, kb: [50, -440], akb: [50, -420], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 15, n: 3, seg: IF_LEG, pad: 22, dmg: 20, stun: 26, bstun: 10, kb: [40, -600], akb: [40, -600], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 26, n: 4, seg: IF_BALL, pad: 20, dmg: 52, stun: 34, bstun: 16, kb: [120, 950], akb: [120, 950], kd: true, gb: true, stop: 10, h: 'high', fx: 'hellHuge', sfx: 'H', big: 2 },
+      { f: 4, n: 2, seg: IF_HOOK, pad: 15, dmg: 20, stun: 22, bstun: 9, kb: [40, 0], stop: 3, h: 'low', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 9, n: 3, seg: IF_HOOK, pad: 20, dmg: 18, stun: 34, bstun: 10, kb: [0, 0], stop: 4, h: 'low', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 16, n: 3, seg: [IF_LEG, IF_HOOK], pad: 26, dmg: 24, stun: 34, bstun: 10, kb: [0, 0], stop: 5, h: 'low', fx: 'hell', sfx: 'K' },
+      { f: 30, n: 4, seg: IF_BALL, pad: 26, dmg: 58, stun: 34, bstun: 16, kb: [120, 950], akb: [120, 950], kd: true, gb: true, stop: 10, h: 'high', fx: 'hellHuge', sfx: 'H', big: 2 },
     ],
-    ev: [[12, 'chainTrail'], [26, 'ballQuake']],
-    cancel: ['X'], cw: [27, 40],
+    ev: [[9, 'ifTug'], [16, 'ifStomp'], [20, 'chainTrail'], [30, 'ifQuake'], [30, 'ifFinishSlam']],
+    cancel: ['X'], cw: [31, 44],
   },
 
   // ---------- leve ↑ : lançador ----------
@@ -138,24 +190,28 @@ Object.assign(MOVES.infernal, {
   },
   // no ar as duas correntes giram como uma hélice (três golpes subindo junto) e a bola de ferro desce
   // cravando o oponente no chão (quica)
+  // o gancho prende lá em cima e ele sobe pela própria corrente; as duas correntes giram como hélice em volta do
+  // oponente e a bola de ferro desce com as duas mãos, cravando no chão (quica)
   LCU: {
-    name: 'Hélice do Inferno', s: 3, a: 24, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Hélice do Inferno', s: 3, a: 25, r: 16, multi: true, landEnds: true, landLag: 10,
     anim: [
-      [0, 'jCAirUp'], [2, { p: 'jCAirWheel', ca: -170, ba: 10, gh: 0.4 }, 'o'],
-      [5, { ca: -360, ba: -180 }, 'l'], [9, { ca: -540, ba: -360, fF: [30, -40] }, 'l'], [13, { ca: -720, ba: -540 }, 'l'], [17, { ca: -900, ba: -720 }, 'l'],
-      [19, { p: 'jPlungeW', hip: [0, -96], glow: 1, gh: 0.2 }, 'o'], [21, { p: 'jCAirSmash', gh: 1, rot: 12 }, 'snap'],
-      [27, { p: 'jCAirSmash', gh: 0.6, rot: 20 }], [43, { p: 'jFall', rot: 0, gh: 0 }, 'sine'],
+      [0, 'jCAirUp'], [3, { p: 'jeClimb', gh: 0.6 }, 'snap'], [6, { p: 'jeClimb', hip: [0, -90], hF: [22, -44], gh: 0.5 }, 'o'],
+      [8, { p: 'jCAirWheel', ca: -170, ba: 10, gh: 0.4 }, 'o'],
+      [11, { ca: -360, ba: -180 }, 'l'], [15, { ca: -540, ba: -360, fF: [30, -40] }, 'l'], [19, { ca: -720, ba: -540 }, 'l'],
+      [22, { p: 'jPlungeW', hip: [0, -96], glow: 1, gh: 0.2 }, 'o'], [25, { p: 'jCAirSmash', gh: 1, rot: 12 }, 'snap'],
+      [31, { p: 'jCAirSmash', gh: 0.6, rot: 20 }], [44, { p: 'jFall', rot: 0, gh: 0 }, 'sine'],
     ],
-    impulse: [[2, -760, 60], [21, 1300, 100]],
+    impulse: [[2, -860, 60], [25, 1300, 100]],
+    script(M, F, O, f) { ifGrip(M, F, O, f, 3, 7, 0.4) || ifYoYo(M, F, O, f, 8, 24, [[8, -140], [18, -150], [22, -40], [24, 60]], 64, 0.6); },
     hits: [
-      { f: 5, n: 2, seg: IF_HOOKC, pad: 18, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 9, n: 2, seg: IF_BALLC, pad: 18, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 13, n: 2, seg: IF_HOOKC, pad: 18, dmg: 20, stun: 28, kb: [30, -420], akb: [30, -420], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 21, n: 6, seg: IF_BALL, pad: 20, dmg: 58, stun: 34, kb: [140, 1000], akb: [140, 1050], gb: true, stop: 10, h: 'high', fx: 'hellHuge', sfx: 'H', big: 2 },
+      { f: 3, n: 3, seg: IF_HOOK, pad: 26, dmg: 20, stun: 28, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 11, n: 3, seg: [IF_HOOKC, IF_BALLC], pad: 26, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
+      { f: 17, n: 3, seg: [IF_HOOKC, IF_BALLC], pad: 26, dmg: 20, stun: 28, kb: [30, -420], akb: [30, -420], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 25, n: 6, seg: IF_BALL, pad: 26, dmg: 60, stun: 34, kb: [140, 1000], akb: [140, 1050], gb: true, stop: 10, h: 'high', fx: 'hellHuge', sfx: 'H', big: 2 },
     ],
-    ev: [[2, 'chainTrail'], [21, 'chainTrail']],
-    onLand(M, F) { emit(M, 'mvfx', F, { name: 'ballQuake', o: {}, mv: 'LCU' }); },
-    cancel: ['X'], cw: [22, 34],
+    ev: [[3, 'ifTug'], [8, 'chainTrail'], [22, 'chainTrail'], [25, 'ifFinishSlam']],
+    onLand(M, F) { emit(M, 'mvfx', F, { name: 'ifQuake', o: {}, mv: 'LCU' }); },
+    cancel: ['X'], cw: [26, 36],
   },
 
   // ---------- leve ← : contra-giro ----------
@@ -169,25 +225,27 @@ Object.assign(MOVES.infernal, {
   },
   // gancho no estômago, pêndulo na corrente por cima do oponente, pouso do outro lado e a bola de
   // ferro que o arremessa para o lado oposto
+  // o gancho prende no pescoço e fica: ele corre, sai do chão e passa por cima pendurado na corrente, como um
+  // pêndulo; pousa do outro lado e a bola de ferro arremessa para o lado oposto
   LCB: {
-    name: 'Pêndulo do Abismo', s: 3, a: 31, r: 14, multi: true,
+    name: 'Pêndulo do Abismo', s: 3, a: 29, r: 16, multi: true,
     anim: [
       [0, 'jCHookPull'], [3, { p: 'jLash', gh: 0.8 }, 'snap'],
-      [6, { p: 'jCVaultW', gh: 0.3 }, 'o'], [12, { p: 'jCVaultTop', gh: 0.8 }, 'o'], [16, { p: 'jCVaultTop', gh: 0.4 }],
-      [20, { p: 'jTuck', gh: 0.2 }, 'o'], [22, { p: 'jLand', gh: 0 }, 'o'],
-      [25, { p: 'jBallW', glow: 1, gh: 0.2 }, 'o'], [28, { p: 'jBall', bl: 140, ba: -4, glow: 1, gh: 1 }, 'snap'],
-      [34, { p: 'jBall', gh: 0.5 }], [48, 'ready', 'sine'],
+      [6, { p: 'jCVaultW', gh: 0.3 }, 'o'], [11, { p: 'jePend', gh: 0.9 }, 'o'], [15, { p: 'jCVaultTop', hip: [-10, -96], gh: 0.7 }, 'o'], [18, { p: 'jCVaultTop', gh: 0.4 }],
+      [21, { p: 'jTuck', gh: 0.2 }, 'o'], [23, { p: 'jLand', gh: 0 }, 'o'],
+      [26, { p: 'jBallW', glow: 1, gh: 0.2 }, 'o'], [29, { p: 'jBall', bl: 140, ba: -4, glow: 1, gh: 1 }, 'snap'],
+      [35, { p: 'jBall', gh: 0.5 }], [48, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 120], [5, 0], [24, 0], [26, 200], [30, 0]],
-    noPush: [4, 22],
-    script(M, F, O, f) { chainVault(M, F, O, f, 6, 16, 180, 92); },
+    vel: [[0, 0], [2, 120], [5, 0], [24, 0], [27, 220], [31, 0]],
+    noPush: [4, 24],
+    script(M, F, O, f) { chainVault(M, F, O, f, 6, 17, 188, 92); ifStay(M, F, O, f, 4, 24, -60); },
     hits: [
       { f: 3, n: 2, seg: IF_HOOK, pad: 18, dmg: 24, stun: 44, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 12, n: 4, seg: IF_HOOK, pad: 20, dmg: 28, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -300], stop: 4, h: 'high', fx: 'hellBig', sfx: 'H' },
-      { f: 28, n: 4, seg: IF_BALL, pad: 20, dmg: 62, stun: 34, bstun: 16, kb: [960, -240], akb: [960, -260], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'H', big: 2 },
+      { f: 11, n: 5, seg: [IF_HOOK, IF_LEG], pad: 24, dmg: 28, stun: 34, bstun: 10, kb: [0, 0], akb: [0, -300], stop: 4, h: 'high', fx: 'hellBig', sfx: 'H' },
+      { f: 29, n: 4, seg: IF_BALL, pad: 20, dmg: 62, stun: 34, bstun: 16, kb: [960, -240], akb: [960, -260], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'H', big: 2 },
     ],
-    ev: [[6, 'chainSwing'], [26, 'chainTrail']],
-    cancel: ['X'], cw: [29, 42],
+    ev: [[3, 'ifPinSwing'], [6, 'chainSwing'], [27, 'chainTrail'], [29, 'ifFinishBall']],
+    cancel: ['X'], cw: [30, 42],
   },
 
   // ---------- chute parado ----------
@@ -199,12 +257,14 @@ Object.assign(MOVES.infernal, {
     hits: [{ f: 7, n: 4, seg: IC_HEEL, pad: 20, dmg: 40, stun: 23, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'hell', sfx: 'K' }],
   },
   // três chutes girando com as correntes voando em volta e o voo com as duas botas (quica na parede)
+  // o corpo gira no calcanhar com as duas correntes abertas: elas giram junto, em volta dele, a cada chute; na
+  // última volta ele sai do chão e fecha com as duas botas (quica na parede)
   KC: {
     name: 'Ciranda de Ferro', s: 4, a: 28, r: 20, multi: true,
     anim: [
-      [0, 'jCSwitchKick'], [3, { p: 'jPChamber', turn: 0 }, 'o'], [6, { p: 'jCRoundKick', turn: 0, gh: 0.7 }, 'snap'], [9, { p: 'jPChamber', turn: 0.5, gh: 0.3 }, 'i2'],
-      [12, { p: 'jPBackKick', turn: 1, gh: 0.7 }, 'snap'], [15, { p: 'jPChamber', turn: 1.5 }, 'i2'], [18, { p: 'jCRoundKick', turn: 2, gh: 0.7 }, 'snap'],
-      [22, { p: 'jTuck', turn: 2.7, hip: [0, -110], glow: 1 }, 'o'], [26, { p: 'jCFlyKick', turn: 4, gh: 1 }, 'snap'], [32, { p: 'jCFlyKick', turn: 4, gh: 0.4 }],
+      [0, 'jCSwitchKick'], [3, { p: 'jeWhirl', turn: 0, ca: -30, ba: 200 }, 'o'], [6, { p: 'jeWhirlK', turn: 0, ca: -10, ba: 190, gh: 0.7 }, 'snap'], [9, { p: 'jeWhirl', turn: 0.5, ca: 90, ba: 270, gh: 0.3 }, 'i2'],
+      [12, { p: 'jeWhirlB', turn: 1, ca: 170, ba: 350, gh: 0.7 }, 'snap'], [15, { p: 'jeWhirl', turn: 1.5, ca: 270, ba: 450 }, 'i2'], [18, { p: 'jeWhirlK', turn: 2, ca: 350, ba: 530, gh: 0.7 }, 'snap'],
+      [22, { p: 'jTuck', turn: 2.7, hip: [0, -110], glow: 1, cl: 120, ca: 460, bl: 100, ba: 640 }, 'o'], [26, { p: 'jCFlyKick', turn: 4, gh: 1 }, 'snap'], [32, { p: 'jCFlyKick', turn: 4, gh: 0.4 }],
       [40, { p: 'jLand', turn: 4 }, 'o'], [52, { p: 'ready', turn: 4 }, 'sine'],
     ],
     vel: [[0, 0], [2, 220], [8, 120], [20, 80], [22, 0], [25, 260], [30, 0]],
@@ -215,7 +275,7 @@ Object.assign(MOVES.infernal, {
       { f: 18, n: 3, seg: IF_LEG, pad: 20, dmg: 25, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
       { f: 26, n: 5, seg: IC_FEET, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [900, -560], akb: [900, -560], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[22, 'chainTrail']],
+    ev: [[4, 'chainTrail'], [12, 'chainSwing'], [22, 'chainTrail'], [26, 'ifFinish']],
     cancel: ['X'], cw: [27, 44],
   },
 
@@ -230,25 +290,33 @@ Object.assign(MOVES.infernal, {
     ev: [[3, 'emberStep']],
   },
   // bota frontal, bota lateral, calcanhar girando e o voo puxado pela corrente que arremessa
+  // bota e joelho entrando; o gancho crava e a corrente puxa: ele voa até o oponente com as duas botas, quica no peito
+  // dele, recolhe no ar, lança de novo e o segundo voo arremessa
   KCF: {
-    name: 'Investida Acorrentada', s: 4, a: 30, r: 18, multi: true,
+    name: 'Voo Acorrentado', s: 4, a: 28, r: 20, multi: true,
     anim: [
       [0, 'jCFlyKick'], [2, { p: 'jKickW', gh: 0.2 }, 'o'], [5, { p: 'jKick', gh: 0.7 }, 'snap'],
-      [8, { p: 'jPCraneW', gh: 0.2 }, 'o'], [11, { p: 'jPSideKick', gh: 0.7 }, 'snap'],
-      [14, { p: 'jPChamber', turn: 0.5, gh: 0.3 }, 'i2'], [17, { p: 'jPBackKick', turn: 1, gh: 0.8 }, 'snap'], [20, { p: 'ready', turn: 2, gh: 0.2 }, 'o'],
-      [23, { p: 'jCVaultKickW', turn: 2, glow: 1 }, 'o'], [27, { p: 'jCFlyKick', turn: 2, glow: 1, gh: 1 }, 'snap'],
-      [33, { p: 'jCFlyKick', turn: 2, gh: 0.6 }], [40, { p: 'jLand', turn: 2, gh: 0 }, 'o'], [52, { p: 'ready', turn: 2 }, 'sine'],
+      [8, { p: 'jeCast', gh: 0.5 }, 'o'], [12, { p: 'jeCast', hip: [10, -72] }], [14, { p: 'jCVaultKickW', cl: 130, ca: -4, gh: 0.6 }, 'o'], [17, { p: 'jCFlyKick', cl: 70, ca: -6, bl: 0, gh: 1, glow: 1 }, 'snap'],
+      [21, { p: 'jeRebound', gh: 0.4 }, 'o'], [25, { p: 'jeRebound', hip: [-6, -94] }],
+      [27, { p: 'jeCast', hip: [10, -84], fF: [50, -14], fB: [-40, -14], gh: 0.6 }, 'o'], [30, { p: 'jCFlyKick', cl: 70, ca: -6, bl: 0, glow: 1, gh: 1 }, 'snap'],
+      [36, { p: 'jCFlyKick', cl: 70, ca: -6, bl: 0, gh: 0.4 }], [42, { p: 'jLand', gh: 0 }, 'o'], [52, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [20, 170], [22, 0], [25, 0], [26, 1200], [31, 800], [34, 100], [37, 0]],
-    impulse: [[26, -380]],
+    vel: [[0, 0], [2, 180], [7, 0]],
+    impulse: [[14, -240], [20, -260], [27, -200]],
+    script(M, F, O, f) {
+      ifStay(M, F, O, f, 9, 29, -40);
+      if ((f >= 14 && f <= 19) || (f >= 27 && f <= 33)) chaseTo(F, O, IF_FLIGHT_GAP, IF_FLIGHT_V);
+      else if (f >= 20 && f <= 25) F.vx = -F.face * IF_REBOUND_V;
+      else if (f === 26 || f === 34) F.vx = 0;
+    },
     hits: [
-      { f: 5, n: 3, seg: IF_LEG, pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 11, n: 3, seg: ['hip', 'kF', 'fF'], pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 17, n: 3, seg: IC_HEEL, pad: 20, dmg: 26, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'high', fx: 'hell', sfx: 'K' },
-      { f: 27, n: 6, seg: IC_FEET, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'K', big: 2 },
+      { f: 5, n: 3, seg: IF_LEG, pad: 20, dmg: 24, stun: 22, bstun: 10, kb: [80, 0], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
+      { f: 9, n: 3, seg: IF_HOOK, pad: 22, dmg: 18, stun: 30, bstun: 10, kb: [0, 0], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 17, n: 3, seg: IC_FEET, pad: 28, dmg: 30, stun: 30, bstun: 10, kb: [0, 0], stop: 5, h: 'mid', fx: 'hellBig', sfx: 'K' },
+      { f: 30, n: 6, seg: IC_FEET, pad: 26, dmg: 62, stun: 34, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[24, 'emberStep']],
-    cancel: ['X'], cw: [28, 42],
+    ev: [[9, 'ifPinMid'], [15, 'ifReel'], [21, 'chainSwing'], [27, 'ifPinShort'], [28, 'ifReel'], [30, 'ifFinish']],
+    cancel: ['X'], cw: [31, 44],
   },
 
   // ---------- chute ↓ : rasteira ----------
@@ -260,25 +328,30 @@ Object.assign(MOVES.infernal, {
     hits: [{ f: 5, n: 4, seg: IF_LEG, pad: 22, dmg: 38, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'hell', sfx: 'K' }],
   },
   // três pás mantendo o oponente no ar e o machado de calcanhar em brasa que crava
+  // a bota levanta, o pé pisa a corrente e o oponente desce de volta para a próxima bota: um ioiô preso no chão, duas
+  // vezes; na terceira ele sobe de verdade e o machado de calcanhar em brasa crava
   KCD: {
-    name: 'Machado do Condenado', s: 4, a: 26, r: 20, multi: true,
+    name: 'Pisa-Corrente', s: 4, a: 26, r: 20, multi: true,
     anim: [
-      [0, 'jCScoopKick'], [2, { p: 'jCScoopW', gh: 0.2 }, 'o'], [4, { p: 'jCScoopKick', fF: [96, -54], gh: 0.8 }, 'snap'],
-      [7, 'jCScoopW', 'o'], [10, { p: 'jCScoopKick', fF: [92, -84], gh: 0.8 }, 'snap'],
-      [13, 'jCScoopW', 'o'], [16, { p: 'jCScoopKick', hip: [8, -70], fF: [80, -118], gh: 0.8 }, 'snap'],
-      [19, { p: 'jCrouch', gh: 0 }, 'o'], [22, { p: 'jCAxeUp', glow: 1, gh: 0.3 }, 'o'],
-      [27, { p: 'jCAxeDown', glow: 1, gh: 1 }, 'snap'], [33, { p: 'jCAxeDown', gh: 0.5 }], [40, { p: 'jLand', gh: 0 }, 'o'], [50, 'ready', 'sine'],
+      [0, 'jCScoopKick'], [2, { p: 'jCScoopW', gh: 0.2 }, 'o'], [4, { p: 'jCScoopKick', fF: [96, -54], cl: 110, ca: -30, gh: 0.8 }, 'snap'],
+      [7, { p: 'jeChainStompW', gh: 0.2 }, 'o'], [9, { p: 'jeChainStomp', gh: 0.8 }, 'snap'],
+      [11, { p: 'jCScoopW', cl: 90, ca: 10 }, 'o'], [13, { p: 'jCScoopKick', fF: [90, -84], cl: 110, ca: -40, gh: 0.8 }, 'snap'],
+      [15, { p: 'jeChainStompW', gh: 0.2 }, 'o'], [17, { p: 'jeChainStomp', gh: 0.8 }, 'snap'],
+      [20, { p: 'jCrouch', gh: 0 }, 'o'], [23, { p: 'jCAxeUp', glow: 1, gh: 0.3 }, 'o'],
+      [28, { p: 'jCAxeDown', glow: 1, gh: 1 }, 'snap'], [34, { p: 'jCAxeDown', gh: 0.5 }], [40, { p: 'jLand', gh: 0 }, 'o'], [50, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 220], [17, 180], [19, 0], [21, 160], [27, 60], [30, 0]],
-    impulse: [[21, -780]],
+    vel: [[0, 0], [2, 200], [6, 40], [20, 40], [22, 160], [28, 60], [30, 0]],
+    impulse: [[22, -780]],
+    script(M, F, O, f) { ifYoYo(M, F, O, f, 4, 26, [[4, -70], [8, -130], [10, -14], [12, -30], [16, -150], [18, -14], [21, -40], [26, -60]], 118); },
     hits: [
-      { f: 4, n: 3, seg: IF_LEG, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, -420], akb: [50, -440], stop: 4, h: 'low', fx: 'hell', sfx: 'K' },
-      { f: 10, n: 3, seg: IF_LEG, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, -420], akb: [50, -460], stop: 4, h: 'low', fx: 'hell', sfx: 'K' },
-      { f: 16, n: 3, seg: IF_LEG, pad: 22, dmg: 24, stun: 28, bstun: 10, kb: [50, -520], akb: [40, -620], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 27, n: 6, seg: IF_LEG, pad: 24, dmg: 60, stun: 34, bstun: 16, kb: [120, 1000], akb: [120, 1050], kd: true, gb: true, stop: 10, h: 'high', fx: 'hellHuge', sfx: 'K', big: 2 },
+      { f: 4, n: 3, seg: IF_LEG, pad: 26, dmg: 22, stun: 30, bstun: 10, kb: [20, -300], akb: [20, -300], stop: 4, h: 'low', fx: 'hell', sfx: 'K' },
+      { f: 9, n: 2, seg: IF_HOOK, pad: 30, dmg: 16, stun: 30, bstun: 10, kb: [0, 0], stop: 4, h: 'low', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 13, n: 3, seg: IF_LEG, pad: 30, dmg: 22, stun: 30, bstun: 10, kb: [20, -300], akb: [20, -300], stop: 4, h: 'low', fx: 'hell', sfx: 'K' },
+      { f: 17, n: 2, seg: IF_HOOK, pad: 30, dmg: 16, stun: 34, bstun: 10, kb: [0, 0], stop: 4, h: 'low', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 28, n: 6, seg: IF_LEG, pad: 28, dmg: 62, stun: 34, bstun: 16, kb: [120, 1000], akb: [120, 1050], kd: true, gb: true, stop: 10, h: 'high', fx: 'hellHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[21, 'emberStep'], [27, 'ballQuake']],
-    cancel: ['X'], cw: [28, 42],
+    ev: [[9, 'ifStomp'], [17, 'ifStomp'], [22, 'emberStep'], [28, 'ifQuake'], [28, 'ifFinishAxe']],
+    cancel: ['X'], cw: [29, 42],
   },
 
   // ---------- chute ↑ : lançador ----------
@@ -291,25 +364,28 @@ Object.assign(MOVES.infernal, {
     ev: [[2, 'emberStep']],
   },
   // três chutes em tesoura subindo, as correntes abertas por um instante e o chute duplo que lança alto
+  // no ar, com o gancho preso nele: o chute manda para cima e a corrente o traz de volta para a próxima tesoura,
+  // duas vezes; as correntes abrem por um instante e o chute duplo lança de verdade
   KCU: {
-    name: 'Tesoura Infernal', s: 3, a: 26, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Ioiô do Inferno', s: 3, a: 25, r: 16, multi: true, landEnds: true, landLag: 10,
     anim: [
       [0, 'jCAirKickUp'], [2, { p: 'jTuck', gh: 0.3 }, 'o'],
-      [4, { p: 'jCScissorA', gh: 0.8 }, 'snap'], [7, { p: 'jTuck' }, 'o'],
-      [9, { p: 'jCScissorB', gh: 0.8 }, 'snap'], [12, { p: 'jTuck' }, 'o'],
-      [14, { p: 'jCScissorA', gh: 0.8 }, 'snap'], [17, { p: 'jCSpread', gh: 0.2 }, 'o'], [20, { p: 'jCSpread', hd: 12 }],
-      [22, { p: 'jCDoubleKick', gh: 1, rot: 4 }, 'snap'], [28, { p: 'jCDoubleKick', gh: 0.5, rot: -24 }],
-      [45, { p: 'jFall', rot: 0, gh: 0 }, 'sine'],
+      [4, { p: 'jeYoKickA', gh: 0.8 }, 'snap'], [8, { p: 'jeYoPull', gh: 0.3 }, 'o'],
+      [10, { p: 'jeYoKickB', gh: 0.8 }, 'snap'], [14, { p: 'jeYoPull', gh: 0.3 }, 'o'],
+      [16, { p: 'jeYoKickA', fF: [76, -146], gh: 0.8 }, 'snap'], [19, { p: 'jCSpread', gh: 0.2 }, 'o'], [21, { p: 'jCSpread', hd: 12 }],
+      [24, { p: 'jCDoubleKick', gh: 1, rot: 4 }, 'snap'], [30, { p: 'jCDoubleKick', gh: 0.5, rot: -24 }],
+      [44, { p: 'jFall', rot: 0, gh: 0 }, 'sine'],
     ],
-    impulse: [[2, -700, 40], [12, -560, 20]],
+    impulse: [[2, -700, 40], [12, -620, 20]],
+    script(M, F, O, f) { ifYoYo(M, F, O, f, 4, 22, [[4, -130], [7, -230], [10, -130], [13, -240], [16, -140], [19, -210], [22, -190]], 62, 0.6); },
     hits: [
-      { f: 4, n: 3, seg: IC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 9, n: 3, seg: IC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 14, n: 3, seg: IC_FEET, pad: 22, dmg: 24, stun: 30, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 22, n: 5, seg: IC_FEET, pad: 24, dmg: 58, stun: 36, kb: [260, -1200], akb: [260, -1200], stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'K', big: 2 },
+      { f: 4, n: 3, seg: IC_FEET, pad: 28, dmg: 24, stun: 28, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
+      { f: 10, n: 3, seg: IC_FEET, pad: 28, dmg: 24, stun: 28, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
+      { f: 16, n: 3, seg: IC_FEET, pad: 28, dmg: 24, stun: 32, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
+      { f: 24, n: 5, seg: IC_FEET, pad: 28, dmg: 58, stun: 36, kb: [260, -1200], akb: [260, -1200], stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[17, 'hellBurst'], [22, 'chainTrail']],
-    cancel: ['X'], cw: [23, 36],
+    ev: [[4, 'ifPinLong'], [8, 'chainSwing'], [14, 'chainSwing'], [19, 'hellBurst'], [24, 'ifFinish']],
+    cancel: ['X'], cw: [25, 36],
   },
 
   // ---------- chute ← : contra-giro ----------
@@ -323,28 +399,29 @@ Object.assign(MOVES.infernal, {
   },
   // bota que prende, mortal por cima do oponente (as duas botas na cabeça dele no alto), coice do outro
   // lado e o voo puxado pela corrente que arremessa para o lado oposto
+  // bota que prende; ele rola por cima enrolando a corrente no pescoço dele (as botas na cabeça no alto), pousa do
+  // outro lado e estica: o tranco traz o oponente para o coice, e o voo com as duas botas manda embora
   KCB: {
     name: 'Roda do Condenado', s: 3, a: 38, r: 14, multi: true,
     anim: [
       [0, 'jCHookKick'], [3, { p: 'jKick', gh: 0.7 }, 'snap'], [6, { p: 'jCrouch', gh: 0.2 }, 'o'],
-      // sobe por cima, desce as duas botas na cabeça dele no ápice e só então dá o mortal para pousar
       [9, { p: 'jTuck', gh: 0.5 }, 'o'], [13, { p: 'jCStompDown', gh: 1 }, 'snap'], [16, { p: 'jCStompDown', gh: 0.4 }],
       [18, { p: 'jTuck', rot: 180 }, 'o'], [21, { p: 'jTuck', rot: 330 }], [23, { p: 'jLand', rot: 360, gh: 0 }, 'o'],
-      [25, { p: 'jPChamber', rot: 360, turn: 0.5 }, 'i2'], [27, { p: 'jPBackKick', rot: 360, turn: 1, gh: 0.8 }, 'snap'], [30, { p: 'ready', rot: 360, turn: 2 }, 'o'],
+      [25, { p: 'jeWrapTaut', rot: 360, gh: 0.7 }, 'o'], [28, { p: 'jPBackKick', rot: 360, turn: 1, gh: 0.8 }, 'snap'], [31, { p: 'ready', rot: 360, turn: 2 }, 'o'],
       [33, { p: 'jCVaultKickW', rot: 360, turn: 2, glow: 1 }, 'o'], [36, { p: 'jCFlyKick', rot: 360, turn: 2, gh: 1 }, 'snap'],
       [42, { p: 'jCFlyKick', rot: 360, turn: 2, gh: 0.4 }], [55, { p: 'ready', rot: 360, turn: 2 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 140], [5, 0], [25, 0], [27, 100], [32, 0], [35, 900], [40, 300], [43, 0]],
+    vel: [[0, 0], [2, 140], [5, 0], [25, 0], [28, 100], [32, 0], [35, 900], [40, 300], [43, 0]],
     impulse: [[35, -380]],
     noPush: [6, 24],
-    script(M, F, O, f) { chainVault(M, F, O, f, 7, 15, 190, 86); },
+    script(M, F, O, f) { chainVault(M, F, O, f, 7, 15, 190, 86); ifStay(M, F, O, f, 3, 24, -40); },
     hits: [
       { f: 3, n: 3, seg: IF_LEG, pad: 20, dmg: 24, stun: 46, bstun: 12, kb: [0, 0], akb: [0, -560], stop: 4, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 13, n: 4, seg: IC_FEET, pad: 22, dmg: 22, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -320], stop: 4, h: 'high', fx: 'hell', sfx: 'K' },
-      { f: 27, n: 3, seg: IC_HEEL, pad: 22, dmg: 26, stun: 26, bstun: 10, kb: [120, 0], akb: [120, -520], stop: 4, h: 'high', fx: 'hell', sfx: 'K' },
+      { f: 13, n: 4, seg: IC_FEET, pad: 26, dmg: 22, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -320], stop: 4, h: 'high', fx: 'hell', sfx: 'K' },
+      { f: 28, n: 3, seg: IC_HEEL, pad: 24, dmg: 26, stun: 26, bstun: 10, kb: [120, 0], akb: [120, -520], stop: 4, h: 'high', fx: 'hell', sfx: 'K' },
       { f: 36, n: 5, seg: IC_FEET, pad: 22, dmg: 58, stun: 34, bstun: 16, kb: [1000, -240], akb: [1000, -260], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'K', big: 2 },
     ],
-    ev: [[6, 'emberStep'], [13, 'emberStep'], [34, 'chainTrail']],
+    ev: [[6, 'emberStep'], [13, 'ifPinLong'], [25, 'ifTug'], [34, 'chainTrail'], [36, 'ifFinish']],
     cancel: ['X'], cw: [37, 50],
   },
 });

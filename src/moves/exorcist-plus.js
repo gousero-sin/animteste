@@ -1,7 +1,7 @@
 // Monge Exorcista — golpes por direção e combo fluido. As argolas estocam deslizando, sobem pela
 // frente como um sino tocado de baixo, a ponteira de metal pica as canelas, o bastão finca no chão
 // e abre um selo de luz rasteiro, e o corpo inteiro gira com o bastão aberto. Chutes de peregrino.
-// O combo fluido é o Sutra Sem Fim: argolas, ponteira, dois giros, martelo e o tapa do talismã que sela.
+// O combo fluido é o Sutra Sem Fim: argolas, ponteira, a roda do bastão, o tapa do talismã que sela e o martelo que expulsa.
 'use strict';
 
 Object.assign(CHAR_DEFS.exorcist.poses, {
@@ -112,25 +112,28 @@ Object.assign(MOVES.exorcist, {
     anim: [[0, 'ready'], [5, { p: 'epChamber', turn: 0.5 }, 'i2'], [9, { p: 'epBackKick', turn: 1, gh: 0.7 }, 'snap'], [14, { p: 'epBackKick', turn: 1.15, gh: 0.3 }], [21, { p: 'ready', turn: 2, gh: 0 }, 'o'], [33, { p: 'ready', turn: 2 }, 'sine']],
     hits: [{ f: 9, n: 5, seg: ['kB', 'fB'], pad: 20, dmg: 60, stun: 24, bstun: 15, kb: [560, 0], stop: 6, h: 'high', fx: 'holy', sfx: 'K', big: 1 }],
   },
-  // combo fluido: argolas, ponteira, dois giros, o martelo e o tapa do talismã que sela o oponente
+  // combo fluido: o bastão não para de rodar: argolas, ponteira, a roda numa mão com dois golpes; ele fica em pé na mão
+  // da frente, o tapa do talismã sela, o bastão sobe e o martelo arranca a alma
   LC: {
     name: 'Sutra Sem Fim', s: 4, a: 33, r: 15, multi: true,
     anim: [
-      [0, 'ready'], [2, 'eJabW', 'o'], [4, { p: 'eJab', gh: 0.7 }, 'snap'], [6, { p: 'eButtW', sa: 196, gh: 0.2 }, 'o'], [8, { p: 'eButt', sa: 170, gh: 0.8 }, 'snap'],
-      [10, { p: 'epTwirl', turn: 0.2, sa: 172 }, 'o'], [13, { p: 'epSpinBack', turn: 1, sa: 180, gh: 0.8 }, 'i2'], [16, { p: 'epTwirl', turn: 1.5, sa: 270 }], [18, { p: 'eSwing', turn: 2, sa: 372, gh: 0.8 }, 'o'],
-      [21, { p: 'eOverW', turn: 2, sa: 210, glow: 1, gh: 0.2 }, 'o'], [25, { p: 'eOver', turn: 2, sa: 386, gh: 0.9 }, 'snap'], [28, { p: 'eOver', turn: 2, sa: 386 }],
-      [30, { p: 'epSlapW', turn: 2, sa: 270, gh: 0.2 }, 'o'], [33, { p: 'epSlap', turn: 2, sa: 274, gh: 1 }, 'snap'], [38, { p: 'epSlap', turn: 2, sa: 274, gh: 0.4 }], [52, { p: 'ready', turn: 2, sa: 270 }, 'sine'],
+      [0, 'ready'], [2, { p: 'eJabW', sa: -6 }, 'o'], [4, { p: 'eJab', sa: -4, gh: 0.7 }, 'snap'],
+      [6, { p: 'epTwirl', sa: -96, hip: [8, -72], gh: 0.4 }, 'l'], [8, { p: 'eButt', sa: -190, gh: 0.8 }, 'snap'],
+      [10, { p: 'epTwirl', sa: -250, gh: 0.5 }, 'l'], [13, { p: 'epBigSwing', sa: -360, gh: 0.9 }, 'l'], [15, { p: 'epTwirl', sa: -430, gh: 0.5 }, 'l'], [18, { p: 'epBigSwing', sa: -540, hF: [60, 6], gh: 0.9 }, 'l'],
+      [21, { p: 'epSlapW', sa: -690, gh: 0.3 }, 'l'], [24, { p: 'epSlap', sa: -806, gh: 1 }, 'snap'], [26, { p: 'epSlap', sa: -810, gh: 0.3 }],
+      [29, { p: 'eOverW', sa: -870, glow: 1, gh: 0.2 }, 'o'], [31, { p: 'eOverW', sa: -878, hip: [-12, -88], glow: 1 }],
+      [33, { p: 'eOver', sa: -694, gh: 1 }, 'snap'], [38, { p: 'eOver', sa: -690, gh: 0.4 }], [52, { p: 'ready', sa: -810 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [10, 120], [20, 60], [24, 100], [30, 0], [32, 260], [35, 0]],
+    vel: [[0, 0], [2, 200], [10, 120], [20, 60], [24, 100], [28, 0], [31, 0], [32, 300], [35, 0]],
     hits: [
       { f: 4, n: 2, seg: EX_LINE, pad: 16, dmg: 18, stun: 16, bstun: 9, kb: [70, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'L' },
       { f: 8, n: 2, seg: EX_BUTT, pad: 18, dmg: 18, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 13, n: 3, seg: EX_STAFF, pad: 16, dmg: 16, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'slash' },
+      { f: 13, n: 2, seg: EX_STAFF, pad: 16, dmg: 16, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'slash' },
       { f: 18, n: 2, seg: EX_STAFF, pad: 16, dmg: 16, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'slash' },
-      { f: 25, n: 3, seg: EX_STAFF, pad: 18, dmg: 22, stun: 24, bstun: 12, kb: [80, 0], stop: 5, h: 'high', fx: 'holyBig', sfx: 'H' },
-      { f: 33, n: 4, seg: ['sh', 'eB', 'hB'], pad: 26, dmg: 40, stun: 34, bstun: 16, kb: [760, -420], akb: [760, -460], wb: true, stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'H', big: 2, seal: 120 },
+      { f: 24, n: 2, seg: ['sh', 'eB', 'hB'], pad: 28, dmg: 22, stun: 26, bstun: 12, kb: [40, 0], stop: 5, h: 'mid', fx: 'holy', sfx: 'paper', seal: 120 },
+      { f: 33, n: 4, seg: EX_STAFF, pad: 20, dmg: 40, stun: 34, bstun: 16, kb: [760, -420], akb: [760, -460], wb: true, stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'H', big: 2, expel: true },
     ],
-    ev: [[10, 'holyTrail'], [33, 'sealStamp']],
+    ev: [[6, 'holyTrail'], [13, 'holyTrail'], [24, 'sealStamp'], [33, 'ringSlam']],
     cancel: ['X'], cw: [34, 46],
   },
 });
@@ -138,5 +141,5 @@ Object.assign(MOVES.exorcist, {
 // rotas novas da IA (as sequências entram sozinhas); o plano de zona e o alcance continuam os da base
 AI_PLUS.exorcist = {
   poke: ['L1', 'LF', 'LD', 'K', 'KD', 'KF'], antiAir: ['HU', 'LU', 'KU', 'SU'],
-  combos: [['L1', 'L2', 'LC'], ['LF', 'L2', 'LC'], ['L1', 'L2', 'L3'], ['L1', 'L2', 'SN'], ['K', 'KU', 'J', 'JL', 'JK'], ['LD', 'KB'], ['HD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH']],
+  combos: [['L1', 'L2', 'LC'], ['LF', 'LF2', 'LCF'], ['LD', 'LD2', 'LCD'], ['KD', 'KD2', 'KCD'], ['LB', 'LB2', 'LCB'], ['KF', 'KF2', 'KCF'], ['L1', 'L2', 'L3'], ['L1', 'L2', 'SN'], ['K', 'KU', 'J', 'JL', 'JK'], ['LD', 'KB'], ['HD'], ['HB'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH']],
 };

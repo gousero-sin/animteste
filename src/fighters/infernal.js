@@ -1,8 +1,9 @@
-// 9. Carcereiro do Inferno — MOTOR 2.0. O carcereiro das almas condenadas: uma corrente em brasa
+// 9. Carcereiro do Inferno — motor 4.0 (Kairos). O carcereiro das almas condenadas: uma corrente em brasa
 // enrolada em cada antebraço, com um gancho na ponta da mão da frente e uma bola de ferro cravejada
 // na da mão de trás. Soltas, as correntes balançam com física de verdade; nos golpes elas seguem a
-// pose (comprimento cl/bl e ângulo ca/ba). Certos golpes prendem o oponente no grilhão (não consegue
-// se afastar além da corrente) e o ← especial puxa quem está preso para perto.
+// pose (comprimento cl/bl e ângulo ca/ba). Certos golpes prendem o oponente no grilhão, uma terceira
+// corrente que sai do cinto: elos a encurtam, a tensão esquenta o ferro e o preso ricocheteia no fim dela
+// (src/moves/infernal-chain.js). Couro queimado, manto de couro com física, molho de chaves na cintura.
 'use strict';
 
 // toda pose do carcereiro declara as correntes: soltas (comprimento 0) a não ser que a pose estique;
@@ -18,10 +19,10 @@ CHAR_DEFS.infernal = {
   name: 'Carcereiro do Inferno',
   short: 'INFERNO',
   glyph: '獄',
-  engine: 2,
-  desc: 'Motor 2.0: correntes em brasa com gancho e bola de ferro. Alcance longo, prende o oponente no grilhão e o puxa de volta.',
+  engine: 4,
+  desc: 'Correntes com gancho e bola de ferro. O grilhão prende: cada golpe de corrente forja um elo e encurta o ferro, e quem foge esquenta a corrente. Puxe, voe ou crave o preso, e ele ricocheteia no fim dela.',
   stats: {
-    hp: 1000, walkF: 262, walkB: 222, run: 610,
+    hp: 910, walkF: 262, walkB: 222, run: 610,
     dashV: 1040, dashF: 15, dashInv: [2, 9], bdashV: 900, bdashF: 18, bdashInv: [1, 11],
     jumpV: 1330, jump2V: 1050, jumpX: 350, airAccel: 2500, airMax: 370, jumpPre: 4,
     gravity: 3250, fallMax: 1550, maxJumps: 2, weight: 1,
@@ -31,8 +32,14 @@ CHAR_DEFS.infernal = {
   look: {
     accent: '#ff5a1f', ghost: '#ffd2b0', tint: '#b8390e', glowRGB: '255,120,45',
     pumpArms: false,
-    // tanga esfarrapada presa na corrente da cintura
-    acc: { type: 'sash', color: '#2b0b0b', tails: [{ n: 7, len: 50, w0: 13, w1: 5 }, { n: 6, len: 38, w0: 10, w1: 4, off: 5 }] },
+    // rastros largos em brasa nos açoites
+    smear: 0.8, smearRGB: '255,120,50',
+    // manto curto de couro queimado nos ombros, saiote de tiras na cintura e o avental de couro à frente
+    cloth: [
+      { type: 'cape', cols: 5, rows: 8, w: 60, len: 92, color: '#2a120c', edge: '#0d0503', line: 'rgba(0,0,0,0.45)', sheen: 'rgba(255,130,70,0.2)', tatter: 0.9, wind: 240, flare: 0.75, seed: 41 },
+      { type: 'waist', cols: 4, rows: 7, w: 42, len: 78, color: '#33140d', edge: '#120604', line: 'rgba(0,0,0,0.4)', tatter: 0.75, flare: 0.5, wind: 240, lift: 0.6, layer: 'back', seed: 13 },
+      { type: 'strip', bone: ['hip', 'neck'], at: 0.03, cols: 3, rows: 6, w: 24, len: 62, color: '#4a1d12', edge: '#170805', line: 'rgba(0,0,0,0.4)', tatter: 0.55, wind: 200, lift: 0.5, layer: 'front', seed: 5 },
+    ],
     // correntes: comprimento solto (pendurada da mão) e o maior alcance desenhado
     chains: { hook: { hang: 62, links: 18 }, ball: { hang: 44, links: 14 } },
     horns: '#1c1110', iron: '#3b3a3f', ironDark: '#1d1c21', ember: '255,110,40',

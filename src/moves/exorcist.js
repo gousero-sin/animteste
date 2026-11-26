@@ -1,8 +1,8 @@
 // Golpes do Monge Exorcista (dados) — base: o shakujō estoca com as argolas, bate com a ponteira,
 // gira, desce como martelo sagrado e sobe numa coluna de luz; chutes de peregrino e o talismã de
-// selamento (o oponente fica sem especiais nem supremo por um tempo). Os outros golpes ficam em
-// exorcist-special.js (especiais, aéreos e supremo), exorcist-plus.js (direções e combo fluido)
-// e exorcist-combos.js (sequências).
+// selamento (o oponente fica sem especiais nem supremo por um tempo). A mecânica (selar, expulsar,
+// aprisionar) está em exorcist-spirit.js. Os outros golpes ficam em exorcist-special.js (especiais,
+// aéreos e supremo), exorcist-plus.js (direções e combo fluido) e exorcist-combos.js (sequências).
 'use strict';
 
 const EX_TIP = ['hF', 'tip'];          // da mão da frente às argolas
@@ -34,7 +34,7 @@ MOVES.exorcist = {
     name: 'Giro do Peregrino', s: 8, a: 6, r: 16,
     anim: [[0, 'eButt'], [4, { p: 'eSwingW', turn: 0.3 }, 'o'], [8, { p: 'eSwing', turn: 1, sa: 150, gh: 0.8 }, 'i2'], [12, { p: 'eSwing', turn: 1.7, sa: 330, gh: 0.8 }], [14, { p: 'eSwing', turn: 2, sa: 372, gh: 0.4 }, 'o'], [24, { p: 'ready', turn: 2, sa: 270, gh: 0 }, 'sine'], [30, { p: 'ready', turn: 2, sa: 270 }]],
     vel: [[0, 0], [5, 200], [12, 80], [14, 0]],
-    hits: [{ f: 8, n: 6, seg: EX_STAFF, pad: 16, dmg: 52, stun: 22, bstun: 13, kb: [380, -60], stop: 6, h: 'mid', fx: 'holyBig', sfx: 'H', big: 1 }],
+    hits: [{ f: 8, n: 6, seg: EX_STAFF, pad: 16, dmg: 52, stun: 22, bstun: 13, kb: [380, -60], stop: 6, h: 'mid', fx: 'holyBig', sfx: 'H', big: 1, expel: true }],
     cancel: ['S', 'X'], cw: [8, 22],
   },
   // martelo sagrado: o bastão desce brilhando e o chão responde com um anel de luz (segure para carregar)
@@ -81,9 +81,14 @@ MOVES.exorcist = {
     hits: [{ f: 9, n: 5, seg: [EX_STAFF, EX_LEG], pad: 16, dmg: 56, stun: 20, bstun: 12, kb: [200, 0], kd: true, stop: 6, h: 'low', fx: 'holy', sfx: 'slash' }],
     cancel: ['S', 'X'], cw: [9, 22],
   },
-  // talismã de selamento: o papel voa reto e, se acertar, sela o oponente (sem especiais nem supremo)
+  // talismã de selamento: o papel voa reto e, se acertar, sela o oponente (sem especiais nem supremo); com uma
+  // argola saem três papéis em leque
   SN: {
     name: 'Talismã de Selamento', s: 11, a: 2, r: 18, special: true,
+    desc: 'Papel reto que sela por 3,5 s: sem especiais nem supremo. Pega a alma solta.',
+    script(M, F, O, f) {
+      if (f === 11 && exBoosted(F, 'SN')) { spawnProjectile(M, F, O, 'ofudaSide', { k: -1 }); spawnProjectile(M, F, O, 'ofudaSide', { k: 1 }); }
+    },
     anim: [[0, 'ready'], [5, { p: 'eCastW', glow: 0.6 }, 'o'], [11, { p: 'eCast', gh: 0.6 }, 'snap'], [15, 'eCast'], [29, 'ready', 'sine']],
     proj: [[11, 'ofuda']],
   },
@@ -97,8 +102,17 @@ PROJ.ofuda = {
   box(P) { return [P.x - 24, P.y - 32, 48, 64]; },
 };
 
+// os dois papéis a mais do talismã reforçado: um sobe e o outro desce um pouco
+PROJ.ofudaSide = {
+  life: 46, hits: 1,
+  hit: { dmg: 22, stun: 20, bstun: 10, kb: [170, 0], stop: 5, h: 'mid', fx: 'holy', sfx: 'paper', chip: 3, g: 8, seal: EX_SEAL },
+  init(M, P, F, O, o) { P.x = F.x + F.face * 76; P.y = F.y - 124; P.vx = F.face * 980; P.vy = (o.k || 0) * 190; },
+  step(M, P) { P.x += P.vx * DT; P.y = Math.min(P.y + P.vy * DT, -30); },
+  box(P) { return [P.x - 24, P.y - 32, 48, 64]; },
+};
+
 AI_DATA.exorcist = {
-  plan: 'zoner', range: 190, keep: 300, poke: ['L1', 'K', 'KD'], far: ['SN'], mid: ['SN', 'HF'], approach: ['HF'],
+  aiHook: exAiHook, plan: 'zoner', range: 190, keep: 300, poke: ['L1', 'K', 'KD'], far: ['SN'], mid: ['SN', 'HF'], approach: ['HF'],
   antiAir: ['HU', 'SU', 'LU'], reflect: 'SD',
   combos: [['L1', 'L2', 'L3'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['K', 'HF'], ['L1', 'L2', 'SN'], ['L1', 'K', 'H']],
   punish: [['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['HF'], ['L1', 'L2', 'L3']],

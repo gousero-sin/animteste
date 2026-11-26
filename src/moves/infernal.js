@@ -89,6 +89,7 @@ MOVES.infernal = {
   // gancho infernal: o gancho voa preso à corrente; se fisgar, arrasta o oponente e o prende no grilhão
   SN: {
     name: 'Gancho Infernal', s: 12, a: 2, r: 25, special: true,
+    desc: 'Lança o gancho longe; se fisgar, arrasta o oponente e o prende no grilhão.',
     anim: [[0, 'ready'], [6, { p: 'jThrowW', gh: 0.3 }, 'o'], [12, { p: 'jThrow', gh: 0.8 }, 'snap'], [16, 'jThrow'], [27, { p: 'jThrow', hF: [44, 8] }, 'o'], [39, 'ready', 'sine']],
     proj: [[12, 'hellHook']],
     ev: [[6, 'hookSpin']],

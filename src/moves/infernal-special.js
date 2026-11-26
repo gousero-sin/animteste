@@ -3,7 +3,8 @@
 // pilar de correntes que sobe do chão (anti-aéreo que prende), as correntes do abismo (uma fenda de
 // fogo corre pelo chão e as correntes saem dela, lançando e prendendo) e o puxão do grilhão: com o
 // oponente preso, a corrente o traz de qualquer distância para um combo; solto, o gancho gira em
-// volta do carcereiro e puxa quem estiver perto. No ar: açoite, bota, roda de ferro, gancho em
+// volta do carcereiro e puxa quem estiver perto. Com alguém preso, a serra vira o voo pela corrente e as
+// correntes do abismo viram a âncora (infernal-chain.js). No ar: açoite, bota, roda de ferro, gancho em
 // diagonal, gancho para baixo, queda da bola de ferro, pisão e brasas caindo. Supremo: a
 // Condenação Eterna — correntes do inferno prendem o oponente, o carcereiro o arrasta, açoita,
 // gira por cima da cabeça batendo no chão dos dois lados e abre o portão do inferno embaixo dele.
@@ -54,24 +55,15 @@ Object.assign(CHAR_DEFS.infernal.poses, ifPoses({
 const IF_AIR = 'jFall';
 const IF_SB_WHIRL = 3;       // bits dos dois acertos do giro (o puxão de quem está preso os dispensa)
 
-// golpe da corrente puxando quem está preso no grilhão: não se bloqueia (a corrente já está presa)
-const IF_YANK = Object.assign({}, HIT_DEFAULTS, {
-  idx: 30, dmg: 26, stun: 40, bstun: 0, kb: [0, 0], akb: [0, -320], pullTo: 88, stop: 8, h: 'mid', fx: 'hellChain', sfx: 'chainHit', unblock: true, big: 1, g: 0,
-});
-
-// puxa o oponente preso por F (de qualquer distância dentro da corrente); devolve se puxou
-function hellYank(M, F, O) {
-  if (O.boundT <= 0 || O.boundBy !== F.slot) return false;
-  O.boundT = 0;
-  emit(M, 'unbind', O, { by: F.slot, yank: true });
-  applyContact(M, F, O, IF_YANK, [O.x, O.y - 110], null);
-  return true;
-}
+const IF_FEET = [IF_LEG, ['kB', 'fB']];
+const IF_REEL_GAP = 92, IF_REEL_V = 1500;   // o voo pela corrente para a esta distância do preso
 
 Object.assign(MOVES.infernal, {
   // serra infernal: o gancho gira à frente como uma roda de fogo enquanto ele avança; o fim estica e arremessa
   SF: {
     name: 'Serra Infernal', s: 10, a: 23, r: 18, special: true, multi: true,
+    desc: 'Serra de fogo que avança. Com alguém preso, voa pela corrente até ele.',
+    script(M, F, O, f) { if (f === 1 && ifBound(F, O)) startMove(M, F, 'SFR', 0); },
     anim: [
       [0, 'ready'], [6, { p: 'jSSawW', gh: 0.3 }, 'o'], [10, { p: 'jSSaw', ca: 20, gh: 0.8 }, 'snap'], [14, { ca: 200 }, 'l'], [18, { ca: 380 }, 'l'],
       [22, { ca: 560 }, 'l'], [26, { ca: 740 }, 'l'], [29, { p: 'jSSawEnd', ca: 724, gh: 1 }, 'snap'], [36, { p: 'jSSawEnd', ca: 744, gh: 0.3 }],
@@ -87,9 +79,25 @@ Object.assign(MOVES.infernal, {
     ev: [[8, 'sawWheel']],
     cancel: ['X'], cw: [29, 40],
   },
+  // voo pela corrente: as mãos puxam, e quem anda é ele; os dois pés chegam primeiro. Gasta um elo
+  SFR: {
+    name: 'Voo pela Corrente', s: 10, a: 11, r: 15, special: true, hidden: true,
+    anim: [
+      [0, { p: 'jXHaul', cl: 90, ca: 0 }], [4, { p: 'jCVaultKickW', cl: 120, ca: 0, gh: 0.5 }, 'o'], [10, { p: 'jCFlyKick', cl: 60, ca: -6, bl: 0, gh: 1, glow: 1 }, 'snap'],
+      [21, { p: 'jCFlyKick', cl: 60, ca: -6, bl: 0, gh: 0.6, glow: 1 }], [27, { p: 'jLand', gh: 0 }, 'o'], [36, 'ready', 'sine'],
+    ],
+    impulse: [[5, -300]],
+    script(M, F, O, f) {
+      if (f >= 5 && f <= 20 && O.hp > 0 && O.boundT > 0) chaseTo(F, O, IF_REEL_GAP, IF_REEL_V);
+    },
+    hits: [{ f: 10, n: 11, seg: IF_FEET, pad: 26, dmg: 48, perLink: 6, stun: 30, bstun: 14, kb: [420, 0], akb: [420, -320], stop: 8, h: 'mid', fx: 'hellBig', sfx: 'K', big: 1, ifSpend: true }],
+    ev: [[5, 'ifReel']],
+    cancel: ['L1', 'K', 'H', 'HF', 'HU', 'SB', 'X'], cw: [11, 30],
+  },
   // pilar de correntes: os punhos batem no chão e as correntes sobem à frente (anti-aéreo; o 2º acerto prende)
   SU: {
     name: 'Pilar de Correntes', s: 8, a: 14, r: 20, special: true, multi: true,
+    desc: 'Correntes sobem do chão à frente: pega quem pula e prende.',
     anim: [[0, 'ready'], [4, { p: 'jSPunchW', gh: 0.3 }, 'o'], [8, { p: 'jSPunch', gh: 0.6 }, 'snap'], [15, { p: 'jSPunch', hip: [6, -50] }], [22, { p: 'jSPunch', glow: 0.5 }], [42, { p: 'ready', glow: 0, gh: 0 }, 'sine']],
     inv: [1, 7],
     hits: [
@@ -102,15 +110,26 @@ Object.assign(MOVES.infernal, {
   // correntes do abismo: crava os punhos no chão, uma fenda de fogo corre e as correntes saem dela
   SD: {
     name: 'Correntes do Abismo', s: 16, a: 2, r: 24, special: true,
+    desc: 'Fenda de fogo corre pelo chão e prende. Com alguém preso, crava quem está no ar e lança quem está no chão.',
+    script(M, F, O, f) { if (f === 1 && ifBound(F, O)) startMove(M, F, 'SDR', 0); },
     anim: [[0, 'ready'], [8, { p: 'jSStompW', gh: 0.3 }, 'o'], [16, { p: 'jSStomp', gh: 0.8 }, 'snap'], [24, 'jSStomp'], [32, { p: 'jSStomp', hip: [0, -50], glow: 0.4 }, 'sine'], [42, { p: 'ready', glow: 0, gh: 0 }, 'sine']],
     proj: [[16, 'abyssCrack']],
     ev: [[16, 'groundSlam']],
     cancel: ['SB', 'X'], cw: [16, 40],
   },
+  // âncora do abismo: os punhos cravam a corrente no chão e o preso vem junto, de onde estiver
+  SDR: {
+    name: 'Âncora do Abismo', s: 13, a: 3, r: 22, special: true, multi: true, hidden: true,
+    anim: [[0, { p: 'jSStompW', cl: 60, ca: -60 }], [8, { p: 'jSStompW', hip: [-4, -96], glow: 1, gh: 0.3 }, 'o'], [13, { p: 'jSStomp', gh: 0.9 }, 'snap'], [20, 'jSStomp'], [28, { p: 'jSStomp', hip: [0, -50], glow: 0.4 }, 'sine'], [38, { p: 'ready', glow: 0, gh: 0 }, 'sine']],
+    script(M, F, O, f) { if (f === 13) hellAnchor(M, F, O); },
+    ev: [[13, 'groundSlam']],
+    cancel: ['SB', 'L1', 'K', 'HU', 'X'], cw: [14, 36],
+  },
   // puxão do grilhão: preso, o oponente é trazido de qualquer distância (não se bloqueia); solto, o gancho
   // gira em volta do carcereiro e puxa quem estiver perto, na frente ou atrás
   SB: {
     name: 'Puxão do Grilhão', s: 6, a: 9, r: 18, special: true, multi: true,
+    desc: 'Traz quem está preso, sem bloqueio; elos e tensão aumentam o dano. Solto, o gancho gira e puxa quem está perto.',
     anim: [
       [0, 'ready'], [4, { p: 'jSYankW', gh: 0.3 }, 'o'], [7, { p: 'jSYankW', ca: -40, gh: 0.7 }, 'snap'], [10, { p: 'jSYankW', ca: 60, gh: 0.6 }, 'l'],
       [13, { p: 'jSYankW', ca: 200, gh: 0.5 }, 'l'], [16, { p: 'jSYank', gh: 0.8 }, 'snap'], [22, 'jSYank'], [33, { p: 'ready', gh: 0 }, 'sine'],
@@ -158,6 +177,7 @@ Object.assign(MOVES.infernal, {
   // gancho aéreo: sai em diagonal para baixo; se fisgar, arrasta e prende
   JS: {
     name: 'Gancho Aéreo', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
+    desc: 'Gancho em diagonal para baixo; se fisgar, arrasta e prende.',
     anim: [[0, IF_AIR], [5, { p: 'jAirThrowW', gh: 0.3 }, 'o'], [8, { p: 'jAirThrow', gh: 0.8 }, 'snap'], [12, 'jAirThrow'], [28, IF_AIR, 'sine']],
     proj: [[8, 'airHook']],
   },
@@ -188,6 +208,7 @@ Object.assign(MOVES.infernal, {
   // brasas do abismo: a bola despeja três gotas de ferro em brasa em leque; o tranco devolve o carcereiro para cima
   JSD: {
     name: 'Brasas do Abismo', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
+    desc: 'Três gotas de ferro em brasa caem em leque; o tranco o devolve para o alto.',
     anim: [[0, IF_AIR], [5, { p: 'jRainW', gh: 0.3 }, 'o'], [8, { p: 'jRain', gh: 0.8 }, 'snap'], [14, 'jRain'], [28, IF_AIR, 'sine']],
     impulse: [[8, -760, 0]],
     proj: [[8, 'emberRain', { k: -1 }], [8, 'emberRain', { k: 0 }], [8, 'emberRain', { k: 1 }]],
@@ -198,6 +219,7 @@ Object.assign(MOVES.infernal, {
   // o gancho gira por cima da cabeça cada vez mais rápido e é arremessado do outro lado da arena
   X: {
     name: 'Condenação Eterna', super: true, special: true, freeze: 44,
+    desc: 'O gancho cruza a arena; quem for fisgado apanha até o inferno abrir. Com alguém preso não erra, e cada elo pesa mais.',
     s: 46, a: 2, r: 34,
     anim: [
       [0, 'ready'], [6, { p: 'jSYankW', ca: -150 }, 'o'], [14, { p: 'jXSpin', ca: -150 }, 'o'], [22, { p: 'jXSpin', ca: 180 }, 'l'],
@@ -258,8 +280,14 @@ PROJ.damnHook = {
   hit: { dmg: 40, stun: 40, bstun: 26, kb: [100, -200], stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'chainHit', chip: 30, g: 60, big: 2, cine: 'eternalDamnation' },
   init(M, P, F) { P.x = F.x + F.face * 80; P.y = F.y - 116; P.vx = F.face * 1700; },
   step(M, P) {
-    if (P.t <= 22) { P.x += P.vx * DT; return; }
     const F = M.fighters[P.owner];
+    if (P.t <= 22) {
+      P.x += P.vx * DT;
+      // com alguém preso, o gancho corre pela corrente até ele, na altura que for
+      const O = M.fighters[1 - P.owner];
+      if (ifBound(F, O)) P.y += (O.y - 110 - P.y) * 0.4;
+      return;
+    }
     P.vx = 0;
     P.x += (F.x + F.face * 40 - P.x) * 0.3;
   },
@@ -272,6 +300,19 @@ PROJ.damnHook = {
 const IF_CHAINED = { p: 'stand', hip: [0, -80], ln: 16, hd: 20, hF: [26, 50], hB: [-20, 52], fF: [16, 0], fB: [-16, 0] };
 const IF_CHAINED2 = { p: 'stand', hip: [-2, -82], ln: 8, hd: 6, hF: [30, 46], hB: [-24, 48], fF: [18, -2], fB: [-14, 0] };
 Object.assign(GENERIC_ANIMS, {
+  // na ponta da corrente: o gancho no peito, as mãos tentando soltar, as pernas penduradas
+  ifHeld: {
+    k: [[0, { p: 'hit', hip: [0, -84], ln: 18, hd: 16, hF: [34, -18], hB: [24, -8], fF: [10, -8], fB: [-22, -4] }],
+      [10, { p: 'hit', hip: [-2, -84], ln: 10, hd: 10, hF: [30, -26], hB: [20, -18], fF: [18, -14], fB: [-26, -10] }, 'sine'],
+      [20, { p: 'hit', hip: [0, -84], ln: 18, hd: 16, hF: [34, -18], hB: [24, -8], fF: [10, -8], fB: [-22, -4] }, 'sine']],
+    blend: 2, loop: true, len: 20,
+  },
+  // arrancado pelas canelas: de costas, sendo arrastado
+  ifHeldLow: {
+    k: [[0, { p: 'lie', hip: [0, -22], hF: [-30, 22], hB: [-44, 14], fF: [70, -12], fB: [56, -24] }],
+      [14, { p: 'lie', hip: [0, -26], hF: [-36, 12], hB: [-50, 8], fF: [74, -22], fB: [54, -18] }, 'sine']],
+    blend: 2,
+  },
   cineChained: {
     k: [[0, { p: 'hit', ln: -18, hd: -14 }], [8, IF_CHAINED, 'o'], [20, IF_CHAINED2, 'sine'], [32, IF_CHAINED, 'sine'], [44, IF_CHAINED2, 'sine'],
       [56, IF_CHAINED, 'sine'], [68, IF_CHAINED2, 'sine'], [80, IF_CHAINED, 'sine']],
@@ -309,6 +350,11 @@ CINE.eternalDamnation = {
   len: 172, aAnim: 'cine.eternalDamnation',
   vAnim: [[0, 'cineHit'], [8, 'cineChained'], [46, 'cineChainJolt'], [56, 'cineChainJolt'], [66, 'cineChainJolt'], [78, 'cineChainJolt'], [86, 'cineSpin'], [126, 'cineHeld']],
   setup(M, A, D) {
+    // os elos já forjados entram na conta: mais ferro, mais dano
+    const n = ifBound(A, D) ? ifLinks(D) : 0;
+    if (n) { D.hp = Math.max(1, D.hp - IF_X_LINK * n); D.comboDmg += IF_X_LINK * n; }
+    D.boundT = 0; D.ifLinks = 0; A.ifStrain = 0;
+    emit(M, 'cinefx', A, { name: 'ifXLinks', o: { n }, target: D.slot, f: 0 });
     const f = A.face, lim = ARENA.half - ARENA.wallPad - 70;
     const ax = clamp(A.x, -lim + 160, lim - 160);
     const near = ax + f * 118, behind = ax - f * 150, front = ax + f * 160;
@@ -329,7 +375,7 @@ CINE.eternalDamnation = {
     [46, 'dmg', { dmg: 16, fx: 'hellChain', sfx: 'chainHit' }], [56, 'dmg', { dmg: 16, fx: 'hell', sfx: 'K' }],
     [66, 'dmg', { dmg: 22, fx: 'hellBig', sfx: 'H' }], [78, 'dmg', { dmg: 28, fx: 'hellBig', sfx: 'H', big: 1 }],
     [86, 'ifWrap'], [104, 'ifSlam'], [104, 'dmg', { dmg: 26, fx: 'hellBig', sfx: 'H', big: 1 }],
-    [124, 'ifSlam'], [124, 'dmg', { dmg: 30, fx: 'hellBig', sfx: 'H', big: 1 }], [132, 'ifHellGate'],
+    [124, 'ifSlam'], [124, 'dmg', { dmg: 30, fx: 'hellBig', sfx: 'H', big: 1 }], [132, 'ifHellGate'], [146, 'ifGateRise'], [152, 'ifGateBlast'],
   ],
   final: { f: 152, hit: { dmg: 100, stun: 44, kb: [520, -980], stop: 18, h: 'mid', fx: 'hellHuge', sfx: 'hellGate', big: 2 } },
   cam: [[0, 'victim', 1.1], [22, 'mid', 1.05], [40, 'mid', 1.15], [84, 'mid', 0.95], [126, 'mid', 1.0], [132, 'victim', 1.15], [150, 'victim', 0.9], [160, 'mid', 1.0]],
@@ -350,9 +396,23 @@ CHAR_DEFS.infernal.anims.victory = {
 
 // a IA usa o pilar como anti-aéreo, o puxão para sair de pressão e as correntes do abismo de longe;
 // com o oponente preso, puxa e emenda
+// aiHook: fisga de meia distância; com alguém preso, escolhe o uso da corrente pela distância, pelos elos e pela tensão
+const IF_AI_HOOK_MIN = 170, IF_AI_HOOK_MAX = 345;
 Object.assign(AI_DATA.infernal, {
+  aiHook(AI, M, F, O, dist) {
+    const cfg = AI.cfg, R = () => aiRand(AI);
+    if (!ifBound(F, O)) {
+      if (dist >= IF_AI_HOOK_MIN && dist <= IF_AI_HOOK_MAX && O.st !== 'attack' && R() < 0.004 + cfg.zone * 0.012) return aiPress(AI, F, 'SN');
+      return undefined;
+    }
+    const n = ifLinks(O), hot = n >= IF_HOT_LINKS || ifStrain(F) >= IF_HOT_STRAIN;
+    if (O.y < -120 && R() < 0.03) return aiPress(AI, F, 'SD');
+    if (dist > 130 && hot && R() < 0.05) return aiStartCombo(AI, M, F, O, aiRoute(AI, F, AI_DATA.infernal.yank));
+    if (dist > 150 && n >= 2 && R() < 0.03) return aiPress(AI, F, 'SF');
+    return undefined;
+  },
   far: ['SN', 'SD'], mid: ['SN', 'HF', 'SF', 'SD'], antiAir: ['SU', 'HU', 'LU'], counter: 'SB',
   combos: AI_DATA.infernal.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF']]),
   punish: AI_DATA.infernal.punish.concat([['L1', 'L2', 'SF']]),
-  yank: [['SB', 'L1', 'L2', 'LC'], ['SB', 'K', 'KC'], ['SB', 'L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['SB', 'HF']],
+  yank: [['SB', 'L1', 'L2', 'LC'], ['SB', 'K', 'KC'], ['SB', 'L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['SB', 'HF'], ['SF', 'L1', 'L2', 'LC'], ['SF', 'K', 'KC'], ['SD', 'SB']],
 });

@@ -39,6 +39,7 @@ Object.assign(FXP.hitTypes, {
     hellfireHit(x, y, dir, big, dmg, 1.7);
     Effects.spawn('ring', { p: [x, y], r0: 20, r1: 240, w: 8, color: '255,120,60', life: 0.42 });
     ScreenFX.doFlash(0.22, '255,120,70'); Camera.shake(10, 0.35);
+    if (big >= 2) Kairos.impactFrame(2, { ink: IF_INK, paper: IF_PAPER });   // o fecho é em ferro e brasa
   },
   // corrente batendo: faíscas de ferro brancas, brasas e um estalo
   hellChain: (x, y, dir, big, dmg) => {
@@ -84,24 +85,29 @@ FXD.chainBurst = {
   },
 };
 
-// grilhão fechado na cintura de quem está preso: argola de ferro em brasa, pulsando
+// grilhões fechados em quem está preso: um aro por elo (cintura, pescoço, pulso, tornozelo), em brasa e pulsando
+function ifRing(ctx, x, y, rx, ry, a, pulse, ang) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang);
+  ctx.globalAlpha = a;
+  ctx.strokeStyle = IRON_DARK; ctx.lineWidth = 6.5;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = `rgb(255,${(120 + 80 * pulse) | 0},70)`; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
 FXD.hellShackle = {
   life: 4,
   draw(ctx, e, age, env) {
     if (e.alive && !e.alive() && age > 0.15) e.life = Math.min(e.life, age + 0.12);
-    const [x, y] = fxPos(e, env);
-    const k = Math.min(1, age / 0.1) * Math.min(1, (e.life - age) / 0.12), pulse = 0.7 + 0.3 * Math.sin(age * 9);
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, k);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(255,110,40,${0.35 * pulse})`; ctx.lineWidth = 12;
-    ctx.beginPath(); ctx.ellipse(x, y, 30, 10, 0, 0, TAU); ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = IRON_DARK; ctx.lineWidth = 6.5;
-    ctx.beginPath(); ctx.ellipse(x, y, 28, 9, 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = `rgb(255,${(120 + 80 * pulse) | 0},70)`; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(x, y, 28, 9, 0, 0, TAU); ctx.stroke();
-    ctx.restore();
+    const S = e.view && e.view.S;
+    if (!S) return;
+    const a = clamp(Math.min(1, age / 0.1) * Math.min(1, (e.life - age) / 0.12), 0, 1), pulse = 0.7 + 0.3 * Math.sin(age * 9);
+    const n = e.links ? e.links() : 1, w = ifWaist(S);
+    ifRing(ctx, w[0], w[1], 23, 7.5, a, pulse, 0);
+    if (n >= 2) ifRing(ctx, lerp(S.neck[0], S.head[0], 0.18), lerp(S.neck[1], S.head[1], 0.18), 17, 6, a, pulse, 0);
+    if (n >= 3) ifRing(ctx, lerp(S.eF[0], S.hF[0], 0.8), lerp(S.eF[1], S.hF[1], 0.8), 11, 5, a, pulse, Math.atan2(S.hF[1] - S.eF[1], S.hF[0] - S.eF[0]) + Math.PI / 2);
+    if (n >= 4) ifRing(ctx, lerp(S.kF[0], S.fF[0], 0.84), lerp(S.kF[1], S.fF[1], 0.84), 13, 6, a, pulse, 0);
   },
 };
 
@@ -124,24 +130,23 @@ FXD.fireWheel = {
 // ponto da cintura de um esqueleto (onde o grilhão fica)
 function ifWaist(S) { return [lerp(S.hip[0], S.neck[0], 0.22), lerp(S.hip[1], S.neck[1], 0.22)]; }
 
-// preso no grilhão: "PRESO!", o estalo do ferro e a corrente do carcereiro presa na cintura dele
+// preso no grilhão: "PRESO!", o estalo do ferro e os grilhões em quem foi preso (a corrente é do IfRig)
 FXP.events.bind = (e, G) => {
-  const D = G.M.fighters[e.slot], dv = G.views[e.slot], av = G.views[e.by];
+  const D = G.M.fighters[e.slot], dv = G.views[e.slot];
   Effects.spawn('popText', { p: [D.x, D.y - 230], text: 'PRESO!', color: '255,130,60', size: 40, life: 1 });
-  Effects.spawn('hellShackle', { follow: () => ifWaist(dv.S), alive: () => D.boundT > 0 && D.boundBy === e.by, life: e.t / 60 + 0.3, layer: 'mid' + e.slot });
-  if (av && av.chains) av.chains.pinF = () => (D.boundT > 0 && D.boundBy === e.by ? ifWaist(dv.S) : null);
+  // o efeito vive enquanto o grilhão viver: elos renovam o tempo
+  Effects.spawn('hellShackle', { view: dv, links: () => D.ifLinks || 1, alive: () => D.boundT > 0 && D.boundBy === e.by, life: 12, layer: 'mid' + e.slot });
   Sound.sfx('shackle', 0.9);
 };
 // a corrente solta: no puxão ela continua presa até trazer o oponente (faíscas e o tranco); no tempo,
 // só o chacoalhar
-const IF_YANK_HOLD = 28; // quadros que a corrente fica presa no oponente puxado (contando o congelamento)
+const IF_YANK_HOLD = 26; // quadros que a corrente fica presa no oponente puxado (contando o congelamento)
 FXP.events.unbind = (e, G) => {
   const D = G.M.fighters[e.slot], dv = G.views[e.slot], av = G.views[e.by], S = dv.S, [x, y] = S ? ifWaist(S) : [D.x, D.y - 90];
   if (e.yank) {
     sparks(x, y, 16, [255, 230, 190], D.x > G.M.fighters[e.by].x ? -1 : 1, 760, 120); hellEmbers(x, y, 8);
     Sound.sfx('chainHit', 1); Camera.shake(6, 0.2);
-    let left = IF_YANK_HOLD;
-    if (av && av.chains) av.chains.pinF = () => (left-- > 0 && D.st !== 'ko' ? ifWaist(dv.S) : null);
+    if (av && av.extra && av.extra.holdT !== undefined) av.extra.holdT = IF_YANK_HOLD;
   } else { sparks(x, y, 6, [255, 210, 160], 1, 300, 360); Sound.sfx('chain', 0.5); }
 };
 

@@ -154,7 +154,7 @@ function drawShackle(ctx, e, h, R, heat) {
 }
 
 // rachaduras incandescentes: linhas tortas fixas em cada osso, pulsando devagar
-const IF_CRACK_BONES = [['hip', 'neck', 2], ['hip', 'kF', 1], ['sh', 'eF', 1], ['hip', 'kB', 1]];
+const IF_CRACK_BONES = [['sh', 'eF', 2], ['eF', 'hF', 1], ['kF', 'fF', 1], ['neck', 'sh', 1]];
 function infernalCracks(view) {
   if (view.cracks) return view.cracks;
   const rr = rng(97 + view.slot * 13);
@@ -247,9 +247,40 @@ function chainEnd(pts) {
 }
 
 Object.assign(CHAR_DEFS.infernal.look, {
-  // atrás do corpo: a corrente da bola de ferro e as voltas no antebraço de trás
+  attach(view) { return new IfRig(view); },
+  // o estado do grilhão, ao lado do medidor
+  hudLabel(M, F, O) {
+    if (!O || !(O.boundT > 0) || O.boundBy !== F.slot) return (F.ifStrain || 0) >= 1 ? { text: 'FERRO QUENTE', color: '#ffb074' } : null;
+    const n = O.ifLinks || 0;
+    if (n >= IF_LINK_MAX) return { text: `SENTENÇA ${Math.ceil(O.boundT / 60)}s`, color: '#ffe0a0' };
+    return { text: `PRESO ${Math.ceil(O.boundT / 60)}s · ELOS ${n}/${IF_LINK_MAX}`, color: '#ffc08a' };
+  },
+  // os elos forjados e a tensão guardada, numa tira abaixo do medidor
+  hudDraw(ctx, M, F, B) {
+    const O = M.fighters[1 - F.slot], K = B.K, h = 7 * K, y = B.y + B.h + 7 * K, w = B.w * 0.62, x = B.side === 0 ? B.x : B.x + B.w - w;
+    const st = clamp((F.ifStrain || 0) / IF_STRAIN_MAX, 0, 1), bound = O && O.boundT > 0 && O.boundBy === F.slot;
+    if (!bound && st <= 0) return;
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(x - 3 * K, y - 3 * K, w + 6 * K, h + 6 * K);
+    const fw = w * st;
+    ctx.fillStyle = st >= 0.7 ? '#ff8a3a' : '#c2471a';
+    if (B.side === 0) ctx.fillRect(x, y, fw, h); else ctx.fillRect(x + w - fw, y, fw, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    if (B.side === 0) ctx.fillRect(x, y, fw, h * 0.34); else ctx.fillRect(x + w - fw, y, fw, h * 0.34);
+    if (!bound) return;
+    const n = O.ifLinks || 0, ex = B.side === 0 ? x + w + 16 * K : x - 16 * K, dir = B.side === 0 ? 1 : -1;
+    for (let i = 0; i < IF_LINK_MAX; i++) {
+      const cx = ex + dir * i * 19 * K, cy = y + h / 2;
+      ctx.lineWidth = 5.4 * K; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.beginPath(); ctx.ellipse(cx, cy, 8.5 * K, 5.5 * K, 0, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 2.8 * K; ctx.strokeStyle = i < n ? '#ffa45c' : '#5b5a60';
+      ctx.beginPath(); ctx.ellipse(cx, cy, 8.5 * K, 5.5 * K, 0, 0, TAU); ctx.stroke();
+    }
+  },
+  // atrás do corpo: a corrente do grilhão, as chaves, a corrente da bola de ferro e as voltas no antebraço de trás
   drawBack(ctx, S, view) {
     const C = view.chains, s = S.R.s, heat = C ? C.heatB : 0;
+    if (view.extra) { view.extra.draw(ctx, s); drawIfKeys(ctx, view.extra, s); }
+    drawIfLeg(ctx, S, S.hip, S.kB, S.fB, true, s);
     drawShackle(ctx, S.eB, S.hB, S.R, heat);
     if (!S.chainB) return;
     drawChainLinks(ctx, S.chainB, s, heat);
@@ -258,15 +289,20 @@ Object.assign(CHAR_DEFS.infernal.look, {
   },
   // sobre o corpo: rachaduras em brasa, as correntes de enfeite, chifres, gola e olhos
   drawBody(ctx, S, view, env) {
-    const glow = S.P[PX.glow];
+    const glow = S.P[PX.glow], s = S.R.s;
+    drawIfLeg(ctx, S, S.hip, S.kF, S.fF, false, s);
+    drawIfTorso(ctx, S, s, glow, env.time);
     drawEmberCracks(ctx, S, view, env.time, glow);
-    if (S.chainX) for (const pts of S.chainX) drawChainLinks(ctx, pts, S.R.s * 0.8, glow * 0.6);
+    drawIfFur(ctx, S, s);
+    if (S.chainX) for (const pts of S.chainX) drawChainLinks(ctx, pts, s * 0.8, glow * 0.6);
     drawInfernalHead(ctx, S, this, env.time, glow);
+    drawIfMask(ctx, S, s);
   },
   // na frente: as voltas e a algema do braço da frente e a corrente do gancho
   drawFront(ctx, S, view) {
     const C = view.chains, s = S.R.s, heat = C ? C.heatF : 0;
     drawShackle(ctx, S.eF, S.hF, S.R, heat);
+    drawIfPauldron(ctx, S, s, S.P[PX.glow]);
     if (!S.chainF) return;
     drawChainLinks(ctx, S.chainF, s, heat);
     const [x, y, ux, uy] = chainEnd(S.chainF);

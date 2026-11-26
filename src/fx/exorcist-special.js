@@ -74,11 +74,10 @@ FXD.sutraPillar = {
     const rise = Ease.o(Math.min(1, age / 0.08)), fade = Math.min(1, (e.life - age) / 0.14);
     const top = y - H * rise;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createLinearGradient(x - W, 0, x + W, 0);
-    g.addColorStop(0, 'rgba(255,210,110,0)');
-    g.addColorStop(0.5, `rgba(255,236,180,${0.55 * fade})`);
-    g.addColorStop(1, 'rgba(255,210,110,0)');
+    g.addColorStop(0, 'rgba(238,170,52,0)');
+    g.addColorStop(0.5, `rgba(255,206,96,${0.72 * fade})`);
+    g.addColorStop(1, 'rgba(238,170,52,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - W, top, W * 2, y - top);
     ctx.fillStyle = `rgba(255,255,236,${0.7 * fade})`;
@@ -411,14 +410,13 @@ PROJ.sacredBarrier.draw = (ctx, P, x, y, G, env) => {
   const R = 118 * g0, H = 236 * g0;
   if (R < 2) return;
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
   const fill = ctx.createRadialGradient(cx, gy - H * 0.45, H * 0.1, cx, gy - H * 0.45, H);
-  fill.addColorStop(0, `rgba(255,236,170,${0.06 * fade})`);
-  fill.addColorStop(1, `rgba(255,214,110,${0.26 * fade})`);
+  fill.addColorStop(0, `rgba(255,214,110,${0.1 * fade})`);
+  fill.addColorStop(1, `rgba(238,170,52,${0.38 * fade})`);
   ctx.fillStyle = fill;
   ctx.beginPath(); ctx.ellipse(cx, gy, R, H, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
   // meridianos e paralelos: a treliça da barreira
-  ctx.strokeStyle = `rgba(255,226,150,${0.32 * fade})`; ctx.lineWidth = 1.4;
+  ctx.strokeStyle = `rgba(150,92,16,${0.55 * fade})`; ctx.lineWidth = 1.4;
   for (const k of [0.33, 0.66]) { ctx.beginPath(); ctx.ellipse(cx, gy, R * k, H, 0, Math.PI, TAU); ctx.stroke(); }
   for (const k of [0.35, 0.68]) {
     const yy = gy - H * k, rx = R * Math.sqrt(1 - k * k);
@@ -426,7 +424,7 @@ PROJ.sacredBarrier.draw = (ctx, P, x, y, G, env) => {
   }
   // brilho subindo pela cúpula
   const sh = (t * 1.3) % 1, yy = gy - H * sh, rx = R * Math.sqrt(Math.max(0, 1 - sh * sh));
-  ctx.strokeStyle = `rgba(255,250,225,${0.55 * fade * (1 - sh)})`; ctx.lineWidth = 3;
+  ctx.strokeStyle = `rgba(255,244,200,${0.8 * fade * (1 - sh)})`; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(cx, yy, rx, rx * 0.16, 0, 0, TAU); ctx.stroke();
   // contorno
   ctx.strokeStyle = `rgba(${HOLY_RGB},${0.9 * fade})`; ctx.lineWidth = 3.5;

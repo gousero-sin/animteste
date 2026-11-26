@@ -4,13 +4,13 @@
 // Chute: chutes apoiados na lança cravada como vara — hélice na vara, voadoras, martelo do alto.
 'use strict';
 
-Object.assign(CHAR_DEFS.storm.poses, {
+Object.assign(CHAR_DEFS.storm.poses, stmPoseLib({
   // pendurado na lança cravada (a vara fica quase vertical, presa ao chão)
   spPoleSide: { hip: [18, -98], ln: -34, hd: 12, hF: [36, -34], hB: [18, -24], fF: [104, -86], fB: [-4, -34], spear: 1, sa: 98, sg: 40, sb: 12, sbw: 1 },
   spPoleSpinA: { hip: [12, -110], ln: -36, hd: 8, hF: [18, -50], hB: [8, -40], fF: [100, -96], fB: [84, -78], spear: 1, sa: 90, sg: 10, sb: 34, sbw: 1 },
   spPoleSpinB: { hip: [8, -114], ln: -6, hd: 0, hF: [10, -34], hB: [2, -24], fF: [36, -70], fB: [20, -60], spear: 1, sa: 90, sg: 10, sb: 34, sbw: 1 },
-  // voadora com a lança arrastando atrás
-  spFlyKick: { hip: [16, -112], ln: -40, hd: 14, hF: [-6, 4], hB: [-30, -6], fF: [112, -96], fB: [84, -84], spear: 1, sa: 180, sg: 24, sb: -1 },
+  // voadora: os dois pés e a ponta da lança vão juntos na frente, o corpo deitado atrás deles
+  spFlyKick: { hip: [16, -112], ln: -40, hd: 14, hF: [40, -8], hB: [-34, -10], fF: [112, -96], fB: [84, -84], spear: 1, sa: -6, sg: 70, sb: -1 },
   // chutes baixos que pegam quem está caindo
   spScoopKick: { hip: [6, -60], ln: 20, hd: -12, hF: [36, 26], hB: [6, 32], fF: [80, -58], fB: [-42, 0], spear: 1, sa: 24, sg: 100, sb: 40 },
   spSweepKick: { hip: [-4, -44], ln: 30, hd: -6, hF: [32, 40], hB: [10, 46], fF: [96, -38], fB: [-40, 0], spear: 1, sa: 30, sg: 100, sb: 40 },
@@ -28,7 +28,7 @@ Object.assign(CHAR_DEFS.storm.poses, {
   spAirSpike: { hip: [0, -88], ln: 36, hd: 22, hF: [44, 30], hB: [12, 24], fF: [-8, -40], fB: [-30, -30], spear: 1, sa: 68, sg: 84, sb: 20 },
   // por cima do oponente: pés para baixo, mãos na vara
   spVaultKick: { hip: [0, -88], ln: 14, hd: 12, hF: [24, -46], hB: [10, -36], fF: [50, 28], fB: [32, 18], spear: 1, sa: 100, sg: 30, sb: 10, sbw: 1 },
-});
+}));
 
 const STV_LINE = ['sh', 'eF', 'hF', 'tip']; // do ombro à ponta: colado no oponente a investida acerta com o cabo
 const STV_BOTH = [['kF', 'fF'], ['kB', 'fB']];
@@ -89,7 +89,7 @@ Object.assign(MOVES.storm, {
   // corte baixo com a lança varrendo rente ao chão
   LD2: {
     name: 'Corte Rasteiro', s: 6, a: 3, r: 15,
-    anim: [[0, 'spLowThrust'], [3, { p: 'spLow', sa: 46, hF: [18, 28], gh: 0.2 }, 'o'], [6, { p: 'spSweep', hF: [66, 40], sa: 0, gh: 0.8 }, 'snap'], [9, { p: 'spSweep', gh: 0.3 }], [16, { p: 'spLow', gh: 0 }, 'o'], [24, 'ready', 'sine']],
+    anim: [[0, 'spLowThrust'], [3, { p: 'spLow', hip: [-16, -48], ln: 40, sa: 56, hF: [8, 34], gh: 0.2 }, 'o'], [6, { p: 'spSweep', hF: [66, 40], sa: 0, gh: 0.8 }, 'snap'], [9, { p: 'spSweep', gh: 0.3 }], [16, { p: 'spLow', gh: 0 }, 'o'], [24, 'ready', 'sine']],
     vel: [[0, 0], [2, 260], [7, 0]],
     hits: [{ f: 6, n: 3, seg: SV_LINE, pad: 15, dmg: 28, stun: 21, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'slash', sfx: 'slash' }],
   },
@@ -119,7 +119,7 @@ Object.assign(MOVES.storm, {
   // crava a lança e salta com a vara atrás do lançado, estocando para cima
   LU2: {
     name: 'Vara ao Céu', s: 7, a: 4, r: 19, landEnds: true, landLag: 6,
-    anim: [[0, 'spThrustUp'], [2, { p: 'svPlant', hip: [8, -66] }, 'o'], [4, { p: 'svSwing', rot: 6 }, 'o'], [7, { p: 'spAirPoke', hF: [50, -28], sa: -38, zap: 0.8, gh: 0.8, rot: -8 }, 'snap'], [11, { p: 'spAirPoke', hF: [46, -32], sa: -44, zap: 0.5, gh: 0.3, rot: -6 }], [20, { p: 'jumpFall', hF: [34, 20], sa: -14, rot: 0, gh: 0 }, 'sine'], [30, { p: 'jumpFall', hF: [34, 20], sa: -14 }]],
+    anim: [[0, 'spThrustUp'], [2, { p: 'svPlant', hip: [-8, -56], ln: 38 }, 'o'], [4, { p: 'svSwing', rot: 6 }, 'o'], [7, { p: 'spAirPoke', hF: [50, -28], sa: -38, zap: 0.8, gh: 0.8, rot: -8 }, 'snap'], [11, { p: 'spAirPoke', hF: [46, -32], sa: -44, zap: 0.5, gh: 0.3, rot: -6 }], [20, { p: 'stFall', sa: -66, rot: 0, gh: 0 }, 'sine'], [30, { p: 'stFall', sa: -66 }]],
     impulse: [[4, -860, 140]],
     hits: [{ f: 7, n: 4, seg: SV_LINE, pad: 18, dmg: 30, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'mid', fx: 'pierce', sfx: 'L' }],
     ev: [[2, 'vaultPlant']],
@@ -182,7 +182,7 @@ Object.assign(MOVES.storm, {
   // finca a lança à frente e, pendurado nela, solta um chute lateral
   K2: {
     name: 'Chute na Vara', s: 8, a: 4, r: 17,
-    anim: [[0, 'spKick'], [4, { p: 'spPoleKick0', hip: [14, -64] }, 'o'], [8, { p: 'spPoleSide', gh: 0.7 }, 'snap'], [12, { p: 'spPoleSide', gh: 0.3 }], [19, { p: 'spLow', gh: 0 }, 'o'], [29, 'ready', 'sine']],
+    anim: [[0, 'spKick'], [4, { p: 'spPoleKick0', hip: [-4, -52], ln: 42 }, 'o'], [8, { p: 'spPoleSide', gh: 0.7 }, 'snap'], [12, { p: 'spPoleSide', gh: 0.3 }], [19, { p: 'spLow', gh: 0 }, 'o'], [29, 'ready', 'sine']],
     vel: [[0, 0], [3, 280], [9, 140], [12, 0]],
     hits: [{ f: 8, n: 4, seg: SV_KICK, pad: 20, dmg: 40, stun: 23, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'hit', sfx: 'K' }],
     ev: [[4, 'spearPlant']],
@@ -248,7 +248,7 @@ Object.assign(MOVES.storm, {
   // agachado, o pé sobe rente ao chão e levanta de novo quem a varredura derrubou
   KD2: {
     name: 'Chute Levanta-Poeira', s: 5, a: 4, r: 17,
-    anim: [[0, 'spSweep'], [2, { p: 'spLow', sa: 24, gh: 0.2 }, 'o'], [5, { p: 'spScoopKick', gh: 0.8 }, 'snap'], [9, { p: 'spScoopKick', gh: 0.3 }], [16, { p: 'spLow', gh: 0 }, 'o'], [26, 'ready', 'sine']],
+    anim: [[0, 'spSweep'], [2, { p: 'spLow', hip: [-16, -48], ln: 42, sa: 42, gh: 0.2 }, 'o'], [5, { p: 'spScoopKick', gh: 0.8 }, 'snap'], [9, { p: 'spScoopKick', gh: 0.3 }], [16, { p: 'spLow', gh: 0 }, 'o'], [26, 'ready', 'sine']],
     vel: [[0, 0], [2, 340], [6, 60], [8, 0]],
     hits: [{ f: 5, n: 4, seg: SV_KICK, pad: 22, dmg: 38, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'hit', sfx: 'K' }],
   },
@@ -278,7 +278,7 @@ Object.assign(MOVES.storm, {
   // a lança gira sobre a cabeça como hélice, sobe mais e chuta o lançado para cima de novo
   KU2: {
     name: 'Chute Hélice', s: 6, a: 4, r: 18, landEnds: true, landLag: 8,
-    anim: [[0, { p: 'svHeli', sa: 0 }], [3, { p: 'svHeli', sa: 240, gh: 0.3 }, 'l'], [6, { p: 'spAirKickUp', sa: 480, gh: 0.8 }, 'snap'], [10, { p: 'spAirKickUp', sa: 600, gh: 0.3 }], [18, { p: 'jumpFall', hF: [34, 20], sa: 706, gh: 0 }, 'o'], [28, { p: 'jumpFall', hF: [34, 20], sa: 706 }]],
+    anim: [[0, { p: 'svHeli', sa: 0 }], [3, { p: 'svHeli', sa: 240, gh: 0.3 }, 'l'], [6, { p: 'spAirKickUp', sa: 480, gh: 0.8 }, 'snap'], [10, { p: 'spAirKickUp', sa: 600, gh: 0.3 }], [18, { p: 'stFall', sa: 654, gh: 0 }, 'o'], [28, { p: 'stFall', sa: 654 }]],
     impulse: [[2, -1000, 90]],
     hits: [{ f: 6, n: 4, seg: SV_KICK, pad: 24, dmg: 40, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'mid', fx: 'storm', sfx: 'K' }],
     ev: [[2, 'heliSpin']],
@@ -292,7 +292,7 @@ Object.assign(MOVES.storm, {
       [9, { p: 'spScissorB', sa: 460, gh: 0.8 }, 'snap'], [12, { p: 'svHeli', sa: 600 }, 'o'],
       [14, { p: 'spScissorA', sa: 760, gh: 0.8 }, 'snap'], [17, { p: 'spAirWind', sa: 860, zap: 1, gh: 0.2 }, 'o'],
       [22, { p: 'spDoubleUp', sa: 900, zap: 1, gh: 1, rot: 4 }, 'snap'], [28, { p: 'spDoubleUp', sa: 900, zap: 0.7, gh: 0.5, rot: -24 }],
-      [45, { p: 'jumpFall', hF: [34, 20], sa: 1066, rot: 0, gh: 0 }, 'sine'],
+      [45, { p: 'stFall', sa: 1014, rot: 0, gh: 0 }, 'sine'],
     ],
     impulse: [[2, -700, 40], [12, -560, 20]],
     hits: [

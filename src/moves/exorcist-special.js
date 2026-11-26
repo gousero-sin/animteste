@@ -1,10 +1,10 @@
 // Monge Exorcista — especiais, golpes aéreos e supremo (com cinemática).
 // Especiais: rosário que laça e puxa (selo curto), pilar de sutras anti-aéreo que sela, barreira
 // sagrada que rebate projéteis e segura um golpe (e revida selando) e o círculo de exorcismo que
-// empurra para longe. No ar: argolas, chute, roda do bastão, talismã em diagonal, ponteira para
+// empurra para longe e arranca a alma de quem está selado (ver exorcist-spirit.js). No ar: argolas, chute, roda do bastão, talismã em diagonal, ponteira para
 // baixo, selo cadente com anel de luz, chute mergulhando e chuva de talismãs. Supremo: o Grande
 // Selamento prende o oponente num círculo de talismãs, enrola em tiras de papel, o monge reza,
-// bate com o shakujō e crava um 封 gigante de luz.
+// bate com o shakujō, arranca a alma e crava um 封 gigante de luz; as argolas acesas viram dano.
 'use strict';
 
 Object.assign(CHAR_DEFS.exorcist.poses, {
@@ -55,6 +55,9 @@ const ES_AIR = 'eFall';
 const ES_ARM_TIP = ['eF', 'hF', 'tip'];
 const ES_SD_BURST = 1;      // bit da onda normal da barreira (hits[0])
 const ES_SD_REVENGE = 2;    // bit da onda que revida quando a barreira segura um golpe (hits[1])
+const ES_RING_REACH = 18;   // quadros de voo do rosário reforçado (o normal voa 11)
+const ES_ROSARY_REACH = 11;
+const ES_X_RING_BONUS = 24; // dano do supremo por argola queimada
 
 // quantas metades da barreira sagrada ainda estão de pé
 function esBarrierUp(M, F) {
@@ -67,6 +70,7 @@ Object.assign(MOVES.exorcist, {
   // rosário prendedor: as contas voam, enrolam no oponente e o puxam para perto (selo curto)
   SF: {
     name: 'Rosário Prendedor', s: 12, a: 2, r: 22, special: true,
+    desc: 'As contas laçam, puxam e selam. Pegam a alma solta.',
     anim: [[0, 'ready'], [6, { p: 'esLassoW', gh: 0.3 }, 'o'], [12, { p: 'esLasso', gh: 0.8 }, 'snap'], [16, 'esLasso'], [22, { p: 'esYank', gh: 0.4 }, 'o'], [36, { p: 'ready', gh: 0 }, 'sine']],
     vel: [[0, 0], [10, 0], [12, 120], [15, 0]],
     proj: [[12, 'rosary']],
@@ -75,6 +79,9 @@ Object.assign(MOVES.exorcist, {
   // pilar de sutras: o bastão finca e uma coluna de papel e luz sobe à frente (anti-aéreo; o 2º acerto sela)
   SU: {
     name: 'Pilar de Sutras', s: 8, a: 14, r: 20, special: true, multi: true,
+    desc: 'Coluna para quem vem do alto. O segundo acerto sela e ela pega a alma solta.',
+    exCatch: [8, 21, [24, -420, 120, 420]],
+    script(M, F, O, f) { if (f === 8 && exBoosted(F, 'SU')) spawnProjectile(M, F, O, 'exFarPillar', {}); },
     anim: [[0, 'ready'], [4, { p: 'esPlantW', gh: 0.3 }, 'o'], [8, { p: 'esPlant', gh: 0.6 }, 'snap'], [15, { p: 'esPlant', hB: [26, -64] }], [22, { p: 'esPlant', hB: [30, -58], glow: 0.6 }], [42, { p: 'ready', glow: 0, gh: 0 }, 'sine']],
     inv: [1, 7],
     hits: [
@@ -87,6 +94,8 @@ Object.assign(MOVES.exorcist, {
   // barreira sagrada: cúpula dourada que rebate projéteis e segura um golpe; se segurar, revida selando
   SD: {
     name: 'Barreira Sagrada', s: 4, a: 30, r: 16, special: true, multi: true,
+    desc: 'Rebate projéteis e segura um golpe; se segurar, revida selando. Prende a alma.',
+    exCatch: [5, 34, [-120, -260, 240, 270]],
     anim: [
       [0, 'ready'], [3, 'esWardW', 'o'], [6, { p: 'esWard', gh: 0.5 }, 'snap'], [18, { p: 'esWard', hd: -2, hB: [42, -30] }, 'sine'],
       [30, { p: 'esWard', gh: 0 }, 'sine'], [34, { p: 'esWardPush', gh: 0.8 }, 'snap'], [40, 'esWardPush'], [50, { p: 'ready', glow: 0, gh: 0 }, 'sine'],
@@ -113,9 +122,11 @@ Object.assign(MOVES.exorcist, {
   // círculo de exorcismo: o bastão crava e um anel de talismãs explode em volta, empurrando para longe
   SB: {
     name: 'Círculo de Exorcismo', s: 7, a: 8, r: 22, special: true,
+    desc: 'Empurra em volta, arranca a alma de quem está selado e pega a alma por perto.',
+    exCatch: [7, 14, [-260, -320, 520, 320]],
     anim: [[0, 'ready'], [4, { p: 'esCircleW', gh: 0.4 }, 'o'], [7, { p: 'esCircle', gh: 0.8 }, 'snap'], [15, 'esCircle'], [24, { p: 'esCircle', glow: 0.3, gh: 0 }, 'o'], [37, { p: 'ready', glow: 0 }, 'sine']],
     inv: [1, 9],
-    hits: [{ f: 7, n: 6, box: [-160, -240, 320, 240], dmg: 46, stun: 24, bstun: 14, kb: [700, -200], akb: [600, -500], stop: 7, h: 'mid', fx: 'holyBig', sfx: 'H', chip: 5, big: 1, push: 2 }],
+    hits: [{ f: 7, n: 6, box: [-160, -240, 320, 240], dmg: 46, stun: 24, bstun: 14, kb: [700, -200], akb: [600, -500], stop: 7, h: 'mid', fx: 'holyBig', sfx: 'H', chip: 5, big: 1, push: 2, expel: true }],
     ev: [[7, 'esExorcism']],
     cancel: ['X'], cw: [7, 24],
   },
@@ -152,6 +163,8 @@ Object.assign(MOVES.exorcist, {
   // talismã cadente: sai em diagonal para baixo e sela
   JS: {
     name: 'Talismã Cadente', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
+    desc: 'No ar: papel em diagonal para baixo que sela.',
+    script(M, F, O, f) { if (f === 8 && exBoosted(F, 'JS')) { spawnProjectile(M, F, O, 'ofudaRain', { k: -1 }); spawnProjectile(M, F, O, 'ofudaRain', { k: 1 }); } },
     anim: [[0, ES_AIR], [5, { p: 'esAirCastW', gh: 0.3 }, 'o'], [8, { p: 'esAirCast', gh: 0.8 }, 'snap'], [12, 'esAirCast'], [28, ES_AIR, 'sine']],
     proj: [[8, 'ofudaAir']],
   },
@@ -182,6 +195,8 @@ Object.assign(MOVES.exorcist, {
   // chuva de talismãs: três papéis em leque para baixo; o empurrão devolve o monge para cima
   JSD: {
     name: 'Chuva de Talismãs', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
+    desc: 'No ar: três papéis em leque para baixo; o monge volta para cima.',
+    script(M, F, O, f) { if (f === 8 && exBoosted(F, 'JSD')) { spawnProjectile(M, F, O, 'ofudaRain', { k: -2 }); spawnProjectile(M, F, O, 'ofudaRain', { k: 2 }); } },
     anim: [[0, ES_AIR], [5, { p: 'esRainW', gh: 0.3 }, 'o'], [8, { p: 'esRain', gh: 0.8 }, 'snap'], [14, 'esRain'], [28, ES_AIR, 'sine']],
     impulse: [[8, -760, 0]],
     proj: [[8, 'ofudaRain', { k: -1 }], [8, 'ofudaRain', { k: 0 }], [8, 'ofudaRain', { k: 1 }]],
@@ -192,6 +207,7 @@ Object.assign(MOVES.exorcist, {
   // o shakujō gira sobre a cabeça com as argolas tilintando; a mão do selo solta uma revoada de talismãs
   X: {
     name: 'Grande Selamento', super: true, special: true, freeze: 44,
+    desc: 'Amarra em papel, arranca a alma e crava o 封 gigante. Cada argola soma 24 de dano.',
     s: 46, a: 2, r: 34,
     anim: [
       [0, 'ready'], [6, { p: 'esChantW' }, 'o'], [14, { p: 'esSpin', sa: 0 }, 'o'], [22, { p: 'esSpin', sa: 330 }, 'l'],
@@ -208,21 +224,28 @@ Object.assign(MOVES.exorcist, {
 PROJ.rosary = {
   life: 24, hits: 1, noClash: true, noReflect: true,
   hit: { dmg: 34, stun: 34, bstun: 12, kb: [0, 0], pullTo: 92, stop: 6, h: 'mid', fx: 'holy', sfx: 'jingle', chip: 3, g: 10, seal: 90 },
-  init(M, P, F) { P.x = F.x + F.face * 70; P.y = F.y - 126; P.vx = F.face * 1500; },
+  init(M, P, F) {
+    P.x = F.x + F.face * 70; P.y = F.y - 126; P.vx = F.face * 1500;
+    P.reach = ES_ROSARY_REACH;
+    if (exBoosted(F, 'SF')) {
+      P.reach = ES_RING_REACH; P.life = PROJ.rosary.life + ES_RING_REACH - ES_ROSARY_REACH;
+      P.hitOverride = Object.assign({}, projHit(P), { dmg: 44, seal: EX_BOOST_SEAL });
+    }
+  },
   step(M, P) {
     if (P.latch !== undefined) {
       const D = M.fighters[P.latch];
       P.x = D.x; P.y = D.y - 110; P.vx = 0;
       return;
     }
-    if (P.t <= 11) { P.x += P.vx * DT; return; }
+    if (P.t <= P.reach) { P.x += P.vx * DT; return; }
     // errou: as contas voltam para a mão
     const F = M.fighters[P.owner];
     P.vx = 0;
     P.x += (F.x + F.face * 40 - P.x) * 0.35;
     P.y += (F.y - 120 - P.y) * 0.35;
   },
-  active(P) { return P.latch === undefined && P.t <= 11; },
+  active(P) { return P.latch === undefined && P.t <= P.reach; },
   box(P) { return [P.x - 30, P.y - 44, 60, 88]; },
   onContact(M, P, r, A, D) {
     if (r !== 'hit') return;
@@ -318,6 +341,7 @@ CINE.grandSeal = {
   len: 172, aAnim: 'cine.grandSeal',
   vAnim: [[0, 'cineHit'], [8, 'cineBound'], [74, 'cineBoundJolt'], [82, 'cineBoundJolt'], [90, 'cineBoundJolt'], [100, 'cineBoundJolt']],
   setup(M, A, D) {
+    exBurnRings(M, A, D, ES_X_RING_BONUS);
     const f = A.face, lim = ARENA.half - ARENA.wallPad - 70;
     const vx = clamp(D.x + f * 16, -lim, lim);
     const bx = vx - f * 96, cx = vx - f * 210;
@@ -336,7 +360,7 @@ CINE.grandSeal = {
     [14, 'dmg', { dmg: 12, fx: 'holy', sfx: 'paper' }], [22, 'dmg', { dmg: 12, fx: 'holy', sfx: 'paper' }], [30, 'dmg', { dmg: 12, fx: 'holy', sfx: 'paper' }],
     [38, 'esChant'], [56, 'dmg', { dmg: 16, fx: 'holyBig', sfx: 'sealBell', big: 1 }], [64, 'esDash'],
     [74, 'dmg', { dmg: 18, fx: 'holy', sfx: 'L' }], [82, 'dmg', { dmg: 18, fx: 'holy', sfx: 'K' }],
-    [90, 'dmg', { dmg: 22, fx: 'holyBig', sfx: 'L' }], [100, 'dmg', { dmg: 30, fx: 'holyBig', sfx: 'H', big: 1 }],
+    [90, 'dmg', { dmg: 22, fx: 'holyBig', sfx: 'L' }], [100, 'dmg', { dmg: 30, fx: 'holyBig', sfx: 'H', big: 1 }], [100, 'exCineRip'],
     [112, 'esGlyph'], [128, 'esSealBurst'],
   ],
   final: { f: 128, hit: { dmg: 120, stun: 44, kb: [700, -620], stop: 18, h: 'mid', fx: 'holyHuge', sfx: 'sealBell', big: 2, seal: 300 } },

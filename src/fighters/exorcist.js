@@ -1,7 +1,8 @@
-// 8. Monge Exorcista — MOTOR 2.0. Monge peregrino de manto roxo que sela demônios: o shakujō
-// (bastão de argolas) bate e tilinta, os talismãs de papel selam o oponente (sem especiais por um
-// tempo) e as barreiras sagradas rebatem o que vier. Fica em pé com o bastão numa mão e a outra
-// em selo de mão diante do peito.
+// 8. Monge Exorcista — MOTOR 4.0. Monge peregrino com o rosto escondido num tengai (cesto de palha), manto roxo com
+// física, kesa dourado, rosário no pescoço e talismãs presos na faixa. O shakujō (bastão de argolas) bate e tilinta, os
+// talismãs selam o oponente, os golpes de expulsar arrancam a alma de quem está selado e cada alma presa acende uma
+// argola do bastão (mecânica em moves/exorcist-spirit.js; desenho em draw-exorcist.js). Fica em pé com o bastão numa
+// mão e a outra em selo de mão diante do peito.
 'use strict';
 
 CHAR_DEFS.exorcist = {
@@ -9,10 +10,10 @@ CHAR_DEFS.exorcist = {
   name: 'Monge Exorcista',
   short: 'EXORCISTA',
   glyph: '封',
-  engine: 2,
-  desc: 'Motor 2.0: monge peregrino que sela demônios. Talismãs que bloqueiam os especiais do oponente, barreiras e o bastão de argolas.',
+  engine: 4,
+  desc: 'Sela os especiais do oponente e arranca a alma de quem está selado. Se prender a alma nas argolas do bastão, o próximo especial sai reforçado; se o oponente encostar nela antes, recupera tudo.',
   stats: {
-    hp: 1010, walkF: 278, walkB: 232, run: 640,
+    hp: 950, walkF: 278, walkB: 232, run: 640,
     dashV: 1060, dashF: 15, dashInv: [2, 9], bdashV: 920, bdashF: 18, bdashInv: [1, 11],
     jumpV: 1360, jump2V: 1080, jumpX: 360, airAccel: 2600, airMax: 380, jumpPre: 3,
     gravity: 3150, fallMax: 1500, maxJumps: 2, weight: 1,
@@ -22,9 +23,22 @@ CHAR_DEFS.exorcist = {
   look: {
     accent: '#e3b341', ghost: '#f3e6ff', tint: '#8a5cc4', glowRGB: '255,225,150',
     pumpArms: false,
-    acc: { type: 'ponytail', color: '#141418', tails: [{ n: 6, len: 30, w0: 7, w1: 3 }] },
-    robe: { base: '#2c1a44', kesa: '#7d4cba', hem: '#140a22', sleeve: '#3b2259', belt: '#1c0f2e' },
-    beads: '#3a2414',
+    // rastro das argolas: ouro queimado, que aparece nos cenários claros
+    smear: 0.55, smearRGB: '226,150,44',
+    // tecido com física: manto nas costas, saia na cintura, mangas largas e os talismãs presos na faixa
+    cloth: [
+      { type: 'cape', cols: 4, rows: 11, w: 54, len: 150, color: '#2a1842', edge: '#c99a35', line: 'rgba(0,0,0,0)', sheen: 'rgba(196,160,255,0.3)', wind: 360, flare: 0.75, seed: 31 },
+      { type: 'waist', cols: 6, rows: 7, w: 56, len: 78, color: '#38215a', edge: '#170c28', line: 'rgba(10,4,22,0.4)', sheen: 'rgba(200,170,255,0.2)', flare: 0.9, wind: 240, layer: 'manual', seed: 13 },
+      { type: 'strip', bone: ['hip', 'kF'], at: 0.06, cols: 2, rows: 5, w: 16, len: 54, color: '#efe4c4', edge: '#8a6a24', line: 'rgba(0,0,0,0)', wind: 620, layer: 'manual', seed: 5, paper: 1 },
+      { type: 'strip', bone: ['hip', 'kB'], at: 0.02, cols: 2, rows: 5, w: 15, len: 44, color: '#e8dcb8', edge: '#8a6a24', line: 'rgba(0,0,0,0)', wind: 620, layer: 'manual', seed: 6, paper: 1 },
+      { type: 'strip', bone: ['eB', 'hB'], at: 0.4, cols: 3, rows: 5, w: 28, len: 46, color: '#2f1b4a', edge: '#140a22', line: 'rgba(0,0,0,0.3)', wind: 360, seed: 7 },
+      { type: 'strip', bone: ['eF', 'hF'], at: 0.4, cols: 3, rows: 5, w: 30, len: 50, color: '#442866', edge: '#170c28', line: 'rgba(0,0,0,0.3)', wind: 360, layer: 'sleeve', seed: 8 },
+    ],
+    // paleta do desenho
+    robe2: { base: '#3b2259', dark: '#23133a', hem: '#140a22', sleeve: '#442866', belt: '#1c0f2e', belt2: '#c99a35', inner: '#ece6d8', kesa: '#b98a2c', kesaHi: '#ecc765', kesaLo: '#7c5a18', stitch: '#5a3f10' },
+    tengai: { straw: '#b48e4f', hi: '#dcbd7c', lo: '#7a5a2a', ink: '#2a1a08', rim: '#4a3216', eye: '#ffd98a' },
+    tabi: '#efe9db', sandal: '#8a6a3a',
+    mala: { bead: '#3a2414', hi: 'rgba(255,225,160,0.7)', big: '#b3202a' },
   },
   poses: {
     // guarda: bastão em pé na mão da frente, a outra em selo de mão diante do peito

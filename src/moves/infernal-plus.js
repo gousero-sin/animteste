@@ -109,25 +109,29 @@ Object.assign(MOVES.infernal, {
     hits: [{ f: 9, n: 5, seg: ['kB', 'fB'], pad: 20, dmg: 60, stun: 24, bstun: 15, kb: [560, 0], stop: 6, h: 'high', fx: 'hell', sfx: 'K', big: 1 }],
   },
   // combo fluido: gancho, bola, gancho de revés, bola do alto, o X das duas correntes e o chicote em brasa
+  // combo fluido: a corrente desenha um oito no ar (alto, baixo, bola por dentro); o gancho fisga o peito, as duas mãos
+  // o trazem até a bola, à queima-roupa, e ele voa preso: no fim da corrente, ricocheteia
   LC: {
-    name: 'Tormento Sem Fim', s: 4, a: 33, r: 15, multi: true,
+    name: 'Oito do Carrasco', s: 4, a: 32, r: 16, multi: true,
     anim: [
-      [0, 'ready'], [2, 'jLashW', 'o'], [4, { p: 'jLash', gh: 0.7 }, 'snap'], [6, { p: 'jBallW', gh: 0.2 }, 'o'], [8, { p: 'jBall', gh: 0.8 }, 'snap'],
-      [10, { p: 'jPBackhandW', gh: 0.2 }, 'o'], [13, { p: 'jPBackhand', gh: 0.8 }, 'snap'], [15, { p: 'jSlamW', bl: 60, gh: 0.2 }, 'o'],
-      [18, { p: 'jBall', hB: [54, -30], bl: 112, ba: -40, gh: 0.8 }, 'snap'], [21, { p: 'jCrossW', gh: 0.2 }, 'o'], [25, { p: 'jCross', gh: 0.9 }, 'snap'], [28, 'jCross'],
-      [30, { p: 'jWhipW', gh: 0.2 }, 'o'], [33, { p: 'jWhip', hip: [18, -66], gh: 1 }, 'snap'], [38, { p: 'jWhip', gh: 0.4 }], [52, 'ready', 'sine'],
+      [0, 'jBall'], [2, { p: 'jeEightOver', ca: -200, gh: 0.2 }, 'o'], [4, { p: 'jeEightHi', gh: 0.8 }, 'snap'],
+      [7, { p: 'jeEightOver', ca: -300, gh: 0.3 }, 'i2'], [9, { p: 'jeEightUnder', ca: -210, gh: 0.3 }, 'l'], [11, { p: 'jeEightLo', ca: -346, gh: 0.8 }, 'snap'],
+      [14, { p: 'jBallW', gh: 0.2 }, 'o'], [17, { p: 'jBall', gh: 0.8 }, 'snap'],
+      [20, { p: 'jPBackhandW', gh: 0.2 }, 'o'], [22, { p: 'jeCast', gh: 0.8 }, 'snap'],
+      [26, { p: 'jeReel', gh: 0.5 }, 'o'], [30, { p: 'jeReel', hip: [-22, -70] }],
+      [32, { p: 'jeGutW', gh: 0.3 }, 'o'], [35, { p: 'jeGut', gh: 1 }, 'snap'], [40, { p: 'jeGut', gh: 0.4 }], [52, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [10, 120], [20, 60], [24, 100], [30, 0], [32, 300], [35, 0]],
+    vel: [[0, 0], [2, 60], [20, 60], [22, 0], [31, 0], [33, 300], [36, 0]],
+    script(M, F, O, f) { ifGrip(M, F, O, f, 22, 34, 0.42); },
     hits: [
-      { f: 4, n: 2, seg: IF_HOOK, pad: 16, dmg: 18, stun: 16, bstun: 9, kb: [70, 0], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 8, n: 2, seg: IF_BALL, pad: 18, dmg: 18, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
-      { f: 13, n: 3, seg: IF_HOOK, pad: 16, dmg: 16, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
-      { f: 18, n: 2, seg: IF_BALL, pad: 18, dmg: 16, stun: 22, bstun: 10, kb: [60, 0], stop: 3, h: 'high', fx: 'hell', sfx: 'K' },
-      { f: 25, n: 3, seg: [IF_HOOK, IF_BALL], pad: 18, dmg: 22, stun: 24, bstun: 12, kb: [80, 0], stop: 5, h: 'mid', fx: 'hellBig', sfx: 'H' },
-      { f: 33, n: 4, seg: IF_HOOK, pad: 20, dmg: 40, stun: 34, bstun: 16, kb: [760, -420], akb: [760, -460], wb: true, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'H', big: 2 },
+      { f: 4, n: 2, seg: IF_HOOK, pad: 16, dmg: 20, stun: 18, bstun: 9, kb: [50, 0], stop: 3, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 11, n: 2, seg: IF_HOOK, pad: 18, dmg: 20, stun: 20, bstun: 9, kb: [50, 0], stop: 3, h: 'low', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 17, n: 2, seg: IF_BALL, pad: 18, dmg: 20, stun: 22, bstun: 10, kb: [50, 0], stop: 3, h: 'mid', fx: 'hell', sfx: 'K' },
+      { f: 22, n: 3, seg: IF_HOOK, pad: 20, dmg: 20, stun: 34, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'hellChain', sfx: 'chainHit' },
+      { f: 35, n: 4, seg: IF_BALL, pad: 24, dmg: 52, stun: 34, bstun: 16, kb: [860, -420], akb: [860, -460], wb: true, bind: 130, stop: 10, h: 'mid', fx: 'hellHuge', sfx: 'H', big: 2 },
     ],
-    ev: [[10, 'chainTrail'], [33, 'hellBurst']],
-    cancel: ['X'], cw: [34, 46],
+    ev: [[2, 'chainTrail'], [9, 'chainSwing'], [22, 'ifTug'], [35, 'ifFinishBall']],
+    cancel: ['X'], cw: [36, 46],
   },
 });
 

@@ -21,11 +21,26 @@ export function finalFiles(id) {
   return simFiles().filter(f => !alien.test(f));
 }
 
-export function loadFinal(id, extra = '') {
+// Porte 4.5 dos nove clássicos (docs/Next-plan.md): mesma ideia, para os nove em obra.
+// uso: import { loadPorte } from './final-harness.mjs'; const S = loadPorte('storm');
+// Oponente dos testes em obra: só tide, koi ou kane.
+export const PORTE_IDS = ['capoeira', 'chrono', 'puppeteer', 'storm', 'lava', 'ninja', 'reaper', 'infernal', 'exorcist'];
+
+export function porteFiles(id) {
+  const others = PORTE_IDS.filter(x => x !== id);
+  const alien = new RegExp(`^src/(fighters|moves)/(${others.join('|')})(-[a-z]+)?\\.js$`);
+  return simFiles().filter(f => !alien.test(f));
+}
+
+export function loadPorte(id, extra = '') { return loadFiles(porteFiles(id), `porte-${id || 'base'}`, extra); }
+
+export function loadFinal(id, extra = '') { return loadFiles(finalFiles(id), `final-${id || 'base'}`, extra); }
+
+function loadFiles(files, tag, extra) {
   const ctx = vm.createContext({ console });
-  const code = finalFiles(id).map(f => `// ---- ${f}\n` + fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
+  const code = files.map(f => `// ---- ${f}\n` + fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
   const api = `\n;${extra}\n;({ buildRoster, createMatch, stepMatch, createAI, aiInput, aiConfig, aiLevelKey, CHARS, MOVES, PROJ, IN, AI_STYLES, AI_LEVELS, AI_LEVEL_ORDER, frameAdvantage, moveReach, hurtboxes, worldBox, spawnProjectile, holdProj, releaseHold, histAt, histPush, STAGE_RULES, startMoveForTest: (M, F, id) => startMove(M, F, id, 0) })`;
-  const S = vm.runInContext(code + api, ctx, { filename: `final-${id || 'base'}-bundle.js` });
+  const S = vm.runInContext(code + api, ctx, { filename: `${tag}-bundle.js` });
   S.buildRoster();
   return S;
 }

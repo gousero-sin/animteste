@@ -3,12 +3,21 @@
   "configurations": [
     {
       "name": "jogo",
-      "runtimeExecutable": "python3",
+      "runtimeExecutable": "./jogar.sh",
       "runtimeArgs": [
-        "tools/serve.py",
+        "local",
         "8123"
       ],
       "port": 8123
+    },
+    {
+      "name": "jogo-rede",
+      "runtimeExecutable": "./jogar.sh",
+      "runtimeArgs": [
+        "lan",
+        "8124"
+      ],
+      "port": 8124
     }
   ]
 }

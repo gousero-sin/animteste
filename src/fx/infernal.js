@@ -1,299 +1,363 @@
-// Efeitos do Carcereiro do Inferno: impactos de fogo do inferno (brasa vermelha, fumaça preta e
-// faíscas de ferro), o grilhão preso na cintura de quem foi fisgado ("PRESO!"), a corrente que fica
-// presa no gancho voando ou no oponente, brasas saindo das correntes quentes, a bola de ferro
-// afundando o chão, a roda de fogo da serra e os projéteis (gancho, fenda do abismo, onda de fogo,
-// brasas caindo).
+// Carcereiro do Inferno — impactos, projéteis, golpes e os eventos da mecânica (a Pena).
+// Linguagem: FERRO FRIO. A faísca de ferro é branco-azulada (#dfe6ee), em riscos curtos e lascas; a bota levanta poeira
+// seca; a bola treme o chão e deixa rachadura; a lanterna solta cinza e fumaça (só no Bafo e no supremo). Nada de chama
+// no chão e nada laranja: quem queima o palco é o Punhos de Lava. As marcas de palco (a chave caída, a argola de ferro)
+// têm contorno de tinta e borda de latão. Combos fluidos em fx/infernal-combo.js; o supremo em fx/infernal-cine.js.
 'use strict';
 
-const HELL_RGB = '255,95,35';
-const HELL_DEEP = [200, 40, 18];
-const HELL_HOOK_PROJ = new Set(['hellHook', 'airHook', 'damnHook']);
+const crcK4 = () => typeof Kairos !== 'undefined';
+const CRC_COLD_ARR = [223, 230, 238], CRC_IRON_ARR = [108, 106, 116], CRC_DUST_ARR = [150, 140, 128], CRC_ASH_ARR = [141, 138, 134], CRC_BRASS_ARR = [199, 154, 58];
+if (crcK4()) {
+  // lasca de ferro (cunha fina), floco de cinza (disco mole) e elo de corrente (aro)
+  Kairos.defineKind('crcSpark', T => { const g = new T.ConeGeometry(0.22, 1.5, 4, 1); g.rotateZ(Math.PI / 2); return g; });
+  Kairos.defineKind('crcAsh', T => { const g = new T.CylinderGeometry(0.6, 0.6, 0.06, 6, 1); g.scale(1, 1, 0.7); return g; });
+  Kairos.defineKind('crcLink', T => new T.TorusGeometry(0.6, 0.18, 5, 10));
+}
 
-Object.assign(PROJ_SFX, { hellHook: 'hook', airHook: 'hook', abyssCrack: 'fire', emberRain: 'fire', damnHook: 'hook' });
+Object.assign(PROJ_SFX, { crcHook: 'crcChain', crcAirHook: 'crcChain', crcXHook: 'crcChain' });
 Object.assign(MVFX_SFX, {
-  chainTrail: ['chain', 0.6], ballQuake: ['stomp', 0.9], fireRise: ['fire', 0.7], emberSweep: ['fire', 0.5], hookSpin: ['hook', 0.6],
-  emberStep: ['fire', 0.3], emberQuake: ['eruption', 0.45], hellBurst: ['fireHit', 0.8], chainSwing: ['chain', 0.8], sawWheel: ['hook', 0.9],
-  chainPillar: ['chain', 1], groundSlam: ['stomp', 1], emberPour: ['fire', 0.7], ifX: ['hellGate', 0.5], ifThrowX: ['hook', 1],
+  crcHookFx: ['crcHook', 0.25], crcCuffFx: ['crcRattle', 0.3], crcBallLift: ['crcChain', 0.35], crcBallFx: ['crcBall', 0.3], crcStepFx: ['crcStep', 0.6], crcWhipFx: ['crcChain', 0.6],
+  crcChainFloor: ['crcBallDrag', 0.5], crcBootFx: ['crcStep', 0.35], crcSpinFx: ['crcChain', 0.5], crcThrowFx: ['crcHook', 0.6], crcHaulFx: ['crcReel', 0.6], crcGateFx: ['crcBall', 0.5],
+  crcSweepFx: ['crcBallDrag', 0.8], crcAnchorFx: ['crcAnchor', 0.5], crcSkyFx: ['crcHook', 0.5], crcRingFx: ['crcHang', 0.5], crcWhirlFx: ['crcChain', 0.7], crcYankFx: ['crcPull', 0.8],
+  crcStompFx: ['crcStep', 0.9], crcKeyFx: ['crcKeys', 0.5], crcBallDrop: ['crcBall', 0.8], crcLampOpen: ['crcLamp', 0.5], crcLampFx: ['crcLamp', 0.4], crcTopFx: ['crcChain', 0.5], crcXCall: ['crcRattle', 0.9],
 });
-Object.assign(ELEMENT_SFX, { hell: 'fire', hellBig: 'fireHit', hellHuge: 'eruption', hellChain: 'chain', abyssChains: 'fireHit' });
+Object.assign(ELEMENT_SFX, { crcIron: 'crcHook', crcBoot: 'crcBoot', crcBall: 'crcBall', crcLamp: 'crcLamp' });
 
-// brasas do inferno: faíscas vermelhas subindo, clarões e fumaça escura
-function hellEmbers(x, y, n, dir = -90, spread = 140, speed = 420) {
-  Particles.burst(PT.EMBER, x, y, n, { dir, spread, speed, size: 3.6, life: 0.8, drag: 2.4, grav: -160, alpha: 1, rgb: [255, 120, 40] });
-}
-function hellfireHit(x, y, dir, big, dmg, s) {
-  const k = (1 + big * 0.45) * s;
-  Effects.spawn('impact', { p: [x, y], size: 48 * k, spikes: 11, color: HELL_RGB, spikeColor: '255,220,170', life: 0.22 });
-  Effects.spawn('ring', { p: [x, y], r0: 8, r1: 96 * k, w: 5, color: '255,140,80', life: 0.28 });
-  hellEmbers(x, y, Math.round(10 * k), dir > 0 ? -30 : 210, 150, 520 * s);
-  Particles.burst(PT.GLOW, x, y, Math.round(3 * k), { spread: 360, speed: 150 * s, size: 30 * s, life: 0.32, drag: 4, alpha: 0.75, rgb: [255, 70, 25] });
-  Particles.burst(PT.SMOKE, x, y, Math.round(3 * k), { dir: -90, spread: 120, speed: 130 * s, size: 24 * s, life: 0.9, alpha: 0.38, grow: 1.6, drag: 2, rgb: [26, 16, 16] });
-  sparks(x, y, 9, [255, 200, 120], dir, 680);
-  bloodSpray(x, y, Math.max(1, Math.round(2 + dmg / 14)), dir);
-}
-
-Object.assign(FXP.hitTypes, {
-  hell: (x, y, dir, big, dmg) => hellfireHit(x, y, dir, big, dmg, 1),
-  hellBig: (x, y, dir, big, dmg) => hellfireHit(x, y, dir, big, dmg, 1.3),
-  hellHuge: (x, y, dir, big, dmg) => {
-    hellfireHit(x, y, dir, big, dmg, 1.7);
-    Effects.spawn('ring', { p: [x, y], r0: 20, r1: 240, w: 8, color: '255,120,60', life: 0.42 });
-    ScreenFX.doFlash(0.22, '255,120,70'); Camera.shake(10, 0.35);
-    if (big >= 2) Kairos.impactFrame(2, { ink: IF_INK, paper: IF_PAPER });   // o fecho é em ferro e brasa
-  },
-  // corrente batendo: faíscas de ferro brancas, brasas e um estalo
-  hellChain: (x, y, dir, big, dmg) => {
-    Effects.spawn('impact', { p: [x, y], size: 40 + 12 * big, spikes: 9, color: '255,210,150', life: 0.18 });
-    sparks(x, y, 14, [255, 236, 200], dir, 820, 110);
-    hellEmbers(x, y, 6 + big * 3, dir > 0 ? -20 : 200, 120, 380);
-    bloodSpray(x, y, Math.max(1, Math.round(2 + dmg / 12)), dir);
-  },
-  // correntes do abismo: saem do chão embaixo do oponente e o lançam
-  abyssChains: (x, y, dir, big, dmg) => {
-    Effects.spawn('chainBurst', { p: [x, 0], n: 5, h: 230, life: 0.7 });
-    hellfireHit(x, y, dir, big, dmg, 1.25);
-    Decals.crack(x, 60, 6, 2); Decals.scorch(x, 110);
-    Camera.shake(9, 0.3);
-  },
-});
-
-// correntes saindo do chão: cada uma sobe torcida até a altura h e volta para baixo
-FXD.chainBurst = {
-  life: 0.7,
+// ---------- peças ----------
+// faíscas frias: riscos curtos que saem do ponto e apagam (ferro contra ferro)
+FXD.crcSparks = {
+  layer: 'front', life: 0.26,
   draw(ctx, e, age) {
-    const [x0] = e.p, k = age / e.life, n = e.n || 4;
-    const up = Ease.o(Math.min(1, k * 4)), down = k > 0.6 ? Ease.i2((k - 0.6) / 0.4) : 0, h = (e.h || 200) * up * (1 - down);
-    if (h < 4) return;
-    const rr = rng(e.seed || 3);
+    const rr = rng(e.seed), n = e.n || 8, k = age / e.life, dir = (e.dir !== undefined ? e.dir : -90) * DEG, spread = (e.spread || 200) * DEG;
+    ctx.lineCap = 'round'; ctx.globalAlpha = 1 - k * k;
     for (let i = 0; i < n; i++) {
-      const bx = x0 + (i - (n - 1) / 2) * 34 + (rr() - 0.5) * 16, lean = (rr() - 0.5) * 0.5 + (i - (n - 1) / 2) * 0.12;
-      const pts = [];
-      for (let j = 0; j <= 10; j++) {
-        const u = j / 10;
-        pts.push([bx + Math.sin(u * 5 + age * 18 + i) * 6 * u + lean * h * u, -h * u * (0.75 + rr() * 0.02 + i % 2 * 0.25)]);
+      const a = dir + (rr() - 0.5) * spread, sp = (e.speed || 420) * (0.4 + rr() * 0.6), r1 = sp * age, r0 = Math.max(0, r1 - (10 + rr() * 16) * (1 - k * 0.5));
+      const x = e.x + Math.cos(a) * r1, y = e.y + Math.sin(a) * r1 + 300 * age * age;
+      ctx.strokeStyle = CRC_INK; ctx.lineWidth = (e.w || 2.4) + 1.6; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * r0, e.y + Math.sin(a) * r0 + 300 * age * age); ctx.lineTo(x, y); ctx.stroke();
+      ctx.strokeStyle = i % 3 ? CRC_COLD : '#ffffff'; ctx.lineWidth = e.w || 2.4; ctx.stroke();
+    }
+  },
+};
+// cinza e fumaça da lanterna: flocos que sobem em espiral
+FXD.crcAshes = {
+  layer: 'front', life: 0.9,
+  draw(ctx, e, age) {
+    const rr = rng(e.seed), n = e.n || 10, k = age / e.life;
+    for (let i = 0; i < n; i++) {
+      const a = (e.dir !== undefined ? e.dir : -30) * DEG + (rr() - 0.5) * (e.spread || 70) * DEG, sp = (e.speed || 260) * (0.4 + rr() * 0.6), ph = rr() * TAU;
+      const t = age, x = e.x + Math.cos(a) * sp * t * (1 - k * 0.4) + Math.sin(t * 9 + ph) * 8, y = e.y + Math.sin(a) * sp * t - 70 * t * t * 4, sz = (e.size || 4) * (0.6 + rr() * 0.8) * (1 - k * 0.5);
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.fillStyle = i % 4 === 0 ? `rgba(${CRC_EMBER_RGB},0.9)` : i % 2 ? `rgba(${CRC_ASH_RGB},0.95)` : 'rgba(60,56,54,0.9)';
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t * 7 + ph); ctx.fillRect(-sz, -sz * 0.5, sz * 2, sz); ctx.restore();
+    }
+  },
+};
+// texto no mundo (PENA n, TRANCO, PENA CUMPRIDA, CHAVE CAÍDA): letra de carimbo, com os palitos da Pena ao lado
+FXD.crcTag = {
+  life: 1.1,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), pop = Math.min(1, k * 9);
+    ctx.globalAlpha = k > 0.72 ? (1 - k) / 0.28 : 1;
+    ctx.save(); ctx.translate(x, y - k * 18); ctx.scale(0.8 + 0.2 * pop, 0.8 + 0.2 * pop); ctx.rotate(-0.04);
+    ctx.font = `700 ${e.size || 22}px "Bebas Neue", Impact, sans-serif`;
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 5; ctx.strokeStyle = CRC_INK; ctx.strokeText(e.text, 0, 0);
+    ctx.fillStyle = e.color || CRC_BRASS_HI; ctx.fillText(e.text, 0, 0);
+    if (e.pena !== undefined) crcTallyMarks(ctx, -10, 18, e.pena, 1.2, 1, CRC_COLD, 'rgba(108,106,116,0.45)');
+    ctx.restore();
+  },
+};
+// a argola de ferro no ar (Içar, Gancho de Açougue): abre, segura e fecha
+FXD.crcRing = {
+  layer: 'back', life: 2,
+  draw(ctx, e, age) {
+    if (e.alive && !e.alive()) { if (!e.endAt) e.endAt = age; if (age - e.endAt > 0.18) { e.life = age; return; } }
+    const open = e.endAt ? 1 - clamp((age - e.endAt) / 0.18, 0, 1) : Ease.o(Math.min(1, age / 0.14));
+    ctx.globalAlpha = open;
+    crcIronRing(ctx, e.x, e.y, (e.r || 20) * (0.6 + 0.4 * open), open);
+  },
+};
+// uma grade de cela (barras de ferro frio): sobe do chão, pisca atrás do rival ou bate e some
+FXD.crcBarsFx = {
+  layer: 'back', life: 0.5,
+  draw(ctx, e, age) {
+    const k = age / e.life, W = e.w || 150, H = e.h || 250, n = e.n || 6, bent = e.bent || 0;
+    const rise = e.rise ? Ease.o(Math.min(1, age / e.rise)) : 1, fall = e.hold ? clamp((age - e.hold) / Math.max(0.01, e.life - e.hold), 0, 1) : k;
+    ctx.globalAlpha = (e.alpha || 1) * (1 - fall * fall);
+    ctx.save(); ctx.translate(e.x, 0);
+    const top = -H * rise;
+    ctx.lineCap = 'butt';
+    for (const [col, w] of [[CRC_INK, 9], [e.cold ? '#5b6672' : CRC_IRON, 5.4], [e.cold ? CRC_COLD : CRC_IRON_HI, 1.3]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      for (let i = 0; i < n; i++) {
+        const x = -W / 2 + (W * i) / (n - 1), bow = bent * Math.sin((i / (n - 1)) * Math.PI) * 26 * (e.dir || 1);
+        ctx.beginPath(); ctx.moveTo(x + (w < 2 ? -1.8 : 0), 0); ctx.quadraticCurveTo(x + bow * 2 + (w < 2 ? -1.8 : 0), top / 2, x + (w < 2 ? -1.8 : 0), top); ctx.stroke();
       }
-      drawChainLinks(ctx, pts, 1, 0.7);
-      const [hx, hy, ux, uy] = chainEnd(pts);
-      drawHook(ctx, hx, hy, ux, uy, i % 2 ? 1 : -1, 0.9, 0.8);
+      if (w > 2) for (const yy of [top, top * 0.55, -6]) { ctx.beginPath(); ctx.moveTo(-W / 2 - 8, yy); ctx.lineTo(W / 2 + 8, yy); ctx.stroke(); }
     }
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(x0, 0, 0, x0, 0, 120);
-    g.addColorStop(0, `rgba(255,110,40,${0.5 * (1 - k)})`); g.addColorStop(1, 'rgba(255,60,20,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x0, -4, 120, 30, 0, 0, TAU); ctx.fill();
     ctx.restore();
   },
 };
 
-// grilhões fechados em quem está preso: um aro por elo (cintura, pescoço, pulso, tornozelo), em brasa e pulsando
-function ifRing(ctx, x, y, rx, ry, a, pulse, ang) {
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(ang);
-  ctx.globalAlpha = a;
-  ctx.strokeStyle = IRON_DARK; ctx.lineWidth = 6.5;
-  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = `rgb(255,${(120 + 80 * pulse) | 0},70)`; ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.stroke();
-  ctx.restore();
+// ---------- ajudas ----------
+const crcSparks = (x, y, n = 8, o = {}) => Effects.spawn('crcSparks', Object.assign({ x, y, n, life: 0.26 }, o));
+const crcAshes = (x, y, n = 10, o = {}) => Effects.spawn('crcAshes', Object.assign({ x, y, n, life: 0.9 }, o));
+const crcTag = (x, y, text, color, o = {}) => Effects.spawn('crcTag', Object.assign({ p: [x, y], text, color, life: 1.1 }, o));
+function crcDust(x, n = 5, speed = 220) {
+  Particles.burst(PT.DUST, x, -5, n, { dir: -90, spread: 160, speed, size: 13, flat: 0.4, rise: 2, life: 0.5, alpha: 0.3, grow: 1.5, drag: 3.4, rgb: CRC_DUST_ARR });
 }
-FXD.hellShackle = {
-  life: 4,
-  draw(ctx, e, age, env) {
-    if (e.alive && !e.alive() && age > 0.15) e.life = Math.min(e.life, age + 0.12);
-    const S = e.view && e.view.S;
-    if (!S) return;
-    const a = clamp(Math.min(1, age / 0.1) * Math.min(1, (e.life - age) / 0.12), 0, 1), pulse = 0.7 + 0.3 * Math.sin(age * 9);
-    const n = e.links ? e.links() : 1, w = ifWaist(S);
-    ifRing(ctx, w[0], w[1], 23, 7.5, a, pulse, 0);
-    if (n >= 2) ifRing(ctx, lerp(S.neck[0], S.head[0], 0.18), lerp(S.neck[1], S.head[1], 0.18), 17, 6, a, pulse, 0);
-    if (n >= 3) ifRing(ctx, lerp(S.eF[0], S.hF[0], 0.8), lerp(S.eF[1], S.hF[1], 0.8), 11, 5, a, pulse, Math.atan2(S.hF[1] - S.eF[1], S.hF[0] - S.eF[0]) + Math.PI / 2);
-    if (n >= 4) ifRing(ctx, lerp(S.kF[0], S.fF[0], 0.84), lerp(S.kF[1], S.fF[1], 0.84), 13, 6, a, pulse, 0);
-  },
+function crcChips(x, y, n = 4, dir = -90) {
+  Particles.burst(PT.DEBRIS, x, y, n, { dir, spread: 110, speed: 360, size: 4, life: 0.7, drag: 0.6, grav: 1500, rgb: CRC_IRON_ARR });
+}
+const crcViewOf = (G, slot) => (G && G.views ? G.views[slot] : null);
+const crcHandOf = (view, F) => (view && view.S && view.S.hF ? view.S.hF.slice() : [F.x + F.face * 40, F.y - 110]);
+const crcTipOf = (view, name, F) => {
+  const S = view && view.S, pts = S && (name === 'ball' ? S.chainB : S.chainF);
+  if (pts && pts.length && Number.isFinite(pts[pts.length - 1][0])) return pts[pts.length - 1].slice();
+  return [F.x + F.face * 80, F.y - 100];
 };
+const crcLampOf = (view, F) => (view && view.extra && view.extra.lampAt ? view.extra.lampAt.slice() : [F.x - F.face * 30, F.y - 230]);
+const crcWristOf = (G, e) => { const v = crcViewOf(G, e.slot), D = G.M.fighters[e.target !== undefined ? e.target : 1 - e.slot]; return v && v.extra && v.extra.wrist ? v.extra.wrist.slice() : [D.x, D.y - 110]; };
 
-// roda de fogo da serra infernal: o rastro circular do gancho girando
-FXD.fireWheel = {
-  life: 0.4,
-  draw(ctx, e, age, env) {
-    const [x, y] = fxPos(e, env), k = age / e.life, r = e.r * (0.8 + 0.2 * k);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 3; i++) {
-      const a0 = age * 22 + i * 2.1;
-      ctx.strokeStyle = `rgba(255,${100 + i * 40},40,${0.5 * (1 - k)})`; ctx.lineWidth = 9 - i * 2.5;
-      ctx.beginPath(); ctx.arc(x, y, r - i * 6, a0, a0 + 2.4); ctx.stroke();
-    }
-    ctx.restore();
+// ---------- impactos ----------
+function crcHitCore(x, y, dir, dmg, s, big = 0) {
+  Effects.spawn('impact', { p: [x, y], size: 32 * s, color: CRC_COLD_RGB, spikeColor: '255,255,255', spikes: 6 });
+  bloodSpray(x, y, Math.max(1, Math.round(dmg / 22)), dir);
+  // fim de combo fluido: dois quadros em tinta e ferro frio
+  if (big >= 2) {
+    if (crcK4()) { Kairos.impactFrame(2, { ink: [11, 10, 12], paper: [223, 230, 238] }); Kairos.shot('slam', { dir }); Kairos.wave(x, y, { amp: 16, r: 280, life: 0.3 }); }
+    Camera.shake(11, 0.3);
+  }
+}
+Object.assign(FXP.hitTypes, {
+  // gancho e corrente: faísca fria e lascas
+  crcIron: (x, y, dir, big, dmg) => {
+    crcHitCore(x, y, dir, dmg, 0.8 + big * 0.2, big);
+    crcSparks(x, y, 7 + big * 4, { dir: dir > 0 ? -30 : -150, spread: 150, speed: 460 + big * 120 });
+    if (big) crcChips(x, y, 3 + big, dir > 0 ? -40 : -140);
+    if (crcK4() && big) Kairos.debris('crcSpark', x, y, 3 + big, { speed: 620, size: 6, spread: 200, color: 0xdfe6ee, life: 0.7 });
   },
-};
-
-// ponto da cintura de um esqueleto (onde o grilhão fica)
-function ifWaist(S) { return [lerp(S.hip[0], S.neck[0], 0.22), lerp(S.hip[1], S.neck[1], 0.22)]; }
-
-// preso no grilhão: "PRESO!", o estalo do ferro e os grilhões em quem foi preso (a corrente é do IfRig)
-FXP.events.bind = (e, G) => {
-  const D = G.M.fighters[e.slot], dv = G.views[e.slot];
-  Effects.spawn('popText', { p: [D.x, D.y - 230], text: 'PRESO!', color: '255,130,60', size: 40, life: 1 });
-  // o efeito vive enquanto o grilhão viver: elos renovam o tempo
-  Effects.spawn('hellShackle', { view: dv, links: () => D.ifLinks || 1, alive: () => D.boundT > 0 && D.boundBy === e.by, life: 12, layer: 'mid' + e.slot });
-  Sound.sfx('shackle', 0.9);
-};
-// a corrente solta: no puxão ela continua presa até trazer o oponente (faíscas e o tranco); no tempo,
-// só o chacoalhar
-const IF_YANK_HOLD = 26; // quadros que a corrente fica presa no oponente puxado (contando o congelamento)
-FXP.events.unbind = (e, G) => {
-  const D = G.M.fighters[e.slot], dv = G.views[e.slot], av = G.views[e.by], S = dv.S, [x, y] = S ? ifWaist(S) : [D.x, D.y - 90];
-  if (e.yank) {
-    sparks(x, y, 16, [255, 230, 190], D.x > G.M.fighters[e.by].x ? -1 : 1, 760, 120); hellEmbers(x, y, 8);
-    Sound.sfx('chainHit', 1); Camera.shake(6, 0.2);
-    if (av && av.extra && av.extra.holdT !== undefined) av.extra.holdT = IF_YANK_HOLD;
-  } else { sparks(x, y, 6, [255, 210, 160], 1, 300, 360); Sound.sfx('chain', 0.5); }
-};
-
-Object.assign(FXP.moves, {
-  // a cada quadro: brasas saindo das correntes quentes e o gancho voando preso na corrente
-  'frame.infernal'(F, view) {
-    const C = view.chains, S = view.S;
-    if (!C || !S) return;
-    if (!C.pinF && G.M) {
-      const P = G.M.projectiles.find(p => p.owner === F.slot && !p.dead && HELL_HOOK_PROJ.has(p.type));
-      if (P) { const id = P.id; C.pinF = () => { const Q = G.M.projectiles.find(p => p.id === id && !p.dead); return Q ? [Q.x, Q.y] : null; }; }
-    }
-    for (const [pts, heat] of [[S.chainF, C.heatF], [S.chainB, C.heatB]]) {
-      if (!pts || heat < 0.25 || Math.random() > heat * 0.7) continue;
-      const q = pts[1 + Math.floor(Math.random() * (pts.length - 1))];
-      Particles.spawn(PT.EMBER, q[0], q[1], (Math.random() - 0.5) * 60, -40 - Math.random() * 80, { life: 0.5 + Math.random() * 0.5, size: 2 + Math.random() * 2, drag: 1.2, grav: -60, alpha: 0.9, rgb: [255, 120 + Math.random() * 60, 40] });
-    }
+  // bota: baque seco e poeira
+  crcBoot: (x, y, dir, big, dmg) => {
+    crcHitCore(x, y, dir, dmg, 0.95 + big * 0.2, big);
+    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 60 + big * 20, w: 4, color: '200,196,188', life: 0.18 });
+    Particles.burst(PT.DUST, x, y, 4 + big * 2, { dir: dir > 0 ? -20 : -160, spread: 80, speed: 260, size: 12, life: 0.4, alpha: 0.3, grow: 1.4, drag: 3.5, rgb: CRC_DUST_ARR });
+    if (big) Camera.shake(4 + big * 2, 0.16);
   },
-  'land.infernal'(F) { hellEmbers(F.x, -6, 4, -90, 160, 160); },
-  'jump.infernal'(F, view, e) { if (e.n > 1) { hellEmbers(F.x, F.y - 10, 8, 90, 120, 220); Effects.spawn('ring', { p: [F.x, F.y - 6], r0: 8, r1: 70, squash: 0.3, w: 4, color: HELL_RGB, life: 0.26 }); } },
-  // rastro da corrente: faíscas e brasas na ponta que está esticada
-  chainTrail(F, view) {
-    const S = view.S, p = S.tip || S.swTip || S.hF;
-    sparks(p[0], p[1], 6, [255, 210, 150], F.face, 380, 160);
-    hellEmbers(p[0], p[1], 4, -90, 160, 220);
+  // bola de ferro: poeira, tremor e lascas
+  crcBall: (x, y, dir, big, dmg) => {
+    crcHitCore(x, y, dir, dmg, 1.25 + big * 0.3, big);
+    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 90 + big * 34, w: 6, color: CRC_IRONHI_RGB, life: 0.22 });
+    crcSparks(x, y, 5 + big * 3, { spread: 320, speed: 380 });
+    crcChips(x, y, 4 + big * 2, dir > 0 ? -50 : -130);
+    crcDust(x, 4 + big * 2, 260);
+    if (crcK4() && big) { Kairos.wave(x, y, { amp: 10 + big * 6, r: 220, life: 0.24 }); Kairos.debris('rock', x, -8, 2 + big, { speed: 420, size: 7, spread: 120, dir: -90, color: 0x3a3b42, life: 1 }); }
+    Camera.shake(5 + big * 4, 0.22);
   },
-  hookSpin(F, view) { const h = view.S.hF; Effects.spawn('ring', { p: h.slice(), r0: 10, r1: 70, w: 3, color: '255,170,110', life: 0.22, alpha: 0.7 }); },
-  // a bola de ferro afunda o chão: rachadura, anel de fogo, poeira e pedaços
-  ballQuake(F, view) {
-    const S = view.S, b = S.swTip || S.ball || [F.x + F.face * 120, -4];
-    const x = b[1] > -80 ? b[0] : F.x + F.face * 120;
-    Decals.crack(x, 60, 6, 2); Decals.scorch(x, 90);
-    Effects.spawn('ring', { p: [x, -4], r0: 10, r1: 170, squash: 0.18, w: 6, color: HELL_RGB, life: 0.38 });
-    Particles.burst(PT.DEBRIS, x, -4, 10, { dir: -90, spread: 120, speed: 520, size: 6, life: 1.2, drag: 0.4, grav: 1500, spin: 14, rgb: [70, 60, 58] });
-    Particles.burst(PT.DUST, x, -4, 8, { dir: -90, spread: 170, speed: 300, size: 13, life: 0.55, alpha: 0.32, grow: 1.6, drag: 3, rgb: DUST_RGB });
-    hellEmbers(x, -8, 10, -90, 90, 520);
-    Camera.shake(8, 0.28);
+  // bafo da lanterna: cinza e fumaça (só o Bafo e o supremo)
+  crcLamp: (x, y, dir, big, dmg) => {
+    Effects.spawn('impact', { p: [x, y], size: 28, color: CRC_GLASS_RGB, spikeColor: '255,244,214', spikes: 5 });
+    bloodSpray(x, y, Math.max(1, Math.round(dmg / 26)), dir);
+    crcAshes(x, y, 9 + big * 6, { dir: dir > 0 ? -25 : -155, spread: 90, speed: 300 });
+    Particles.burst(PT.SMOKE, x, y, 3 + big * 2, { dir: -90, spread: 100, speed: 120, size: 20, life: 0.8, alpha: 0.3, grow: 1.6, drag: 2.4, rgb: [70, 66, 62] });
+    if (crcK4() && big) Kairos.debris('crcAsh', x, y, 5, { speed: 300, size: 6, spread: 240, color: 0x8d8a86, life: 1.2, floats: true });
   },
-  fireRise(F) { const x = F.x + F.face * 80; hellEmbers(x, -10, 16, -90, 50, 820); Particles.burst(PT.GLOW, x, -40, 4, { dir: -90, spread: 40, speed: 380, size: 34, life: 0.35, drag: 3, alpha: 0.7, rgb: [255, 80, 30] }); },
-  emberSweep(F) { const x = F.x + F.face * 90; hellEmbers(x, -4, 10, F.face > 0 ? -20 : 200, 60, 420); Decals.scorch(x, 70); },
-  emberStep(F, view) {
-    const S = view.S, x = (S.fF[0] + S.fB[0]) / 2, y = Math.max(S.fF[1], S.fB[1]);
-    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 80, squash: 0.24, w: 4, color: HELL_RGB, life: 0.26, alpha: 0.8 });
-    hellEmbers(x, y - 4, 5, -90, 160, 200);
-  },
-  emberQuake(F, view) {
-    FXP.moves.ballQuake(F, view);
-    const S = view.S, b = S.swTip || [F.x + F.face * 140, -4];
-    Effects.spawn('chainBurst', { p: [b[0] + F.face * 30, 0], n: 3, h: 120, life: 0.5 });
-  },
-  hellBurst(F, view) {
-    const p = view.S.tip || view.S.hF;
-    Effects.spawn('impact', { p: p.slice(), size: 90, spikes: 14, color: HELL_RGB, life: 0.26 });
-    hellEmbers(p[0], p[1], 18, F.face > 0 ? -20 : 200, 120, 640);
-    Particles.burst(PT.SMOKE, p[0], p[1], 6, { dir: -90, spread: 120, speed: 160, size: 30, life: 1, alpha: 0.4, grow: 1.7, drag: 2, rgb: [24, 14, 14] });
-  },
-  chainSwing(F, view) { const h = view.S.hF; sparks(h[0], h[1], 8, [255, 220, 170], -F.face, 420, 200); },
-  sawWheel(F, view) {
-    const C = view.C.moves.SF;
-    Effects.spawn('fireWheel', { follow: () => view.S.hF, r: 128, life: (C.s + C.a - 8) / 60 });
-  },
-  chainPillar(F) {
-    const x = F.x + F.face * 84;
-    Effects.spawn('chainBurst', { p: [x, 0], n: 4, h: 360, life: 0.6 });
-    Decals.crack(x, 50, 5, 2);
-    hellEmbers(x, -10, 14, -90, 40, 900);
-    Camera.shake(7, 0.25);
-  },
-  groundSlam(F, view) {
-    const S = view.S, x = (S.hF[0] + S.hB[0]) / 2;
-    Decals.crack(x, 70, 7, 3);
-    Effects.spawn('ring', { p: [x, -4], r0: 10, r1: 190, squash: 0.18, w: 6, color: HELL_RGB, life: 0.4 });
-    Particles.burst(PT.DUST, x, -4, 10, { dir: -90, spread: 170, speed: 320, size: 14, life: 0.55, alpha: 0.34, grow: 1.6, drag: 3, rgb: DUST_RGB });
-    hellEmbers(x, -6, 12, -90, 120, 500);
-    Camera.shake(10, 0.3);
-  },
-  emberPour(F, view) { const b = view.S.swTip || view.S.hB; hellEmbers(b[0], b[1], 12, 90, 90, 360); },
-  // supremo: um anel de fogo se abre sob o carcereiro enquanto o gancho gira
-  ifX(F, view) {
-    Effects.spawn('hellGate', { p: [F.x, 0], r: 150, life: 1.3, erupt: 99 });
-    Effects.spawn('charge', { follow: () => view.S.hF, life: 0.7, r: 160, n: 26, color: '255,140,80' });
-  },
-  ifThrowX(F) { Effects.spawn('speedlines', { dir: F.face, life: 0.35, alpha: 0.5 }); Camera.shake(8, 0.25); },
 });
 
 // ---------- projéteis ----------
-// gancho voando: a corrente e o gancho são desenhados pelo carcereiro; aqui só o rastro de fogo
-function drawHookTrail(ctx, P, x, y, w) {
-  const f = sgn(P.vx || P.face) || 1, len = Math.min(110, Math.abs(P.vx) * 0.06 + 30);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createLinearGradient(x - f * len, y, x, y);
-  g.addColorStop(0, 'rgba(255,80,30,0)'); g.addColorStop(1, 'rgba(255,150,70,0.55)');
-  ctx.fillStyle = g;
-  ctx.fillRect(Math.min(x - f * len, x), y - w / 2, len, w);
-  ctx.restore();
+// o gancho voando é a própria corrente do braço: a ponta dela fica presa ao projétil (frame.infernal) e o gancho é
+// desenhado na ponta da corrente pelo corpo. Aqui só as faíscas do voo
+const CRC_PROJ_SEEN = new WeakMap();
+function crcHookFlight(ctx, P, x, y) {
+  if (CRC_PROJ_SEEN.get(P) === P.t || P.t % 3) return;
+  CRC_PROJ_SEEN.set(P, P.t);
+  crcSparks(x, y, 2, { dir: P.vx >= 0 ? 180 : 0, spread: 60, speed: 240, w: 1.8, life: 0.18 });
 }
-PROJ.hellHook.draw = (ctx, P, x, y) => { if (P.t <= IF_HOOK_OUT) drawHookTrail(ctx, P, x, y, 14); };
-PROJ.airHook.draw = (ctx, P, x, y) => { if (P.t <= 12) drawHookTrail(ctx, P, x, y, 12); };
-PROJ.damnHook.draw = (ctx, P, x, y) => {
-  if (P.t > 22) return;
-  drawHookTrail(ctx, P, x, y, 30);
+PROJ.crcHook.draw = crcHookFlight;
+PROJ.crcAirHook.draw = crcHookFlight;
+PROJ.crcXHook.draw = (ctx, P, x, y) => {
+  crcHookFlight(ctx, P, x, y);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 80);
-  g.addColorStop(0, 'rgba(255,150,70,0.6)'); g.addColorStop(1, 'rgba(255,60,20,0)');
-  ctx.fillStyle = g; circle(ctx, x, y, 80); ctx.fill();
+  const g = ctx.createRadialGradient(x, y, 4, x, y, 60);
+  g.addColorStop(0, `rgba(${CRC_COLD_RGB},0.5)`); g.addColorStop(1, `rgba(${CRC_COLD_RGB},0)`);
+  ctx.fillStyle = g; circle(ctx, x, y, 60); ctx.fill();
   ctx.restore();
 };
-// fenda do abismo: uma rachadura em brasa corre rente ao chão, com línguas de fogo saindo dela
-PROJ.abyssCrack.draw = (ctx, P, x, y, G) => {
-  const x0 = P.x - P.face * Math.min(260, P.t * 16), rr = rng(P.id * 17);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const pts = [];
-  for (let i = 0; i <= 12; i++) pts.push([lerp(x0, P.x, i / 12), -1 - rr() * 3]);
-  ctx.strokeStyle = 'rgba(255,80,30,0.55)'; ctx.lineWidth = 9; poly(ctx, pts); ctx.stroke();
-  ctx.strokeStyle = `rgba(${EMBER_HOT},0.95)`; ctx.lineWidth = 2.6; poly(ctx, pts); ctx.stroke();
-  for (let i = 0; i < 5; i++) {
-    const fx = lerp(x0, P.x, 0.4 + i * 0.15), h = 18 + 22 * Math.abs(Math.sin(G.frame * 0.4 + i * 1.7));
-    const gr = ctx.createLinearGradient(fx, 0, fx, -h);
-    gr.addColorStop(0, 'rgba(255,120,40,0.8)'); gr.addColorStop(1, 'rgba(255,60,20,0)');
-    ctx.fillStyle = gr;
-    ctx.beginPath(); ctx.moveTo(fx - 8, 0); ctx.quadraticCurveTo(fx + Math.sin(G.frame * 0.3 + i) * 6, -h * 0.6, fx, -h); ctx.quadraticCurveTo(fx + 4, -h * 0.4, fx + 8, 0); ctx.closePath(); ctx.fill();
-  }
+PROJ.crcWard.draw = () => {};
+// a chave caída: cravada no chão, com a borda de latão; nos últimos 60 quadros ela derrete
+PROJ.crcKey.draw = (ctx, P) => {
+  const age = P.age || 0, k = clamp((CRC_KEY_LIFE - age) / 60, 0, 1), drop = clamp(age / 8, 0, 1);
+  ctx.save(); ctx.translate(0, -(1 - drop) * (1 - drop) * 70);
+  crcKeyStuck(ctx, P.gx, 1.06, k, age);
   ctx.restore();
-  if (G.frame % 2 === 0) hellEmbers(P.x, -4, 2, -90, 60, 260);
+  if (k < 1) { ctx.fillStyle = `rgba(${CRC_BRASS_RGB},${0.5 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(P.gx, 1, 16 * (1 - k) + 4, 3, 0, 0, TAU); ctx.fill(); }
 };
-// onda de fogo no chão (queda da bola de ferro)
-PROJ.hellShock.draw = (ctx, P, x) => {
-  const r = 50 + P.t * 13, a = 1 - P.t / 16, x1 = x + P.face * r;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createLinearGradient(x, 0, x1, 0);
-  g.addColorStop(0, 'rgba(255,70,25,0)'); g.addColorStop(1, `rgba(255,130,50,${0.75 * a})`);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(lerp(x, x1, 0.7), -50 * a, x1, -6); ctx.lineTo(x1, 0); ctx.closePath(); ctx.fill();
-  ctx.restore();
-};
-// gotas de ferro em brasa caindo
-PROJ.emberRain.draw = (ctx, P, x, y) => {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 22);
-  g.addColorStop(0, 'rgba(255,220,150,0.95)'); g.addColorStop(0.4, 'rgba(255,110,40,0.7)'); g.addColorStop(1, 'rgba(255,50,20,0)');
-  ctx.fillStyle = g; circle(ctx, x, y, 22); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,120,40,0.5)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-  poly(ctx, [[x, y], [x - P.vx * 0.04, y - P.vy * 0.04]]); ctx.stroke();
-  ctx.restore();
-};
+
+// ---------- movimento base e golpes ----------
+Object.assign(FXP.moves, {
+  // a cada quadro: a ponta da corrente presa ao gancho que voa, a bola arrastada, a faísca do puxão, a entrada e a vitória
+  'frame.infernal'(F, view) {
+    if (!view || !view.S) return;
+    const M = typeof G !== 'undefined' && G ? G.M : null, ex = view.extra, t = ex ? ex.t : 0;
+    if (M && view.chains && !view.chains.pinF) {
+      const P = M.projectiles.find(q => !q.dead && q.owner === F.slot && (q.type === 'crcHook' || q.type === 'crcAirHook' || q.type === 'crcXHook'));
+      if (P) view.chains.pinF = () => (P.dead || !M.projectiles.includes(P) ? null : [P.x, P.y]);
+    }
+    if (ex && ex.groove.length && ex.groove[ex.groove.length - 1].t === 0) {
+      const g = ex.groove[ex.groove.length - 1];
+      if (t % 6 === 0) { crcDust(g.b, 1, 120); if (Math.abs(g.b - g.a) > 6) crcSparks(g.b, -4, 1, { spread: 120, speed: 160, w: 1.6, life: 0.16 }); }
+      if (t % 14 === 0) Sound.sfx('crcBallDrag', 0.16);
+    }
+    if (ex && ex.pull > 0.5 && ex.wrist && t % 5 === 0) { crcSparks(ex.wrist[0], ex.wrist[1], 2, { spread: 360, speed: 200, w: 1.6 }); crcSparks(ex.ring[0], ex.ring[1], 2, { spread: 360, speed: 200, w: 1.6 }); }
+    if (F.anim === 'intro') {
+      if (F.af === 2) { Effects.spawn('crcBarsFx', { x: F.x - 96 * F.face, w: 170, h: 270, n: 7, rise: 0.4, hold: 1.9, life: 2.3 }); Sound.sfx('crcGate', 0.8); }
+      if (F.af === 100) { Sound.sfx('crcLock', 0.8); crcSparks(view.S.hF[0], view.S.hF[1], 4, { spread: 360, speed: 180 }); }
+      if (F.af === 124) Sound.sfx('crcKeys', 0.7);
+    }
+    if (F.anim === 'victory') {
+      if (F.af === 26) { Sound.sfx('crcTally', 0.9); crcSparks(view.S.hB[0], view.S.hB[1], 4, { spread: 360, speed: 160 }); }
+      if (F.af === 70 && M) {
+        const O = M.fighters[1 - F.slot];
+        Effects.spawn('crcBarsFx', { x: O.x, w: 230, h: 300, n: 8, rise: 0.08, hold: 2.6, life: 3, layer: 'front' });
+        Sound.sfx('crcGate', 1); Camera.shake(8, 0.25); crcDust(O.x, 8, 300);
+      }
+    }
+  },
+  'land.infernal'(F, view, e) {
+    const v = e && e.v ? e.v : 600;
+    if (view && view.extra && view.extra.land) view.extra.land(v);
+    // a bola bate antes dos pés: poeira onde ela está
+    const b = crcTipOf(view, 'ball', F);
+    crcDust(b[0], v > 900 ? 5 : 2, 200);
+    if (v > 900) { Sound.sfx('crcBall', 0.4, { pitch: 1.2 }); Camera.shake(3, 0.12); }
+  },
+  'jump.infernal'(F) { Sound.sfx('crcRattle', 0.3); },
+  'dash.infernal'(F) { crcDust(F.x - F.face * 20, 3, 220); Sound.sfx('crcStep', 0.5); },
+
+  crcHookFx(F, view) { const p = crcTipOf(view, 'hook', F); crcSparks(p[0], p[1], 3, { dir: F.face > 0 ? 0 : 180, spread: 80, speed: 300, w: 1.8 }); },
+  crcCuffFx(F, view) { const p = view.S.hB; crcSparks(p[0], p[1], 3, { dir: F.face > 0 ? -20 : -160, spread: 100, speed: 260, w: 1.8 }); },
+  crcBallLift(F, view) { const p = crcTipOf(view, 'ball', F); crcDust(p[0], 3, 180); },
+  crcBallFx(F, view) { Effects.spawn('speedlines', { dir: F.face, life: 0.14, n: 5, alpha: 0.2 }); if (view.extra) view.extra.pulse = 1; },
+  crcStepFx(F) { crcDust(F.x + F.face * 30, 3, 200); Camera.shake(2, 0.08); },
+  crcWhipFx(F, view) { const p = crcTipOf(view, 'hook', F); crcSparks(p[0], p[1], 5, { dir: F.face > 0 ? 0 : 180, spread: 60, speed: 520 }); Effects.spawn('speedlines', { dir: F.face, life: 0.16, n: 7, alpha: 0.25 }); },
+  crcChainFloor(F, view) { const x = F.x + F.face * 90; crcSparks(x, -4, 5, { dir: -90, spread: 150, speed: 240, w: 1.8 }); crcDust(x, 3, 180); },
+  crcBootFx(F, view) { const p = view.S.fF; Particles.burst(PT.DUST, p[0], p[1], 2, { dir: F.face > 0 ? 180 : 0, spread: 60, speed: 160, size: 10, life: 0.3, alpha: 0.25, grow: 1.3, drag: 3.5, rgb: CRC_DUST_ARR }); },
+  crcSpinFx(F, view) { const p = crcHandOf(view, F); Effects.spawn('ring', { p, r0: 70, r1: 40, w: 3, color: CRC_IRONHI_RGB, life: 0.2 }); },
+  crcThrowFx(F, view) { const p = crcHandOf(view, F); crcSparks(p[0], p[1], 5, { dir: F.face > 0 ? 0 : 180, spread: 50, speed: 480 }); },
+  crcHaulFx(F, view) { const ex = view.extra, p = ex && ex.ring ? ex.ring : crcHandOf(view, F); crcSparks(p[0], p[1], 3, { spread: 360, speed: 200, w: 1.8 }); },
+  crcGateFx(F, view) {
+    // o portão que bate: uma grade de ferro frio pisca à frente dele, do tamanho do golpe
+    Effects.spawn('crcBarsFx', { x: F.x + F.face * 150, w: 120, h: 240, n: 5, cold: true, alpha: 0.75, life: 0.3, layer: 'front' });
+    Effects.spawn('speedlines', { dir: F.face, life: 0.18, n: 8, alpha: 0.28 });
+  },
+  crcSweepFx(F) { for (const d of [80, 150, 220]) { crcSparks(F.x + F.face * d, -4, 3, { dir: -90, spread: 140, speed: 240, w: 1.8 }); } crcDust(F.x + F.face * 150, 6, 260); Decals.skid(F.x + F.face * 140, 120, F.face); },
+  crcAnchorFx(F, view) {
+    const p = view.S.hB;
+    crcSparks(p[0], -4, 9, { dir: -90, spread: 170, speed: 480 }); crcDust(p[0], 6, 300); Decals.crack(p[0], 46, 5, 2); Camera.shake(8, 0.24);
+    if (crcK4()) Kairos.wave(p[0], -10, { amp: 14, r: 240, life: 0.26 });
+  },
+  crcSkyFx(F, view) { const p = crcTipOf(view, 'hook', F); crcSparks(p[0], p[1], 5, { dir: -60, spread: 80, speed: 420 }); },
+  crcRingFx(F, view) {
+    const M = typeof G !== 'undefined' && G ? G.M : null, O = M ? M.fighters[1 - F.slot] : null;
+    if (O) crcSparks(O.x, CRC_HANG_Y - 212, 6, { spread: 360, speed: 260 });
+  },
+  crcWhirlFx(F) { Effects.spawn('ring', { p: [F.x, F.y - 50], r0: 40, r1: 150, w: 4, squash: 0.35, color: CRC_IRONHI_RGB, life: 0.22 }); crcSparks(F.x + F.face * 120, -40, 4, { spread: 200, speed: 320 }); },
+  crcYankFx(F, view) { const ex = view.extra; if (ex && ex.ring) crcSparks(ex.ring[0], ex.ring[1], 7, { dir: F.face > 0 ? 0 : 180, spread: 90, speed: 460 }); Effects.spawn('speedlines', { dir: -F.face, life: 0.16, n: 7, alpha: 0.25 }); },
+  // poeira baixa e pouca: a nuvem alta subia por cima do corpo e o deixava desbotado no quadro do Trancar
+  crcStompFx(F, view) { const p = view.S.fF; crcDust(p[0], 3, 120); crcSparks(p[0], -4, 5, { dir: -90, spread: 160, speed: 300, w: 1.8 }); Camera.shake(5, 0.16); },
+  crcKeyFx(F, view) {
+    const ex = view.extra, p = ex && ex.ring ? ex.ring : crcHandOf(view, F);
+    Effects.spawn('ring', { p: p.slice(), r0: 30, r1: 6, w: 3, color: CRC_BRASS_RGB, life: 0.18 });
+  },
+  crcBallDrop(F, view, e) {
+    const b = crcTipOf(view, 'ball', F), r = e && e.o && e.o.r ? e.o.r : 70;
+    crcDust(b[0], 8, 320); crcChips(b[0], -6, 5); Decals.crack(b[0], r * 0.6, 6, 2);
+    Effects.spawn('ring', { p: [b[0], -6], r0: 10, r1: r * 1.6, w: 6, squash: 0.3, color: CRC_IRONHI_RGB, life: 0.26 });
+    if (crcK4()) Kairos.wave(b[0], -10, { amp: 14, r: r * 3, life: 0.26 });
+    Camera.shake(8, 0.24);
+  },
+  crcLampOpen(F, view) { const p = crcLampOf(view, F); crcAshes(p[0], p[1], 6, { dir: F.face > 0 ? -10 : -170, spread: 60, speed: 180 }); },
+  crcLampFx(F, view) {
+    const p = crcLampOf(view, F);
+    crcAshes(p[0], p[1], 12, { dir: F.face > 0 ? 5 : 175, spread: 44, speed: 520, size: 4.6 });
+    Particles.burst(PT.SMOKE, p[0] + F.face * 50, p[1] + 10, 3, { dir: F.face > 0 ? 0 : 180, spread: 40, speed: 260, size: 22, life: 0.6, alpha: 0.28, grow: 1.6, drag: 2.6, rgb: [80, 74, 68] });
+    if (crcK4()) Kairos.light(p[0] + F.face * 40, p[1], [226, 190, 110], 220, 0.2, 0.6);
+  },
+  crcTopFx(F, view) { const b = crcTipOf(view, 'ball', F); Effects.spawn('ring', { p: [F.x, F.y - 30], r0: 30, r1: 100, w: 4, squash: 0.4, color: CRC_IRONHI_RGB, life: 0.18 }); crcSparks(b[0], b[1], 2, { spread: 360, speed: 200, w: 1.8 }); },
+  crcXCall(F, view) {
+    const p = crcLampOf(view, F);
+    Effects.spawn('ring', { p, r0: 150, r1: 10, w: 5, color: CRC_GLASS_RGB, life: 0.3 });
+    crcAshes(p[0], p[1], 10, { spread: 360, speed: 160 });
+    if (view.extra) { view.extra.pulse = 1; view.extra.moths.kick(p[0], p[1], 500); }
+  },
+});
+
+// ---------- eventos da mecânica ----------
+Object.assign(FXP.events, {
+  // o grilhão fecha: estalo de ferro no pulso do rival e a Pena lavrada por cima dele
+  crcBind(e, G) {
+    const D = G.M.fighters[e.target], w = crcWristOf(G, e);
+    crcSparks(w[0], w[1], e.again ? 5 : 12, { spread: 360, speed: e.again ? 260 : 420 });
+    Effects.spawn('ring', { p: w, r0: 46, r1: 8, w: 4, color: CRC_COLD_RGB, life: 0.16 });
+    Sound.sfx('crcBind', e.again ? 0.6 : 1);
+    if (e.again) return;
+    crcTag(D.x, D.y - 250, e.pena >= CRC_PENA_MAX ? 'PERPÉTUA' : 'PENA ' + e.pena, e.pena >= CRC_PENA_MAX ? CRC_BRASS_HI : CRC_COLD, { pena: e.pena, size: 26 });
+    if (crcK4()) { Kairos.shot('tap', { dir: e.face }); if (e.pena >= CRC_PENA_MAX) Kairos.grade('ash', 0.6, 0.5); }
+  },
+  crcPena(e) { if (e.d < 0) Sound.sfx('crcPena', 0.6); },
+  // a prisão acaba: a manilha abre e os elos caem
+  crcFree(e, G) {
+    const w = crcWristOf(G, e);
+    if (e.why === 'supremo') return;
+    crcChips(w[0], w[1], 5);
+    if (crcK4()) Kairos.debris('crcLink', w[0], w[1], 4, { speed: 300, size: 7, spread: 220, color: 0x34353c, life: 1.1 });
+    Sound.sfx('crcRattle', e.why === 'fora' ? 0.8 : 0.5, { pitch: e.why === 'fora' ? 0.8 : 1.1 });
+  },
+  crcServed(e, G) {
+    const D = G.M.fighters[e.target];
+    crcTag(D.x, D.y - 250, 'PENA CUMPRIDA', e.locked ? CRC_BRASS_HI : '#cfd6dd', { pena: e.pena, size: 22 });
+    Sound.sfx('crcServed', 0.9);
+  },
+  crcPull(e, G) { const w = crcWristOf(G, e); crcSparks(w[0], w[1], 3, { spread: 360, speed: 240, w: 1.8 }); Sound.sfx('crcPull', 0.3 + e.tens / 250, { pitch: 0.9 + e.tens / 300 }); },
+  crcTranco(e, G) {
+    const v = crcViewOf(G, e.slot), ex = v && v.extra, D = G.M.fighters[e.target];
+    crcTag(D.x, D.y - 250, 'TRANCO', CRC_COLD, { size: 28 });
+    if (ex && ex.chain.ready) for (let i = 2; i < CRC_CHAIN_N; i += 5) { const p = ex.chain.pts[i]; crcSparks(p[0], p[1], 3, { spread: 360, speed: 300, w: 2 }); }
+    if (crcK4()) { Kairos.shot('bump', { dir: -e.face }); Kairos.chroma(0.18, 0.12); }
+    Camera.shake(8, 0.22);
+  },
+  crcRico(e) {
+    crcSparks(e.px, e.py, 12, { dir: e.side > 0 ? 180 : 0, spread: 150, speed: 520 });
+    Effects.spawn('crcBarsFx', { x: e.px + e.side * 22, w: 14, h: 260, n: 2, cold: true, alpha: 0.7, life: 0.26, layer: 'front' });
+    Sound.sfx('crcRico', 1); Camera.shake(9, 0.25);
+    if (crcK4()) Kairos.wave(e.px, e.py, { amp: 12, r: 220, life: 0.24 });
+  },
+  crcReel(e, G) { const v = crcViewOf(G, e.slot), F = G.M.fighters[e.slot], p = v && v.extra && v.extra.ring ? v.extra.ring : [F.x, F.y - 80]; crcSparks(p[0], p[1], 4, { spread: 360, speed: 220, w: 1.8 }); Sound.sfx('crcReel', 0.9); },
+  crcLock(e, G) {
+    const F = G.M.fighters[e.slot], v = crcViewOf(G, e.slot), p = v && v.extra && v.extra.ring ? v.extra.ring : [F.x, F.y - 80];
+    crcTag(F.x, F.y - 270, 'TRANCADO', CRC_BRASS_HI, { size: 24 });
+    Effects.spawn('ring', { p: p.slice(), r0: 6, r1: 40, w: 3, color: CRC_BRASS_RGB, life: 0.22 });
+    Particles.burst(PT.STREAK, p[0], p[1], 6, { spread: 360, speed: 300, size: 2, life: 0.3, drag: 2, alpha: 0.9, rgb: CRC_BRASS_ARR });
+    Sound.sfx('crcLock', 1);
+    // luz pequena e fraca: a de antes (200 de raio) lavava o corpo escuro dele e o deixava desbotado
+    if (crcK4()) Kairos.light(p[0], p[1], [199, 154, 58], 80, 0.25, 0.3);
+  },
+  crcKeyDrop(e, G) {
+    const F = G.M.fighters[e.slot];
+    crcTag(F.x, F.y - 270, 'CHAVE CAÍDA', CRC_EMBER, { size: 22 });
+    Particles.burst(PT.STREAK, e.px, -8, 5, { dir: -90, spread: 140, speed: 260, size: 2, life: 0.3, drag: 2, alpha: 0.9, rgb: CRC_BRASS_ARR });
+    Sound.sfx('crcKeyDrop', 1);
+  },
+  crcKeyPick(e) {
+    if (e.melt) { crcAshes(e.px, -10, 6, { dir: -90, spread: 60, speed: 120 }); Sound.sfx('crcKeyPick', 0.5, { pitch: 0.7 }); return; }
+    Effects.spawn('ring', { p: [e.px, -20], r0: 6, r1: 50, w: 3, color: CRC_BRASS_RGB, life: 0.2 });
+    Sound.sfx('crcKeyPick', 0.9);
+  },
+  // içado: a argola de ferro abre no ar e fica enquanto o rival estiver pendurado
+  crcHang(e, G) {
+    const F = G.M.fighters[e.slot];
+    Effects.spawn('crcRing', { x: e.px, y: e.py - 212, r: 20, alive: () => F.crcHang > 0, life: 3 });
+    crcSparks(e.px, e.py - 212, 8, { spread: 360, speed: 300 });
+    Sound.sfx('crcHang', 1);
+  },
+});

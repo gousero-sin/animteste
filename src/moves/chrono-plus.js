@@ -1,166 +1,140 @@
-// Mestre das Horas — golpes por direção, aéreos ↓ e o combo fluido parado. O ponteiro estoca avançando,
-// sobe das seis à uma, varre rasteiro e dá um corte curto antes do passo atrás; o pesado baixo é o Peso
-// da Hora e o giro é do contrapeso; chutes de passo, crescente e coice. O combo fluido parado é a
-// Doze Badaladas: uma volta inteira no mostrador (três, seis, nove), o eco da primeira hora e o meio-dia.
+// Mestre das Horas — golpes por direção, aéreos de ↓ e o combo neutro. Cada corte pára na hora do nome:
+//   → leve  Minuto Adiantado (um passo e a ponta um minuto depois das três) · ↑ leve Uma em Ponto (lança curto) ·
+//   ↓ leve  Sete e Meia (a ponta desce atrás da mão e engancha baixo) · ← leve Nove Horas (a ponta fica às nove e
+//   quem bate é o contrapeso) · → chute Passo de Balancim · ↑ chute Joelho de Mola (lança) · ← chute Coice de Catraca ·
+//   no ar ↓: Seis no Ar, Ponteiro Cravado, Peso do Contrapeso (quica) · leve ×3 Mola Solta (combo fluido neutro).
 'use strict';
 
-Object.assign(CHAR_DEFS.chrono.poses, chPoses({
-  // estocada de passo: desliza com a mão perto do contrapeso e o ponteiro sai reto
-  chStepW: { hip: [-14, -72], ln: -4, hd: 2, hF: [2, 2], hB: [18, -8], fF: [34, 0], fB: [-48, 0], sa: -2, sg: 44, glow: 0.2 },
-  chStep: { hip: [18, -66], ln: 22, hd: -6, hF: [60, -4], hB: [-18, 26], fF: [64, 0], fB: [-44, 0], sa: 0, sg: 44, glow: 0.6 },
-  // subida curta: das seis à uma
-  chUpW: { hip: [-4, -62], ln: 20, hd: 2, hF: [30, 24], hB: [-14, 32], fF: [42, 0], fB: [-40, 0], sa: 72, sg: 58, glow: 0.2 },
-  chUp: { hip: [8, -78], ln: 2, hd: -12, hF: [56, -18], hB: [-22, 24], fF: [44, 0], fB: [-36, 0], sa: -36, sg: 58, glow: 0.6 },
-  chUpEnd: { hip: [6, -84], ln: -4, hd: -14, hF: [36, -44], hB: [-22, 20], fF: [42, 0], fB: [-34, 0], sa: -80, sg: 58 },
-  // varrida rasteira: agachado, o ponteiro corre na altura dos joelhos
-  chLowW: { hip: [-8, -58], ln: 22, hd: 2, hF: [-12, 18], hB: [14, 26], fF: [40, 0], fB: [-46, 0], sa: 166, sg: 58, glow: 0.2 },
-  chLow: { hip: [12, -48], ln: 34, hd: -8, hF: [58, 30], hB: [-14, 34], fF: [58, 0], fB: [-54, 0], sa: 8, sg: 58, glow: 0.6 },
-  // corte curto antes do passo atrás
-  chBackCutW: { hip: [-4, -80], ln: -8, hd: 2, hF: [12, -48], hB: [-20, 26], fF: [40, 0], fB: [-40, 0], sa: -124, sg: 58 },
-  chBackCut: { hip: [-8, -74], ln: 10, hd: -4, hF: [56, 2], hB: [-24, 26], fF: [34, 0], fB: [-50, 0], sa: 12, sg: 58, glow: 0.4 },
-  chHopBack: { hip: [-24, -84], ln: -14, hd: 6, hF: [38, -6], hB: [-20, 24], fF: [20, -14], fB: [-40, -10], sa: -64, sg: 96 },
-  // peso da hora: em duas mãos, varre baixo com o corpo atrás
-  chHeavyLowW: { hip: [-10, -56], ln: 20, hd: 2, hF: [-22, 20], fF: [40, 0], fB: [-50, 0], sa: 188, sg: 58, sb: 18, sbw: 1, glow: 0.5 },
-  chHeavyLow: { hip: [14, -46], ln: 34, hd: -8, hF: [60, 30], fF: [60, 0], fB: [-54, 0], sa: 10, sg: 58, sb: 18, sbw: 1, glow: 1 },
-  // giro do contrapeso: o corpo inteiro gira, o ponteiro estendido
-  chSpinW: { hip: [-10, -76], ln: -6, hd: 4, hF: [-8, 8], fF: [36, 0], fB: [-46, 0], sa: 180, sg: 58, sb: 18, sbw: 1, glow: 0.4 },
-  chSpinBack: { hip: [2, -76], ln: 8, hd: -2, hF: [-54, -6], fF: [44, 0], fB: [-42, 0], sa: 180, sg: 52, sb: 16, sbw: 1, glow: 0.6 },
-  chSpin: { hip: [10, -72], ln: 14, hd: -4, hF: [62, -10], fF: [52, 0], fB: [-46, 0], sa: -6, sg: 58, sb: 18, sbw: 1, glow: 1 },
-  // chutes
-  chChamber: { hip: [-4, -88], ln: -6, hd: 0, hF: [30, -2], hB: [-14, 26], fF: [30, -50], fB: [-10, 0], sa: -88, sg: 108 },
-  chCraneW: { hip: [-6, -84], ln: -6, hd: 0, hF: [28, 6], hB: [-16, 24], fF: [26, -44], fB: [-14, 0], sa: -88, sg: 108 },
-  chSideKick: { hip: [10, -88], ln: -34, hd: 14, hF: [-4, -10], hB: [-24, 18], fF: [104, -74], fB: [-16, -6], sa: -112, sg: 96 },
-  chKickRiseW: { hip: [-2, -70], ln: 14, hd: 0, hF: [30, 12], hB: [-8, 30], fF: [36, 0], fB: [-36, 0], sa: -84, sg: 104 },
-  chCrescent: { hip: [6, -92], ln: -26, hd: -12, hF: [18, -14], hB: [-18, 16], fF: [70, -120], fB: [-10, -10], sa: -100, sg: 100 },
-  chBackKick: { hip: [6, -86], ln: 26, hd: 10, hF: [24, 6], hB: [-8, 30], fF: [24, 0], fB: [-102, -84], sa: -76, sg: 104 },
-  // no ar, para baixo
-  chAirLowW: { hip: [0, -90], ln: -6, hd: 0, hF: [26, -34], hB: [-20, 6], fF: [22, -34], fB: [-14, -18], sa: -66, sg: 58, glow: 0.2 },
-  chAirLow: { hip: [0, -88], ln: 18, hd: 4, hF: [44, 26], hB: [-22, 2], fF: [26, -26], fB: [-20, -18], sa: 62, sg: 58, glow: 0.5 },
-  chDiveKick: { hip: [0, -88], ln: -30, hd: 14, hF: [18, -40], hB: [-46, -10], fF: [60, 10], fB: [-20, -40], sa: -120, sg: 96 },
+Object.assign(HRS_DEF.poses, hrsPoses({
+  // minuto adiantado: um passo curto e a ponta pára um minuto depois das três (alcance perto de 220, como os cutucões)
+  hrsMinW: { hip: [-4, -82], ln: 2, hd: 8, hF: [22, -34], hB: [-22, 28], fF: [30, 0], fB: [-34, 0], sa: -44, sg: 58, glow: 0.2 },
+  hrsMin: { hip: [12, -77], ln: 16, hd: 4, hF: [56, -4], hB: [-28, 26], fF: [56, 0], fB: [-44, 0], sa: 6, sg: 62, glow: 0.5 },
+  // uma em ponto: a ponta sai de baixo e pára à uma
+  hrsOneW: { hip: [-4, -66], ln: 14, hd: 8, hF: [34, 6], hB: [-20, 30], fF: [36, 0], fB: [-38, 0], sa: 44, sg: 96, glow: 0.2 },
+  hrsOne: { hip: [10, -84], ln: -2, hd: -2, hF: [50, -24], hB: [-24, 26], fF: [40, 0], fB: [-30, 0], sa: -60, sg: 58, glow: 0.6 },
+  // sete e meia: agachado, a mão vai longe e baixa; a ponta desce para trás da mão e engancha na altura da canela
+  hrsLowW: { hip: [0, -64], ln: 16, hd: 8, hF: [40, -8], hB: [-18, 32], fF: [40, 0], fB: [-40, 0], sa: 100, sg: 126, glow: 0.2 },
+  hrsLow: { hip: [18, -46], ln: 30, hd: 6, hF: [52, 36], hB: [-16, 34], fF: [60, 0], fB: [-46, 0], sa: 135, sg: 134, glow: 0.5 },
+  // nove horas: a ponta aponta para trás e o contrapeso em anel vai à frente
+  hrsNineW: { hip: [-6, -80], ln: -4, hd: 10, hF: [4, -10], hB: [-20, 28], fF: [30, 0], fB: [-36, 0], sa: 176, sg: 60, glow: 0.2 },
+  hrsNine: { hip: [16, -76], ln: 14, hd: 6, hF: [40, -6], hB: [-26, 26], fF: [54, 0], fB: [-42, 0], sa: 180, sg: 72, glow: 0.5 },
+  // passo de balancim: a perna vai e volta como a roda de balanço
+  hrsBalW: { hip: [0, -86], ln: 6, hd: 10, hF: [30, -8], hB: [-20, 28], fF: [-20, -24], fB: [10, 0], sa: -116 },
+  hrsBal: { hip: [18, -84], ln: -14, hd: 12, hF: [18, -18], hB: [-30, 20], fF: [92, -40], fB: [-12, 0], sa: -132 },
+  // joelho de mola: encolhe como mola e solta para cima
+  hrsKneeW: { hip: [-2, -56], ln: 20, hd: 10, hF: [34, 2], hB: [-20, 30], fF: [34, 0], fB: [-34, 0], sa: -110, sg: 104 },
+  hrsKnee: { hip: [12, -92], ln: -6, hd: 2, hF: [26, -22], hB: [-26, 20], fF: [44, -52], fB: [-8, -4], sa: -100, sg: 100 },
+  // coice de catraca: o tronco deita para a frente e o calcanhar de trás sai reto
+  hrsMuleW: { hip: [4, -80], ln: 24, hd: 14, hF: [30, 10], hB: [-8, 30], fF: [10, 0], fB: [30, -30], sa: -76, sg: 104 },
+  hrsMule: { hip: [0, -80], ln: -34, hd: 16, hF: [-12, 6], hB: [-36, 14], fF: [-22, 0], fB: [92, -52], sa: -150, sg: 104 },
+  // no ar ↓
+  hrsAirSixW: { hip: [0, -90], ln: -4, hd: 6, hF: [28, -34], hB: [-22, 8], fF: [22, -38], fB: [-14, -18], sa: 20, sg: 58, glow: 0.2 },
+  hrsAirSix: { hip: [0, -88], ln: 12, hd: 12, hF: [40, -4], hB: [-26, -6], fF: [24, -30], fB: [-22, -18], sa: 90, sg: 58, glow: 0.6 },
+  hrsAirNailW: { hip: [0, -92], ln: -10, hd: 2, hF: [10, -48], fF: [22, -40], fB: [-16, -22], sa: 60, sg: 120, sb: 18, sbw: 1, glow: 0.4 },
+  hrsAirNail: { hip: [0, -86], ln: 20, hd: 10, hF: [44, 16], fF: [26, -34], fB: [-30, -26], sa: 62, sg: 46, sb: 18, sbw: 1, glow: 1 },
+  hrsAirStompW: { hip: [0, -90], ln: 4, hd: 10, hF: [30, -26], hB: [-24, 6], fF: [16, -50], fB: [-10, -30], sa: -110, sg: 100 },
+  hrsAirStomp: { hip: [0, -92], ln: -8, hd: 16, hF: [30, -30], hB: [-28, -4], fF: [22, 0], fB: [-12, -40], sa: -124, sg: 100 },
+  // mola solta: as horas seguidas (três, quatro, cinco) e a volta inteira
+  hrsC4: { hip: [16, -74], ln: 18, hd: 4, hF: [58, -12], hB: [-26, 28], fF: [54, 0], fB: [-42, 0], sa: 30, sg: 58, glow: 0.6 },
+  hrsC5: { hip: [18, -70], ln: 22, hd: 6, hF: [54, -22], hB: [-24, 30], fF: [58, 0], fB: [-44, 0], sa: 60, sg: 58, glow: 0.7 },
+  hrsSpinCut: { hip: [20, -74], ln: 18, hd: 2, hF: [60, -8], hB: [-30, 24], fF: [60, 0], fB: [-44, 0], sa: 0, sg: 52, glow: 1 },
 }));
 
 Object.assign(MOVES.chrono, {
-  // estocada de passo: desliza e o ponteiro sai reto
   LF: {
-    name: 'Ponteiro Adiantado', s: 6, a: 3, r: 13,
-    anim: [[0, 'ready'], [3, 'chStepW', 'o'], [6, { p: 'chStep', gh: 0.7 }, 'snap'], [9, { p: 'chStep', gh: 0.3 }], [15, { p: 'chC3', hip: [12, -70], gh: 0 }, 'o'], [22, 'ready', 'sine']],
-    vel: [[0, 0], [3, 520], [8, 200], [11, 0]],
-    hits: [{ f: 6, n: 3, seg: CH_LINE, pad: 15, dmg: 38, stun: 19, bstun: 11, kb: [230, 0], stop: 4, h: 'mid', fx: 'chCut', sfx: 'chCut' }],
-    ev: [[3, 'chStepFx']],
+    name: 'Minuto Adiantado', s: 6, a: 3, r: 12,
+    anim: [[0, 'ready'], [3, { p: 'hrsMinW', gh: 0.2 }, 'o'], [6, { p: 'hrsMin', gh: 0.7 }, 'snap'], [9, 'hrsMin'], [13, { p: 'hrsC3End', gh: 0 }, 'o'], [21, 'ready', 'sine']],
+    vel: [[0, 0], [3, 300], [7, 80], [9, 0]],
+    hits: [{ f: 6, n: 3, seg: HRS_LINE, pad: 15, dmg: 36, stun: 19, bstun: 11, kb: [230, 0], stop: 4, h: 'mid', fx: 'hrsCut', sfx: 'hrsCut' }],
+    ev: [[6, 'hrsArcFx', { a0: -44, a1: 6 }]],
+    cancel: ['L2', 'K', 'HF', 'HU', 'S', 'X'], cw: [6, 16],
   },
-  // das seis à uma: a ponta sobe pela frente e levanta o oponente
+  // lança curto: a etapa 2 (Duas em Ponto) persegue no ar
   LU: {
-    name: 'Sete ao Alto', s: 6, a: 4, r: 14,
-    anim: [[0, 'ready'], [3, 'chUpW', 'o'], [6, { p: 'chUp', gh: 0.8 }, 'snap'], [9, { p: 'chUpEnd', gh: 0.6 }], [14, { p: 'chUpEnd', gh: 0 }], [24, 'ready', 'sine']],
-    vel: [[0, 0], [3, 170], [7, 0]],
-    hits: [{ f: 6, n: 4, seg: CH_LINE, pad: 18, dmg: 38, stun: 22, bstun: 11, kb: [60, -560], akb: [60, -640], stop: 4, h: 'high', fx: 'chCut', sfx: 'chCut' }],
-    ev: [[3, 'chWhoosh']],
+    name: 'Uma em Ponto', s: 7, a: 3, r: 15,
+    anim: [[0, 'ready'], [4, { p: 'hrsOneW', gh: 0.2 }, 'o'], [7, { p: 'hrsOne', gh: 0.8 }, 'snap'], [10, 'hrsOne'], [16, { p: 'hrsOne', sa: -66, hF: [46, -28] }, 'o'], [25, 'ready', 'sine']],
+    vel: [[0, 0], [4, 300], [8, 0]],
+    hits: [{ f: 7, n: 3, seg: HRS_LINE, pad: 17, dmg: 36, stun: 26, bstun: 11, kb: [50, -780], stop: 5, h: 'high', fx: 'hrsCut', sfx: 'hrsCut', jp: 0 }],
+    ev: [[7, 'hrsArcFx', { a0: 44, a1: -60 }]],
+    jc: true, cancel: ['K', 'HU', 'S', 'X'], cw: [7, 19],
   },
-  // varrida rasteira nas canelas
   LD: {
-    name: 'Hora Rasteira', s: 6, a: 3, r: 13,
-    anim: [[0, 'ready'], [3, 'chLowW', 'o'], [6, { p: 'chLow', gh: 0.7 }, 'snap'], [9, 'chLow'], [15, { p: 'chLow', hip: [6, -56], sa: -10, glow: 0 }, 'o'], [22, 'ready', 'sine']],
-    vel: [[0, 0], [3, 200], [7, 0]],
-    hits: [{ f: 6, n: 3, seg: CH_LINE, pad: 15, dmg: 36, stun: 18, bstun: 11, kb: [170, 0], stop: 4, h: 'low', fx: 'chCut', sfx: 'chCut' }],
-    ev: [[3, 'chWhoosh']],
+    name: 'Sete e Meia', s: 5, a: 2, r: 10,
+    anim: [[0, 'ready'], [3, { p: 'hrsLowW', gh: 0.2 }, 'o'], [5, { p: 'hrsLow', gh: 0.6 }, 'snap'], [7, 'hrsLow'], [11, 'hrsLowW', 'o'], [17, 'ready', 'sine']],
+    vel: [[0, 0], [2, 420], [6, 0]],
+    hits: [{ f: 5, n: 2, seg: ['sh', 'eF', 'hF', 'tip'], pad: 18, dmg: 34, stun: 18, bstun: 10, kb: [170, 0], stop: 4, h: 'low', fx: 'hrsCut', sfx: 'hrsCut' }],
+    ev: [[5, 'hrsArcFx', { a0: 100, a1: 135 }]],
+    cancel: ['L2', 'K', 'KD', 'S', 'X'], cw: [5, 14],
   },
-  // um corte curto e só depois o passo atrás
+  // nove horas: a ponta fica atrás; o contrapeso em anel é que bate, como coronha
   LB: {
-    name: 'Passo Atrasado', s: 5, a: 4, r: 15,
-    anim: [[0, 'ready'], [2, 'chBackCutW', 'o'], [5, { p: 'chBackCut', gh: 0.8 }, 'snap'], [9, { p: 'chBackCut', gh: 0.3 }], [14, { p: 'chHopBack', gh: 0.5 }, 'o'], [24, 'ready', 'sine']],
-    vel: [[0, 0], [6, -80], [9, -420], [14, -120], [17, 0]],
-    hits: [{ f: 5, n: 4, seg: CH_LINE, pad: 15, dmg: 34, stun: 18, bstun: 12, kb: [280, 0], stop: 4, h: 'high', fx: 'chCut', sfx: 'chCut' }],
-    ev: [[2, 'chWhoosh']],
+    name: 'Nove Horas', s: 8, a: 3, r: 14,
+    anim: [[0, 'ready'], [4, { p: 'hrsNineW', gh: 0.2 }, 'o'], [8, { p: 'hrsNine', gh: 0.6 }, 'snap'], [11, 'hrsNine'], [16, { p: 'hrsNine', hF: [34, -6], sg: 84 }, 'o'], [25, 'ready', 'sine']],
+    vel: [[0, 0], [5, 320], [9, 0]],
+    hits: [{ f: 8, n: 3, seg: HRS_BUTT, pad: 17, dmg: 34, stun: 20, bstun: 11, kb: [150, 0], stop: 5, h: 'mid', fx: 'hrsButt', sfx: 'hrsTock' }],
+    cancel: ['L2', 'K', 'H', 'S', 'X'], cw: [8, 19],
   },
-  // peso da hora: em duas mãos, o ponteiro varre baixo com o corpo inteiro e derruba
-  HD: {
-    name: 'Peso da Hora', s: 14, a: 4, r: 22,
-    anim: [[0, 'ready'], [7, { p: 'chHeavyLowW', gh: 0.2 }, 'o'], [11, { p: 'chHeavyLowW', hip: [-14, -52], glow: 1 }], [14, { p: 'chHeavyLow', gh: 1 }, 'snap'], [18, { p: 'chHeavyLow', gh: 0.3 }], [28, { p: 'chHeavyLow', hip: [8, -56], sa: -30, glow: 0.3 }], [40, 'ready', 'sine']],
-    vel: [[0, 0], [10, 0], [12, 260], [16, 0]],
-    hits: [{ f: 14, n: 4, seg: CH_LINE, pad: 18, dmg: 84, stun: 24, bstun: 14, kb: [260, -300], kd: true, stop: 8, h: 'low', fx: 'chCutBig', sfx: 'chCutBig', big: 1, g: 30, chip: 4 }],
-    ev: [[7, 'chWhoosh']],
-  },
-  // giro do contrapeso: o corpo inteiro gira e o anel de trás vem antes da ponta (quica na parede)
-  HB: {
-    name: 'Giro do Contrapeso', s: 15, a: 5, r: 18,
-    anim: [
-      [0, 'ready'], [6, { p: 'chSpinW', turn: 0, gh: 0.2 }, 'o'], [10, { p: 'chSpinBack', turn: 0.6, sa: 150, glow: 0.8 }, 'i2'], [13, { p: 'chSpin', turn: 1.3, sa: 60, gh: 0.8 }],
-      [15, { p: 'chSpin', turn: 2, sa: -6, gh: 1 }, 'o'], [20, { p: 'chSpin', turn: 2, sa: -52, gh: 0.4 }], [38, { p: 'ready', turn: 2 }, 'sine'],
-    ],
-    vel: [[0, 0], [8, 160], [17, 80], [21, 0]],
-    hits: [{ f: 15, n: 5, seg: CH_LINE, pad: 18, dmg: 86, stun: 26, bstun: 16, kb: [740, -260], wb: true, stop: 9, h: 'mid', fx: 'chGear', sfx: 'chGearHit', big: 1, chip: 4 }],
-    ev: [[6, 'chWhoosh']],
-  },
-  // chute de passo: lateral avançando; empurra no chão
   KF: {
-    name: 'Chute de Passo', s: 7, a: 6, r: 17,
-    anim: [[0, 'ready'], [3, 'chCraneW', 'o'], [7, { p: 'chSideKick', gh: 0.8 }, 'snap'], [13, { p: 'chSideKick', gh: 0.3 }], [21, { p: 'chCraneW', gh: 0 }, 'o'], [30, 'ready', 'sine']],
-    vel: [[0, 0], [3, 100], [6, 380], [12, 160], [16, 0]],
-    hits: [{ f: 7, n: 6, seg: ['hip', 'kF', 'fF'], pad: 20, dmg: 58, stun: 24, bstun: 14, kb: [560, 0], stop: 6, h: 'mid', fx: 'chKick', sfx: 'K', big: 1 }],
+    name: 'Passo de Balancim', s: 9, a: 3, r: 15,
+    anim: [[0, 'ready'], [5, 'hrsBalW', 'o'], [9, { p: 'hrsBal', gh: 0.6 }, 'snap'], [12, 'hrsBal'], [18, { p: 'hrsBalW', gh: 0 }, 'o'], [27, 'ready', 'sine']],
+    vel: [[0, 0], [4, 480], [9, 200], [12, 0]],
+    hits: [{ f: 9, n: 3, seg: HRS_LEG_HIP, pad: 22, dmg: 56, stun: 20, bstun: 13, kb: [420, 0], stop: 6, h: 'mid', fx: 'hrsButt', sfx: 'hrsTock' }],
+    cancel: ['H', 'HF', 'S', 'X'], cw: [9, 21],
   },
-  // chute crescente: o pé sobe pela frente do peito e leva o oponente (pule para perseguir)
   KU: {
-    name: 'Corda Crescente', s: 8, a: 5, r: 22, landEnds: true, landLag: 8,
-    anim: [[0, 'ready'], [4, 'chKickRiseW', 'o'], [8, { p: 'chCrescent', fF: [92, -84], gh: 0.8 }, 'snap'], [12, { p: 'chCrescent', fF: [40, -160], gh: 0.4 }], [20, { p: 'chFall', gh: 0 }, 'o'], [35, 'ready', 'sine']],
-    vel: [[0, 0], [3, 240], [8, 60]],
-    impulse: [[8, -740, 60]],
-    hits: [{ f: 8, n: 5, seg: CH_LEG, pad: 22, dmg: 54, stun: 30, kb: [70, -1120], akb: [70, -1060], stop: 6, h: 'mid', fx: 'chKick', sfx: 'K', big: 1 }],
-    jc: true, cw: [8, 26],
+    name: 'Joelho de Mola', s: 8, a: 3, r: 18,
+    anim: [[0, 'ready'], [5, { p: 'hrsKneeW', sq: 0.92 }, 'o'], [8, { p: 'hrsKnee', gh: 0.7, sq: 1 }, 'snap'], [11, 'hrsKnee'], [20, { p: 'hrsKneeW', gh: 0 }, 'o'], [29, 'ready', 'sine']],
+    vel: [[0, 0], [5, 260], [9, 0]],
+    hits: [{ f: 8, n: 3, seg: HRS_LEG_HIP, pad: 23, dmg: 52, stun: 30, bstun: 13, kb: [50, -1000], stop: 6, h: 'high', fx: 'hrsButt', sfx: 'hrsSpring', jp: 0 }],
+    ev: [[5, 'hrsSpringFx']],
+    jc: true, cancel: ['HU', 'S', 'X'], cw: [8, 22],
   },
-  // coice girando de costas: empurra no chão
   KB: {
-    name: 'Coice de Trás do Tempo', s: 9, a: 5, r: 19,
-    anim: [[0, 'ready'], [5, { p: 'chChamber', turn: 0.5 }, 'i2'], [9, { p: 'chBackKick', turn: 1, gh: 0.7 }, 'snap'], [14, { p: 'chBackKick', turn: 1.15, gh: 0.3 }], [21, { p: 'ready', turn: 2, gh: 0 }, 'o'], [33, { p: 'ready', turn: 2 }, 'sine']],
-    hits: [{ f: 9, n: 5, seg: CH_HEEL, pad: 20, dmg: 58, stun: 24, bstun: 15, kb: [560, 0], stop: 6, h: 'high', fx: 'chKick', sfx: 'K', big: 1 }],
+    name: 'Coice de Catraca', s: 10, a: 3, r: 18,
+    anim: [[0, 'ready'], [5, 'hrsMuleW', 'o'], [10, { p: 'hrsMule', gh: 0.7 }, 'snap'], [13, 'hrsMule'], [21, { p: 'hrsMuleW', gh: 0 }, 'o'], [31, 'ready', 'sine']],
+    vel: [[0, 0], [6, 300], [10, 0]],
+    hits: [{ f: 10, n: 3, seg: HRS_HEEL_HIP, pad: 22, dmg: 56, stun: 22, bstun: 14, kb: [360, 0], stop: 7, h: 'mid', fx: 'hrsButt', sfx: 'hrsRatchet' }],
+    ev: [[5, 'hrsRatchetFx']],
+    cancel: ['H', 'HF', 'S', 'X'], cw: [10, 24],
   },
-
-  // ---------- no ar, para baixo ----------
+  // ---------- no ar ↓ ----------
   JLD: {
-    name: 'Seis no Ar', s: 5, a: 4, r: 12, air: true, landLag: 5,
-    anim: [[0, 'chFall'], [3, 'chAirLowW', 'o'], [5, { p: 'chAirLow', gh: 0.7 }, 'snap'], [9, 'chAirLow'], [21, 'chFall', 'sine']],
-    hits: [{ f: 5, n: 4, seg: CH_LINE, pad: 18, dmg: 34, stun: 18, kb: [150, -100], akb: [120, 700], stop: 4, h: 'high', fx: 'chCut', sfx: 'chCut' }],
-    cw: [5, 16], cancel: ['JK', 'JH', 'JS', 'JSD', 'X'],
-  },
-  JKD: {
-    name: 'Bota que Cai', s: 7, a: 10, r: 12, air: true, landLag: 8, hitBounce: [180, 640],
-    anim: [[0, 'chFall'], [4, 'chAirKickW', 'o'], [7, { p: 'chDiveKick', gh: 0.8 }, 'snap'], [17, 'chDiveKick'], [29, 'chFall', 'sine']],
-    impulse: [[7, 1200, 240]],
-    hits: [{ f: 7, n: 10, seg: CH_LEG, pad: 22, dmg: 46, stun: 20, bstun: 12, kb: [200, -100], akb: [200, 400], stop: 5, h: 'high', fx: 'chKick', sfx: 'K' }],
+    name: 'Seis no Ar', s: 6, a: 3, r: 11, air: true, landLag: 5,
+    anim: [[0, 'hrsFall'], [3, 'hrsAirSixW', 'o'], [6, { p: 'hrsAirSix', gh: 0.6 }, 'snap'], [9, 'hrsAirSix'], [20, 'hrsFall', 'sine']],
+    hits: [{ f: 6, n: 3, seg: HRS_LINE, pad: 17, dmg: 34, stun: 17, kb: [100, 0], akb: [100, 260], stop: 4, h: 'high', fx: 'hrsCut', sfx: 'hrsCut' }],
+    cancel: ['JK', 'JH', 'JS', 'JSD'], cw: [6, 16],
   },
   JHD: {
-    name: 'Ponteiro Cravado', s: 11, a: 5, r: 15, air: true, landLag: 9,
-    anim: [[0, 'chFall'], [6, { p: 'chDiveW', gh: 0.2 }, 'o'], [11, { p: 'chDive', gh: 1 }, 'snap'], [16, 'chDive'], [31, 'chFall', 'sine']],
-    impulse: [[11, 900, 30]],
-    hits: [{ f: 11, n: 5, seg: CH_LINE, pad: 20, dmg: 62, stun: 22, kb: [160, -240], akb: [120, 800], gb: true, stop: 8, h: 'high', fx: 'chCutBig', sfx: 'chCutBig', big: 1 }],
-    ev: [[6, 'chWhoosh']],
+    name: 'Ponteiro Cravado', s: 10, a: 4, r: 15, air: true, landLag: 9,
+    anim: [[0, 'hrsFall'], [5, { p: 'hrsAirNailW', gh: 0.2 }, 'o'], [10, { p: 'hrsAirNail', gh: 1 }, 'snap'], [14, 'hrsAirNail'], [29, 'hrsFall', 'sine']],
+    hits: [{ f: 10, n: 4, seg: HRS_LINE, pad: 20, dmg: 60, stun: 22, kb: [200, -140], akb: [140, 860], gb: true, stop: 7, h: 'high', fx: 'hrsCutBig', sfx: 'hrsCutBig', big: 1 }],
+    cancel: ['JS', 'JSD'], cw: [10, 22],
   },
-
-  // ---------- combo fluido parado ----------
-  // doze badaladas: uma volta inteira no mostrador — três, seis, nove horas girando o corpo —, o eco da
-  // primeira hora repete o corte enquanto ele ergue o ponteiro nas duas mãos, e o meio-dia lança alto
+  // o peso do contrapeso: a bota cai reta e ele quica no rival
+  JKD: {
+    name: 'Peso do Contrapeso', s: 8, a: 4, r: 13, air: true, landLag: 6, hitBounce: [180, 720],
+    anim: [[0, 'hrsFall'], [4, 'hrsAirStompW', 'o'], [8, { p: 'hrsAirStomp', gh: 0.7 }, 'snap'], [12, 'hrsAirStomp'], [25, 'hrsFall', 'sine']],
+    impulse: [[8, 620, 60]],
+    hits: [{ f: 8, n: 4, seg: HRS_LEG_HIP, pad: 23, dmg: 46, stun: 20, kb: [160, 0], akb: [120, 500], stop: 6, h: 'high', fx: 'hrsButt', sfx: 'hrsTock' }],
+  },
+  // ---------- combo fluido neutro ----------
+  // mola solta: três cortes em horas seguidas (três, quatro, cinco), cada um mais rápido que o anterior (9, 6 e 4
+  // quadros), como mola que desenrola; no fim o ponteiro dá a volta inteira com o corpo junto
   LC: {
-    name: 'Doze Badaladas', s: 3, a: 26, r: 26, multi: true,
+    name: 'Mola Solta', s: 3, a: 22, r: 24, multi: true,
     anim: [
-      [0, 'chC6'], [1, { p: 'chC12', gh: 0.2 }, 'o'], [3, { p: 'chC3', gh: 1 }, 'snap'], [5, { p: 'chC45', gh: 0.4 }],
-      [7, { p: 'chC6W', gh: 0.2 }, 'o'], [9, { p: 'chC6', gh: 1 }, 'snap'], [11, { p: 'chC6', gh: 0.4 }],
-      [13, { p: 'chC9', turn: 0.7, gh: 0.5 }, 'i2'], [15, { p: 'chC3', turn: 2, sa: 8, gh: 1 }, 'o'], [17, { p: 'chC45', turn: 2, gh: 0.3 }],
-      [20, { p: 'chNoonW', turn: 2, gh: 0.2, glow: 0.6 }, 'o'], [24, { p: 'chNoonTop', turn: 2, glow: 1 }, 'sine'], [27, { p: 'chNoon', turn: 2, sa: 12, gh: 1 }, 'snap'], [32, { p: 'chNoon', turn: 2, gh: 0.3 }],
-      [44, { p: 'chPlant', turn: 2 }, 'o'], [55, { p: 'ready', turn: 2 }, 'sine'],
+      [0, { p: 'hrsC3', turn: 0 }], [1, { p: 'hrsC12', gh: 0.2 }, 'o'], [3, { p: 'hrsC3', gh: 0.7 }, 'snap'], [8, 'hrsC3'], [10, { p: 'hrsC1W', gh: 0.3 }, 'o'], [12, { p: 'hrsC4', gh: 0.8 }, 'snap'], [15, 'hrsC4'],
+      [16, { p: 'hrsC1W', gh: 0.4 }, 'o'], [18, { p: 'hrsC5', gh: 0.9 }, 'snap'], [19, { p: 'hrsC5', turn: 0.5, sa: 150 }, 'l'], [20, { p: 'hrsSpinCut', turn: 1, sa: 240 }, 'l'], [21, { p: 'hrsSpinCut', turn: 1.5, sa: 320 }, 'l'],
+      [22, { p: 'hrsSpinCut', turn: 2, sa: 360, gh: 1 }, 'l'], [26, { p: 'hrsSpinCut', turn: 2, sa: 372 }], [34, { p: 'hrsC3End', turn: 2, sa: 368, gh: 0 }, 'o'], [49, { p: 'ready', turn: 2 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 240], [4, 40], [8, 240], [10, 40], [14, 200], [16, 0], [25, 0], [26, 180], [29, 0]],
+    vel: [[0, 0], [1, 300], [4, 0], [10, 0], [11, 240], [13, 0], [16, 0], [17, 240], [19, 0], [20, 300], [23, 0]],
     hits: [
-      { f: 3, n: 2, seg: CH_LINE, pad: 15, dmg: 18, stun: 24, bstun: 9, kb: [80, 0], stop: 3, h: 'mid', fx: 'chCut', sfx: 'chCut' },
-      { f: 9, n: 2, seg: CH_LINE, pad: 15, dmg: 18, stun: 24, bstun: 9, kb: [80, 0], stop: 3, h: 'mid', fx: 'chCut', sfx: 'chCut' },
-      { f: 15, n: 2, seg: CH_LINE, pad: 15, dmg: 20, stun: 28, bstun: 10, kb: [60, 0], stop: 4, h: 'mid', fx: 'chCut', sfx: 'chCut' },
-      { f: 27, n: 4, seg: CH_LINE, pad: 20, dmg: 54, stun: 36, bstun: 16, kb: [300, -860], akb: [300, -860], stop: 10, h: 'high', fx: 'chCutHuge', sfx: 'chCutBig', big: 2 },
+      { f: 3, n: 2, seg: HRS_LINE, pad: 16, dmg: 18, stun: 22, bstun: 12, kb: [70, 0], stop: 3, h: 'mid', fx: 'hrsCut', sfx: 'hrsCut' },
+      { f: 12, n: 2, seg: HRS_LINE, pad: 17, dmg: 18, stun: 20, bstun: 10, kb: [70, 0], stop: 3, h: 'mid', fx: 'hrsCut', sfx: 'hrsCut' },
+      { f: 18, n: 2, seg: HRS_LINE, pad: 18, dmg: 22, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'hrsCut', sfx: 'hrsCut' },
+      { f: 22, n: 3, box: [0, -190, 200, 170], dmg: 62, stun: 30, bstun: 16, kb: [620, -420], stop: 10, h: 'mid', fx: 'hrsCutBig', sfx: 'hrsSpring', big: 2 },
     ],
-    eco: { 0: { delay: 18, dmg: 14, stun: 26, kb: [40, 0], fx: 'chEcho' } },
-    ev: [[1, 'chWhoosh'], [7, 'chWhoosh'], [13, 'chWhoosh'], [20, 'chWhoosh'], [27, 'chBellHit']],
-    cancel: ['X'], cw: [28, 50],
+    ev: [[3, 'hrsArcFx', { a0: -96, a1: 0 }], [12, 'hrsArcFx', { a0: -64, a1: 30 }], [18, 'hrsArcFx', { a0: -64, a1: 60 }], [20, 'hrsSpringLoose']],
+    cancel: ['X'], cw: [25, 42],
   },
 });
-
-// rotas novas da IA (as sequências entram sozinhas); o plano e o alcance continuam os da base
-AI_PLUS.chrono = {
-  poke: ['L1', 'LF', 'LD', 'K', 'KD', 'KF', 'HF'], antiAir: ['SU', 'HU', 'LU', 'KU'],
-};

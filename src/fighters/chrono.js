@@ -1,187 +1,189 @@
-// 14. Mestre das Horas — MOTOR 3.0. Feiticeiro relojoeiro de sobretudo azul-noite com engrenagens de
-// bronze. A arma é o Ponteiro de Bronze, um ponteiro de relógio mais alto que ele (`rig.weapon:
-// 'clockhand'`, arma longa pelos parâmetros sa/sg/sb/sbw/spear), e os cortes seguem as horas do
-// mostrador: `sa` −90 é meio-dia, 0 são três horas, 90 são seis horas, 180 são nove horas. Em repouso
-// ele segura o ponteiro no alto do cabo (`sg` ~118), apoiado; para cortar, a mão desce para junto do
-// contrapeso (`sg` ~58) e o alcance dobra. Atrás das costas gira um mostrador que mostra as recargas e,
-// atrás do corpo, fica sempre a silhueta de onde ele estava 1,2 s antes: o Passado Guardado.
-// `aux` 1 = o relógio de bolso aberto na mão de trás (entrada e vitória). Desenho em draw-chrono.js.
+// 14. Mestre das Horas — MOTOR 4.5. Um relojoeiro velho que não domina o tempo: CONSERTA o tempo. Só mexe no que o
+// relógio de bolso guardou, e ele guarda pouco: 1,2 segundo. Corpo de bancada (ereto do quadril para cima, ombros caídos,
+// pescoço projetado para a frente, como quem passou a vida olhando por uma lupa), guarda-pó azul-noite reto até o joelho,
+// avental de couro, mantelete curto e a lupa tripla sobre o olho direito. A mão de trás fica nas costas com o relógio de
+// bolso; a outra segura O PONTEIRO no ar (haste vazada de aço azulado, `rig.weapon: 'clockhand'`), sem nunca apoiá-lo no
+// chão. Os cortes têm nome de hora: `sa` −90 é meio-dia, 0 são três, 90 são seis, 180 são nove. Em repouso a pegada é
+// alta (`sg` 112) e o ponteiro marca onze horas; para cortar, a mão desce para junto do contrapeso (`sg` 58).
+// `aux`: 0 tampa do relógio fechada, 1 aberta. Mecânica (Corda e Passado Guardado) em moves/chrono.js; desenho em
+// draw-chrono.js e draw-chrono-rig.js; movimento em draw-chrono-motion.js; efeitos em fx/chrono*.js; sons em
+// audio/sfx-chrono.js. O cadastro em CHAR_DEFS acontece no fim de moves/chrono-combos.js, com o kit inteiro pronto.
 'use strict';
 
-// toda pose declara o ponteiro (visível, na pegada alta) e dobra um pouco os membros: no 3.0 um membro
-// totalmente esticado deixa joelho e cotovelo sem lado definido e ele gira no corpo em cadeia
-const CH_LEG_MAX = 88, CH_ARM_MAX = 63;
-function chFitLimbs(p) {
+// limites de membro (o corpo em cadeia gira membro esticado demais em pausas longas)
+const HRS_LEG_MAX = 88, HRS_ARM_MAX = 63;
+function hrsFit(p) {
   const q = Object.assign({}, p);
   if (q.hip) {
     let hy = q.hip[1];
     for (const f of ['fF', 'fB']) {
       if (!q[f] || q[f][1] < -2) continue;
-      const dx = q[f][0] - q.hip[0], need = q[f][1] - Math.sqrt(Math.max(0, CH_LEG_MAX * CH_LEG_MAX - dx * dx));
+      const dx = q[f][0] - q.hip[0], need = q[f][1] - Math.sqrt(Math.max(0, HRS_LEG_MAX * HRS_LEG_MAX - dx * dx));
       if (hy < need) hy = need;
     }
     q.hip = [q.hip[0], hy];
     for (const f of ['fF', 'fB']) {
       if (!q[f]) continue;
       const dx = q[f][0] - q.hip[0], dy = q[f][1] - q.hip[1], d = Math.hypot(dx, dy);
-      if (d > CH_LEG_MAX) q[f] = [q.hip[0] + dx / d * CH_LEG_MAX, q.hip[1] + dy / d * CH_LEG_MAX];
+      if (d > HRS_LEG_MAX) q[f] = [q.hip[0] + dx / d * HRS_LEG_MAX, q.hip[1] + dy / d * HRS_LEG_MAX];
     }
   }
   for (const h of ['hF', 'hB']) {
     if (!q[h]) continue;
     const d = Math.hypot(q[h][0], q[h][1]);
-    if (d > CH_ARM_MAX) q[h] = [q[h][0] / d * CH_ARM_MAX, q[h][1] / d * CH_ARM_MAX];
+    if (d > HRS_ARM_MAX) q[h] = [q[h][0] / d * HRS_ARM_MAX, q[h][1] / d * HRS_ARM_MAX];
   }
   return q;
 }
-function chPoses(lib) {
+// toda pose declara o ponteiro (visível, às onze, na pegada alta), a tampa do relógio, o brilho e o giro: senão o
+// ajuste de uma chave vaza para as seguintes
+function hrsPoses(lib) {
   const out = {};
-  for (const k in lib) out[k] = chFitLimbs(Object.assign({ spear: 1, sa: -84, sg: 118, sb: 24, sbw: 0, aux: 0 }, lib[k]));
+  for (const k in lib) out[k] = hrsFit(Object.assign({ spear: 1, sa: -120, sg: 112, sb: 24, sbw: 0, aux: 0, glow: 0, rot: 0 }, lib[k]));
   return out;
 }
 
-CHAR_DEFS.chrono = {
+const HRS_DEF = {
   id: 'chrono',
   name: 'Mestre das Horas',
   short: 'HORAS',
   glyph: '時',
-  engine: 3,
-  desc: 'Motor 3.0: feiticeiro relojoeiro de ponteiro de bronze. Volta ao lugar onde esteve, arrasta o oponente pelo passado dele e congela o mundo na Hora Final.',
+  engine: 4.5,
+  desc: 'Relojoeiro que guarda os últimos instantes da luta. A silhueta atrás dele é onde ele estava: o Retrocesso volta para lá e desfaz parte do dano recente. Rebobinar arrasta o rival pelo passado dele, e a Hora Parada o suspende onde está. Tudo custa Corda.',
   stats: {
-    hp: 940, walkF: 262, walkB: 226, run: 620,
+    hp: 930, walkF: 258, walkB: 228, run: 610,
     dashV: 1000, dashF: 15, dashInv: [2, 9], bdashV: 920, bdashF: 18, bdashInv: [1, 11],
     jumpV: 1330, jump2V: 1060, jumpX: 340, airAccel: 2500, airMax: 360, jumpPre: 4,
     gravity: 3300, fallMax: 1550, maxJumps: 2, weight: 0.95,
     airDashes: 1, airDashV: 980, airDashF: 14, airDashInv: [1, 6], wallJumpX: 620,
   },
-  rig: { scale: 1, weapon: 'clockhand', spearLen: 176, staffMass: 0.8, lw: 15, tw: 18, hr: 21 },
+  rig: { scale: 1, weapon: 'clockhand', spearLen: 168, staffMass: 0.8, lw: 14, tw: 17, hr: 21 },
   look: {
-    accent: '#d0a24a', ghost: '#f2dca6', tint: '#1f2a44', glowRGB: '240,190,100',
-    pumpArms: false,
-    // rastro largo cor de bronze nos cortes do ponteiro
-    smear: 1.2, smearRGB: '242,196,104',
+    accent: '#d0a24a', ghost: '#c9a36a', tint: '#1b2540', glowRGB: '240,196,112',
+    pumpArms: false, smear: 1.1, smearRGB: '157,185,242',
+    // paleta: o presente é azul (guarda-pó, aço azulado), o passado é sépia
+    coat: '#1b2540', coatHi: '#32466e', coatLo: '#10172b', apron: '#8a5c34', apronHi: '#b07e4c', apronLo: '#5a3a1e',
+    brass: '#c9a257', brassHi: '#f0d596', brassLo: '#7a5a26', steel: '#2f4a8a', steelHi: '#9db9f2', steelLo: '#1a2a52',
+    enamel: '#f2e8d2', hair: '#b9bfcc', hairLo: '#737a8c', skin: '#d2b396', skinLo: '#a98466', sepia: '#c9a36a', ink: '#0c0f18',
+    pants: '#141a2c', boot: '#2a1a10', bootHi: '#5c3c22',
+    // guarda-pó (saia reta e pesada, uma fenda só atrás) e o mantelete curto: a malha é a física (transparente para o
+    // motor); quem pinta é o draw-chrono.js, com contorno de tinta e fio de luz. O avental de couro NÃO é pano: é uma
+    // placa 3×6 com mola de ângulo no aparelho (draw-chrono-rig.js, hrsRigStepApron), presa na cintura
     cloth: [
-      // mantelete nos ombros (o sobretudo de Inverness), curto e pesado
-      { type: 'cape', cols: 4, rows: 5, w: 54, len: 48, color: '#26345a', edge: '#b8864a', line: 'rgba(0,0,0,0.16)', flare: 0.35, wind: 30, lift: 0.2, back: 4, seed: 41 },
-      // a saia do sobretudo: longa e pesada, aberta atrás em duas caudas
-      { type: 'waist', cols: 4, rows: 8, w: 52, len: 104, color: '#1f2a44', edge: '#b8864a', line: 'rgba(0,0,0,0.16)', tatter: 0.06, flare: 0.4, wind: 50, lift: 0.3, layer: 'back', seed: 17 },
+      { type: 'cape', hrs: 'mantle', cols: 4, rows: 4, w: 50, len: 34, color: 'rgba(0,0,0,0)', line: 'rgba(0,0,0,0)', flare: 0.3, wind: 26, lift: 0.18, back: 4, seed: 41 },
+      { type: 'waist', hrs: 'coat', cols: 4, rows: 7, w: 50, len: 84, color: 'rgba(0,0,0,0)', line: 'rgba(0,0,0,0)', tatter: 0, flare: 0.3, wind: 40, lift: 0.22, grav: 900, layer: 'back', seed: 17 },
     ],
-    // paleta: tecido, metal, luvas e areia
-    coat: '#1f2a44', coatHi: '#33476e', coatLo: '#121a30', trim: '#b8864a', trimHi: '#f0d28f',
-    gear: '#a97c3f', gearHi: '#e8c67a', gearLo: '#5e4220', ivory: '#f2e8d2', glove: '#efe6d0',
-    sand: '#e6c274', sandHi: '#fff0c0', pants: '#141b30', boot: '#24160e', bootHi: '#5a3a20',
-    hair: '#b9bfcc', hairLo: '#6f7688', amber: '#ffb648',
-    brass: { hi: '#f6dc98', mid: '#c89a4e', lo: '#6d4a20', line: '#2a1a0c' },
   },
-  poses: chPoses({
-    // guarda: ereto e calmo, o ponteiro de pé na mão da frente, a outra mão atrás das costas
-    ready: { hip: [-2, -84], ln: 2, hd: -2, hF: [38, 8], hB: [-20, 40], fF: [26, 0], fB: [-24, 0], sa: -86, sg: 118 },
-    // bloqueio: o ponteiro atravessado à frente, nas duas mãos
-    guard: { hip: [-6, -78], ln: -4, hd: 4, hF: [34, -14], fF: [36, 0], fB: [-36, 0], sa: -62, sg: 104, sb: 34, sbw: 1 },
-    // correndo: inclinado, o ponteiro levado baixo para trás, como quem carrega uma lança
-    run: { hip: [8, -80], ln: 24, hd: -8, hF: [6, 30], hB: [20, -2], fF: [18, 0], fB: [-18, 0], sa: 172, sg: 84 },
+  poses: hrsPoses({
+    // guarda: ombros caídos, pescoço à frente, a mão de trás nas costas com o relógio; o ponteiro suspenso às onze, na
+    // pegada alta (sg 112), com a mão esticada à frente na altura do ombro: a haste sobe na frente do rosto, não por cima
+    // dele (o desenho ainda põe a cabeça por cima da ponta na guarda: draw-chrono.js, hrsPointerBehind)
+    ready: { hip: [-2, -84], ln: 5, hd: 12, hF: [62, -4], hB: [-22, 34], fF: [24, 0], fB: [-24, 0], sg: 112 },
+    // bloqueio: o ponteiro atravessado à frente, nas duas mãos, sem tocar o chão
+    guard: { hip: [-6, -78], ln: -2, hd: 10, hF: [34, -16], fF: [34, 0], fB: [-34, 0], sa: -66, sg: 100, sb: 34, sbw: 1 },
+    // correndo: o ponteiro de pé no ombro, como quem carrega uma escada; a ponta nunca arrasta
+    run: { hip: [8, -80], ln: 20, hd: 0, hF: [14, 26], hB: [-24, 30], fF: [18, 0], fB: [-18, 0], sa: -104, sg: 44 },
+    // alerta (o rival ataca perto): o ponteiro cai das onze para as duas, apontado para ele; a tampa do relógio abre
+    hrsAlert: { hip: [-6, -80], ln: 2, hd: 8, hF: [40, -14], hB: [-10, 30], fF: [28, 0], fB: [-30, 0], sa: -30, sg: 96, aux: 1 },
     // ---- locomoção ----
-    chCrouch: { hip: [-4, -56], ln: 20, hd: 4, hF: [36, 22], hB: [-14, 40], fF: [36, 0], fB: [-34, 0], sa: -86, sg: 100 },
-    chRise: { hip: [0, -92], ln: 0, hd: -8, hF: [34, -24], hB: [-26, -2], fF: [20, -30], fB: [-10, -12], sa: -92, sg: 96 },
-    chFall: { hip: [0, -92], ln: 4, hd: 4, hF: [38, -6], hB: [-30, 2], fF: [20, -10], fB: [-16, -2], sa: -70, sg: 96 },
-    chTuck: { hip: [0, -88], ln: 20, hd: 8, hF: [30, 12], hB: [14, 28], fF: [24, -44], fB: [4, -36], sa: -40, sg: 88 },
-    chLand: { hip: [-4, -54], ln: 22, hd: 6, hF: [44, 20], hB: [-22, 34], fF: [38, 0], fB: [-42, 0], sa: 84, sg: 104 },
-    // dash: o salto de quadro — o corpo fica quase de pé e desliza, o ponteiro à frente em riste
-    chDash: { hip: [12, -74], ln: 22, hd: -8, hF: [46, -4], hB: [-32, 14], fF: [40, -8], fB: [-44, -10], sa: -14, sg: 70 },
-    chHop: { hip: [-10, -88], ln: -14, hd: 6, hF: [30, -8], hB: [-20, 24], fF: [24, -14], fB: [-24, -22], sa: -96, sg: 100 },
-    chAirDash: { hip: [0, -88], ln: 28, hd: -12, hF: [44, -12], hB: [-40, 12], fF: [20, -34], fB: [-44, -18], sa: -8, sg: 70 },
-    chWall: { hip: [-14, -74], ln: -10, hd: 8, hF: [26, -4], hB: [-34, -30], fF: [12, -34], fB: [-34, -8], sa: -88, sg: 96 },
-    chWallKick: { hip: [8, -86], ln: 28, hd: -12, hF: [10, 6], hB: [-44, 6], fF: [16, -44], fB: [-44, -10], sa: 150, sg: 84 },
-
-    // ---- as horas do ponteiro (os cortes de base; a mão desce para junto do contrapeso) ----
-    // doze horas: o ponteiro no alto, armando
-    chC12: { hip: [-8, -84], ln: -6, hd: -2, hF: [10, -48], hB: [-20, 28], fF: [34, 0], fB: [-32, 0], sa: -100, sg: 58, glow: 0.2 },
-    // uma hora: subindo em diagonal
-    chC1: { hip: [8, -84], ln: -4, hd: -10, hF: [46, -30], hB: [-20, 26], fF: [40, 0], fB: [-30, 0], sa: -58, sg: 58, glow: 0.4 },
-    // três horas: corte reto à frente
-    chC3: { hip: [14, -74], ln: 18, hd: -4, hF: [58, -6], hB: [-26, 28], fF: [54, 0], fB: [-42, 0], sa: -3, sg: 58, glow: 0.5 },
-    // quatro e meia: o corte continua descendo
-    chC45: { hip: [12, -72], ln: 20, hd: -2, hF: [54, 10], hB: [-22, 30], fF: [52, 0], fB: [-42, 0], sa: 40, sg: 58, glow: 0.2 },
-    // seis horas: baixo, a ponta perto do chão
-    chC6W: { hip: [2, -78], ln: 2, hd: 2, hF: [18, -34], hB: [-20, 30], fF: [40, 0], fB: [-40, 0], sa: -132, sg: 58, glow: 0.2 },
-    chC6: { hip: [16, -60], ln: 30, hd: -6, hF: [58, 20], hB: [-16, 32], fF: [60, 0], fB: [-48, 0], sa: 50, sg: 58, glow: 0.7 },
-    // nove horas: o ponteiro atrás do corpo, armando a varrida
-    chC9: { hip: [-4, -76], ln: -6, hd: 4, hF: [-34, -2], hB: [18, 16], fF: [36, 0], fB: [-44, 0], sa: 176, sg: 58, glow: 0.3 },
-
-    // meio-dia: as duas mãos, de cima para baixo, com o corpo inteiro
-    chNoonW: { hip: [-10, -86], ln: -12, hd: -6, hF: [0, -54], fF: [34, 0], fB: [-36, 0], sa: -152, sg: 58, sb: 18, sbw: 1, glow: 0.4 },
-    chNoonTop: { hip: [-6, -90], ln: -8, hd: -10, hF: [12, -58], fF: [32, 0], fB: [-36, 0], sa: -98, sg: 58, sb: 18, sbw: 1, glow: 0.8 },
-    chNoon: { hip: [18, -56], ln: 38, hd: 2, hF: [60, 18], fF: [64, 0], fB: [-52, 0], sa: 34, sg: 60, sb: 20, sbw: 1, glow: 1 },
-    // estocada: a mão no contrapeso, o corpo atrás do ponteiro
-    chThrustW: { hip: [-16, -72], ln: -8, hd: 2, hF: [-16, 4], hB: [22, -12], fF: [34, 0], fB: [-50, 0], sa: -4, sg: 34, glow: 0.5 },
-    chThrust: { hip: [26, -66], ln: 24, hd: -6, hF: [60, -8], hB: [-36, 18], fF: [80, 0], fB: [-54, 0], sa: -2, sg: 34, glow: 1 },
-    // subida do ponteiro: das seis às doze, passando pela frente
-    chRiseW: { hip: [-4, -54], ln: 26, hd: 4, hF: [34, 30], fF: [42, 0], fB: [-42, 0], sa: 66, sg: 58, sb: 18, sbw: 1, glow: 0.5 },
-    chRiseHit: { hip: [8, -82], ln: -4, hd: -12, hF: [48, -14], fF: [40, -4], fB: [-20, 0], sa: -60, sg: 58, sb: 18, sbw: 1, glow: 1 },
-    chRiseTop: { hip: [6, -90], ln: -8, hd: -18, hF: [24, -58], fF: [30, -8], fB: [-16, 0], sa: -112, sg: 58, sb: 18, sbw: 1, glow: 0.8 },
-
-    // chutes: o ponteiro fica de pé na mão e o sobretudo abre
-    chKickW: { hip: [-6, -86], ln: -6, hd: 2, hF: [30, -2], hB: [-16, 26], fF: [34, -48], fB: [-12, 0], sa: -84, sg: 108 },
-    chKick: { hip: [-10, -84], ln: -24, hd: 8, hF: [26, -12], hB: [-20, 22], fF: [90, -66], fB: [-12, 0], sa: -104, sg: 108 },
-    // rasteira: o ponteiro cravado de ponta serve de apoio e a perna varre
-    chSweepLowW: { hip: [-4, -56], ln: 24, hd: 0, hF: [38, 20], hB: [2, 38], fF: [40, 0], fB: [-40, 0], sa: 86, sg: 112 },
-    chSweepLow: { hip: [4, -42], ln: 36, hd: -10, hF: [46, 26], hB: [0, 40], fF: [98, -4], fB: [-24, 0], sa: 84, sg: 112 },
-
-    // ---- entrada e vitória: o relógio de bolso e o ponteiro girando na mão ----
-    chWatch: { hip: [0, -86], ln: 4, hd: 12, hF: [38, 10], hB: [24, -26], fF: [18, 0], fB: [-18, 0], sa: -88, sg: 118, aux: 1 },
-    chWatchUp: { hip: [0, -88], ln: 0, hd: -4, hF: [38, 4], hB: [34, -40], fF: [18, 0], fB: [-18, 0], sa: -88, sg: 118, aux: 1 },
-    chSpinA: { hip: [-2, -84], ln: 0, hd: -4, hF: [48, -18], hB: [-22, 34], fF: [30, 0], fB: [-28, 0], sa: -90, sg: 88 },
-    chPlant: { hip: [4, -80], ln: 10, hd: 4, hF: [44, 18], hB: [-18, 40], fF: [34, 0], fB: [-28, 0], sa: 88, sg: 116, glow: 0.5 },
-    chBow: { hip: [0, -82], ln: 22, hd: 18, hF: [40, 22], hB: [-6, 52], fF: [20, 0], fB: [-22, 0], sa: -86, sg: 118 },
+    hrsCrouch: { hip: [-4, -58], ln: 16, hd: 12, hF: [34, 6], hB: [-20, 34], fF: [34, 0], fB: [-32, 0], sa: -112, sg: 104 },
+    // subida: o ponteiro no meio-dia
+    hrsRise: { hip: [0, -92], ln: 0, hd: 2, hF: [26, -34], hB: [-24, 20], fF: [18, -30], fB: [-10, -12], sa: -90, sg: 84 },
+    // ápice: a pose pára; o ponteiro às três, o relógio solto no ar
+    hrsApex: { hip: [0, -92], ln: 4, hd: 10, hF: [36, 8], hB: [-30, -6], fF: [22, -30], fB: [-16, -22], sa: 0, sg: 84, aux: 1 },
+    // queda: o ponteiro às seis, o guarda-pó em sino
+    hrsFall: { hip: [0, -92], ln: 6, hd: 14, hF: [34, -22], hB: [-30, 4], fF: [18, -10], fB: [-16, -2], sa: 90, sg: 118 },
+    hrsTuck: { hip: [0, -88], ln: 16, hd: 14, hF: [30, -8], hB: [-10, 26], fF: [22, -40], fB: [2, -32], sa: -60, sg: 90 },
+    hrsLand: { hip: [-4, -56], ln: 18, hd: 16, hF: [38, -4], hB: [-22, 32], fF: [36, 0], fB: [-38, 0], sa: -100, sg: 104 },
+    // freada: pára num tique, sem giro e sem cravar nada
+    hrsBrake: { hip: [-8, -82], ln: -6, hd: 14, hF: [34, 0], hB: [-22, 34], fF: [34, 0], fB: [-20, 0], sa: -116, sg: 112 },
+    // dash: um passo que o relógio não contou — o corpo quase de pé, o ponteiro em riste à frente
+    hrsDash: { hip: [12, -76], ln: 18, hd: 4, hF: [44, -8], hB: [-30, 16], fF: [38, -6], fB: [-42, -8], sa: -8, sg: 78 },
+    hrsHop: { hip: [-10, -86], ln: -10, hd: 14, hF: [30, -6], hB: [-20, 26], fF: [22, -12], fB: [-22, -18], sa: -110, sg: 104 },
+    hrsAirDash: { hip: [0, -88], ln: 24, hd: 0, hF: [44, -12], hB: [-38, 12], fF: [18, -30], fB: [-42, -16], sa: -6, sg: 78 },
+    hrsWall: { hip: [-14, -74], ln: -8, hd: 14, hF: [24, -8], hB: [-32, -28], fF: [12, -34], fB: [-34, -8], sa: -96, sg: 96 },
+    hrsWallKick: { hip: [8, -86], ln: 24, hd: 0, hF: [16, -10], hB: [-42, 6], fF: [16, -44], fB: [-44, -10], sa: -140, sg: 90 },
+    // andando de ré no próprio caminho (Retrocesso): costas primeiro, os pés arrastam, o guarda-pó vai para a frente
+    hrsRewindA: { hip: [-6, -84], ln: -10, hd: 16, hF: [26, 4], hB: [-28, 6], fF: [22, -10], fB: [-22, 0], sa: -128, sg: 104, glow: 0.5 },
+    hrsRewindB: { hip: [-6, -86], ln: -12, hd: 16, hF: [22, 0], hB: [-24, 12], fF: [-14, 0], fB: [20, -12], sa: -134, sg: 104, glow: 0.5 },
+    hrsArrive: { hip: [-2, -80], ln: 8, hd: 14, hF: [34, 6], hB: [-20, 30], fF: [28, 0], fB: [-26, 0], sa: -104, sg: 108, aux: 1, glow: 0.3 },
+    // ---- apanhando: rígido, o relógio salta da mão ----
+    hrsHitHi: { hip: [-10, -84], ln: -18, hd: -16, hF: [26, 14], hB: [-34, -4], fF: [26, 0], fB: [-32, 0], sa: -150, sg: 100, aux: 1 },
+    hrsHitMid: { hip: [-14, -72], ln: 30, hd: 22, hF: [20, 30], hB: [-24, 24], fF: [28, 0], fB: [-36, 0], sa: -70, sg: 100, aux: 1 },
+    hrsHitLow: { hip: [-8, -64], ln: 22, hd: 10, hF: [36, 10], hB: [-30, 14], fF: [14, -12], fB: [-38, 0], sa: -96, sg: 100, aux: 1 },
+    // ---- cenas e gestos ----
+    hrsStepA: { hip: [0, -84], ln: 6, hd: 12, hF: [32, 0], hB: [-22, 34], fF: [26, 0], fB: [-22, -6] },
+    hrsStepB: { hip: [0, -85], ln: 6, hd: 12, hF: [32, 2], hB: [-22, 34], fF: [-16, -6], fB: [24, 0], sa: -114 },
+    // confere a hora: a mão de trás traz o relógio à frente do peito, a cabeça desce para ele
+    hrsCheck: { hip: [-2, -84], ln: 8, hd: 26, hF: [30, 0], hB: [26, -8], fF: [24, 0], fB: [-24, 0], aux: 1 },
+    // dá corda: o relógio no peito, a mão da frente gira a coroa (o ponteiro encaixa no cotovelo, de pé)
+    hrsWind: { hip: [-2, -84], ln: 6, hd: 22, hF: [20, -14], hB: [18, -6], fF: [24, 0], fB: [-24, 0], sa: -96, sg: 70, aux: 0 },
+    // ouve o relógio: a mão de trás leva-o ao ouvido, os olhos fecham
+    hrsListen: { hip: [0, -86], ln: 0, hd: -6, hF: [30, 6], hB: [8, -34], fF: [20, 0], fB: [-20, 0], sa: -112, aux: 1 },
+    // examina a ponta do ponteiro com a lupa baixada: traz a ponta para perto do rosto
+    hrsLoupe: { hip: [-2, -84], ln: 10, hd: 20, hF: [16, 34], hB: [30, -30], fF: [24, 0], fB: [-24, 0], sa: -62, sg: 150 },
+    // acerta o ponteiro com um dedo: a mão de trás empurra a haste um minuto
+    hrsSet: { hip: [-2, -84], ln: 4, hd: 6, hF: [32, 0], hB: [22, -30], fF: [24, 0], fB: [-24, 0], sa: -114, sg: 112 },
+    hrsBow: { hip: [0, -82], ln: 20, hd: 22, hF: [34, 8], hB: [-12, 40], fF: [20, 0], fB: [-22, 0] },
   }),
   anims: {
-    prejump: { k: [[0, 'ready'], [4, 'chCrouch', 'o']], blend: 2 },
-    jump: { k: [[0, 'chCrouch'], [4, 'chRise', 'o'], [20, 'chFall', 'sine']], blend: 1 },
-    jumpB: { k: [[0, 'chCrouch'], [4, { p: 'chRise', ln: -14 }, 'o'], [20, 'chFall', 'sine']], blend: 1 },
-    fall: { k: [[0, 'chFall'], [14, { p: 'chFall', hd: 6, fB: [-18, -4] }, 'sine']], blend: 5 },
-    // pulo duplo: sem mortal — o tempo o empurra de novo para cima, com um rastro de silhuetas
-    jump2: { k: [[0, { p: 'chTuck', gh: 1 }], [5, { p: 'chRise', gh: 1 }, 'o'], [14, { p: 'chRise', gh: 0.4 }], [22, { p: 'chFall', gh: 0 }, 'sine']], blend: 1 },
-    jump2b: { k: [[0, { p: 'chTuck', gh: 1 }], [5, { p: 'chRise', ln: -14, gh: 1 }, 'o'], [14, { p: 'chRise', gh: 0.4 }], [22, { p: 'chFall', gh: 0 }, 'sine']], blend: 1 },
-    land: { k: [[0, { p: 'chLand', sq: 0.92 }], [4, { p: 'chLand', sq: 1 }, 'o'], [14, 'ready', 'sine']], blend: 1 },
-    // dash: um salto de quadro, com o rastro de silhuetas no máximo
-    dash: { k: [[0, 'ready'], [2, { p: 'chDash', gh: 1 }, 'snap'], [11, { p: 'chDash', gh: 1 }], [16, { p: 'ready', gh: 0 }, 'sine']], blend: 1 },
-    backdash: { k: [[0, 'ready'], [2, { p: 'chHop', gh: 1 }, 'snap'], [12, { p: 'chHop', gh: 0.7 }], [18, { p: 'ready', gh: 0 }, 'sine']], blend: 1 },
-    airdash: { k: [[0, { p: 'chAirDash', gh: 1 }], [3, { p: 'chAirDash', gh: 1 }, 'o'], [11, { p: 'chAirDash', gh: 0.7 }], [16, { p: 'chFall', gh: 0 }, 'sine']], blend: 1 },
-    airdashB: { k: [[0, { p: 'chHop', gh: 1 }], [3, { p: 'chHop', gh: 1, ln: -24 }, 'o'], [11, { p: 'chHop', gh: 0.6 }], [16, { p: 'chFall', gh: 0 }, 'sine']], blend: 2 },
-    wallSlide: { k: [[0, { p: 'chWall', sq: 0.94 }], [4, { p: 'chWall', sq: 1 }, 'o'], [30, { p: 'chWall', hd: 12 }, 'sine']], blend: 2 },
-    wallJump: { k: [[0, 'chWall'], [2, 'chWallKick', 'snap'], [7, { p: 'chTuck', rot: -130 }, 'o'], [14, { p: 'chTuck', rot: -320 }], [20, { p: 'chFall', rot: -360 }, 'sine']], blend: 1 },
-    brake: { k: [[0, { p: 'skid', hF: [40, 14], hB: [-20, 30], spear: 1, sa: 86, sg: 110, sbw: 0 }], [7, {}], [12, 'ready', 'sine']], blend: 3 },
-    airRecover: { k: [[0, { p: 'chTuck', rot: 0, gh: 0.6 }], [12, { p: 'chTuck', rot: -360, gh: 0.4 }, 'o2'], [20, { p: 'chFall', rot: -360, gh: 0 }, 'sine']], blend: 1 },
-    // entrada: de cabeça baixa, consulta o relógio de bolso; ergue os olhos, fecha o relógio com um
-    // estalo, gira o ponteiro uma volta inteira na mão e o finca no chão: está na hora
+    prejump: { k: [[0, 'ready'], [4, 'hrsCrouch', 'o']], blend: 2 },
+    jump: { k: [[0, 'hrsCrouch'], [4, 'hrsRise', 'o'], [20, 'hrsApex', 'sine']], blend: 1 },
+    jumpB: { k: [[0, 'hrsCrouch'], [4, { p: 'hrsRise', ln: -12 }, 'o'], [20, 'hrsApex', 'sine']], blend: 1 },
+    fall: { k: [[0, 'hrsApex'], [8, 'hrsFall', 'snap'], [20, { p: 'hrsFall', hd: 18 }, 'sine']], blend: 4 },
+    // pulo duplo: sem mortal — o relógio dá mais um tique e ele sobe de novo, de pé. O motor não troca o pulo duplo pela
+    // queda (só 'jump' e 'jumpB'): a própria animação pára no ápice e cai às seis, no tempo do pulo duplo (sobe ~19)
+    jump2: { k: [[0, { p: 'hrsTuck', gh: 0.8 }], [4, { p: 'hrsRise', gh: 0.8 }, 'snap'], [14, { p: 'hrsRise', gh: 0.3 }], [22, { p: 'hrsApex', gh: 0 }, 'sine'], [27, 'hrsApex'], [33, 'hrsFall', 'snap'], [45, { p: 'hrsFall', hd: 18 }, 'sine']], blend: 1 },
+    jump2b: { k: [[0, { p: 'hrsTuck', gh: 0.8 }], [4, { p: 'hrsRise', ln: -12, gh: 0.8 }, 'snap'], [14, { p: 'hrsRise', gh: 0.3 }], [22, { p: 'hrsApex', gh: 0 }, 'sine'], [27, 'hrsApex'], [33, 'hrsFall', 'snap'], [45, { p: 'hrsFall', hd: 18 }, 'sine']], blend: 1 },
+    land: { k: [[0, { p: 'hrsLand', sq: 0.94 }], [3, { p: 'hrsLand', sq: 1 }, 'o'], [12, 'ready', 'sine']], blend: 1 },
+    dash: { k: [[0, 'ready'], [2, { p: 'hrsDash', gh: 1 }, 'snap'], [11, { p: 'hrsDash', gh: 0.8 }], [15, { p: 'ready', gh: 0 }, 'snap']], blend: 1 },
+    backdash: { k: [[0, 'ready'], [2, { p: 'hrsHop', gh: 0.8 }, 'snap'], [12, { p: 'hrsHop', gh: 0.5 }], [18, { p: 'ready', gh: 0 }, 'snap']], blend: 1 },
+    airdash: { k: [[0, { p: 'hrsAirDash', gh: 1 }], [3, { p: 'hrsAirDash', gh: 1 }, 'o'], [11, { p: 'hrsAirDash', gh: 0.6 }], [16, { p: 'hrsFall', gh: 0 }, 'sine']], blend: 1 },
+    airdashB: { k: [[0, { p: 'hrsHop', gh: 1 }], [3, { p: 'hrsHop', ln: -20, gh: 1 }, 'o'], [11, { p: 'hrsHop', gh: 0.5 }], [16, { p: 'hrsFall', gh: 0 }, 'sine']], blend: 2 },
+    wallSlide: { k: [[0, { p: 'hrsWall', sq: 0.95 }], [4, { p: 'hrsWall', sq: 1 }, 'o'], [30, { p: 'hrsWall', hd: 20 }, 'sine']], blend: 2 },
+    wallJump: { k: [[0, 'hrsWall'], [2, 'hrsWallKick', 'snap'], [8, { p: 'hrsTuck' }, 'o'], [20, 'hrsApex', 'sine']], blend: 1 },
+    brake: { k: [[0, 'hrsBrake'], [2, { p: 'hrsBrake', hip: [-4, -84], ln: 2 }, 'snap'], [9, 'hrsBrake'], [12, 'ready', 'snap']], blend: 1 },
+    airRecover: { k: [[0, { p: 'hrsTuck', gh: 0.6 }], [10, { p: 'hrsRise', gh: 0.3 }, 'snap'], [20, { p: 'hrsFall', gh: 0 }, 'sine']], blend: 1 },
+    // reações próprias: apanha rígido (a pose chega de uma vez e fica), a tampa do relógio abre com o tranco
+    hitHigh: { k: [[0, { p: 'hrsHitHi', hd: -8 }], [2, 'hrsHitHi', 'snap'], [9, { p: 'hrsHitHi', hd: -20 }], [18, 'ready', 'sine']], blend: 1, hold: 9 },
+    hitMid: { k: [[0, { p: 'hrsHitMid', ln: 18 }], [2, 'hrsHitMid', 'snap'], [9, { p: 'hrsHitMid', hd: 26 }], [18, 'ready', 'sine']], blend: 1, hold: 9 },
+    hitLow: { k: [[0, 'hrsHitLow'], [2, { p: 'hrsHitLow', hip: [-10, -60], ln: 28 }, 'snap'], [9, 'hrsHitLow'], [18, 'ready', 'sine']], blend: 1, hold: 9 },
+    // gestos soltos (camada aditiva sobre a guarda; cada pose chega num tique e fica)
+    'fid.hrsCheck': { k: [[0, 'ready'], [5, 'hrsCheck', 'snap'], [34, { p: 'hrsCheck', hd: 30 }], [38, { p: 'hrsCheck', aux: 0, hB: [26, -4] }, 'snap'], [46, { p: 'hrsCheck', aux: 0 }], [52, 'ready', 'snap']], blend: 2 },
+    'fid.hrsWind': {
+      k: [[0, 'ready'], [5, 'hrsWind', 'snap'], [10, { p: 'hrsWind', hF: [24, -10] }, 'snap'], [16, 'hrsWind', 'snap'], [21, { p: 'hrsWind', hF: [24, -10] }, 'snap'], [27, 'hrsWind', 'snap'],
+        [32, { p: 'hrsWind', hF: [24, -10] }, 'snap'], [42, 'hrsWind'], [48, 'ready', 'snap']],
+      blend: 2,
+    },
+    'fid.hrsLoupe': { k: [[0, 'ready'], [6, 'hrsLoupe', 'snap'], [26, { p: 'hrsLoupe', hd: 24 }], [30, { p: 'hrsLoupe', sa: -58, hd: 24 }, 'snap'], [48, { p: 'hrsLoupe', sa: -58, hd: 20 }], [56, 'ready', 'snap']], blend: 2 },
+    'fid.hrsSet': { k: [[0, 'ready'], [5, { p: 'hrsSet', sa: -126 }, 'snap'], [16, { p: 'hrsSet', sa: -126 }], [18, 'hrsSet', 'snap'], [28, 'hrsSet'], [30, { p: 'hrsSet', sa: -120 }, 'snap'], [40, { p: 'hrsSet', sa: -120 }], [46, 'ready', 'snap']], blend: 2 },
+    // entrada: o Atrasado chega primeiro (72 quadros de corpo escondido: o desenho mostra a silhueta sépia andando) e ele
+    // chega 1,2 s depois, nas mesmas pegadas; confere a hora e fecha a tampa
     intro: {
       k: [
-        [0, 'chWatch'], [40, { p: 'chWatch', hd: 16 }, 'sine'], [56, 'chWatchUp', 'o'], [68, { p: 'chWatchUp', hd: -8 }, 'sine'],
-        [72, { p: 'chSpinA', aux: 0 }, 'snap'], [78, { p: 'chSpinA', sa: -10 }, 'l'], [84, { p: 'chSpinA', sa: 80 }, 'l'], [90, { p: 'chSpinA', sa: 170 }, 'l'], [96, { p: 'chSpinA', sa: 260 }, 'l'],
-        [100, { p: 'chPlant', gh: 0.8 }, 'snap'], [122, { p: 'chPlant', hd: 0 }, 'sine'], [146, 'ready', 'sine'],
+        [0, { p: 'hrsStepA', hip: [-150, -84], vis: 0.02 }], [16, { p: 'hrsStepB', hip: [-112, -85], vis: 0.02 }, 'l'], [32, { p: 'hrsStepA', hip: [-74, -84], vis: 0.02 }, 'l'],
+        [48, { p: 'hrsStepB', hip: [-36, -85], vis: 0.02 }, 'l'], [62, { p: 'ready', vis: 0.02 }, 'o'], [71, { p: 'ready', vis: 0.02 }],
+        [72, { p: 'hrsStepA', hip: [-150, -84], vis: 1, gh: 0.4 }, 'h'], [88, { p: 'hrsStepB', hip: [-112, -85], vis: 1 }, 'l'], [104, { p: 'hrsStepA', hip: [-74, -84], vis: 1 }, 'l'],
+        [120, { p: 'hrsStepB', hip: [-36, -85], vis: 1 }, 'l'], [132, 'ready', 'o'], [136, 'hrsCheck', 'snap'], [144, { p: 'hrsCheck', aux: 0 }, 'snap'], [150, 'ready', 'snap'],
       ],
       blend: 1,
     },
-    // vitória: gira o ponteiro duas vezes, finca-o no chão, abre o relógio, confere a hora e faz a reverência
+    // vitória: dá três voltas de corda, leva o relógio ao ouvido e escuta; uma reverência curta de quem volta à bancada
     victory: {
-      k: [
-        [0, 'ready'], [8, 'chSpinA', 'o'], [13, { p: 'chSpinA', sa: 0, gh: 0.4 }, 'l'], [18, { p: 'chSpinA', sa: 90 }, 'l'], [23, { p: 'chSpinA', sa: 180 }, 'l'], [28, { p: 'chSpinA', sa: 270 }, 'l'],
-        [33, { p: 'chSpinA', sa: 360 }, 'l'], [38, { p: 'chSpinA', sa: 450 }, 'l'], [43, { p: 'chSpinA', sa: 540 }, 'l'], [47, { p: 'chSpinA', sa: 630, gh: 0 }, 'l'],
-        [52, { p: 'chPlant', sa: 448 }, 'snap'], [72, { p: 'chWatch', hF: [44, 18], sa: 448, sg: 116, aux: 1 }, 'o'], [100, { p: 'chWatchUp', hF: [44, 18], sa: 448, sg: 116, aux: 1 }, 'sine'],
-        [112, { p: 'chBow', hF: [44, 22], sa: 448, sg: 116 }, 'o'], [140, { p: 'chBow', hF: [44, 22], sa: 448, sg: 116, hd: 24 }, 'sine'],
-      ],
+      k: [[0, 'ready'], [8, 'hrsWind', 'snap'], [14, { p: 'hrsWind', hF: [24, -10] }, 'snap'], [20, 'hrsWind', 'snap'], [26, { p: 'hrsWind', hF: [24, -10] }, 'snap'], [32, 'hrsWind', 'snap'],
+        [38, { p: 'hrsWind', hF: [24, -10] }, 'snap'], [50, 'hrsListen', 'o'], [96, { p: 'hrsListen', hd: -10 }, 'sine'], [108, 'hrsBow', 'o'], [140, { p: 'hrsBow', hd: 26 }, 'sine']],
       blend: 3,
     },
-    timeLose: { k: [[0, 'ready'], [24, { p: 'chLand', hd: 22, sq: 1 }, 'sine']], blend: 4 },
+    timeLose: { k: [[0, 'ready'], [8, 'hrsCheck', 'snap'], [40, { p: 'hrsCheck', hd: 34, ln: 14 }, 'sine']], blend: 3 },
   },
 };
 
-// postura viva: o peito sobe devagar, a mão de trás aperta as costas e o ponteiro dá um tique a cada
-// segundo (um toquinho seco no ângulo, como o ponteiro de um relógio de verdade)
-CHAR_DEFS.chrono.look.idleFn = (out, t) => {
-  out[PX['hip.1']] += Math.sin(t * 1.9) * 1.1;
-  out[PX.hd] += Math.sin(t * 0.8) * 1.6;
-  out[PX['hB.1']] += Math.sin(t * 1.3 + 1) * 1.2;
-  const u = t % 1;
-  out[PX.sa] += u < 0.12 ? (1 - u / 0.12) * 2.2 : 0;
-};
+// reações do rival (valem para o elenco inteiro; só usam poses da biblioteca comum)
+Object.assign(GENERIC_ANIMS, {
+  // Suspenso pela Hora Parada: parado no meio do gesto, como retrato; só um tremor mínimo
+  hrsHang: { k: [[0, { p: 'hit', ln: -18, hd: -12 }], [2, { p: 'hit', ln: -12, hd: -8, hF: [30, -20], hB: [-30, -10] }, 'snap'], [40, { p: 'hit', ln: -12, hd: -8, hF: [30, -20], hB: [-30, -10] }]], blend: 1 },
+  // rodando no ar na ponta do ponteiro (Corda no Céu): três voltas, uma a cada 9 quadros
+  hrsSpin: { k: [[0, { p: 'flyBack', rot: 0 }], [9, { p: 'flyBack', rot: 360 }, 'l'], [18, { p: 'flyBack', rot: 720 }, 'l'], [27, { p: 'flyBack', rot: 1080 }, 'l'], [40, { p: 'flyBack', rot: 1080 }]], blend: 1 },
+  // voltando de ré no próprio caminho (Rebobinar e Volta do Ponteiro): o corpo de pé, puxado pelas costas
+  hrsDragged: { k: [[0, { p: 'hit', ln: -14, hd: 12 }], [6, { p: 'hit', ln: -22, hd: 16 }, 'sine'], [12, { p: 'hit', ln: -14, hd: 12 }, 'sine']], loop: true, len: 12, blend: 2 },
+});

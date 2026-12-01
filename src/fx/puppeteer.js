@@ -1,399 +1,313 @@
-// Efeitos do Mestre das Marionetes: impactos de madeira (lascas marrons, centelhas e notas violeta,
-// estalo seco), os fios que fisgam ("PRESO NOS FIOS!" e os fios do titereiro amarrados no oponente
-// enquanto ele está preso), o boneco preso aos fios quando é lançado, o palco rachando quando o
-// boneco bate no chão e o que é da mecânica DOIS CORPOS: o boneco deixado no palco (o foco de luz
-// embaixo dele e o tempo que ainda fica), a sentinela, a troca de lugar pelos fios, o fio esticado
-// rente ao chão entre os dois corpos e o golpe pelas costas.
+// Mestre das Marionetes: impactos, eventos da mecânica e os efeitos dos golpes.
+// Linguagem: MADEIRA (lascas e serragem: o Lasca perde um pouco de si a cada pancada), LATÃO (a conta, a argola, o
+// guizo: faíscas douradas curtas) e o FIO (uma linha de tinta com miolo dourado: quando estala, uma risca branca de um
+// quadro). Nada de energia roxa nem de magia: é teatro de rua, feito de pau, pano e barbante. O sapato de verniz do
+// mestre corta um arco fino e deixa a cauda do fraque no ar. Combos fluidos em fx/puppeteer-combo.js; o supremo em
+// fx/puppeteer-cine.js.
 'use strict';
 
-const PP_RGB = '200,170,255';
-const PP_GOLD = '255,222,130';
-const PP_PROJ_DOLL = new Set(['puppetThrow', 'ppDoll']);
+const mrnK4 = () => typeof Kairos !== 'undefined';
+const MRN_WOOD_ARR = [210, 168, 119], MRN_SAW_ARR = [236, 214, 176], MRN_BRASS_ARR = [230, 193, 90], MRN_VIOLET_ARR = [141, 108, 255];
+// lasca de madeira do Kairos: um caco comprido e fino
+if (mrnK4()) Kairos.defineKind('mrnLasca', T => new T.BoxGeometry(1.5, 0.32, 0.2));
 
-Object.assign(PROJ_SFX, { puppetThrow: 'strings' });
 Object.assign(MVFX_SFX, {
-  ppTwirl: ['strings', 0.4], ppTrail: ['strings', 0.5], ppStageQuake: ['stomp', 0.9], ppRiseThreads: ['strings', 0.7], ppSweepDust: ['wood', 0.4],
-  ppCrossSnap: ['wood', 0.6], ppDanceRing: ['theatre', 0.6], ppSpiral: ['strings', 0.9], ppShadowRise: ['shadowRun', 0.8], ppThreadFlash: ['strings', 0.9],
-  ppStepDust: ['wood', 0.25], ppBurst: ['woodHit', 0.8], ppSwing: ['strings', 0.7], ppNeedlePour: ['strings', 0.6], ppX: ['theatre', 1], ppXStrike: ['stringsCut', 0.9],
-  ppWire: ['wireSnap', 1], ppWireUp: ['strings', 0.9], ppHoist: ['strings', 1],
+  mrnPulso: ['mrnEstalo', 0.3], mrnPuxao: ['mrnEstalo', 0.45], mrnGuizoFx: ['mrnGuizo', 0.7], mrnChute: ['mrnSapato', 0.3], mrnRasteira: ['mrnSapato', 0.4],
+  mrnGiro: ['mrnTroca', 0.5], mrnArcoFx: ['mrnGuizo', 0.5], mrnFisgaFx: ['mrnEstalo', 0.7], mrnEnrola: ['mrnAfina', 0.8], mrnChicoteFx: ['mrnEstalo', 1],
+  mrnSalto: ['mrnGuizo', 0.4], mrnPoeira: ['mrnTamanco', 0.5], mrnXCall: ['mrnAfina', 0.9],
 });
-Object.assign(ELEMENT_SFX, { puppet: 'splinter', puppetBig: 'splinter', puppetHuge: 'splinter', puppetString: 'strings', shadowDoll: 'shadowRun' });
+Object.assign(ELEMENT_SFX, { mrnToc: 'mrnToc', mrnTamanco: 'mrnTamanco', mrnSapato: 'mrnSapato', mrnFio: 'mrnEstalo', mrnXHit: 'mrnXCorta' });
 
-// lascas de madeira voando e as notas violeta (centelhas que sobem devagar) de um impacto do boneco
-function woodSplinters(x, y, n, dir, speed = 480) {
-  Particles.burst(PT.DEBRIS, x, y, n, { dir: dir > 0 ? -20 : 200, spread: 150, speed, size: 4.5, life: 1.1, drag: 0.6, grav: 1500, spin: 18, rgb: [160, 110, 60] });
-  Particles.burst(PT.DEBRIS, x, y, Math.round(n / 2), { dir: -90, spread: 160, speed: speed * 0.7, size: 3, life: 0.9, drag: 0.8, grav: 1400, spin: 22, rgb: [90, 58, 30] });
-}
-function violetNotes(x, y, n, dir = -90, spread = 140, speed = 320) {
-  Particles.burst(PT.EMBER, x, y, n, { dir, spread, speed, size: 3.4, life: 0.75, drag: 2.6, grav: -140, alpha: 1, rgb: [205, 175, 255] });
-}
-function puppetHit(x, y, dir, big, dmg, s) {
-  const k = (1 + big * 0.45) * s;
-  Effects.spawn('impact', { p: [x, y], size: 44 * k, spikes: 9, color: PP_RGB, spikeColor: '245,235,255', life: 0.2 });
-  Effects.spawn('ring', { p: [x, y], r0: 8, r1: 88 * k, w: 4, color: PP_GOLD, life: 0.26 });
-  woodSplinters(x, y, Math.round(7 * k), dir, 500 * s);
-  violetNotes(x, y, Math.round(5 * k), dir > 0 ? -40 : 220, 120, 300 * s);
-  sparks(x, y, 8, [255, 240, 200], dir, 620);
-  bloodSpray(x, y, Math.max(1, Math.round(2 + dmg / 14)), dir);
-}
-
-Object.assign(FXP.hitTypes, {
-  puppet: (x, y, dir, big, dmg) => puppetHit(x, y, dir, big, dmg, 1),
-  puppetBig: (x, y, dir, big, dmg) => puppetHit(x, y, dir, big, dmg, 1.3),
-  puppetHuge: (x, y, dir, big, dmg) => {
-    puppetHit(x, y, dir, big, dmg, 1.7);
-    Effects.spawn('ring', { p: [x, y], r0: 20, r1: 230, w: 7, color: PP_RGB, life: 0.42 });
-    ScreenFX.doFlash(0.2, '200,170,255'); Camera.shake(10, 0.35);
-  },
-  // fio batendo ou fisgando: uma linha dourada que estala, poucas gotas
-  puppetString: (x, y, dir, big, dmg) => {
-    Effects.spawn('impact', { p: [x, y], size: 36 + 10 * big, spikes: 5, color: PP_GOLD, spikeColor: '255,245,210', life: 0.16 });
-    sparks(x, y, 10, [255, 236, 170], dir, 760, 90);
-    violetNotes(x, y, 4 + big * 2, -90, 100, 260);
-    bloodSpray(x, y, Math.max(1, Math.round(1 + dmg / 16)), dir);
-  },
-  // boneco-sombra: fios de sombra sobem do chão embaixo do oponente e o lançam
-  shadowDoll: (x, y, dir, big, dmg) => {
-    Effects.spawn('shadowThreads', { p: [x, 0], n: 5, h: 240, life: 0.7 });
-    puppetHit(x, y, dir, big, dmg, 1.2);
-    Decals.scorch(x, 110, '30,18,50', 0.5);
-    Camera.shake(8, 0.3);
-  },
-});
-
-// fios de sombra saindo do chão: cada um sobe torcido até a altura h e volta para baixo
-FXD.shadowThreads = {
-  life: 0.7,
+// ---------- peças ----------
+// lascas e serragem: cacos de madeira com contorno de tinta que giram e caem, e o pó claro que fica no ar
+FXD.mrnChips = {
+  layer: 'front', life: 0.7,
   draw(ctx, e, age) {
-    const [x0] = e.p, k = age / e.life, n = e.n || 4;
-    const up = Ease.o(Math.min(1, k * 4)), down = k > 0.6 ? Ease.i2((k - 0.6) / 0.4) : 0, h = (e.h || 200) * up * (1 - down);
-    if (h < 4) return;
-    const rr = rng(e.seed || 3);
-    ctx.save();
-    ctx.lineCap = 'round';
+    const rr = rng(e.seed), n = e.n || 6, dir = (e.dir !== undefined ? e.dir : -90) * DEG, spread = (e.spread || 150) * DEG, k = age / e.life;
     for (let i = 0; i < n; i++) {
-      const bx = x0 + (i - (n - 1) / 2) * 26 + (rr() - 0.5) * 14, lean = (rr() - 0.5) * 0.5 + (i - (n - 1) / 2) * 0.1;
-      const pts = [];
-      for (let j = 0; j <= 10; j++) {
-        const u = j / 10;
-        pts.push([bx + Math.sin(u * 6 + age * 20 + i) * 7 * u + lean * h * u, -h * u * (0.8 + rr() * 0.02 + i % 2 * 0.2)]);
-      }
-      ctx.strokeStyle = 'rgba(40,20,70,0.85)'; ctx.lineWidth = 4; poly(ctx, pts); ctx.stroke();
-      ctx.strokeStyle = `rgba(${PP_RGB},0.9)`; ctx.lineWidth = 1.2; poly(ctx, pts); ctx.stroke();
+      const a = dir + (rr() - 0.5) * spread, sp = (e.speed || 360) * (0.4 + rr() * 0.6), L = (e.size || 9) * (0.6 + rr() * 0.8), spin = rr() * TAU + age * (8 + rr() * 10);
+      const x = e.x + Math.cos(a) * sp * age, y = Math.min(-1, e.y + Math.sin(a) * sp * age + 900 * age * age);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(spin); ctx.globalAlpha = 1 - k * k;
+      ctx.fillStyle = i % 3 ? '#d2a877' : '#f0d2a6'; ctx.strokeStyle = '#4a2c14'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-L / 2, -1.6); ctx.lineTo(L / 2, 0); ctx.lineTo(-L / 2, 1.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
     }
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(x0, 0, 0, x0, 0, 110);
-    g.addColorStop(0, `rgba(120,80,200,${0.5 * (1 - k)})`); g.addColorStop(1, 'rgba(60,20,120,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x0, -4, 110, 26, 0, 0, TAU); ctx.fill();
-    ctx.restore();
+    ctx.globalAlpha = (1 - k) * 0.7; ctx.fillStyle = 'rgba(236,214,176,0.9)';
+    for (let i = 0; i < n + 4; i++) { const a = rr() * TAU, d = (10 + rr() * 30) * (0.3 + k); circle(ctx, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.7 + k * 16, 1.3); ctx.fill(); }
   },
 };
-
-// fios do titereiro amarrados nos pulsos e na cintura de quem está preso nos fios
-FXD.threadBind = {
-  layer: 'front', life: 4,
+// rótulo no mundo (PINÇA!, FIO SOLTO, FIO CORTADO, REATADO): sobe um palmo e some
+FXD.mrnTag = {
+  life: 0.9,
   draw(ctx, e, age, env) {
-    if (e.alive && !e.alive() && age > 0.15) e.life = Math.min(e.life, age + 0.12);
-    const S = e.view.S, A = e.av.S;
-    if (!S || !A) return;
-    const X = ppCross(A);
-    const k = Math.min(1, age / 0.12) * Math.min(1, (e.life - age) / 0.12), pulse = 0.7 + 0.3 * Math.sin(age * 9);
-    const targets = [[S.hF, X.A1], [S.hB, X.A2], [ppWaist(S), X.B]];
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, k);
-    ctx.lineCap = 'round';
-    for (const [p, tip] of targets) {
-      const mx = (p[0] + tip[0]) / 2, my = (p[1] + tip[1]) / 2 + 10 + Math.sin(age * 7) * 4;
-      ctx.strokeStyle = `rgba(90,60,20,0.5)`; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(tip[0], tip[1]); ctx.quadraticCurveTo(mx, my, p[0], p[1]); ctx.stroke();
-      ctx.strokeStyle = `rgba(${PP_GOLD},${0.6 + 0.35 * pulse})`; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.moveTo(tip[0], tip[1]); ctx.quadraticCurveTo(mx, my, p[0], p[1]); ctx.stroke();
-    }
-    // o nó violeta na cintura
-    const [wx, wy] = ppWaist(S);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(${PP_RGB},${0.4 * pulse})`; ctx.lineWidth = 10;
-    ctx.beginPath(); ctx.ellipse(wx, wy, 28, 9, 0, 0, TAU); ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = `rgba(${PP_GOLD},0.95)`; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(wx, wy, 26, 8, 0, 0, TAU); ctx.stroke();
-    ctx.restore();
+    const k = age / e.life, [x, y] = fxPos(e, env);
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : Math.min(1, k * 10);
+    ctx.font = `700 ${e.size || 22}px "Bebas Neue", Impact, sans-serif`;
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    const yy = y - Ease.o(Math.min(1, k * 2)) * 22;
+    ctx.lineWidth = 5; ctx.strokeStyle = MRN_INK; ctx.strokeText(e.text, x, yy);
+    ctx.fillStyle = e.color || MRN_GOLD_HI; ctx.fillText(e.text, x, yy);
   },
 };
-
-// ponto da cintura de um esqueleto (onde os fios se amarram)
-function ppWaist(S) { return [lerp(S.hip[0], S.neck[0], 0.22), lerp(S.hip[1], S.neck[1], 0.22)]; }
-
-// preso nos fios: "PRESO NOS FIOS!", o estalo dos fios e os fios do titereiro amarrados no oponente;
-// os outros personagens que prendem (o grilhão do carcereiro) continuam com o próprio efeito
-const ppPrevBind = FXP.events.bind, ppPrevUnbind = FXP.events.unbind;
-FXP.events.bind = (e, G) => {
-  if (G.M.fighters[e.by].char !== 'puppeteer') { if (ppPrevBind) ppPrevBind(e, G); return; }
-  const D = G.M.fighters[e.slot], dv = G.views[e.slot], av = G.views[e.by];
-  Effects.spawn('popText', { p: [D.x, D.y - 230], text: 'PRESO NOS FIOS!', color: '215,190,255', size: 36, life: 1 });
-  Effects.spawn('threadBind', { view: dv, av, alive: () => D.boundT > 0 && D.boundBy === e.by, life: e.t / 60 + 0.3, layer: 'mid' + e.slot });
-  Sound.sfx('strings', 1); Sound.sfx('wood', 0.5);
-};
-FXP.events.unbind = (e, G) => {
-  if (G.M.fighters[e.by].char !== 'puppeteer') { if (ppPrevUnbind) ppPrevUnbind(e, G); return; }
-  const D = G.M.fighters[e.slot], dv = G.views[e.slot], S = dv.S, [x, y] = S ? ppWaist(S) : [D.x, D.y - 90];
-  if (e.yank) {
-    sparks(x, y, 14, [255, 236, 180], D.x > G.M.fighters[e.by].x ? -1 : 1, 720, 120); violetNotes(x, y, 8);
-    Sound.sfx('strings', 1); Camera.shake(6, 0.2);
-  } else { sparks(x, y, 5, [255, 220, 160], 1, 300, 360); Sound.sfx('stringsCut', 0.5); }
-};
-
-Object.assign(FXP.moves, {
-  // a cada quadro: o boneco preso ao projétil lançado (os fios vão até ele)
-  'frame.puppeteer'(F, view) {
-    const ex = view.extra;
-    if (!ex || !G.M) return;
-    if (!ex.pinF) {
-      const P = G.M.projectiles.find(p => p.owner === F.slot && !p.dead && PP_PROJ_DOLL.has(p.type));
-      if (P) {
-        const id = P.id;
-        ex.pinF = () => {
-          const Q = G.M.projectiles.find(p => p.id === id && !p.dead);
-          if (!Q) return null;
-          const pos = [Q.x, Q.y];
-          // o boneco no palco: a postura, para onde olha e os olhos acesos quando a sentinela prepara o golpe
-          if (Q.type === 'ppDoll') Object.assign(pos, { mode: Q.mode, face: Q.face, glow: Q.strike > 0 && Q.strike <= 12 ? 1 : Q.ctl ? 0.7 : 0.3 });
-          return pos;
-        };
-      }
+// o estalo do fio: uma linha reta de tinta com miolo dourado, da mão até o fim do alcance; no primeiro quadro, branca
+FXD.mrnLine = {
+  layer: 'front', life: 0.2,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, a = e.fa ? e.fa(env) : e.a, b = e.fb ? e.fb(env) : e.b, u = Math.min(1, k * 5), tip = [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+    const wob = Math.sin(k * 30) * 6 * (1 - k), mid = [lerp(a[0], tip[0], 0.5), lerp(a[1], tip[1], 0.5) + wob];
+    ctx.globalAlpha = 1 - k * k; ctx.lineCap = 'round';
+    for (const [w, col] of [[e.w ? e.w + 2.4 : 5, MRN_INK], [e.w || 2.4, k < 0.2 ? '#ffffff' : `rgb(${MRN_THREAD_RGB})`]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(mid[0], mid[1], tip[0], tip[1]); ctx.stroke();
     }
   },
-  'land.puppeteer'(F) { violetNotes(F.x, -6, 3, -90, 160, 140); },
-  'jump.puppeteer'(F, view, e) { if (e.n > 1) { violetNotes(F.x, F.y - 10, 7, 90, 120, 200); Effects.spawn('ring', { p: [F.x, F.y - 6], r0: 8, r1: 70, squash: 0.3, w: 4, color: PP_RGB, life: 0.26 }); } },
-  // rastro do boneco: notas e um brilho dourado na ponta dos fios
-  ppTrail(F, view) {
-    const S = view.S, p = S.puppet || S.hF;
-    sparks(p[0], p[1], 5, [255, 230, 170], F.face, 360, 160);
-    violetNotes(p[0], p[1], 4, -90, 160, 220);
+};
+// fio cortado: as duas pontas saltam e enrolam para cima
+FXD.mrnCutEnds = {
+  layer: 'front', life: 0.9,
+  draw(ctx, e, age) {
+    const k = age / e.life;
+    ctx.globalAlpha = 1 - k * k; ctx.lineCap = 'round';
+    for (const sd of [-1, 1]) {
+      const pts = [], turns = 0.4 + 1.6 * Ease.o(Math.min(1, k * 2));
+      for (let i = 0; i <= 14; i++) { const v = i / 14, a = v * TAU * turns, r = 22 * (1 - v * 0.7); pts.push([e.x + sd * (14 + v * 26 + Math.sin(a) * r * 0.5), e.y - 30 - v * 40 * Ease.o(Math.min(1, k * 3)) + Math.cos(a) * r * 0.5]); }
+      ctx.strokeStyle = MRN_INK; ctx.lineWidth = 4.4; poly(ctx, pts); ctx.stroke();
+      ctx.strokeStyle = `rgb(${MRN_THREAD_RGB})`; ctx.lineWidth = 1.8; poly(ctx, pts); ctx.stroke();
+    }
   },
-  ppTwirl(F, view) { const p = view.S.puppet || view.S.hF; Effects.spawn('ring', { p: p.slice(), r0: 8, r1: 60, w: 3, color: PP_RGB, life: 0.2, alpha: 0.7 }); },
-  ppCrossSnap(F, view) { const h = view.S.hF; Effects.spawn('ring', { p: h.slice(), r0: 8, r1: 56, w: 3, color: PP_GOLD, life: 0.2, alpha: 0.7 }); sparks(h[0], h[1], 4, [255, 236, 180], F.face, 300, 200); },
-  // o boneco bate no palco: rachadura, anel violeta, poeira e lascas
-  ppStageQuake(F, view) {
-    const S = view.S, b = S.puppet || [F.x + F.face * 120, -4];
-    const x = b[1] > -90 ? b[0] : F.x + F.face * 120;
-    Decals.crack(x, 56, 6, 2);
-    Effects.spawn('ring', { p: [x, -4], r0: 10, r1: 160, squash: 0.18, w: 6, color: PP_RGB, life: 0.38 });
-    woodSplinters(x, -4, 10, F.face, 520);
-    Particles.burst(PT.DUST, x, -4, 8, { dir: -90, spread: 170, speed: 300, size: 13, life: 0.55, alpha: 0.32, grow: 1.6, drag: 3, rgb: DUST_RGB });
-    violetNotes(x, -8, 8, -90, 90, 480);
-    Camera.shake(8, 0.28);
+};
+// arco do sapato de verniz: um risco fino, preto com fio branco, e o forro violeta do fraque atrás
+FXD.mrnShoeArc = {
+  layer: 'front', life: 0.18,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), R = e.r || 90, f = e.face || 1, a0 = (e.a0 !== undefined ? e.a0 : 60) * DEG, a1 = (e.a1 !== undefined ? e.a1 : -60) * DEG;
+    const end = lerp(a0, a1, Ease.o(Math.min(1, k * 2.4))), start = lerp(a0, a1, Math.max(0, Ease.o(Math.min(1, k * 2.4)) - 0.55));
+    const pts = [];
+    for (let i = 0; i <= 12; i++) { const a = lerp(start, end, i / 12); pts.push([x + Math.cos(a) * R * f, y + Math.sin(a) * R]); }
+    ctx.globalAlpha = 1 - k * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(141,108,255,0.6)'; ctx.lineWidth = 10; poly(ctx, pts); ctx.stroke();
+    ctx.strokeStyle = '#08060c'; ctx.lineWidth = 5; poly(ctx, pts.slice(3)); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; poly(ctx, pts.slice(6)); ctx.stroke();
   },
-  ppRiseThreads(F, view) { const p = view.S.puppet || view.S.hF; violetNotes(p[0], p[1], 14, -90, 50, 760); Effects.spawn('ring', { p: p.slice(), r0: 10, r1: 90, w: 4, color: PP_GOLD, life: 0.3 }); },
-  ppSweepDust(F) { const x = F.x + F.face * 100; Particles.burst(PT.DUST, x, -4, 7, { dir: F.face > 0 ? -20 : 200, spread: 60, speed: 320, size: 12, life: 0.5, alpha: 0.3, grow: 1.5, drag: 3, rgb: DUST_RGB }); woodSplinters(x, -4, 4, F.face, 300); },
-  ppStepDust(F, view) {
-    const S = view.S, x = (S.fF[0] + S.fB[0]) / 2, y = Math.max(S.fF[1], S.fB[1]);
-    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 70, squash: 0.24, w: 3, color: PP_RGB, life: 0.24, alpha: 0.7 });
-    Particles.burst(PT.DUST, x, y - 2, 5, { dir: -90, spread: 150, speed: 180, size: 10, life: 0.45, alpha: 0.3, grow: 1.4, drag: 3.5, rgb: DUST_RGB });
+};
+
+// ---------- ajudas ----------
+const mrnChips = (x, y, n, o = {}) => Effects.spawn('mrnChips', Object.assign({ x, y, n, life: 0.7 }, o));
+function mrnSawdust(x, y, n = 4, speed = 180) {
+  Particles.burst(PT.DUST, x, y, n, { dir: -90, spread: 170, speed, size: 10, flat: 0.4, rise: 4, life: 0.45, alpha: 0.3, grow: 1.5, drag: 3.6, rgb: MRN_SAW_ARR });
+}
+function mrnBrassSparks(x, y, n = 5, speed = 360) {
+  Particles.burst(PT.STREAK, x, y, n, { spread: 360, speed, size: 2, life: 0.26, drag: 2.2, alpha: 0.95, rgb: MRN_BRASS_ARR });
+}
+const mrnTag = (x, y, text, color, size = 22) => Effects.spawn('mrnTag', { p: [x, y], text, color, size, life: 0.9 });
+const mrnHandOf = view => (view && view.S && view.S.hF ? view.S.hF.slice() : [0, -150]);
+const mrnFootOf = (view, back) => (view && view.S ? (back ? view.S.fB : view.S.fF).slice() : [0, -30]);
+// onde o Lasca está desenhado agora (o quadril dele), ou a mão do mestre se a vista ainda não o tem
+function mrnDollAt(view) {
+  const ex = view && view.extra, D = ex && ex.doll ? ex.doll.S : null;
+  return D ? D.hip.slice() : mrnHandOf(view);
+}
+
+// ---------- impactos ----------
+function mrnHitCore(x, y, dir, dmg, s, big = 0) {
+  Effects.spawn('impact', { p: [x, y], size: 30 * s, color: '240,210,166', spikeColor: '255,240,176', spikes: 6 });
+  bloodSpray(x, y, Math.max(1, Math.round(dmg / 20)), dir);
+  // fim de combo fluido: dois quadros em tinta e papel de cartaz, e a pancada sacode a câmera
+  if (big >= 2) {
+    if (mrnK4()) { Kairos.impactFrame(2, { ink: [26, 15, 36], paper: [246, 241, 238] }); Kairos.shot('slam', { dir }); Kairos.wave(x, y, { amp: 16, r: 280, life: 0.28 }); }
+    mrnChips(x, y, 12, { dir: dir > 0 ? -40 : -140, spread: 160, speed: 620, size: 12 });
+    Camera.shake(11, 0.3);
+  }
+}
+Object.assign(FXP.hitTypes, {
+  // o toque do boneco: madeira seca, uma lasca ou duas
+  mrnToc: (x, y, dir, big, dmg) => {
+    mrnHitCore(x, y, dir, dmg, 0.8 + big * 0.2, big);
+    mrnChips(x, y, 3 + big * 2, { dir: dir > 0 ? -30 : -150, spread: 110, speed: 340 });
+    Effects.spawn('ring', { p: [x, y], r0: 4, r1: 38, w: 3, color: '240,210,166', life: 0.14 });
   },
-  ppBurst(F, view) {
-    const p = view.S.puppet || view.S.hF;
-    Effects.spawn('impact', { p: p.slice(), size: 86, spikes: 13, color: PP_RGB, life: 0.26 });
-    woodSplinters(p[0], p[1], 12, F.face, 640);
-    violetNotes(p[0], p[1], 16, F.face > 0 ? -20 : 200, 120, 600);
+  // o tamanco e a cabeçada: pancada cheia, lascas grandes e serragem
+  mrnTamanco: (x, y, dir, big, dmg) => {
+    mrnHitCore(x, y, dir, dmg, 1.2 + big * 0.3, big);
+    mrnChips(x, y, 7 + big * 3, { dir: dir > 0 ? -40 : -140, spread: 150, speed: 520, size: 12 });
+    mrnSawdust(x, y, 5, 240);
+    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 80 + big * 26, w: 4, color: '240,210,166', life: 0.2 });
+    if (mrnK4() && big) { Kairos.debris('mrnLasca', x, y, 3 + big, { speed: 520, size: 9, spread: 220, color: 0xd2a877, life: 1 }); Kairos.light(x, y, [255, 222, 130], 200, 0.2, 0.4); }
+    if (big) Camera.shake(5 + big * 3, 0.2);
   },
-  ppSwing(F, view) { const h = view.S.hF; sparks(h[0], h[1], 8, [255, 230, 170], -F.face, 420, 200); },
-  // dança macabra: o rastro circular do boneco girando em volta
-  ppDanceRing(F, view) {
-    const C = view.C.moves.SF;
-    Effects.spawn('danceRing', { follow: () => view.S.hF, r: 124, life: (C.s + C.a - 8) / 60 });
+  // o sapato de verniz: seco e limpo, um arco e uma faísca branca
+  mrnSapato: (x, y, dir, big, dmg) => {
+    mrnHitCore(x, y, dir, dmg, 0.9 + big * 0.25, big);
+    Effects.spawn('mrnShoeArc', { p: [x - dir * 50, y + 10], r: 60, face: dir, a0: 70, a1: -50, life: 0.16 });
+    Particles.burst(PT.STREAK, x, y, 4 + big * 2, { dir: dir > 0 ? -20 : 200, spread: 80, speed: 480, size: 2, life: 0.22, drag: 2, alpha: 0.9, rgb: [255, 255, 255] });
   },
-  ppSpiral(F, view) {
-    const x = F.x + F.face * 90;
-    Effects.spawn('shadowThreads', { p: [x, 0], n: 3, h: 330, life: 0.55 });
-    violetNotes(x, -10, 14, -90, 40, 900);
-    Camera.shake(6, 0.22);
+  // o fio: risca branca de um quadro, latão e o estalo
+  mrnFio: (x, y, dir, big, dmg) => {
+    mrnHitCore(x, y, dir, dmg, 0.9 + big * 0.2, big);
+    Effects.spawn('mrnLine', { a: [x - dir * 90, y - 10], b: [x + dir * 30, y + 4], life: 0.12, w: 3 });
+    mrnBrassSparks(x, y, 6 + big * 3);
   },
-  ppShadowRise(F) { const x = F.x + F.face * 70; Particles.burst(PT.SMOKE, x, -6, 8, { dir: -90, spread: 120, speed: 200, size: 24, life: 0.8, alpha: 0.5, grow: 1.6, drag: 2, rgb: [28, 14, 44] }); },
-  ppThreadFlash(F, view) {
-    const S = view.S, a = S.hF, b = S.puppet || [a[0] + F.face * 240, a[1]];
-    Effects.spawn('threadFlash', { a: a.slice(), b: b.slice(), life: 0.22 });
-    Effects.spawn('speedlines', { dir: F.face, life: 0.25, alpha: 0.35, n: 10 });
-  },
-  ppNeedlePour(F, view) { const b = view.S.puppet || view.S.hF; violetNotes(b[0], b[1], 10, 90, 90, 320); },
-  // supremo: um holofote e a chuva de notas enquanto as mãos chamam os fios
-  ppX(F, view) {
-    Effects.spawn('spotlight', { p: [F.x, 0], w: 160, life: 1.3, color: '255,222,130' });
-    Effects.spawn('charge', { follow: () => [lerp(view.S.hF[0], view.S.hB[0], 0.5), lerp(view.S.hF[1], view.S.hB[1], 0.5) - 30], life: 0.75, r: 190, n: 30, color: PP_GOLD });
-  },
-  ppXStrike(F) { Effects.spawn('speedlines', { dir: F.face, life: 0.35, alpha: 0.5 }); Camera.shake(8, 0.25); },
 });
 
-// rastro circular da dança macabra: arcos violeta girando em volta da mão
-FXD.danceRing = {
-  life: 0.4,
-  draw(ctx, e, age, env) {
-    const [x, y] = fxPos(e, env), k = age / e.life, r = e.r * (0.85 + 0.15 * k);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 3; i++) {
-      const a0 = age * 22 + i * 2.1;
-      ctx.strokeStyle = `rgba(${200 - i * 20},${160 + i * 20},255,${0.45 * (1 - k)})`; ctx.lineWidth = 8 - i * 2.2;
-      ctx.beginPath(); ctx.ellipse(x, y, r - i * 6, (r - i * 6) * 0.55, 0, a0, a0 + 2.2); ctx.stroke();
-    }
-    ctx.restore();
-  },
-};
+// a entidade não tem desenho próprio: quem desenha o Lasca é a vista do mestre (o segundo esqueleto)
+PROJ.mrnDoll.draw = () => {};
 
-// fio dourado que estala de um ponto a outro (o fio fantasma disparado)
-FXD.threadFlash = {
-  life: 0.22,
-  draw(ctx, e, age) {
-    const k = age / e.life, grow = Ease.o(Math.min(1, age / 0.06));
-    const b = [lerp(e.a[0], e.b[0], grow), lerp(e.a[1], e.b[1], grow)];
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(${PP_RGB},${0.45 * (1 - k)})`; ctx.lineWidth = 9;
-    poly(ctx, [e.a, b]); ctx.stroke();
-    ctx.strokeStyle = `rgba(${PP_GOLD},${0.95 * (1 - k)})`; ctx.lineWidth = 2;
-    poly(ctx, [e.a, b]); ctx.stroke();
-    ctx.restore();
-  },
-};
-
-// holofote de teatro caindo do alto sobre um ponto do palco
-FXD.spotlight = {
-  layer: 'back', life: 1.3,
-  draw(ctx, e, age, env) {
-    const [x] = e.p, k = Math.min(1, age / 0.2) * Math.min(1, (e.life - age) / 0.3);
-    const cam = env.cam, V = env.V || Display.view;
-    const top = cam.y - V.h / 2 / cam.s - 40, w = e.w || 140;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createLinearGradient(x, top, x, 0);
-    g.addColorStop(0, `rgba(${e.color || PP_GOLD},${0.02 * k})`); g.addColorStop(1, `rgba(${e.color || PP_GOLD},${0.26 * k})`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(x - 18, top); ctx.lineTo(x + 18, top); ctx.lineTo(x + w, 0); ctx.lineTo(x - w, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = `rgba(${e.color || PP_GOLD},${0.35 * k})`;
-    ctx.beginPath(); ctx.ellipse(x, 2, w, w * 0.16, 0, 0, TAU); ctx.fill();
-    ctx.restore();
-  },
-};
-
-// ---------- projéteis ----------
-// marionete lançada: o boneco é desenhado pelo titereiro (preso aos fios); aqui só o rastro violeta
-PROJ.puppetThrow.draw = (ctx, P, x, y) => {
-  if (P.t > P.out) return;
-  const f = sgn(P.vx) || 1, len = 110;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createLinearGradient(x - f * len, y, x, y);
-  g.addColorStop(0, 'rgba(150,100,255,0)'); g.addColorStop(1, 'rgba(215,190,255,0.5)');
-  ctx.fillStyle = g;
-  ctx.fillRect(Math.min(x - f * len, x), y - 9, len, 18);
-  ctx.restore();
-};
-// onda de lascas rente ao chão (queda do teatro)
-PROJ.splinterWave.draw = (ctx, P, x, y, G) => {
-  const r = 50 + P.t * 13, a = 1 - P.t / 16, x1 = x + P.face * r;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createLinearGradient(x, 0, x1, 0);
-  g.addColorStop(0, 'rgba(150,100,255,0)'); g.addColorStop(1, `rgba(215,190,255,${0.7 * a})`);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(lerp(x, x1, 0.7), -44 * a, x1, -6); ctx.lineTo(x1, 0); ctx.closePath(); ctx.fill();
-  ctx.restore();
-  if (G.frame % 3 === 0) woodSplinters(x1, -4, 2, P.face, 260);
-};
-// ---------- DOIS CORPOS ----------
-// o boneco deixado no palco: um foco de luz dourada no chão embaixo dele e, sozinho, o arco do tempo
-// que ainda fica antes de os fios o recolherem
-PROJ.ppDoll.draw = (ctx, P, x, y, G) => {
-  const solo = !P.ctl && !P.fl, k = solo ? clamp(P.left / PP_DOLL_LEFT, 0, 1) : 1;
-  const pulse = 0.8 + 0.2 * Math.sin(G.frame * 0.15);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(x, -2, 4, x, -2, 74);
-  g.addColorStop(0, `rgba(${PP_GOLD},${0.34 * pulse})`); g.addColorStop(1, 'rgba(255,222,130,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, -2, 74, 16, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = `rgba(${PP_RGB},${0.55 * pulse})`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(x, -2, 50, 10, 0, 0, TAU); ctx.stroke();
-  if (solo) {
-    // o tempo que resta: um arco dourado acima do gorro
-    ctx.strokeStyle = `rgba(${PP_GOLD},0.75)`; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(x, y - 78, 13, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
-  }
-  // a sentinela prepara o golpe: uma faísca violeta nos olhos
-  if (P.strike > 0 && P.strike <= 7) {
-    const r = 10 + P.strike * 3;
-    ctx.strokeStyle = `rgba(${PP_RGB},${0.9 - P.strike * 0.08})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x + P.face * 8, y - 50, r, 0, TAU); ctx.stroke();
-  }
-  ctx.restore();
-};
-
-// o boneco pousa no palco: anel, poeira, lascas e (deixado de propósito) o letreiro
-FXP.events.ppPlant = (e) => {
-  Effects.spawn('ring', { p: [e.px, -4], r0: 8, r1: 90, squash: 0.22, w: 4, color: PP_GOLD, life: 0.3 });
-  Particles.burst(PT.DUST, e.px, -4, 6, { dir: -90, spread: 160, speed: 200, size: 11, life: 0.45, alpha: 0.3, grow: 1.5, drag: 3.2, rgb: DUST_RGB });
-  woodSplinters(e.px, -6, 4, 1, 260);
-  if (e.ann) Effects.spawn('popText', { p: [e.px, -190], text: 'DOIS CORPOS', color: '255,222,130', size: 28, life: 0.9 });
-  Sound.sfx('plant', 0.8);
-};
-// troca de lugar: um fio dourado estala entre os dois pontos, fumaça violeta nos dois lugares
-FXP.events.ppSwap = (e, G) => {
-  const y = -110;
-  Effects.spawn('threadFlash', { a: [e.x0, y], b: [e.x1, y], life: 0.26 });
-  Effects.spawn('threadFlash', { a: [e.x1, y - 20], b: [e.x0, y - 20], life: 0.26 });
-  for (const x of [e.x0, e.x1]) {
-    Particles.burst(PT.SMOKE, x, -60, 7, { dir: -90, spread: 200, speed: 160, size: 22, life: 0.5, alpha: 0.45, grow: 1.6, drag: 2.4, rgb: [60, 34, 100] });
-    violetNotes(x, -110, 6, -90, 160, 260);
-  }
-  Effects.spawn('popText', { p: [e.x1, -230], text: 'TROCA!', color: '215,190,255', size: 30, life: 0.7 });
-  Sound.sfx('swap', 1);
-  Camera.shake(5, 0.18);
-  void G;
-};
-// golpe do boneco pelas costas de quem estava defendendo (não se bloqueia)
-FXP.events.ppBack = (e) => {
-  Effects.spawn('popText', { p: [e.px, e.py - 120], text: 'PELAS COSTAS!', color: '255,222,130', size: 30, life: 0.8 });
-  sparks(e.px, e.py, 12, [255, 236, 170], 1, 640, 360);
-  Sound.sfx('stringsCut', 0.6);
-};
-// a sentinela vê alguém chegar: estalo de madeira e notas
-FXP.events.ppSentry = (e) => { violetNotes(e.px, e.py - 20, 6, -90, 120, 220); Sound.sfx('wood', 0.5); };
-
-// o fio esticado rente ao chão entre o titereiro e o boneco (corpo deixado, fio-armadilha); com
-// `up`, a cruz sobe e o meio do fio sobe junto até a cintura do oponente
-FXD.ppWireFx = {
-  layer: 'front', life: 0.4,
-  draw(ctx, e, age) {
-    const a = e.hand(), b = e.doll();
-    if (!a || !b) return;
-    const k = age / e.life, snap = Ease.o(Math.min(1, age / 0.06)), lift = e.up ? Ease.o(Math.min(1, age / 0.12)) * e.up : 0;
-    const y = -30 - lift, fx = e.foot();
-    const pts = [a, [fx, y], [lerp(fx, b[0], snap), y], [lerp(fx, b[0], snap), lerp(y, b[1], snap)]];
-    ctx.save();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(${PP_RGB},${0.5 * (1 - k)})`; ctx.lineWidth = 8; poly(ctx, pts); ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = `rgba(${PP_GOLD},${0.95 * (1 - k * 0.6)})`; ctx.lineWidth = 2; poly(ctx, pts); ctx.stroke();
-    ctx.restore();
-  },
-};
-function ppWireSpawn(F, view, up) {
-  const ex = view.extra;
-  Effects.spawn('ppWireFx', {
-    life: 0.42, up,
-    hand: () => view.S.hF.slice(),
-    foot: () => view.S.fF[0] + F.face * 10,
-    doll: () => (ex && ex.S ? ex.S.hip.slice() : null),
-  });
-  sparks(view.S.fF[0], -20, 10, [255, 236, 170], F.face, 620, 40);
-}
+// ---------- movimento base e golpes ----------
 Object.assign(FXP.moves, {
-  ppWire(F, view) { ppWireSpawn(F, view, 0); Camera.shake(5, 0.2); },
-  ppWireUp(F, view) { ppWireSpawn(F, view, 120); },
-  // marionete viva: os fios da cruz presos nos pulsos e na cintura do oponente enquanto o combo dura
-  ppHoist(F, view) {
-    const O = G.M.fighters[1 - F.slot], dv = G.views[1 - F.slot], mvAt = F.mvAt;
-    Effects.spawn('threadBind', { view: dv, av: view, alive: () => F.st === 'attack' && F.mvAt === mvAt, life: 1, layer: 'mid' + O.slot });
+  // a cada quadro: o tom do fio (a nota que o rival OUVE), o "clac" do boneco no pouso, a entrada e a vitória
+  'frame.puppeteer'(F, view) {
+    if (!view || !view.S) return;
+    const ex = view.extra;
+    if (!ex) return;
+    if (ex.clac) { ex.clac = 0; Sound.sfx('mrnToc', 0.35, { pitch: 1.3 }); const p = mrnDollAt(view); mrnSawdust(p[0], -4, 2, 120); }
+    // o tom contínuo: mudo no Surdo, violoncelo no Afinado, violino no Agudo (uma nota longa a cada meio segundo)
+    if (ex.mode === 'stage' && ex.note >= 1 && ex.t % 30 === 0) Sound.sfx('mrnFio', ex.note >= 2 ? 0.2 : 0.12, { pitch: 0.5 + ex.T / 100 * 1.5 });
+    if (ex.P && ex.P.mode === 'drag' && ex.t % 6 === 0) { mrnSawdust(ex.P.x, -4, 2, 140); Sound.sfx('mrnToc', 0.2, { pitch: 0.8 }); }
+    if (F.anim === 'intro') {
+      if (F.af === 30) Sound.sfx('mrnCortina', 0.8);
+      if (F.af === 52) Sound.sfx('mrnGuizo', 0.6);
+      if (F.af === 84) { Sound.sfx('mrnToc', 0.6); mrnBrassSparks(view.S.hF[0], view.S.hF[1] + 40, 4, 200); }
+    }
+    if (F.anim === 'victory' && F.af === 40) Sound.sfx('mrnGuizo', 0.7);
   },
+  'land.puppeteer'(F, view, e) { if (view && view.extra && view.extra.land) view.extra.land(e && e.v ? e.v : 600); },
+  'jump.puppeteer'(F, view) { if (view && view.extra) Sound.sfx('mrnGuizo', 0.25, { pitch: 1.2 }); },
+  'dash.puppeteer'(F, view) {
+    const h = view.S.hip;
+    Effects.spawn('mrnShoeArc', { p: [h[0] - F.face * 20, h[1] + 30], r: 50, face: -F.face, a0: 40, a1: -20, life: 0.16 });
+  },
+
+  // o pulso estala a cruzeta: uma faísca de latão na mão e, no palco, uma risca que corre o fio até o boneco
+  mrnPulso(F, view) {
+    const p = mrnHandOf(view), ex = view.extra;
+    mrnBrassSparks(p[0], p[1], 3, 220);
+    if (ex && ex.mode === 'stage') ex.strum(4);
+  },
+  mrnPuxao(F, view) {
+    const p = mrnHandOf(view), ex = view.extra;
+    Effects.spawn('ring', { p, r0: 40, r1: 8, w: 3, color: MRN_THREAD_RGB, life: 0.16 });
+    if (ex && ex.mode === 'stage') ex.strum(6);
+  },
+  mrnPoeira(F, view) {
+    const p = mrnDollAt(view);
+    mrnSawdust(p[0], -4, 7, 300); mrnChips(p[0], -8, 5, { speed: 380 });
+    Decals.crack(p[0], 30, 4, 1);
+    Camera.shake(4, 0.16);
+  },
+  mrnGuizoFx(F, view) { const p = mrnDollAt(view); mrnBrassSparks(p[0], p[1] - 40, 6, 300); },
+  mrnChute(F, view) { Effects.spawn('mrnShoeArc', { p: view.S.hip.slice(), r: 92, face: F.face, a0: 70, a1: -60, life: 0.16 }); },
+  mrnRasteira(F) { Effects.spawn('mrnShoeArc', { p: [F.x, 44], r: 112, face: F.face, a0: -150, a1: -34, life: 0.2 }); mrnSawdust(F.x + F.face * 70, -4, 4, 220); },
+  mrnSalto(F) { mrnSawdust(F.x, -4, 4, 200); },
+  mrnGiro(F, view) {
+    const c = view.S.neck;
+    Effects.spawn('ring', { p: [c[0], c[1] - 40], r0: 10, r1: 60, w: 3, squash: 0.4, color: MRN_THREAD_RGB, life: 0.2 });
+  },
+  mrnArcoFx(F, view) {
+    const p = mrnHandOf(view);
+    Effects.spawn('mrnShoeArc', { p, r: 100, face: F.face, a0: -10, a1: -190, life: 0.26 });
+  },
+  // Fisgada (na mão): o fio sai reto 260 e volta
+  mrnFisgaFx(F, view) {
+    const ex = view.extra;
+    if (ex && ex.mode !== 'hand') return false;
+    const a = mrnHandOf(view);
+    Effects.spawn('mrnLine', { a, b: [a[0] + F.face * 250, a[1] + 30], life: 0.2 });
+    return true;
+  },
+  mrnEnrola(F, view) {
+    const p = mrnHandOf(view);
+    Effects.spawn('charge', { follow: () => view.S.hF, life: 0.22, r: 46, n: 10, color: MRN_THREAD_RGB });
+    mrnBrassSparks(p[0], p[1], 3, 160);
+  },
+  mrnChicoteFx(F, view) {
+    const a = mrnHandOf(view);
+    Effects.spawn('mrnLine', { a, b: [a[0] + F.face * (F.mv === 'X' ? 320 : 200), a[1] + 16], life: 0.22, w: 3 });
+    if (mrnK4()) Kairos.chroma(0.12, 0.1);
+  },
+});
+
+// ---------- eventos da mecânica ----------
+Object.assign(FXP.events, {
+  // o boneco recebe a ordem: a nota do começo do golpe corre o fio (mais depressa no Agudo)
+  mrnRege(e, G) {
+    const v = G.views[e.slot];
+    if (v && v.extra) v.extra.strum(e.note >= 2 ? 2 : e.note === 0 ? 7 : 4);
+    Sound.sfx('mrnDedilha', 0.25, { pitch: e.note >= 2 ? 1.8 : e.note === 0 ? 0.6 : 1.1 });
+  },
+  // todo contato do boneco: ele estremece e solta serragem
+  mrnBate(e) { if (e.r === 'hit') mrnSawdust(e.px, e.py, 2, 150); },
+  mrnPlanta(e) { Sound.sfx('mrnPlanta', 0.7); mrnSawdust(e.px, -4, 4, 200); },
+  mrnMao(e, G) { const v = G.views[e.slot]; Sound.sfx('mrnToc', 0.3, { pitch: 1.4 }); if (v && v.S) mrnBrassSparks(v.S.hF[0], v.S.hF[1] + 30, 3, 160); },
+  mrnLanca(e) { Sound.sfx('mrnGuizo', 0.6, { pitch: 1.2 }); Effects.spawn('speedlines', { dir: e.face, life: 0.14, n: 5, alpha: 0.2 }); },
+  // o boneco apanhou sem cortar: as juntas se espalham
+  mrnClack(e, G) {
+    const v = G.views[e.slot];
+    mrnChips(e.px, e.py, 9, { dir: e.dir > 0 ? -30 : -150, spread: 140, speed: 520, size: 11 });
+    Effects.spawn('impact', { p: [e.px, e.py], size: 34, color: '240,210,166', spikes: 7 });
+    if (v && v.extra) v.extra.doll.jolt(e.px, e.py, e.dir * 420, -200);
+    Sound.sfx('mrnTamanco', 0.6, { pitch: 1.3 }); Sound.sfx('mrnGuizo', 0.5);
+  },
+  // o fio cortou: as pontas enrolam, o boneco desaba
+  mrnCorta(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot];
+    Effects.spawn('mrnCutEnds', { x: e.px, y: e.py });
+    mrnTag(e.px, e.py - 70, 'FIO CORTADO', '#ff6a5a', 26);
+    mrnChips(e.px, e.py + 20, 8, { speed: 420 });
+    if (v && v.extra) v.extra.doll.jolt(e.px, e.py, 0, 300);
+    if (mrnK4()) { Kairos.chroma(0.3, 0.2); Kairos.grade('ash', 0.5, 0.5); }
+    ScreenFX.doFlash(0.14, '255,222,130');
+    Sound.sfx('mrnCorta', 1); Camera.shake(6, 0.2);
+    void F;
+  },
+  mrnReata(e) {
+    mrnTag(e.px, e.py - 80, e.how === 'pick' ? 'NA MÃO' : 'REATADO', MRN_GOLD_HI, 22);
+    Effects.spawn('ring', { p: [e.px, e.py], r0: 50, r1: 8, w: 4, color: MRN_THREAD_RGB, life: 0.3 });
+    mrnBrassSparks(e.px, e.py, 8, 260);
+    Sound.sfx('mrnReata', 0.9);
+  },
+  mrnSolto(e, G) {
+    const F = G.M.fighters[e.slot];
+    mrnTag(F.x, F.y - 250, 'FIO SOLTO', '#b8b0c8', 18);
+    Sound.sfx('mrnDedilha', 0.5, { pitch: 0.4 });
+  },
+  // a Descarga: em Pinça, o rótulo; No Limite, a onda
+  mrnDescarga(e) {
+    mrnTag(e.px, e.py - 60, e.pin ? 'PINÇA!' : 'DESCARGA', MRN_GOLD_HI, e.pin ? 30 : 22);
+    Effects.spawn('ring', { p: [e.px, e.py], r0: 10, r1: e.lim ? 190 : 120, w: 6, color: MRN_THREAD_RGB, life: 0.26 });
+    mrnBrassSparks(e.px, e.py, 12, 520);
+    if (mrnK4()) { Kairos.wave(e.px, e.py, { amp: e.lim ? 22 : 12, r: e.lim ? 340 : 220, life: 0.28 }); Kairos.light(e.px, e.py, [255, 222, 130], 280, 0.25, 0.6); }
+    Sound.sfx('mrnDescarga', 1, { pitch: e.lim ? 1.3 : 1 });
+    Camera.shake(e.lim ? 9 : 5, 0.22);
+  },
+  // No Limite há tempo demais: o fio range (aviso de que vai cortar)
+  mrnTenso(e, G) {
+    const F = G.M.fighters[e.slot];
+    mrnTag((F.x + e.px) / 2, -210, 'NO LIMITE!', '#ff9a6a', 18);
+    Sound.sfx('mrnFio', 0.5, { pitch: 2.4 });
+  },
+  mrnArrasta(e) { mrnSawdust(e.px, -4, 4, 200); Sound.sfx('mrnToc', 0.3, { pitch: 0.7 }); },
+  mrnTroca(e) {
+    for (const x of [e.x0, e.x1]) { Effects.spawn('ring', { p: [x, -110], r0: 70, r1: 10, w: 4, squash: 1.5, color: MRN_THREAD_RGB, life: 0.2 }); mrnBrassSparks(x, -110, 5, 260); }
+    Effects.spawn('mrnLine', { a: [e.x0, -150], b: [e.x1, -150], life: 0.16 });
+    Sound.sfx('mrnTroca', 1);
+  },
+  // o Estilingue: a linha branca de um quadro entre os dois lugares e a onda
+  mrnEstilingue(e) {
+    Effects.spawn('mrnLine', { a: [e.x0, -120], b: [e.x1, -120], life: 0.1, w: 5 });
+    Effects.spawn('speedlines', { dir: sgn(e.x1 - e.x0) || 1, life: 0.25, n: 12, alpha: 0.4 });
+    if (mrnK4()) { Kairos.wave((e.x0 + e.x1) / 2, -110, { amp: 14, r: 380, life: 0.3 }); Kairos.impactFrame(1, { ink: [26, 15, 36], paper: [255, 240, 176] }); }
+    Sound.sfx('mrnEstilingue', 1);
+  },
+  mrnDedilha(e, G) {
+    const v = G.views[e.slot];
+    if (v && v.extra) v.extra.strum(e.n);
+    Sound.sfx('mrnDedilha', 0.9, { pitch: clamp(14 / Math.max(4, e.n), 0.6, 2) });
+  },
+  mrnRecolhe(e) { Sound.sfx('mrnEstalo', 0.7, { pitch: 0.8 }); mrnSawdust(e.px, -4, 4, 220); },
+  mrnAfina(e, G) {
+    const v = G.views[e.slot], p = mrnHandOf(v);
+    Effects.spawn('ring', { p, r0: 34, r1: 6, w: 3, color: MRN_THREAD_RGB, life: 0.2 });
+    mrnTag(p[0], p[1] - 40, e.wind >= 180 ? 'DUAS VOLTAS' : 'UMA VOLTA', MRN_GOLD_HI, 16);
+  },
+  mrnChamada(e) { mrnBrassSparks(e.px, e.py - 60, 6, 300); Sound.sfx('mrnGuizo', 0.7, { pitch: 1.4 }); },
+  mrnGangorra(e) { Sound.sfx('mrnGuizo', 0.6); mrnSawdust(e.px, -4, 4, 220); },
 });

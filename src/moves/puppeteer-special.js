@@ -1,417 +1,506 @@
-// Mestre das Marionetes — especiais, golpes aéreos e supremo (com cinemática). Os especiais usam a
-// mecânica DOIS CORPOS (puppeteer.js): cada um tem uma forma com o boneco na mão e outra com o boneco
-// deixado no palco, comandado de longe.
-// Especiais: a troca de lugar (o boneco voa para trás do oponente e os dois trocam de posição pelos
-// fios: pinça), o pêndulo de fios (anti-aéreo que cobre a frente e as costas; com o boneco no palco é
-// ele que salta de lá), o corpo deixado (o titereiro recua e larga o boneco de sentinela, com o fio
-// rente ao chão entre os dois derrubando quem passar) e o fio fantasma (prende e puxa; com o boneco no
-// palco os fios o recolhem e ele arrasta o oponente pelas costas). No ar: o boneco cadente (jogado
-// para baixo, fica de pé onde cair) e o rapel de fios (o titereiro desce pelos fios até o boneco).
-// Supremo: o Teatro das Almas — fios dourados descem do alto da tela e prendem o oponente, que é
-// erguido e sacudido como marionete; o titereiro faz a reverência, bate o oponente no chão de um lado
-// e do outro e corta os fios.
+// Mestre das Marionetes — especiais, ↓ e ← pesado, aéreos com especial, o supremo e a IA. Cada especial tem a forma com o
+// boneco NA MÃO e a forma com o boneco NO PALCO (e o ↓ especial tem a terceira: reatar o fio cortado).
+//   especial      Boneco Lançado     arremessa o Lasca; onde o voo acaba, ele fica · no palco: Cabeçada (salta 160)
+//   → especial    Troca de Lugar     os dois corpos trocam de lugar · Agudo: Estilingue (os dois se cruzam batendo; gasta)
+//                                    · na mão: joga o boneco atrás do rival e troca
+//   ↓ especial    Soltar o Boneco    deixa o Lasca no chão e recua (termina em T 18) · no palco: Dedilhar (uma nota corre
+//                                    o fio e o boneco roda os braços) · cortado: Reatar (30 quadros exposto)
+//   ↑ especial    Volta por Cima     gira o boneco por cima da cabeça, da frente às costas · no palco: Alçar (sobe 280,
+//                                    pende 20 quadros e cai de tamancos)
+//   ← especial    Recolher           puxa o Lasca de volta empurrando quem estiver no caminho (gasta) · na mão: Fisgada
+//   ↓ pesado      Afinar o Fio       enrola uma volta de fio na cruzeta: +90 de afinação, o fio encurta 90
+//   ← pesado      Chicote de Fio     estala o fio à frente; em Pinça, chama o boneco às costas do rival
+//   no ar         Boneco Cadente     joga o Lasca em diagonal · no palco: Travessia (desliza pelo fio até ele)
+//   no ar ↓       Gangorra           ele desce, o boneco sobe
+//   supremo       O Títere           CINE.mrnTitere
 'use strict';
 
-Object.assign(CHAR_DEFS.puppeteer.poses, ppPoses({
-  // ---- especiais ----
-  // dança macabra: a cruz erguida ao lado da cabeça, o boneco rodando em volta
-  ppDanceW: { hip: [-8, -82], ln: -4, hd: 2, hF: [20, -42], hB: [-16, 26], fF: [32, 0], fB: [-36, 0], pl: 110, pa: 150, aux: 3, glow: 0.5 },
-  ppDance: { hip: [6, -80], ln: 8, hd: -2, hF: [34, -36], hB: [-18, 28], fF: [40, 0], fB: [-36, 0], pl: 124, aux: 3, glow: 0.9 },
-  ppDanceEnd: { hip: [22, -68], ln: 26, hd: -8, hF: [60, -10], hB: [-24, 30], fF: [76, 0], fB: [-52, 0], pl: 240, pa: -4, aux: 2, glow: 1 },
-  // fios ao céu: a cruz sobe de baixo até o alto e o boneco sobe em espiral
-  ppSkyW: { hip: [-4, -60], ln: 22, hd: 6, hF: [30, 24], hB: [8, 38], fF: [36, 0], fB: [-36, 0], pl: 70, pa: 80, aux: 3, glow: 0.4 },
-  ppSky1: { hip: [4, -84], ln: 0, hd: -10, hF: [36, -30], hB: [-14, 26], fF: [34, 0], fB: [-32, 0], pl: 150, pa: 10, aux: 3, glow: 0.8 },
-  ppSky2: { hip: [2, -92], ln: -10, hd: -22, hF: [18, -62], hB: [-18, 18], fF: [30, 0], fB: [-30, 0], pl: 290, pa: -82, aux: 3, glow: 1 },
-  // teatro de sombras: a cruz desce com força e o boneco bate no chão à frente
-  ppShadowW: { hip: [-6, -90], ln: -10, hd: -8, hF: [14, -62], hB: [-16, 18], fF: [30, 0], fB: [-32, 0], pl: 120, pa: -98, aux: 2, glow: 0.6 },
-  ppShadow: { hip: [4, -52], ln: 34, hd: 8, hF: [40, 30], hB: [-6, 40], fF: [44, 0], fB: [-38, 0], pl: 84, pa: 56, aux: 2, glow: 1 },
-  // fio fantasma: a cruz arremessada reta (os fios voam) e as duas mãos puxam para trás
-  ppGhostW: { hip: [-8, -84], ln: -8, hd: 0, hF: [-6, -34], hB: [-14, 22], fF: [32, 0], fB: [-40, 0], pl: 60, pa: 160, aux: 2, glow: 0.5 },
-  ppGhost: { hip: [12, -78], ln: 16, hd: -4, hF: [62, -16], hB: [-20, 28], fF: [50, 0], fB: [-40, 0], pl: 270, pa: -4, aux: 2, glow: 1 },
-  ppYank: { hip: [-18, -80], ln: -20, hd: 8, hF: [14, -6], hB: [-14, 10], fF: [40, 0], fB: [-48, 0], pl: 44, pa: 50, aux: 1, glow: 0.8 },
-  // troca de lugar: as duas mãos puxam os fios para o alto; depois a cruz estala como chicote curto
-  ppSwapPull: { hip: [-4, -82], ln: 4, hd: -10, hF: [14, -60], hB: [-24, -40], fF: [30, 0], fB: [-34, 0], glow: 1 },
-  ppWhipW: { hip: [-8, -84], ln: -8, hd: 2, hF: [-8, -40], hB: [-20, 24], fF: [30, 0], fB: [-36, 0] },
-  ppWhip: { hip: [10, -78], ln: 18, hd: -4, hF: [60, -18], hB: [-22, 28], fF: [50, 0], fB: [-40, 0] },
-  // pêndulo de fios: a cruz gira acima da cabeça e o boneco passa pela frente, pelo alto e pelas costas
-  ppPend: { hip: [0, -84], ln: 2, hd: -12, hF: [34, -46], hB: [-18, 20], fF: [34, 0], fB: [-30, 0], pl: 150, aux: 2, glow: 0.8 },
-  ppPendEnd: { hip: [-2, -84], ln: 0, hd: -14, hF: [10, -58], hB: [-20, 18], fF: [32, 0], fB: [-30, 0], pl: 150, aux: 2, glow: 0.6 },
-  // corpo deixado: solta o boneco, salta para trás e puxa o fio rente ao chão
-  ppLeaveW: { hip: [-4, -80], ln: 6, hd: 2, hF: [30, -10], hB: [-14, 24], fF: [30, 0], fB: [-30, 0] },
-  ppLeaveHop: { hip: [-20, -88], ln: -4, hd: 6, hF: [30, -30], hB: [-24, 10], fF: [14, -20], fB: [-40, -14], glow: 0.4 },
-  ppWireYank: { hip: [-6, -76], ln: 2, hd: 4, hF: [26, -30], hB: [-16, 12], fF: [40, 0], fB: [-46, 0], glow: 1 },
-  // regendo o boneco de longe: a cruz erguida e a outra mão aberta como um maestro
-  ppConductA: { hip: [-2, -84], ln: 6, hd: -6, hF: [30, -50], hB: [-30, -14], fF: [30, 0], fB: [-30, 0], glow: 0.8 },
-  ppConductB: { hip: [0, -84], ln: 8, hd: -2, hF: [42, -24], hB: [-26, -40], fF: [30, 0], fB: [-30, 0], glow: 0.8 },
-  // ---- no ar ----
-  ppAirThrowDown: { hip: [0, -90], ln: 20, hd: 12, hF: [52, 20], hB: [-18, 20], fF: [20, -36], fB: [-16, -20], glow: 0.8 },
-  ppReelW: { hip: [0, -90], ln: -6, hd: -6, hF: [40, -30], hB: [-20, 10], fF: [22, -34], fB: [-14, -20] },
-  ppReel: { hip: [0, -88], ln: -26, hd: 10, hF: [54, 10], hB: [-10, -20], fF: [62, 8], fB: [20, -30], glow: 0.8 },
-  ppAirJabW: { hip: [0, -90], ln: -6, hd: 2, hF: [10, -30], hB: [-22, 16], fF: [24, -30], fB: [-14, -14], pl: 40, pa: 80 },
-  ppAirJab: { hip: [0, -88], ln: 18, hd: 6, hF: [50, -10], hB: [-18, 22], fF: [20, -36], fB: [-22, -16], pl: 104, pa: 18, aux: 1 },
-  ppAirKickW: { hip: [0, -88], ln: 8, hd: 2, hF: [26, -20], hB: [-14, 20], fF: [26, -46], fB: [-6, -30] },
-  ppAirKick: { hip: [0, -88], ln: -18, hd: 4, hF: [22, -26], hB: [-20, 18], fF: [88, -26], fB: [-8, -36] },
-  ppAirTwirl: { hip: [0, -90], ln: 8, hd: 2, hF: [36, -26], hB: [-16, 20], fF: [20, -36], fB: [-12, -20], pl: 118, pa: -30, aux: 3, glow: 0.6 },
-  ppAirTwirlEnd: { hip: [0, -90], ln: 26, hd: 8, hF: [40, 8], hB: [-18, 24], fF: [22, -40], fB: [-16, -22], pl: 124, pa: 56, aux: 2, glow: 0.8 },
-  ppAirDiveW: { hip: [0, -90], ln: -10, hd: -6, hF: [8, -40], hB: [-16, 16], fF: [22, -30], fB: [-14, -16], pl: 70, pa: -120, aux: 2, glow: 0.5 },
-  ppAirDive: { hip: [0, -88], ln: 24, hd: 10, hF: [54, 10], hB: [-14, 24], fF: [22, -36], fB: [-10, -20], pl: 236, pa: 46, aux: 2, glow: 1 },
-  ppAirDownW: { hip: [0, -92], ln: -4, hd: -4, hF: [26, -40], hB: [-16, 16], fF: [22, -32], fB: [-12, -18], pl: 60, pa: -60, aux: 2 },
-  ppAirDown: { hip: [0, -88], ln: 16, hd: 12, hF: [38, 26], hB: [-12, 22], fF: [18, -38], fB: [-14, -22], pl: 130, pa: 76, aux: 2 },
-  ppPlungeW: { hip: [0, -92], ln: -6, hd: -8, hF: [12, -56], hB: [-10, 10], fF: [24, -34], fB: [-16, -28], pl: 90, pa: -100, aux: 2, glow: 0.6 },
-  ppPlunge: { hip: [0, -96], ln: 8, hd: 12, hF: [26, 18], hB: [-14, 28], fF: [12, -30], fB: [-12, -26], pl: 96, pa: 92, aux: 2, glow: 1 },
-  ppDiveKick: { hip: [0, -88], ln: -30, hd: 14, hF: [2, -34], hB: [-20, -14], fF: [62, 10], fB: [-20, -40] },
-  ppNeedleW: { hip: [0, -92], ln: -4, hd: -10, hF: [8, -58], hB: [-14, 14], fF: [24, -34], fB: [-16, -28], pl: 70, pa: -110, aux: 2, glow: 1 },
-  ppNeedle: { hip: [0, -96], ln: 12, hd: 16, hF: [30, 34], hB: [-16, 30], fF: [26, -44], fB: [-18, -40], pl: 80, pa: 100, aux: 2, glow: 1 },
-  // ---- supremo e cinemática ----
-  // as duas mãos erguidas ao céu chamando os fios; depois cada mão puxa um fio
-  ppXCall: { hip: [-4, -88], ln: -10, hd: -22, hF: [22, -66], hB: [-22, -64], fF: [30, 0], fB: [-30, 0], glow: 1 },
-  ppXStrike: { hip: [10, -78], ln: 16, hd: -4, hF: [56, -30], hB: [-30, -46], fF: [48, 0], fB: [-40, 0], glow: 1 },
-  ppXPlayA: { hip: [-4, -86], ln: -6, hd: -10, hF: [34, -54], hB: [-26, -22], fF: [30, 0], fB: [-30, 0], glow: 1 },
-  ppXPlayB: { hip: [-4, -86], ln: -6, hd: -10, hF: [30, -20], hB: [-30, -56], fF: [30, 0], fB: [-30, 0], glow: 1 },
-  ppXHaul: { hip: [-22, -76], ln: -24, hd: 6, hF: [-4, -4], hB: [-30, 4], fF: [44, 0], fB: [-54, 0], glow: 1 },
-  ppXSwing: { hip: [12, -70], ln: 32, hd: 10, hF: [48, 30], hB: [-20, 36], fF: [52, 0], fB: [-46, 0], glow: 1 },
-  ppXBow: { hip: [-6, -78], ln: 34, hd: 22, hF: [40, 36], hB: [-36, 20], fF: [26, 0], fB: [-30, 0], glow: 0.4 },
-  ppXCut: { hip: [8, -84], ln: 6, hd: -6, hF: [20, -30], hB: [54, -44], fF: [42, 0], fB: [-36, 0], glow: 1 },
-  ppXCutEnd: { hip: [4, -84], ln: 10, hd: 4, hF: [22, 6], hB: [40, 30], fF: [40, 0], fB: [-36, 0], glow: 0.5 },
+const MRN_THROW_V = 1300, MRN_THROW_F = 12;            // o arremesso: 12 quadros a 1300 u/s (260), saindo 50 à frente
+const MRN_SLING_V = 1500, MRN_SLIDE_V = 900, MRN_RECALL_V = 1100;
+const MRN_STRUM_V = [900, 1600];                       // a nota do Dedilhar: do Surdo ao No Limite
+const MRN_X_LEN = 300, MRN_X_FINAL = 262, MRN_X_OPEN = 20, MRN_X_FINAL_DMG = 100;
+const MRN_X_DANCE = [[80, 16], [98, 16], [116, 18], [134, 20], [152, 24]];
+const MRN_X_YANK = [[196, 28], [214, 28]];
+
+mrnFreeHit('throw', { dmg: 34, stun: 22, bstun: 12, kb: [300, -60], stop: 6, h: 'mid', fx: 'mrnTamanco', sfx: 'mrnTamanco', big: 1, dp: 'mrnDDive', dj: ['head'], dpad: 24 });
+mrnFreeHit('drop', { dmg: 30, stun: 20, bstun: 11, kb: [260, -100], stop: 5, h: 'high', fx: 'mrnTamanco', sfx: 'mrnTamanco', dp: 'mrnDDive', dj: ['head'], dpad: 24 });
+mrnFreeHit('shove', { dmg: 20, stun: 18, bstun: 10, kb: [280, 0], stop: 4, h: 'mid', fx: 'mrnToc', sfx: 'mrnToc', dp: 'mrnDHug', dj: ['hF', 'hB'], dpad: 20 });
+mrnFreeHit('strum', { dmg: 28, stun: 20, bstun: 12, kb: [240, -60], stop: 5, h: 'mid', fx: 'mrnToc', sfx: 'mrnDedilha', both: true, dp: 'mrnDSpin', dj: ['hF', 'hB'], dpad: 22 });
+mrnFreeHit('recall', { dmg: 24, stun: 24, bstun: 12, kb: [140, 0], stop: 5, h: 'mid', fx: 'mrnTamanco', sfx: 'mrnTamanco', both: true, dp: 'mrnDDive', dj: ['head', 'hip'], dpad: 24 });
+mrnFreeHit('sling', { dmg: 30, stun: 24, bstun: 12, kb: [420, -160], stop: 6, h: 'mid', fx: 'mrnTamanco', sfx: 'mrnTamanco', big: 1, both: true, dp: 'mrnDStar', dj: ['hF', 'hB', 'fF'], dpad: 20 });
+mrnFreeHit('call', { dmg: 26, stun: 20, bstun: 12, kb: [300, -60], stop: 6, h: 'mid', fx: 'mrnTamanco', sfx: 'mrnTamanco', big: 1, mrnHeavy: true, dp: 'mrnDHead', dj: ['head'], dpad: 24 });
+mrnFreeHit('seesaw', { dmg: 30, stun: 30, bstun: 12, kb: [40, -820], akb: [40, -820], stop: 6, h: 'mid', fx: 'mrnToc', sfx: 'mrnGuizo', big: 1, dp: 'mrnDUp', dj: ['hF', 'hB'], dpad: 22 });
+
+Object.assign(MRN_DEF.poses, mrnPoses({
+  // Boneco Lançado: o braço recolhe atrás da cartola e arremessa por cima
+  mrnThrowW: { hip: [-10, -84], ln: -10, hd: 2, hF: [-12, -44], hB: [20, 10], fF: [14, 0], fB: [-22, 0], pl: 44, pa: 170, aux: 4, glow: 0.5 },
+  mrnThrow: { hip: [14, -76], ln: 20, hd: -4, hF: [60, -12], hB: [-22, 30], fF: [36, 0], fB: [-30, 0], glow: 0.8 },
+  mrnThrowEnd: { hip: [8, -80], ln: 10, hd: -2, hF: [46, -30], hB: [-22, 28], fF: [28, 0], fB: [-24, 0] },
+  // Troca de Lugar: a cruzeta gira no alto, o corpo vira no próprio eixo
+  mrnSwapW: { hip: [-4, -84], ln: -6, hd: -6, hF: [10, -62], hB: [-24, 0], fF: [12, 0], fB: [-14, 0], glow: 0.5 },
+  mrnSwap: { hip: [0, -90], ln: 0, hd: 0, hF: [24, -58], hB: [-26, -30], fF: [8, -10], fB: [-8, -4], glow: 1 },
+  // Estilingue: deitado no ar, puxado pelo fio, os dois pés atrás
+  mrnSling: { hip: [10, -66], ln: 62, hd: -26, hF: [60, -10], hB: [50, 4], fF: [-40, -30], fB: [-56, -18], glow: 1 },
+  // Soltar o Boneco: pousa o Lasca no chão e sai num pulinho para trás
+  mrnSetDown: { hip: [2, -64], ln: 26, hd: 6, hF: [46, 30], hB: [-20, 30], fF: [18, 0], fB: [-18, 0] },
+  mrnHopBack: { hip: [-12, -88], ln: -14, hd: 6, hF: [40, -30], hB: [-22, 16], fF: [22, -18], fB: [-18, -26] },
+  // Dedilhar: a mão de trás belisca o fio junto à cruzeta e solta
+  mrnStrumW: { hip: [-6, -85], ln: -8, hd: -8, hF: [30, -48], hB: [34, -40], fF: [14, 0], fB: [-16, 0], glow: 0.4 },
+  mrnStrum: { hip: [-8, -85], ln: -12, hd: -12, hF: [32, -50], hB: [-10, -30], fF: [14, 0], fB: [-18, 0], glow: 0.9 },
+  // Reatar: ajoelha e dá o nó, de cabeça baixa (30 quadros exposto)
+  mrnTie: { hip: [4, -52], ln: 30, hd: 24, hF: [36, 20], hB: [30, 30], fF: [26, 0], fB: [-30, 0] },
+  mrnTieUp: { hip: [0, -84], ln: -4, hd: -8, hF: [26, -56], hB: [-20, 20], fF: [12, 0], fB: [-14, 0], glow: 0.8 },
+  // Volta por Cima: o boneco vai da frente às costas num arco por cima da cartola
+  mrnOverW: { hip: [-2, -80], ln: 8, hd: 2, hF: [40, 0], hB: [-18, 28], fF: [16, 0], fB: [-16, 0], pl: 70, pa: 50, aux: 9 },
+  mrnOverA: { hip: [2, -86], ln: -2, hd: -6, hF: [42, -30], hB: [-20, 24], fF: [16, 0], fB: [-16, 0], pl: 100, pa: -24, aux: 9, glow: 0.6 },
+  mrnOverB: { hip: [-2, -90], ln: -8, hd: -14, hF: [6, -63], hB: [-22, 18], fF: [14, 0], fB: [-16, 0], pl: 104, pa: -90, aux: 9, glow: 0.8 },
+  mrnOverC: { hip: [-8, -86], ln: -18, hd: -8, hF: [-30, -44], hB: [20, 20], fF: [18, 0], fB: [-16, 0], pl: 100, pa: -160, aux: 9, glow: 0.8 },
+  // Alçar (no palco): as duas mãos puxam a cruzeta para o alto
+  mrnHoist: { hip: [-6, -90], ln: -12, hd: -18, hF: [16, -62], hB: [4, -60], fF: [14, 0], fB: [-16, 0], glow: 1 },
+  // Recolher: gira o corpo e puxa o fio de braçada / Fisgada: lança o fio reto
+  mrnReelW: { hip: [8, -80], ln: 16, hd: -4, hF: [58, -20], hB: [40, -10], fF: [26, 0], fB: [-22, 0] },
+  mrnReel: { hip: [-12, -80], ln: -16, hd: 6, hF: [-14, -30], hB: [20, -20], fF: [22, 0], fB: [-26, 0], glow: 0.7 },
+  // Afinar o Fio: a cruzeta dá uma volta no pulso (enrola), o cotovelo sai para a frente
+  mrnWindW: { hip: [-4, -84], ln: -4, hd: -4, hF: [20, -54], hB: [10, -40], fF: [14, 0], fB: [-16, 0] },
+  mrnWind: { hip: [8, -80], ln: 14, hd: -2, hF: [50, -24], hB: [-20, 20], fF: [26, 0], fB: [-20, 0], glow: 0.8 },
+  // Chicote de Fio: o braço arma atrás e estala à frente
+  mrnWhipW: { hip: [-12, -82], ln: -14, hd: 4, hF: [-30, -40], hB: [22, 6], fF: [16, 0], fB: [-24, 0] },
+  mrnWhip: { hip: [14, -76], ln: 22, hd: -6, hF: [62, -8], hB: [-26, 26], fF: [36, 0], fB: [-30, 0], glow: 0.7 },
+  // no ar: Boneco Cadente (arremesso para baixo) e Travessia (desliza pelo fio, os dois pés na frente)
+  mrnCastW: { hip: [0, -92], ln: -16, hd: -6, hF: [-8, -60], hB: [-20, 6], fF: [16, -36], fB: [-8, -24], pl: 40, pa: -150, aux: 4 },
+  mrnCast: { hip: [0, -88], ln: 26, hd: 2, hF: [50, 26], hB: [-26, 6], fF: [10, -40], fB: [-14, -22] },
+  mrnSlide: { hip: [0, -84], ln: -30, hd: 12, hF: [-10, -62], hB: [-30, -50], fF: [76, -50], fB: [70, -34], glow: 0.6 },
+  mrnPlunge: { hip: [0, -92], ln: -4, hd: 8, hF: [14, -62], hB: [-14, -40], fF: [6, 0], fB: [-6, -6] },
+  // supremo: lança o fio reto; depois rege o rival como se regesse o boneco
+  mrnXCastW: { hip: [-12, -84], ln: -14, hd: 0, hF: [-22, -50], hB: [24, 0], fF: [16, 0], fB: [-24, 0], glow: 1 },
+  mrnXCast: { hip: [16, -76], ln: 22, hd: -6, hF: [62, -14], hB: [-28, 24], fF: [38, 0], fB: [-30, 0], glow: 1 },
+  mrnXLift: { hip: [-4, -90], ln: -8, hd: -14, hF: [30, -58], hB: [-30, -30], fF: [14, 0], fB: [-16, 0], glow: 1 },
+  mrnXDown: { hip: [2, -76], ln: 22, hd: 8, hF: [50, 14], hB: [-30, 20], fF: [22, 0], fB: [-18, 0], glow: 1 },
+  mrnXTwirl: { hip: [-2, -88], ln: -2, hd: -6, hF: [16, -62], hB: [-28, 8], fF: [12, 0], fB: [-14, 0], glow: 1 },
+  mrnXPush: { hip: [10, -80], ln: 18, hd: -4, hF: [62, -24], hB: [-30, 16], fF: [30, 0], fB: [-24, 0], glow: 1 },
+  mrnXGive: { hip: [-4, -82], ln: 4, hd: 10, hF: [20, -30], hB: [-14, -50], fF: [14, 0], fB: [-16, 0] },
+  mrnXSnip: { hip: [0, -86], ln: 6, hd: -2, hF: [40, -40], hB: [34, -30], fF: [16, 0], fB: [-16, 0] },
 }));
 
-const PP_AIR = 'ppFall';
-// pisão do boneco quando o titereiro pousa do rapel de fios
-const PP_REEL_STOMP = ppHit(27, { dmg: 26, stun: 24, bstun: 10, kb: [320, -300], stop: 6, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', back: true });
-const PP_SB_HITS = 3;        // bits dos acertos do fio fantasma (o puxão do oponente já preso os dispensa)
-
-// puxão de quem está preso nos fios: não se bloqueia (os fios já estão amarrados nele)
-const PP_YANK = Object.assign({}, HIT_DEFAULTS, {
-  idx: 30, dmg: 26, stun: 40, bstun: 0, kb: [0, 0], akb: [0, -320], pullTo: 88, stop: 8, h: 'mid', fx: 'puppetString', sfx: 'strings', unblock: true, big: 1, g: 0,
-});
-
-// puxa o oponente preso nos fios por F (de qualquer distância dentro do fio); devolve se puxou
-function puppetYank(M, F, O) {
-  if (O.boundT <= 0 || O.boundBy !== F.slot) return false;
-  O.boundT = 0;
-  emit(M, 'unbind', O, { by: F.slot, yank: true });
-  applyContact(M, F, O, PP_YANK, [O.x, O.y - 110], null);
-  return true;
+// ---------- roteiros ----------
+// leva o mestre até (tx, ty) neste quadro, compensando a gravidade
+function mrnGoTo(F, tx, ty) {
+  const lim = mrnLim();
+  F.vx = (clamp(tx, -lim, lim) - F.x) / DT;
+  F.vy = (Math.min(0, ty) - F.y) / DT - statsOf(F).gravity * F.grav * DT;
+}
+// Troca de Lugar. 1: troca simples (6 quadros); 2: Estilingue (Agudo; os dois se cruzam batendo e a afinação se gasta);
+// 3: na mão (o boneco voa para trás do rival e os dois trocam)
+function mrnSwapScript(M, F, O, f) {
+  const mv = moveOf(F);
+  let P = mrnDollOf(M, F);
+  if (f === 1) {
+    const T = mrnT(M, F, P);
+    F.mrnVar = !P ? 3 : T >= MRN_T_AGUDO ? 2 : 1;
+    if (F.mrnVar !== 2) F.hitMask |= 1;
+    else {
+      F.mrnSx = mrnBound(M, F, P.x); F.mrnSd = mrnLado(F.mrnSx, F.x, F.face); F.mrnSn = clamp(Math.ceil(Math.abs(F.mrnSx - F.x) / (MRN_SLING_V * DT)), 4, 19);
+      mrnSpend(M, F, T);
+    }
+  }
+  const v = F.mrnVar, t0 = v === 3 ? 14 : 4;
+  if (v === 3 && f === 4) {
+    const s = mrnLado(O.x, F.x, F.face);
+    P = mrnSpawn(M, F, O, F.x + F.face * MRN_HAND[0], F.y + MRN_HAND[1], 'stand');
+    mrnFly(P, clamp(O.x + s * 84, F.x - MRN_LEN, F.x + MRN_LEN), 0, 10, { arc: 70, pose: 'mrnDDive' });
+    emit(M, 'mrnLanca', F, { px: P.x, py: P.y });
+  }
+  if (!P) return;
+  if (v === 2) {
+    if (f === 4) { mrnFly(P, F.x, 0, F.mrnSn, { arc: 0, pose: 'mrnDStar', hit: 'sling' }); emit(M, 'mrnEstilingue', F, { x0: F.x, x1: F.mrnSx }); }
+    if (f >= 4 && f < 4 + F.mrnSn) { const left = (F.mrnSx - F.x) * F.mrnSd; F.vx = F.mrnSd * Math.min(MRN_SLING_V, Math.max(0, left) / DT); F.noPush = 1; }
+    else if (f >= 4 + F.mrnSn) { F.vx = 0; F.hitMask |= 1; if (f === 6 + F.mrnSn) F.mf = Math.max(F.mf, mv.total - 9); }
+    return;
+  }
+  if (f === t0) {
+    F.mrnSx = mrnBound(M, F, P.x); F.mrnS0 = F.x;
+    P.fl = null; P.stun = 0;
+    mrnFly(P, F.x, 0, 6, { arc: 46, pose: 'mrnDStar', ease: 'io' });
+    emit(M, 'mrnTroca', F, { x0: F.x, x1: F.mrnSx });
+  }
+  if (f >= t0 && f < t0 + 6) { mrnGoTo(F, lerp(F.mrnS0, F.mrnSx, Ease.io((f - t0 + 1) / 6)), 0); F.vy = 0; F.noPush = 1; }
+  if (f === t0 + 6) { F.vx = 0; F.face = mrnLado(O.x, F.x, F.face); }
+  if (f === t0 + 8) F.mf = Math.max(F.mf, mv.total - 8);
+}
+// ↓ especial. 4: Reatar (cortado); 5: Dedilhar (no palco); 6: Soltar (na mão)
+function mrnDropScript(M, F, O, f) {
+  const P = mrnDollOf(M, F);
+  if (f === 1) F.mrnVar = F.mrnCut ? 4 : P ? 5 : 6;
+  const v = F.mrnVar;
+  if (v === 4) { if (f === 29 && P && F.mrnCut) mrnMend(M, F, P, 'reata'); return; }
+  if (v === 5) {
+    if (f !== 6 || !P) return;
+    const T = mrnT(M, F, P), n = Math.max(2, Math.ceil(Math.abs(P.x - F.x) / (lerp(MRN_STRUM_V[0], MRN_STRUM_V[1], T / 100) * DT)));
+    P.jobs.push({ t: n, n: 4, k: 'strum', tag: 0, note: 1 });
+    emit(M, 'mrnDedilha', F, { px: P.x, py: P.y, n });
+    return;
+  }
+  if (f === 2) {
+    const Q = mrnSpawn(M, F, O, F.x + F.face * 30, 0, 'stand');
+    Q.jobs.push({ t: 2, n: 4, k: 'shove', tag: 0, note: 1 });
+    F.vy = -300;
+    emit(M, 'mrnPlanta', F, { px: Q.x });
+  }
+  if (f >= 2 && f <= 10) F.inv = Math.max(F.inv, 1);
+  if (f >= 2 && f <= 11) F.vx = -F.face * 1200; else if (f === 12) F.vx = 0;
+}
+// Volta por Cima na mão é invulnerável de 1 a 5; no palco (Alçar) o mestre só puxa
+function mrnOverScript(M, F, O, f) { if (!F.mrnRem && f <= 5) F.inv = Math.max(F.inv, 1); }
+function mrnRecallScript(M, F, O, f) {
+  if (f !== 8) return;
+  const P = mrnDollOf(M, F);
+  if (!P) return;
+  const T = mrnT(M, F, P), n = clamp(Math.ceil(Math.abs(P.x - F.x) / (MRN_RECALL_V * DT)), 4, 26);
+  P.jobs = []; P.stun = 0;
+  mrnFly(P, F.x, F.y, n, { to: 'hand', pose: 'mrnDDive', hit: 'recall', dmg: 24 + Math.round(T * 0.2), carry: 8 });
+  mrnSpend(M, F, T);
+  emit(M, 'mrnRecolhe', F, { px: P.x, py: P.y, n });
+}
+function mrnWindScript(M, F, O, f) {
+  if (f !== 12) return;
+  F.mrnWind = Math.min(MRN_WIND_MAX, (F.mrnWind || 0) + MRN_WIND_STEP);
+  emit(M, 'mrnAfina', F, { wind: F.mrnWind });
+}
+// Chicote de Fio: com o rival no meio, o estalo chama o boneco às costas dele
+function mrnWhipScript(M, F, O, f) {
+  if (f !== 16) return;
+  const P = mrnDollOf(M, F);
+  if (!P || P.mode === 'heap' || mrnBusy(P) || !mrnPinch(F, P, O)) return;
+  P.jobs.push({ go: 1, t: 0, to: 'behind', gap: 50, n: 5, arc: 40, pose: 'mrnDDive', tag: 0 }, { t: 6, n: 4, k: 'call', tag: 0, note: 1 });
+  emit(M, 'mrnChamada', F, { px: P.x, py: P.y });
+}
+// Boneco Cadente (na mão: o boneco desce em diagonal e fica) e Travessia (no palco: o mestre desliza pelo fio até ele)
+function mrnCastScript(M, F, O, f) {
+  const P = mrnDollOf(M, F);
+  if (!F.mrnRem) {
+    if (f !== 6 || P) return;
+    const Q = mrnSpawn(M, F, O, F.x + F.face * 30, F.y - 80, 'stand'), h = Math.max(80, -Q.y);
+    mrnFly(Q, Q.x + F.face * h, 0, Math.max(4, Math.ceil(h * 1.414 / (MRN_THROW_V * DT))), { pose: 'mrnDDive', hit: 'drop', bounce: 40 });
+    emit(M, 'mrnLanca', F, { px: Q.x, py: Q.y });
+    return;
+  }
+  if (f < 6 || !P) return;
+  const tx = mrnBound(M, F, P.x - F.face * 30), dx = tx - F.x, dy = Math.min(0, P.y) - F.y, d = Math.hypot(dx, dy), step = MRN_SLIDE_V * DT;
+  if (d < step) { mrnGoTo(F, tx, 0); return; }
+  mrnGoTo(F, F.x + dx / d * step, F.y + dy / d * step);
+}
+// Gangorra: ele desce, o boneco sobe à altura de onde ele estava
+function mrnSeesawScript(M, F, O, f) {
+  if (f === 1) F.mrnJy = F.y;
+  if (f !== 6) return;
+  const P = mrnDollOf(M, F);
+  if (!P || P.mode === 'heap' || mrnBusy(P)) return;
+  P.jobs.push({ go: 1, t: 0, to: 'up', y: Math.min(-80, F.mrnJy), n: 7, pose: 'mrnDUp', hit: 'seesaw', ease: 'l', tag: 0 });
+  emit(M, 'mrnGangorra', F, { px: P.x, py: F.mrnJy });
 }
 
 Object.assign(MOVES.puppeteer, {
-  // troca de lugar: o boneco voa por cima do oponente e fica atrás dele; pelos fios os dois trocam de
-  // posição, o boneco bate pelas costas e a cruz arremessa do novo lado. Com o boneco já no palco a
-  // troca é imediata, de onde ele estiver (de longe vira um passo pelos fios)
-  SF: ppMove({
-    name: 'Troca de Lugar', s: 8, a: 14, r: 18, special: true, multi: true,
-    anim: [
-      [0, 'ready'], [4, { p: 'ppThrowW', gh: 0.3 }, 'o'], [7, { p: 'ppThrow', gh: 0.8 }, 'snap'], [11, { p: 'ppSwapPull', glow: 1, gh: 0.6 }, 'o'],
-      [15, { p: 'ppSwapPull', glow: 1 }], [16, { p: 'ppWhipW', gh: 0.3 }, 'o'], [19, { p: 'ppWhip', gh: 1 }, 'snap'], [24, { p: 'ppWhip', gh: 0.3 }], [40, 'ready', 'sine'],
-    ],
-    inv: [8, 16], noPush: [13, 18],
+  SN: {
+    name: 'Boneco Lançado', s: 11, a: 6, r: 16, special: true, mrnDoll: true,
+    desc: 'Arremessa o Lasca; onde o voo acaba, ele fica de pé. No palco, ele salta de cabeça.',
+    anim: [[0, 'ready'], [6, { p: 'mrnThrowW', gh: 0.3 }, 'o'], [9, { p: 'mrnThrowW', hip: [-14, -84] }], [11, { p: 'mrnThrow', gh: 0.8 }, 'snap'], [17, 'mrnThrow'], [24, 'mrnThrowEnd', 'o'], [33, 'ready', 'sine']],
+    vel: [[0, 0], [9, 0], [11, 260], [14, 0]],
+    // no palco, a Cabeçada: o Lasca salta 160 para o rival (é como ele muda de lugar)
+    hits: [{ f: 11, n: 6, box: [40, -120, 90, 90], dmg: 30, stun: 22, bstun: 12, kb: [420, -80], stop: 7, h: 'mid', fx: 'mrnTamanco', sfx: 'mrnTamanco', big: 1, mrnHeavy: true, stage: true, dp: 'mrnDHead', dj: ['head'], dpad: 24 }],
+    mrnGo: [{ f: 5, to: 'foe', max: 160, gap: 30, n: 6, arc: 44, pose: 'mrnDDive' }],
     script(M, F, O, f) {
-      if (f === 1) F.ppVar = ppDollOf(M, F) ? 1 : 0;
-      if (f === 7) {
-        const P = ppDollOf(M, F);
-        if (P) { P.ctl = F.mvAt; P.strike = 0; }
-        else ppThrowDoll(M, F, O, Math.abs(O.x - F.x) < 330 ? ppBehind(F, O, 84) : F.x + F.face * 270, -PP_DOLL_HIP, 6, 60, PP_MODE.stand);
-      }
-      // trocou com o oponente entre os dois corpos: o boneco salta e bate pelas costas dele
-      if (f === 14 && ppSwap(M, F, O, ppDollOf(M, F))) {
-        const P = ppDollOf(M, F), between = sgn(O.x - F.x) === sgn(P.x - O.x) && Math.abs(P.x - O.x) < 260;
-        if (between) ppThrowDoll(M, F, O, ppBehind(F, O, 50), -PP_DOLL_HIP, 3, 24, PP_MODE.punch, { fly: PP_MODE.punch });
-      }
+      if (f !== 11 || F.mrnRem || mrnDollOf(M, F)) return;
+      const P = mrnSpawn(M, F, O, F.x + F.face * 50, F.y - 110, 'stand');
+      mrnFly(P, P.x + F.face * MRN_THROW_V * DT * MRN_THROW_F, 0, MRN_THROW_F, { arc: 16, pose: 'mrnDDive', hit: 'throw', bounce: 50 });
+      emit(M, 'mrnLanca', F, { px: P.x, py: P.y });
     },
-    dh: [{ f: 15, n: 4, pd: 'F', dmg: 30, stun: 30, bstun: 12, kb: [200, 0], pullTo: 80, stop: 6, h: 'mid', fx: 'puppet', sfx: 'wood', back: true }],
-    hits: [{ f: 19, n: 4, seg: ['sh', 'eF', 'hF'], pad: 28, dmg: 40, stun: 30, bstun: 14, kb: [520, -420], stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', big: 1 }],
-    ev: [[4, 'ppCrossSnap']],
-    cancel: ['X'], cw: [19, 34],
-  }),
-  // pêndulo de fios: a cruz gira acima da cabeça e o boneco passa pela frente, pelo alto e pelas costas
-  // (anti-aéreo que pega também quem pula por cima). Com o boneco no palco, é ele que salta de lá
-  SU: ppMove({
-    name: 'Pêndulo de Fios', s: 7, a: 14, r: 20, special: true, multi: true,
-    anim: [
-      [0, 'ready'], [3, { p: 'ppSkyW', gh: 0.3 }, 'o'], [7, { p: 'ppPend', pa: -35, gh: 0.8 }, 'snap'], [11, { p: 'ppPend', pa: -90, gh: 0.8 }, 'l'],
-      [15, { p: 'ppPend', pa: -145, gh: 0.8 }, 'l'], [20, { p: 'ppPendEnd', pa: -195, gh: 0.6 }, 'o'], [26, { p: 'ppPendEnd', pa: -205, gh: 0.2 }], [41, { p: 'ready', gh: 0, glow: 0 }, 'sine'],
-    ],
-    inv: [1, 6],
-    script(M, F, O, f) {
-      const P = ppDollOf(M, F);
-      if (f === 1) { F.ppVar = P ? 1 : 0; if (P) { F.hitMask |= 7; P.ctl = F.mvAt; P.strike = 0; } }
-      if (!F.ppVar || !P) return;
-      if (f === 3) ppThrowDoll(M, F, O, P.x + clamp(O.x - P.x, -80, 80), -300, 7, 0, PP_MODE.punch, { fly: PP_MODE.punch });
-      if (f === 18) ppThrowDoll(M, F, O, P.x, -PP_DOLL_HIP, 8, 0, PP_MODE.stand, { fly: PP_MODE.dive });
-    },
+    ev: [[6, 'mrnPuxao'], [11, 'mrnPulso']],
+    cancel: ['X'], cw: [11, 24],
+  },
+  SF: {
+    name: 'Troca de Lugar', s: 4, a: 20, r: 12, special: true, cd: 50, mrnThread: true, inv: [4, 10],
+    desc: 'Os dois corpos trocam de lugar pelo fio. Em Agudo vira Estilingue: os dois se cruzam batendo.',
+    anim: [[0, 'ready'], [3, { p: 'mrnSwapW', gh: 0.3 }, 'o'], [5, { p: 'mrnSwap', turn: 0.5, gh: 1 }, 'snap'], [9, { p: 'mrnSwap', turn: 1.5, gh: 1 }, 'l'], [12, { p: 'mrnSwap', turn: 2, gh: 0.5 }, 'o'],
+      [24, { p: 'mrnSwap', turn: 2, gh: 0.3 }], [29, { p: 'mrnThrowEnd', turn: 2, gh: 0 }, 'o'], [36, { p: 'ready', turn: 2 }, 'sine']],
+    // só no Estilingue: o corpo do mestre atravessa batendo
+    hits: [{ f: 4, n: 20, box: [-30, -150, 100, 150], dmg: 40, stun: 26, bstun: 14, kb: [700, -200], wb: true, stop: 7, h: 'mid', fx: 'mrnSapato', sfx: 'mrnEstilingue', big: 1, rem: true }],
+    script: mrnSwapScript,
+    ev: [[3, 'mrnGiro']],
+    cancel: ['X'], cw: [10, 30],
+  },
+  SD: {
+    name: 'Soltar o Boneco', s: 6, a: 6, r: 18, special: true, mrnThread: true,
+    desc: 'Deixa o Lasca no chão e recua. No palco, dedilha o fio. Cortado, reata.',
+    anim: [[0, 'ready'], [3, { p: 'mrnSetDown', gh: 0.2 }, 'o'], [6, { p: 'mrnHopBack', gh: 0.6 }, 'snap'], [12, { p: 'mrnHopBack', gh: 0.3 }], [20, 'mrnRege', 'o'], [30, 'ready', 'sine']],
+    hits: [],
+    script: mrnDropScript,
+    cancel: ['X'], cw: [8, 24], whiffCancel: false,
+  },
+  SU: {
+    name: 'Volta por Cima', s: 5, a: 16, r: 16, special: true, mrnDoll: true, lateHits: 14,
+    desc: 'Gira o boneco por cima da cabeça. No palco, alça o boneco para o alto.',
+    anim: [[0, 'ready'], [3, { p: 'mrnOverW', gh: 0.3 }, 'o'], [5, { p: 'mrnOverA', gh: 0.9 }, 'snap'], [10, { p: 'mrnOverB', gh: 0.9 }, 'l'], [15, { p: 'mrnOverC', gh: 0.9 }, 'l'], [19, { p: 'mrnOverC', gh: 0.4 }],
+      [28, { p: 'mrnTocEnd', gh: 0 }, 'o'], [37, 'ready', 'sine']],
     hits: [
-      { f: 7, n: 4, j: ['puppet'], pad: 34, dmg: 36, stun: 28, bstun: 12, kb: [60, -950], akb: [60, -950], stop: 6, h: 'mid', fx: 'puppetString', sfx: 'strings', chip: 3, jp: 0 },
-      { f: 11, n: 4, j: ['puppet'], pad: 34, dmg: 30, stun: 26, bstun: 12, kb: [60, -900], akb: [60, -900], stop: 5, h: 'mid', fx: 'puppet', sfx: 'wood', chip: 3 },
-      { f: 15, n: 5, j: ['puppet'], pad: 34, dmg: 44, stun: 30, bstun: 14, kb: [240, -700], akb: [240, -700], stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', chip: 4, big: 1 },
+      { f: 5, n: 3, seg: MRN_LINE, pad: 24, dmg: 22, stun: 26, bstun: 12, kb: [60, -340], akb: [60, -420], stop: 4, h: 'mid', fx: 'mrnToc', sfx: 'mrnToc', hand: true },
+      { f: 10, n: 3, seg: MRN_LINE, pad: 26, dmg: 20, stun: 26, bstun: 12, kb: [0, -460], akb: [0, -500], stop: 4, h: 'high', fx: 'mrnToc', sfx: 'mrnGuizo', hand: true },
+      { f: 15, n: 4, seg: MRN_LINE, pad: 26, dmg: 30, stun: 30, bstun: 14, kb: [280, -520], akb: [280, -560], stop: 7, h: 'mid', fx: 'mrnTamanco', sfx: 'mrnTamanco', big: 1, hand: true },
+      // no palco, Alçar: sobe 280 lançando, pende 20 quadros e cai de tamancos
+      { f: 5, n: 6, box: [30, -260, 90, 240], dmg: 44, stun: 34, bstun: 14, kb: [40, -900], akb: [40, -900], stop: 7, h: 'mid', fx: 'mrnTamanco', sfx: 'mrnGuizo', big: 1, jp: 0, mrnHeavy: true, stage: true, dp: 'mrnDUp', dj: ['hF', 'hB', 'head'], dpad: 22 },
+      { f: 31, n: 4, box: [30, -120, 90, 110], dmg: 24, stun: 22, bstun: 12, kb: [220, -200], akb: [160, 700], gb: true, stop: 6, h: 'high', fx: 'mrnTamanco', sfx: 'mrnTamanco', stage: true, dp: 'mrnDDrop', dj: ['fF', 'fB'], dpad: 22 },
     ],
-    dh: [{ f: 7, n: 10, pd: 'away', w: 54, dmg: 48, stun: 30, bstun: 14, kb: [60, -1000], akb: [60, -950], stop: 8, h: 'mid', fx: 'puppetBig', sfx: 'woodHit', big: 1, back: true, chip: 4 }],
-    ev: [[7, 'ppSpiral']],
-    cancel: ['X'], cw: [15, 30],
-  }),
-  // corpo deixado (defesa): o titereiro recua invulnerável e larga o boneco de sentinela onde estava;
-  // o boneco puxa quem vier atrás dele e o fio rente ao chão entre os dois corpos o derruba. Com o
-  // boneco já no palco, só o fio: de onde o titereiro está até o boneco, por mais longe que esteja
-  SD: ppMove({
-    name: 'Corpo Deixado', s: 4, a: 18, r: 16, special: true, multi: true,
-    anim: [
-      [0, 'ready'], [2, { p: 'ppLeaveW', gh: 0.4 }, 'o'], [6, { p: 'ppLeaveHop', gh: 0.8 }, 'o'], [13, { p: 'ppWireYank', glow: 1, gh: 0.4 }, 'o'],
-      [16, { p: 'ppWireYank', glow: 1, hF: [30, -42] }, 'snap'], [22, { p: 'ppWireYank', glow: 0.4 }], [38, { p: 'ready', glow: 0 }, 'sine'],
-    ],
-    inv: [1, 11],
-    script(M, F, O, f) {
-      if (f === 1) {
-        const P = ppDollOf(M, F);
-        F.ppVar = P ? 1 : 0;
-        if (P) { P.ctl = F.mvAt; P.strike = 0; }
-        else ppThrowDoll(M, F, O, F.x + F.face * 16, -PP_DOLL_HIP, 3, 10, PP_MODE.stand, { fly: PP_MODE.hang, ann: true });
-      }
-      if (!F.ppVar && f >= 2 && f <= 12) F.vx = -F.face * (f < 8 ? 640 : 240);
-    },
-    dh: [
-      { f: 6, n: 8, pd: 'F', w: 72, dmg: 30, stun: 30, bstun: 12, kb: [200, 0], pullTo: 62, stop: 6, h: 'mid', fx: 'puppet', sfx: 'wood', back: true },
-      { f: 16, n: 5, at: 'wire', pd: 'out', dmg: 42, stun: 30, bstun: 12, kb: [80, 0], kd: true, stop: 7, h: 'low', fx: 'puppetString', sfx: 'strings', big: 1 },
-    ],
-    ev: [[16, 'ppWire']],
-    cancel: ['X'], cw: [16, 30],
-  }),
-  // fio fantasma: os fios voam, prendem o oponente e o puxam (fica preso nos fios); já preso, o puxão
-  // é imediato e não se bloqueia. Com o boneco no palco os fios o recolhem rente ao chão: ele arrasta
-  // quem estiver no caminho até o titereiro (pelas costas, não se bloqueia) e o deixa preso
-  SB: ppMove({
-    name: 'Fio Fantasma', s: 7, a: 8, r: 18, special: true, multi: true,
-    anim: [
-      [0, 'ready'], [4, { p: 'ppGhostW', gh: 0.3 }, 'o'], [7, { p: 'ppGhost', gh: 0.8 }, 'snap'], [11, { p: 'ppGhost', pl: 250, gh: 0.5 }],
-      [15, { p: 'ppYank', gh: 0.8 }, 'snap'], [21, 'ppYank'], [33, { p: 'ready', gh: 0 }, 'sine'],
-    ],
-    vel: [[0, 0], [13, 0], [15, -240], [19, 0]],
-    hits: [
-      { f: 7, n: 5, seg: PP_REACH, pad: 22, dmg: 32, stun: 30, bstun: 12, kb: [0, 0], pullTo: 94, stop: 5, h: 'mid', fx: 'puppetString', sfx: 'strings', bind: 150 },
-      { f: 12, n: 3, seg: PP_DOLL, pad: 22, dmg: 24, stun: 26, bstun: 12, kb: [-260, 0], stop: 5, h: 'mid', fx: 'puppetString', sfx: 'strings' },
-    ],
-    dh: [{ f: 4, n: 11, pd: 'F', w: 54, dmg: 34, stun: 34, bstun: 12, kb: [0, 0], pullTo: 92, stop: 6, h: 'mid', fx: 'puppetString', sfx: 'strings', back: true, bind: 150 }],
-    ev: [[4, 'ppCrossSnap'], [7, 'ppThreadFlash']],
-    script(M, F, O, f) {
-      if (f === 1) {
-        const P = ppDollOf(M, F);
-        F.ppVar = P ? 1 : 0;
-        if (P) { F.hitMask |= PP_SB_HITS; P.ctl = F.mvAt; P.strike = 0; }
-      }
-      if (F.ppVar && f === 3) ppThrowDoll(M, F, O, F.x + F.face * 36, -PP_DOLL_HIP, 11, 0, PP_MODE.hug, { fly: PP_MODE.hug });
-      if (F.ppVar && f === 15) ppRecallDoll(M, F);
-      if (f === 7 && puppetYank(M, F, O)) F.hitMask |= PP_SB_HITS;
-    },
-    // os fios trouxeram o oponente: emenda direto no golpe de chão
-    cancel: ['L1', 'LF', 'K', 'KF', 'H', 'HF', 'HU', 'X'], cw: [9, 28],
-  }),
-
+    mrnGo: [{ f: 5, to: 'up', y: -280, n: 6, pose: 'mrnDUp', ease: 'o' }, { f: 31, to: 'down', y: 0, n: 4, pose: 'mrnDDrop', ease: 'i2' }],
+    script: mrnOverScript,
+    ev: [[5, 'mrnArcoFx']],
+    cancel: ['X'], cw: [8, 30],
+  },
+  SB: {
+    name: 'Recolher', s: 8, a: 8, r: 16, special: true, mrnThread: true,
+    desc: 'Puxa o Lasca de volta rente ao chão; ele empurra na frente quem estiver no caminho.',
+    anim: [[0, 'ready'], [5, { p: 'mrnReelW', gh: 0.3 }, 'o'], [8, { p: 'mrnReel', gh: 0.8 }, 'snap'], [16, { p: 'mrnReel', hF: [-20, -36] }, 'sine'], [24, 'mrnTocEnd', 'o'], [32, 'ready', 'sine']],
+    // na mão, a Fisgada: o fio sai 260 e puxa
+    hits: [{ f: 8, n: 5, box: [40, -150, 240, 70], dmg: 22, stun: 24, bstun: 12, kb: [0, 0], pullTo: 100, stop: 5, h: 'mid', fx: 'mrnFio', sfx: 'mrnEstalo', hand: true }],
+    script: mrnRecallScript,
+    ev: [[8, 'mrnFisgaFx']],
+    cancel: ['X'], cw: [8, 24],
+  },
+  HD: {
+    name: 'Afinar o Fio', s: 12, a: 3, r: 13, cd: 40,
+    desc: 'Enrola uma volta de fio na cruzeta: a nota sobe, o fio encurta.',
+    anim: [[0, 'ready'], [5, { p: 'mrnWindW', gh: 0.2 }, 'o'], [9, { p: 'mrnWindW', hF: [28, -58], hd: -8 }, 'sine'], [12, { p: 'mrnWind', gh: 0.6 }, 'snap'], [15, 'mrnWind'], [21, 'mrnTocEnd', 'o'], [28, 'ready', 'sine']],
+    vel: [[0, 0], [9, 0], [12, 220], [14, 0]],
+    hits: [{ f: 12, n: 3, seg: ['eF', 'hF'], pad: 24, dmg: 30, stun: 20, bstun: 12, kb: [260, 0], stop: 5, h: 'mid', fx: 'mrnToc', sfx: 'mrnToc' }],
+    script: mrnWindScript,
+    ev: [[5, 'mrnEnrola']],
+    cancel: ['S', 'X'], cw: [12, 22],
+  },
+  HB: {
+    name: 'Chicote de Fio', s: 16, a: 4, r: 18,
+    desc: 'Estala o fio à frente. Com o rival no meio, o estalo chama o boneco às costas dele.',
+    anim: [[0, 'ready'], [8, { p: 'mrnWhipW', gh: 0.2 }, 'o'], [13, { p: 'mrnWhipW', hip: [-16, -82] }], [16, { p: 'mrnWhip', gh: 0.9 }, 'snap'], [20, 'mrnWhip'], [29, 'mrnThrowEnd', 'o'], [38, 'ready', 'sine']],
+    vel: [[0, 0], [13, 0], [16, 240], [19, 0]],
+    hits: [{ f: 16, n: 4, box: [30, -150, 200, 70], dmg: 40, stun: 22, bstun: 13, kb: [260, 0], stop: 6, h: 'mid', fx: 'mrnFio', sfx: 'mrnEstalo', chip: 2 }],
+    script: mrnWhipScript,
+    ev: [[16, 'mrnChicoteFx']],
+    cancel: ['S', 'X'], cw: [16, 28],
+  },
   // ---------- no ar ----------
-  JL: {
-    name: 'Fio Aéreo', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, PP_AIR], [3, 'ppAirJabW', 'o'], [5, { p: 'ppAirJab', gh: 0.4 }, 'snap'], [9, 'ppAirJab'], [20, PP_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: PP_DOLL, pad: 24, dmg: 34, stun: 18, kb: [200, -180], akb: [180, -360], stop: 4, h: 'high', fx: 'puppet', sfx: 'wood' }],
-    cancel: ['JK', 'JH', 'JS', 'JLD', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
+  JS: {
+    name: 'Boneco Cadente', s: 6, a: 32, r: 10, air: true, special: true, landEnds: true, landLag: 8, mrnDoll: true,
+    desc: 'Do alto, joga o Lasca em diagonal; ele fica onde cair. No palco, o mestre desliza pelo fio até ele.',
+    anim: [[0, 'mrnFall'], [3, { p: 'mrnCastW', gh: 0.2 }, 'o'], [6, { p: 'mrnCast', gh: 0.7 }, 'snap'], [12, 'mrnCast'], [24, 'mrnFall', 'sine'], [48, 'mrnFall']],
+    // Travessia: os dois pés na frente, só com o boneco no palco
+    hits: [{ f: 6, n: 32, box: [10, -110, 110, 120], dmg: 34, stun: 22, bstun: 13, kb: [280, -200], akb: [260, 600], stop: 6, h: 'high', fx: 'mrnSapato', sfx: 'mrnSapato', big: 1, rem: true }],
+    script: mrnCastScript,
+    ev: [[6, 'mrnPulso']],
   },
-  JK: {
-    name: 'Chute Suspenso', s: 6, a: 6, r: 12, air: true, landLag: 6,
-    anim: [[0, PP_AIR], [4, 'ppAirKickW', 'o'], [6, { p: 'ppAirKick', gh: 0.5 }, 'snap'], [12, 'ppAirKick'], [24, PP_AIR, 'sine']],
-    hits: [{ f: 6, n: 6, seg: PP_LEG, pad: 20, dmg: 46, stun: 20, kb: [320, -120], akb: [280, -340], stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
-    cancel: ['JH', 'JS', 'JHD', 'JSD'], cw: [6, 18],
-  },
-  // pirueta suspensa: o boneco dá uma volta inteira diante do peito; o segundo acerto crava para baixo
-  JH: {
-    name: 'Pirueta Suspensa', s: 8, a: 12, r: 14, air: true, multi: true, landLag: 9,
-    anim: [
-      [0, PP_AIR], [5, { p: 'ppAirTwirl', pa: 210 }, 'o'], [8, { p: 'ppAirTwirl', pa: 300, gh: 0.8 }, 'snap'], [12, { p: 'ppAirTwirl', pa: 420, gh: 0.8 }, 'l'],
-      [16, { p: 'ppAirTwirlEnd', pa: 510, gh: 0.8 }, 'l'], [20, { p: 'ppAirTwirlEnd', pa: 570, gh: 0.3 }, 'o'], [34, { p: PP_AIR, gh: 0 }, 'sine'],
-    ],
+  JSD: {
+    name: 'Gangorra', s: 6, a: 16, r: 10, air: true, special: true, landEnds: true, landLag: 8, mrnThread: true,
+    desc: 'Ele desce, o boneco sobe.',
+    anim: [[0, 'mrnFall'], [4, { p: 'mrnHammerW', pl: 0, aux: 0, gh: 0.2 }, 'o'], [6, { p: 'mrnPlunge', gh: 0.9 }, 'snap'], [22, { p: 'mrnPlunge', gh: 0.5 }], [32, 'mrnFall', 'sine']],
+    impulse: [[6, 1300, 0]],
     hits: [
-      { f: 8, n: 4, j: ['puppet'], pad: 30, dmg: 30, stun: 20, kb: [200, -240], akb: [200, -300], stop: 4, h: 'high', fx: 'puppet', sfx: 'wood' },
-      { f: 14, n: 5, seg: PP_DOLL, pad: 28, dmg: 44, stun: 22, kb: [220, -200], akb: [150, 1000], gb: true, stop: 8, h: 'high', fx: 'puppetBig', sfx: 'woodHit', big: 1 },
+      { f: 6, n: 16, seg: [MRN_LEG, MRN_HEEL], pad: 22, dmg: 28, stun: 22, bstun: 13, kb: [200, -200], akb: [160, 700], gb: true, stop: 6, h: 'high', fx: 'mrnSapato', sfx: 'mrnSapato', big: 1, rem: true },
+      // na mão: o pisão com o boneco embaixo dele
+      { f: 6, n: 16, box: [-40, -60, 100, 130], dmg: 32, stun: 22, bstun: 13, kb: [220, -240], akb: [160, 700], gb: true, stop: 7, h: 'high', fx: 'mrnTamanco', sfx: 'mrnTamanco', big: 1, hand: true },
     ],
-    ev: [[8, 'ppTrail']],
-    cancel: ['JS', 'JSD'], cw: [14, 24],
+    script: mrnSeesawScript,
+    onLand(M, F) { emit(M, 'mvfx', F, { name: 'mrnPoeira', o: {}, mv: 'JSD' }); },
   },
-  // boneco cadente: o boneco é jogado para baixo em diagonal, acerta quem estiver no caminho e fica de
-  // pé no palco onde cair (DOIS CORPOS); o tranco devolve o titereiro um pouco para cima
-  JS: ppMove({
-    name: 'Boneco Cadente', s: 7, a: 10, r: 16, air: true, special: true, landLag: 8,
-    anim: [[0, PP_AIR], [4, { p: 'ppAirDiveW', gh: 0.3 }, 'o'], [7, { p: 'ppAirThrowDown', gh: 0.9 }, 'snap'], [12, 'ppAirThrowDown'], [20, { p: 'ppAirThrowDown', glow: 0.2 }, 'o'], [33, PP_AIR, 'sine']],
-    impulse: [[7, -380]],
-    script(M, F, O, f) {
-      if (f !== 7) return;
-      const d = O.x - F.x, near = Math.abs(d) < 320 && sgn(d) === F.face;
-      ppThrowDoll(M, F, O, near ? O.x + F.face * 26 : F.x + F.face * 220, -PP_DOLL_HIP, 9, 0, PP_MODE.stand, { fly: PP_MODE.dive, ann: true });
-    },
-    dh: [{ f: 8, n: 9, pd: 'out', w: 50, dmg: 46, stun: 28, bstun: 12, kb: [160, 0], akb: [160, 600], stop: 7, h: 'high', fx: 'puppetBig', sfx: 'woodHit', big: 1, chip: 3 }],
-    ev: [[6, 'ppTrail']],
-  }),
-  // fio descendente: o boneco estala para baixo
-  JLD: {
-    name: 'Fio Descendente', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, PP_AIR], [3, 'ppAirDownW', 'o'], [5, { p: 'ppAirDown', gh: 0.5 }, 'snap'], [9, 'ppAirDown'], [20, PP_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: PP_DOLL, pad: 24, dmg: 36, stun: 18, kb: [150, -100], akb: [150, 320], stop: 4, h: 'high', fx: 'puppet', sfx: 'wood' }],
-    cancel: ['JK', 'JH', 'JS', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
-  },
-  // queda do teatro: desce com o boneco por baixo; no chão o palco racha e uma onda de lascas corre para os lados
-  JHD: {
-    name: 'Queda do Teatro', s: 9, a: 14, r: 12, air: true, landEnds: true, landLag: 12,
-    anim: [[0, PP_AIR], [6, { p: 'ppPlungeW', gh: 0.4 }, 'o'], [9, { p: 'ppPlunge', gh: 1 }, 'snap'], [23, { p: 'ppPlunge', gh: 0.5 }], [35, { p: PP_AIR, gh: 0 }, 'sine']],
-    impulse: [[9, 1650, 120]],
-    hits: [{ f: 9, n: 14, seg: [PP_DOLL, PP_LEG], pad: 22, dmg: 62, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 7, h: 'high', fx: 'puppetBig', sfx: 'woodHit', big: 1 }],
-    ev: [[9, 'ppTrail']],
-    onLand(M, F, O) { spawnProjectile(M, F, O, 'splinterWave', { side: 1 }); spawnProjectile(M, F, O, 'splinterWave', { side: -1 }); },
-  },
-  // pisão do titereiro: mergulho em diagonal que quica no alvo e devolve o titereiro ao ar
-  JKD: {
-    name: 'Pisão do Titereiro', s: 6, a: 16, r: 10, air: true, landEnds: true, landLag: 8,
-    anim: [[0, PP_AIR], [4, { p: 'ppTuck' }, 'o'], [6, { p: 'ppDiveKick', gh: 0.7 }, 'snap'], [22, { p: 'ppDiveKick', gh: 0.4 }], [32, PP_AIR, 'sine']],
-    impulse: [[6, 1150, 860]],
-    hitBounce: [240, 780],
-    hits: [{ f: 6, n: 16, seg: PP_LEG, pad: 22, dmg: 46, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
-  },
-  // rapel de fios: o titereiro desce pelos fios até o boneco do palco (sem boneco no palco, ele o larga
-  // logo abaixo e desce até lá), com os pés à frente; no pouso o boneco bate junto
-  JSD: ppMove({
-    name: 'Rapel de Fios', s: 6, a: 20, r: 12, air: true, special: true, multi: true, landEnds: true, landLag: 10,
-    anim: [[0, PP_AIR], [4, { p: 'ppReelW', gh: 0.3 }, 'o'], [7, { p: 'ppReel', gh: 0.9 }, 'snap'], [26, { p: 'ppReel', gh: 0.5 }], [38, PP_AIR, 'sine']],
-    script(M, F, O, f) {
-      if (f === 1) F.ppVar = ppDollOf(M, F) ? 1 : 0;
-      if (f === 3) {
-        const P = ppDollOf(M, F);
-        if (P) { P.ctl = F.mvAt; P.strike = 0; }
-        else ppThrowDoll(M, F, O, F.x + F.face * 150, -PP_DOLL_HIP, 4, 0, PP_MODE.stand);
-      }
-      const P = ppDollOf(M, F);
-      if (P && f >= 7) {
-        const tx = P.x - (sgn(P.x - F.x) || F.face) * 34;
-        F.vx = clamp((tx - F.x) * 9, -1300, 1300); F.vy = Math.max(F.vy, 950);
-        if (Math.abs(tx - F.x) > 24) F.face = sgn(tx - F.x) || F.face;
-      }
-    },
-    hits: [{ f: 7, n: 19, seg: PP_LEG, pad: 24, dmg: 48, stun: 24, bstun: 14, kb: [260, -160], akb: [200, 640], stop: 6, h: 'high', fx: 'hit', sfx: 'K' }],
-    onLand(M, F, O) {
-      const P = ppDollOf(M, F);
-      if (P) { ppDollHit(M, F, O, P, PP_REEL_STOMP, 'away', 64); emit(M, 'mvfx', F, { name: 'ppStageQuake', o: {}, mv: 'JSD' }); }
-    },
-    ev: [[7, 'ppTrail']],
-  }),
-
   // ---------- supremo ----------
-  // as duas mãos sobem chamando os fios do céu; eles descem sobre a área à frente e prendem quem estiver lá
   X: {
-    name: 'Teatro das Almas', super: true, special: true, freeze: 44,
-    s: 46, a: 4, r: 30,
-    anim: [
-      [0, 'ready'], [8, { p: 'ppXCall', hd: -10 }, 'o'], [20, 'ppXCall'], [34, { p: 'ppXCall', hip: [-6, -90], hd: -26 }, 'sine'], [42, { p: 'ppXCall', hd: -16 }],
-      [46, { p: 'ppXStrike', gh: 1 }, 'snap'], [58, { p: 'ppXStrike', gh: 0.3 }], [80, { p: 'ready', gh: 0, glow: 0 }, 'sine'],
-    ],
-    hits: [{ f: 46, n: 4, box: [20, -440, 340, 440], dmg: 40, stun: 40, bstun: 26, kb: [100, -200], stop: 10, h: 'mid', fx: 'puppetHuge', sfx: 'strings', chip: 30, g: 60, big: 2, cine: 'soulTheatre' }],
-    ev: [[6, 'ppX'], [46, 'ppXStrike']],
+    name: 'O Títere', super: true, special: true, freeze: 20,
+    desc: 'Os fios trocam de dono: quem dança agora é o rival.',
+    s: 16, a: 6, r: 26,
+    anim: [[0, 'ready'], [6, { p: 'mrnXCastW', gh: 0.4 }, 'o'], [13, { p: 'mrnXCastW', hip: [-16, -84] }], [16, { p: 'mrnXCast', gh: 1 }, 'snap'], [22, 'mrnXCast'], [36, 'mrnThrowEnd', 'o'], [48, 'ready', 'sine']],
+    vel: [[0, 0], [13, 0], [16, 300], [20, 0]],
+    hits: [{ f: 16, n: 6, box: [30, -150, 320, 70], dmg: MRN_X_OPEN, stun: 40, bstun: 24, kb: [60, -120], stop: 10, h: 'mid', fx: 'mrnFio', sfx: 'mrnEstalo', chip: 20, g: 60, big: 2, cine: 'mrnTitere' }],
+    ev: [[2, 'mrnXCall'], [16, 'mrnChicoteFx']],
   },
 });
 
-// ---------- projéteis ----------
-// onda de lascas no chão quando o boneco cai do teatro (uma para cada lado)
-PROJ.splinterWave = {
-  life: 16, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 24, stun: 18, bstun: 10, kb: [320, -420], stop: 4, h: 'low', fx: 'puppet', sfx: 'wood', chip: 3 },
-  init(M, P, F, O, o) { P.face = o.side || 1; P.x = F.x; P.y = 0; },
-  box(P) { const r = 50 + P.t * 13; return P.face > 0 ? [P.x, -80, r, 80] : [P.x - r, -80, r, 80]; },
-};
-// ---------- cinemática do supremo ----------
-// pendurado pelos fios dourados: pulsos puxados para cima, cabeça erguida pelo fio, joelhos dobrados
-const PP_STRUNG = { p: 'stand', hip: [0, -88], ln: -6, hd: -18, hF: [24, -56], hB: [-22, -54], fF: [12, -30], fB: [-14, -22] };
-const PP_STRUNG2 = { p: 'stand', hip: [2, -90], ln: 4, hd: -8, hF: [28, -52], hB: [-18, -56], fF: [16, -24], fB: [-10, -30] };
-Object.assign(GENERIC_ANIMS, {
-  cineStrung: {
-    k: [[0, { p: 'hit', ln: -18, hd: -14 }], [8, PP_STRUNG, 'o'], [20, PP_STRUNG2, 'sine'], [32, PP_STRUNG, 'sine'], [44, PP_STRUNG2, 'sine'],
-      [56, PP_STRUNG, 'sine'], [68, PP_STRUNG2, 'sine'], [80, PP_STRUNG, 'sine']],
-    blend: 3,
-  },
-  // cada puxão sacode o corpo pendurado, que volta a pender dos fios
-  cineStrungJolt: {
-    k: [[0, Object.assign({}, PP_STRUNG, { hip: [-8, -92], ln: -30, hd: -34, fF: [20, -40], fB: [-18, -34] })], [3, Object.assign({}, PP_STRUNG, { hip: [-10, -94], ln: -36, hd: -36 })], [10, PP_STRUNG, 'sine']],
-    blend: 1,
-  },
-  // a marionete dança: os joelhos sobem alternados e os braços pendem dos pulsos
-  cineStrungDance: {
-    k: [[0, Object.assign({}, PP_STRUNG, { fF: [24, -54], fB: [-12, -10] })], [8, Object.assign({}, PP_STRUNG, { fF: [10, -8], fB: [-24, -52], hd: 6 }), 'sine'], [16, Object.assign({}, PP_STRUNG, { fF: [24, -54], fB: [-12, -10] }), 'sine']],
-    loop: true, len: 16, blend: 2,
-  },
-  // os fios cortados: o corpo desaba de uma vez
-  cineStrungLimp: {
-    k: [[0, PP_STRUNG], [4, { p: 'flyBack', ln: 30, hd: 30, hF: [20, 40], hB: [-10, 44], fF: [10, -6], fB: [-10, -4] }, 'o']],
-    blend: 1,
-  },
-});
-
-CHAR_DEFS.puppeteer.anims['cine.soulTheatre'] = {
+// ---------- cinemática do supremo: O Títere ----------
+MRN_DEF.anims['cine.mrnTitere'] = {
   k: [
-    // segura os fios do céu enquanto eles erguem o oponente; depois toca o boneco: uma mão de cada vez
-    [0, { p: 'ppXStrike', glow: 1 }], [10, { p: 'ppXCall', glow: 1 }, 'o'], [24, { p: 'ppXPlayA', glow: 1 }, 'o'], [40, { p: 'ppXPlayB', glow: 1 }, 'o'],
-    [50, { p: 'ppXPlayA', glow: 1 }, 'o'], [60, { p: 'ppXPlayB', glow: 1 }, 'o'], [70, { p: 'ppXPlayA', glow: 1 }, 'o'], [80, { p: 'ppXCall', glow: 1 }, 'o'],
-    // puxa os fios para trás: o oponente passa por cima e bate atrás; de novo para a frente
-    [84, { p: 'ppXHaul', glow: 1, gh: 0.6 }, 'o'], [100, { p: 'ppXSwing', glow: 1, turn: 0.5, gh: 1 }, 'snap'],
-    [108, { p: 'ppXHaul', glow: 1, turn: 1 }, 'o'], [126, { p: 'ppXSwing', glow: 1, turn: 2, gh: 1 }, 'snap'],
-    // ergue de novo e faz a reverência à plateia
-    [134, { p: 'ppXCall', glow: 1, turn: 2, gh: 0 }, 'o'], [146, { p: 'ppXBow', glow: 0.6, turn: 2 }, 'o'], [160, { p: 'ppXBow', glow: 0.5, turn: 2, hd: 28 }],
-    // corta os fios com a mão de trás e assiste a queda
-    [166, { p: 'ppXCut', glow: 1, turn: 2 }, 'o'], [172, { p: 'ppXCutEnd', glow: 0.8, turn: 2, gh: 1 }, 'snap'], [196, { p: 'ready', glow: 0, turn: 2, gh: 0 }, 'sine'],
+    [0, { p: 'mrnXCast', glow: 1 }], [20, 'mrnXLift', 'o'], [50, { p: 'mrnXLift', hd: -20 }, 'sine'],
+    // rege as cinco figuras: reverência, pirueta, soco, espacate e marcha
+    [72, 'mrnXLift'], [80, 'mrnXDown', 'snap'], [90, 'mrnXLift', 'o'], [98, 'mrnXTwirl', 'snap'], [108, 'mrnXLift', 'o'], [116, { p: 'mrnXPush', hF: [20, -30] }, 'snap'],
+    [126, 'mrnXLift', 'o'], [134, { p: 'mrnXDown', hip: [0, -66] }, 'snap'], [144, 'mrnXLift', 'o'], [152, 'mrnXPush', 'snap'], [166, 'mrnXLift', 'o'],
+    // passa a cruzeta pequena ao Lasca, que subiu no ombro
+    [180, 'mrnXGive', 'o'], [196, { p: 'mrnXGive', hd: 16 }, 'sine'], [214, { p: 'mrnXGive', hd: 6 }, 'sine'],
+    // a tesoura: corta os fios um a um
+    [238, 'mrnXSnip', 'o'], [243, { p: 'mrnXSnip', hB: [44, -34] }, 'snap'], [248, { p: 'mrnXSnip', hB: [34, -30] }, 'snap'], [253, { p: 'mrnXSnip', hB: [44, -34] }, 'snap'], [258, { p: 'mrnXSnip', hB: [34, -30] }, 'snap'],
+    [MRN_X_FINAL, { p: 'mrnXSnip', hB: [46, -36] }, 'snap'], [276, 'mrnBow', 'o'], [MRN_X_LEN, 'ready', 'sine'],
   ],
   blend: 2,
 };
 
-CINE.soulTheatre = {
-  len: 196, aAnim: 'cine.soulTheatre',
-  vAnim: [[0, 'cineHit'], [8, 'cineStrung'], [24, 'cineStrungJolt'], [40, 'cineStrungDance'], [84, 'cineStrung'], [100, 'cineFall'], [106, 'cineStrung'], [126, 'cineFall'], [134, 'cineStrung'], [146, 'cineStrungDance'], [166, 'cineStrungLimp']],
+CINE.mrnTitere = {
+  len: MRN_X_LEN, aAnim: 'cine.mrnTitere',
+  vAnim: [[0, 'cineHit'], [50, 'mrnStrung'], [76, 'mrnDanceBow'], [94, 'mrnDanceSpin'], [112, 'mrnDancePunch'], [130, 'mrnDanceSplit'], [148, 'mrnDanceMarch'], [170, 'mrnStrung'],
+    [190, 'mrnYanked'], [208, 'mrnYanked'], [224, 'mrnStrung'], [240, 'mrnUnstrung']],
   setup(M, A, D) {
-    const f = A.face, lim = ARENA.half - ARENA.wallPad - 70;
-    const ax = clamp(A.x, -lim + 220, lim - 220);
-    const up = ax + f * 150, behind = ax - f * 180, front = ax + f * 200;
+    mrnInit(M, A);
+    const f = A.face, lim = mrnLim() - 40;
+    const vx = clamp(D.x, -lim + 260, lim - 260), mx = clamp(vx - f * 230, -lim, lim);
+    emit(M, 'mrnXSetup', A, { target: D.slot, cx: (vx + mx) / 2, vx, mx, side: f, bonus: A.mrnXBonus || 0 });
     return {
-      // o oponente é erguido pelos fios onde foi preso, sacudido, girado por cima do titereiro (bate
-      // atrás, depois na frente), erguido de novo para a reverência e largado quando os fios se cortam
-      // (as alturas são dos pés: pendurado a ~120 do chão, os pulsos erguidos pelos fios ficam no alto da cena)
-      v: [[0, D.x, D.y], [12, D.x, -110, 'o'], [24, D.x, -125], [27, D.x, -90, 'o'], [34, D.x, -125, 'sine'], [40, D.x, -115],
-        [52, D.x, -135, 'sine'], [64, D.x, -112, 'sine'], [76, D.x, -135, 'sine'], [84, up, -160, 'sine'],
-        [92, ax - f * 40, -230, 'o'], [100, behind, -10, 'i2'], [106, behind, -40, 'o'], [116, ax, -230, 'o'],
-        [126, front, -10, 'i2'], [134, front, -60, 'o'], [146, front, -125, 'o'], [166, front, -125], [172, front, -110, 'o'], [196, front, -110]],
-      // o titereiro fica plantado (recua um passo para puxar)
-      a: [[0, ax, 0], [82, ax, 0], [92, ax - f * 20, 0, 'o'], [108, ax - f * 20, 0], [118, ax + f * 10, 0, 'o'], [196, ax + f * 10, 0]],
+      a: [[0, A.x, 0], [20, mx, 0, 'o'], [MRN_X_LEN, mx, 0]],
+      v: [[0, D.x, D.y], [20, vx, 0, 'o'], [50, vx, 0], [62, vx, -34, 'o'], [148, vx, -34], [160, vx + f * 110, -34, 'i2'], [170, vx, -34, 'o'],
+        [190, vx - f * 80, -170, 'o'], [196, vx - f * 110, 0, 'i2'], [208, vx + f * 80, -170, 'o'], [214, vx + f * 110, 0, 'i2'], [228, vx, -40, 'o'], [MRN_X_FINAL - 1, vx, -40]],
     };
   },
   events: [
-    [2, 'ppDescend'], [12, 'dmg', { dmg: 16, fx: 'puppetString', sfx: 'strings' }], [24, 'ppJolt'], [27, 'dmg', { dmg: 14, fx: 'puppetString', sfx: 'strings' }],
-    [40, 'ppDanceTune'], [48, 'dmg', { dmg: 14, fx: 'puppetString', sfx: 'strings' }], [60, 'dmg', { dmg: 14, fx: 'puppetString', sfx: 'strings' }], [72, 'dmg', { dmg: 14, fx: 'puppetString', sfx: 'strings' }],
-    [84, 'ppHaul'], [100, 'ppSlam'], [100, 'dmg', { dmg: 30, fx: 'puppetBig', sfx: 'woodHit', big: 1 }],
-    [116, 'ppHaul'], [126, 'ppSlam'], [126, 'dmg', { dmg: 34, fx: 'puppetBig', sfx: 'woodHit', big: 1 }],
-    [146, 'ppBow'], [166, 'ppCut'],
+    [20, 'mrnXPano'], [50, 'mrnXAta'],
+    ...MRN_X_DANCE.map(([f]) => [f - 4, 'mrnXDanca']),
+    ...MRN_X_DANCE.map(([f, dmg]) => [f, 'dmg', { dmg, fx: 'mrnToc', sfx: 'mrnXDanca', big: 1 }]),
+    [180, 'mrnXLasca'],
+    ...MRN_X_YANK.map(([f]) => [f - 6, 'mrnXPuxa']),
+    ...MRN_X_YANK.map(([f, dmg]) => [f, 'dmg', { dmg, fx: 'mrnTamanco', sfx: 'mrnXPuxa', big: 1 }]),
+    [240, 'mrnXTesoura'], [245, 'mrnXCorte'], [250, 'mrnXCorte'], [255, 'mrnXCorte'], [260, 'mrnXCorte'], [280, 'mrnXFim'],
   ],
-  final: { f: 172, hit: { dmg: 120, stun: 44, kb: [160, 900], gb: true, stop: 18, h: 'mid', fx: 'puppetHuge', sfx: 'stringsCut', big: 2 } },
-  cam: [[0, 'victim', 1.1], [14, 'victim', 0.95], [30, 'mid', 0.9], [82, 'mid', 0.85], [100, 'victim', 1.0], [112, 'mid', 0.85], [126, 'victim', 1.0], [140, 'mid', 0.9], [146, 'mid', 1.0], [162, 'victim', 1.05], [172, 'victim', 0.95], [184, 'mid', 1.0]],
+  // o bônus da afinação (guardado no acerto de abertura, antes de o motor apagar o boneco) é pago aqui; no fim, boneco na
+  // mão, nada enrolado e nada solto
+  step(M, A, D, f) {
+    if (f === 240 && A.mrnXBonus > 0 && D.hp > 1) {
+      const b = Math.min(A.mrnXBonus, D.hp - 1);
+      D.hp -= b; D.comboDmg += b;
+      emit(M, 'mrnXBonus', A, { target: D.slot, dmg: b, px: D.x, py: D.y - 120 });
+    }
+    if (f === MRN_X_LEN - 2) { A.mrnWind = 0; A.mrnLoose = 0; A.mrnXBonus = 0; A.mrnCut = 0; A.mrnLimT = 0; A.mrnRem = 0; }
+  },
+  final: { f: MRN_X_FINAL, hit: { dmg: MRN_X_FINAL_DMG, stun: 44, kb: [160, 700], akb: [160, 900], gb: true, stop: 18, h: 'high', fx: 'mrnXHit', sfx: 'mrnXCorta', big: 2 } },
+  cam: [[0, 'mid', 1.05], [20, 'mid', 0.92], [50, 'victim', 1.15], [76, 'mid', 0.95], [170, 'mid', 0.9], [182, 'attacker', 1.5], [192, 'mid', 0.84], [228, 'victim', 1.1], [MRN_X_FINAL, 'victim', 1.3], [276, 'mid', 0.9], [MRN_X_LEN, 'mid', 1.0]],
 };
 
-// ---------- entrada e vitória ----------
-// entra de reverência, tira a cartola para a plateia, levanta a cruz e o boneco acorda nos fios
-CHAR_DEFS.puppeteer.anims.intro = {
-  k: [
-    [0, { p: 'ppXBow', hd: 26, glow: 0 }], [24, { p: 'ppXBow', hd: 20 }, 'sine'], [40, { p: 'ppXPlayB', glow: 0.3 }, 'o'], [52, { p: 'ppXPlayB', hB: [-34, -60], glow: 0.4 }, 'sine'],
-    [64, { p: 'ppTwirlW', glow: 0.4 }, 'o'], [72, { p: 'ppTwirl', pa: -20, glow: 0.8, gh: 0.6 }, 'snap'], [84, { p: 'ppTwirl', pa: -40, glow: 0.5 }], [110, { p: 'ready', glow: 0, gh: 0 }, 'sine'],
-  ],
-  blend: 2,
-};
-// vitória: o boneco faz a pirueta, o titereiro se curva e tira a cartola
-CHAR_DEFS.puppeteer.anims.victory = {
-  k: [[0, 'ready'], [8, { p: 'ppTwirlW', glow: 0.3 }, 'o'], [14, { p: 'ppStar', pa: -30, glow: 0.8, gh: 0.6 }, 'snap'], [34, { p: 'ppStar', pa: -60, glow: 0.4 }], [50, { p: 'ppXBow', glow: 0.2 }, 'sine'], [100, { p: 'ppXBow', hd: 26, glow: 0 }]],
-  blend: 3,
-};
+// ---------- IA ----------
+// Dois corpos pedem dois jeitos de atacar, e o plano comum da CPU só conhece um (ele mede o alcance pela pose do
+// mestre). Então: com o boneco NA MÃO ela luta como um lutador de pressão (plano `rush`, o alcance do boneco esticado,
+// 150) e o lança de longe; com o boneco NO PALCO o plano é de zoneador, o plano comum não ataca de perto (holdAttack) e
+// quem decide é este gancho. Ordem das prioridades (medida no equilíbrio, out/porte45/puppeteer/equilibrio.mjs):
+//  1. barra cheia e fio inteiro: o supremo (o gancho vem antes do plano comum; sem isto a barra ficava cheia à toa);
+//  2. o rival atacando ao alcance do MESTRE: cala e deixa a defesa do plano comum agir (reger aí é apanhar de graça);
+//  3. cortado: vai ao boneco se o caminho está livre, reata de longe, chuta de perto;
+//  4. na mão: arremessa de meia distância, troca de lugar às vezes, larga o boneco no caminho de quem chega;
+//  5. no palco com o rival perto do mestre: nada de reger devagar — Descarga só se já estiver Agudo e com o boneco ao
+//     lado do rival; No Limite ou arrastado: Estilingue ou Recolher; colado: chutes;
+//  6. no palco com o rival longe do mestre: o boneco trabalha (combos de longe, Descarga em Agudo, o Dedilhar), anda
+//     ou salta até o rival, afina o fio, afrouxa No Limite e recolhe quando ficou longe da luta.
+// chances por quadro do boneco no palco com o rival longe do mestre (medidas no equilíbrio: a Descarga tem de aparecer em
+// mais da metade das partidas dos níveis 4 e 8, critério B5 da ficha)
+const MRN_AI_P = { wind: 0.06, jump: 0.5, strike: 0.6, call: 0.35, pinWind: 0.15, tune: 0.25, handWind: 0.1, nearJump: 0.4 };
+const MRN_AI_DOLL = 80, MRN_AI_KICK = 128, MRN_AI_NEAR = 190, MRN_AI_THREAT = 60;
+const MRN_AI_REMOTE = [['L1', 'L2', 'LC'], ['LD', 'LD2', 'LCD'], ['LU', 'LU2', 'LCU'], ['LF', 'LF2', 'LCF'], ['L1', 'L2', 'H'], ['LB', 'LB2', 'LCB']];
+const MRN_AI_KICKS = [['K', 'K2', 'KC'], ['KD', 'KD2', 'KCD'], ['KF', 'KF2', 'KCF'], ['KU', 'KU2', 'KCU'], ['KB', 'KB2', 'KCB']];
+const MRN_AI_CUT = [['K', 'K2'], ['KD', 'KD2'], ['KF', 'KF2'], ['KB']];
+// o plano comum segura o ataque quando o golpe de mão não chegaria: boneco no palco (ou caído), ou rival fora do
+// alcance do boneco esticado
+function mrnAiHold(AI, M, F, O) {
+  if (F.mrnRound !== M.round) return false;
+  return !!mrnDollOf(M, F) || !!F.mrnCut || Math.abs(O.x - F.x) > 170;
+}
+// o plano do neutro muda com o boneco: na mão, pressão; no palco ou cortado, zoneador. AI_DATA é lido pelo aiNeutral
+// na mesma chamada do aiInput, logo depois deste gancho (que roda sempre antes dele), então a troca vale só para quem
+// está decidindo agora — no espelho cada slot escreve o seu antes de ler
+function mrnAiPlan(M, F) {
+  const D = AI_DATA.puppeteer, hand = F.mrnRound === M.round && !F.mrnCut && !mrnDollOf(M, F);
+  if (!D) return;
+  D.plan = hand ? 'rush' : 'zoner'; D.keep = hand ? 260 : 340;
+}
+// 1. supremo: o mesmo critério do plano comum (com o cérebro nos níveis 5 a 9)
+function mrnAiSuper(AI, M, F, O, dist) {
+  if (F.meter < 100 || F.mrnCut) return false;
+  const C = charOf(F), cfg = AI.cfg;
+  if (cfg.iq) return aiSmartSuper(AI, F, O, C, dist, AI.seen[Math.max(0, AI.seen.length - 1 - Math.max(0, cfg.react))] || O);
+  const good = oppRecovering(O) || (dist < moveReach(C, 'X') * 0.8 && aiRand(AI) < 0.05);
+  return good && aiRand(AI) < cfg.superUse * 0.5;
+}
+function mrnAiCut(AI, M, F, O, dist, P, R, walk, route) {
+  if (!P) return undefined;
+  const blocked = sgn(O.x - F.x) === sgn(P.x - F.x) && dist < Math.abs(P.x - F.x);
+  if (dist < MRN_AI_KICK && R() < 0.2) return route(MRN_AI_CUT);
+  if (!blocked && R() < 0.6) return walk(P.x > F.x ? IN.RIGHT : IN.LEFT, 8);
+  if (dist > 220 && R() < 0.2) return aiPress(AI, F, 'SD');
+  return undefined;
+}
+function mrnAiHand(AI, M, F, O, dist, R) {
+  if (O.y < -90 && O.vy < 300 && dist < 190 && R() < 0.12) return aiPress(AI, F, 'SU');
+  // de longe, uma volta de fio antes de arremessar: o boneco já cai mais afinado
+  if (dist > 300 && O.st !== 'attack' && !(F.cd.HD > 0) && F.mrnWind < MRN_WIND_STEP && R() < MRN_AI_P.handWind) return aiPress(AI, F, 'HD');
+  if (dist > 230 && dist < 430 && R() < 0.12) return aiPress(AI, F, 'SN');
+  if (dist > 150 && dist < 300 && !(F.cd.SF > 0) && R() < 0.012) return aiPress(AI, F, 'SF');
+  if (dist > 70 && dist < 170 && R() < 0.03) return aiPress(AI, F, 'SD');
+  return undefined;
+}
+// 5. o rival perto do mestre
+function mrnAiNear(AI, M, F, O, dist, s, R, route) {
+  if (s.agudo && s.dO < MRN_AI_DOLL && s.low && R() < 0.6) return aiPress(AI, F, ['H', 'HU', 'HF'][Math.floor(R() * 3) % 3]);
+  // em Pinça aguda o boneco salta de cabeça nas costas de quem veio atrás do mestre
+  if (s.agudo && s.pin && s.low && s.dO < 170 && R() < MRN_AI_P.nearJump) return aiPress(AI, F, 'HF');
+  if ((s.T >= 96 || s.P.mode === 'drag') && R() < 0.2) return aiPress(AI, F, !(F.cd.SF > 0) && s.agudo ? 'SF' : 'SB');
+  if (dist < MRN_AI_KICK && R() < 0.35) return route(MRN_AI_KICKS);
+  if (R() < 0.05) return aiPress(AI, F, !s.pin && !(F.cd.SF > 0) && R() < 0.5 ? 'SF' : 'SB');
+  return undefined;
+}
+// 6. o rival longe do mestre: o boneco trabalha. Primeiro a nota: com folga, enrola o fio (o boneco fica Agudo mais de
+// perto); em Agudo, o golpe pesado do boneco é Descarga — salta até o rival (Cabeça de Pau, Cabeçada) ou bate onde
+// está
+function mrnAiFar(AI, M, F, O, dist, s, R, walk, route) {
+  const { T, pin, agudo, dO, low, P } = s, back = backBit(F);
+  if (dist > 220 && O.st !== 'attack' && !(F.cd.HD > 0) && F.mrnWind < MRN_WIND_MAX && T < 96 - MRN_WIND_STEP / 2.8 && R() < MRN_AI_P.wind) return aiPress(AI, F, 'HD');
+  if (agudo && low) {
+    if (dO >= MRN_AI_DOLL && dO < 230 && R() < MRN_AI_P.jump) return aiPress(AI, F, dO < 170 ? 'HF' : 'SN');
+    if (dO < MRN_AI_DOLL && R() < MRN_AI_P.strike) return aiPress(AI, F, ['H', 'HU', 'HF'][Math.floor(R() * 3) % 3]);
+    // em Pinça e longe do boneco: o estalo chama o boneco às costas do rival
+    if (pin && dO >= 230 && dist < 420 && R() < MRN_AI_P.call) return aiPress(AI, F, 'HB');
+  }
+  if (dO < MRN_AI_DOLL && low) {
+    if (agudo && R() < (pin ? 0.5 : 0.3)) return aiPress(AI, F, R() < 0.6 ? 'H' : 'HU');
+    if (R() < 0.3) return route(MRN_AI_REMOTE);
+    if (R() < 0.05) return aiPress(AI, F, 'SD');
+  } else if (dO < 210 && low) {
+    if (R() < 0.16) return aiPress(AI, F, dO < 130 ? (R() < 0.65 ? 'LF' : 'HF') : R() < 0.5 ? 'HF' : 'SN');
+  } else if (!low && dO < 90 && R() < 0.14) return aiPress(AI, F, 'SU');
+  // No Limite sem ter em quem descarregar: afrouxa um passo (45 quadros ali cortam o fio)
+  if (T >= 96) return walk(P.x > F.x ? IN.RIGHT : IN.LEFT, 6);
+  if (pin && !agudo) {
+    if (dist > 200 && !(F.cd.HD > 0) && F.mrnWind < MRN_WIND_MAX && R() < MRN_AI_P.pinWind) return aiPress(AI, F, 'HD');
+    if (R() < MRN_AI_P.tune) return walk(back, 10);
+    if (dist < 230 && R() < 0.03) return aiPress(AI, F, 'HB');
+  }
+  // o boneco ficou longe da luta: recolhe para lançar de novo
+  if (!pin && dO > 240 && R() < 0.06) return aiPress(AI, F, 'SB');
+  return undefined;
+}
+function mrnAiHook(AI, M, F, O, dist) {
+  mrnAiPlan(M, F);
+  if (F.mrnRound !== M.round || !aiFree(F)) return undefined;
+  if (mrnAiSuper(AI, M, F, O, dist)) return IN.SUPER;
+  // o rival atacando ao alcance do mestre: a defesa do plano comum cuida
+  if (O.st === 'attack' && O.mv && dist < moveReach(charOf(O), O.mv) + MRN_AI_THREAT) return undefined;
+  const R = () => aiRand(AI), P = mrnDollOf(M, F);
+  const walk = (bits, n) => { AI.plan = [{ bits, n }]; return bits; };
+  const route = list => aiStartCombo(AI, M, F, O, list[Math.floor(R() * list.length) % list.length]);
+  if (F.mrnCut) return mrnAiCut(AI, M, F, O, dist, P, R, walk, route);
+  if (!P) return mrnAiHand(AI, M, F, O, dist, R);
+  if (P.mode === 'heap' || mrnBusy(P)) return dist < MRN_AI_KICK && R() < 0.1 ? route(MRN_AI_KICKS) : undefined;
+  const T = mrnT(M, F, P), agudo = T >= MRN_T_AGUDO;
+  // onde o rival vai estar quando o boneco bater (o boneco demora no Surdo e se adianta no Agudo)
+  const wait = 7 + (T < MRN_T_AFIN ? MRN_LAG_SURDO : agudo ? -2 : 0), ground = O.st === 'idle' || O.st === 'walk' || O.st === 'run' || O.st === 'block';
+  const s = { P, T, agudo, pin: mrnPinch(F, P, O), dO: Math.abs(O.x + (ground ? O.vx * DT * wait : 0) - P.x), low: O.y > -120 };
+  if (dist < MRN_AI_NEAR) return mrnAiNear(AI, M, F, O, dist, s, R, route);
+  return mrnAiFar(AI, M, F, O, dist, s, R, walk, route);
+}
 
-// a IA deixa o boneco no palco de longe (a marionete lançada que erra, o boneco cadente, o corpo
-// deixado), troca de lugar para fechar a pinça, usa o pêndulo como anti-aéreo e o corpo deixado para
-// sair da pressão; com o oponente preso nos fios, troca de lugar ou puxa e emenda
-Object.assign(AI_DATA.puppeteer, {
-  far: ['SN', 'SN', 'SD', 'SF'], mid: ['HF', 'SN', 'SF', 'SD', 'SB'], antiAir: ['SU', 'HU', 'LU'], counter: 'SD', wall: 'SF', approach: ['SF'],
-  combos: AI_DATA.puppeteer.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF'], ['K', 'K2', 'SF']]),
-  punish: AI_DATA.puppeteer.punish.concat([['L1', 'L2', 'SF']]),
-  yank: [['SB', 'L1', 'L2', 'LC'], ['SB', 'K', 'KC'], ['SF'], ['SB', 'HF']],
-});
+// (a ficha dá `range: 280`; no motor, `range` é o alcance do golpe de perto, e com 280 a CPU abria combo de onde o
+// boneco na mão não chega: fica 150, o alcance dele esticado; a distância de zoneador é o `keep: 340`, e o `plan`
+// troca com o boneco em mrnAiPlan)
+AI_PLUS.puppeteer = {
+  plan: 'zoner', range: 150, keep: 340,
+  poke: ['L1', 'LF', 'LD', 'K', 'KD', 'KF'], far: ['SN'], mid: ['SN', 'HF', 'HB'], approach: ['HF', 'KF'],
+  antiAir: ['SU', 'HU', 'KU', 'LU'],
+  combos: [['L1', 'L2', 'LC'], ['LF', 'LF2', 'LCF'], ['LD', 'LD2', 'LCD'], ['LU', 'LU2', 'LCU'], ['LB', 'LB2', 'LCB'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['KD', 'KD2', 'KCD'], ['KU', 'KU2', 'KCU'], ['KB', 'KB2', 'KCB'],
+    ['L1', 'L2', 'H'], ['L1', 'L2', 'HF'], ['K', 'HF'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['HD'], ['HB']],
+  punish: [['L1', 'L2', 'LC'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['L1', 'L2', 'H'], ['HF']],
+  holdAttack: mrnAiHold, aiHook: mrnAiHook,
+};

@@ -1,341 +1,375 @@
-// Lança da Tempestade — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada direção).
-// Leve: estocadas em passo-relâmpago (→), varreduras com o cabo e raio na lança fincada (↓), salto com a
-// vara atrás do lançado e hélice no ar (↑), gancho que puxa e salto com a vara por cima do oponente (←).
-// Chute: chutes apoiados na lança cravada como vara — hélice na vara, voadoras, martelo do alto.
+// Lança da Tempestade — sequências de leve e de chute (etapa 2 e combo fluido de cada direção). Nos combos fluidos
+// cada acerto dá +4 de Carga e só o ÚLTIMO pode descarregar (é o único marcado com lncTip).
+// Leve: → Corredor (quatro estocadas andando de passo deslizado e a linha inteira do corpo); ↓ Arado (a ponta rasga o
+// piso até os pés do rival, entra debaixo do pé e a haste faz alavanca); ↑ Prato na Vara (a lança de pé com o rival
+// equilibrado lá em cima, girado como prato e despejado); ← Troca de Ponta (conto no estômago, a haste rola pela nuca
+// dele, ele sai do outro lado e a ponta vem por cima).
+// Chute: parado Chutes na Vara (três chutes em volta da lança cravada; no terceiro a haste o arremessa); → Salto com
+// Vara (a haste dobra e o desdobra numa voadora de dois pés); ↓ Rasteira e Conto (rasteira, gancho de calcanhar e o conto
+// que desce ao lado da cabeça do caído); ↑ Escada (sobe pela vara chutando em degraus, pousa primeiro e recebe o rival
+// com a Ponta ao Céu); ← Meia-Volta (coice, a haste na horizontal, conto no estômago, a ponta parada na garganta e o piparote).
 'use strict';
 
-Object.assign(CHAR_DEFS.storm.poses, stmPoseLib({
-  // pendurado na lança cravada (a vara fica quase vertical, presa ao chão)
-  spPoleSide: { hip: [18, -98], ln: -34, hd: 12, hF: [36, -34], hB: [18, -24], fF: [104, -86], fB: [-4, -34], spear: 1, sa: 98, sg: 40, sb: 12, sbw: 1 },
-  spPoleSpinA: { hip: [12, -110], ln: -36, hd: 8, hF: [18, -50], hB: [8, -40], fF: [100, -96], fB: [84, -78], spear: 1, sa: 90, sg: 10, sb: 34, sbw: 1 },
-  spPoleSpinB: { hip: [8, -114], ln: -6, hd: 0, hF: [10, -34], hB: [2, -24], fF: [36, -70], fB: [20, -60], spear: 1, sa: 90, sg: 10, sb: 34, sbw: 1 },
-  // voadora: os dois pés e a ponta da lança vão juntos na frente, o corpo deitado atrás deles
-  spFlyKick: { hip: [16, -112], ln: -40, hd: 14, hF: [40, -8], hB: [-34, -10], fF: [112, -96], fB: [84, -84], spear: 1, sa: -6, sg: 70, sb: -1 },
-  // chutes baixos que pegam quem está caindo
-  spScoopKick: { hip: [6, -60], ln: 20, hd: -12, hF: [36, 26], hB: [6, 32], fF: [80, -58], fB: [-42, 0], spear: 1, sa: 24, sg: 100, sb: 40 },
-  spSweepKick: { hip: [-4, -44], ln: 30, hd: -6, hF: [32, 40], hB: [10, 46], fF: [96, -38], fB: [-40, 0], spear: 1, sa: 30, sg: 100, sb: 40 },
-  // martelo: o calcanhar sobe alto e desce
-  spAxeUp: { hip: [6, -92], ln: -18, hd: -8, hF: [20, -50], hB: [-28, 6], fF: [56, -178], fB: [-10, -30], spear: 1, sa: -60, sg: 100, sb: -1 },
-  spAxeDown: { hip: [12, -86], ln: 22, hd: 10, hF: [16, -30], hB: [-30, 14], fF: [84, -28], fB: [-14, -36], spear: 1, sa: -40, sg: 100, sb: -1 },
-  // chutes no ar com a lança girando por cima (hélice)
-  spAirKickUp: { hip: [0, -88], ln: -28, hd: -14, hF: [12, -58], hB: [-30, 10], fF: [52, -156], fB: [-8, -40], spear: 1, sa: 0, sg: 105, sb: -1 },
-  spScissorA: { hip: [0, -88], ln: -20, hd: -8, hF: [14, -58], hB: [-30, 8], fF: [80, -132], fB: [-24, -30], spear: 1, sa: 0, sg: 105, sb: -1 },
-  spScissorB: { hip: [0, -88], ln: -24, hd: -8, hF: [14, -58], hB: [-30, 8], fF: [-10, -40], fB: [76, -140], spear: 1, sa: 0, sg: 105, sb: -1 },
-  spDoubleUp: { hip: [0, -84], ln: -40, hd: -16, hF: [10, -60], hB: [-36, 0], fF: [84, -160], fB: [68, -150], spear: 1, sa: 0, sg: 105, sb: -1 },
-  // calcanhar em gancho (com giro, o pé de trás vem para a frente)
-  spHookKick: { hip: [8, -90], ln: 26, hd: 10, hF: [10, 16], hB: [-20, 30], fF: [22, 0], fB: [-106, -96], spear: 1, sa: -100, sg: 100, sb: -1 },
-  // estocada para baixo no ar
-  spAirSpike: { hip: [0, -88], ln: 36, hd: 22, hF: [44, 30], hB: [12, 24], fF: [-8, -40], fB: [-30, -30], spear: 1, sa: 68, sg: 84, sb: 20 },
-  // por cima do oponente: pés para baixo, mãos na vara
-  spVaultKick: { hip: [0, -88], ln: 14, hd: 12, hF: [24, -46], hB: [10, -36], fF: [50, 28], fB: [32, 18], spear: 1, sa: 100, sg: 30, sb: 10, sbw: 1 },
-}));
-
-const STV_LINE = ['sh', 'eF', 'hF', 'tip']; // do ombro à ponta: colado no oponente a investida acerta com o cabo
-const STV_BOTH = [['kF', 'fF'], ['kB', 'fB']];
-const STV_HEEL = ['kB', 'fB'];
-
-// salto com a vara por cima do oponente: arco roteirizado (quadros f0..f0+n-1, altura h) que aterrissa
-// do outro lado, a `gap` dele, virado para ele; encurralado na parede, volta do mesmo lado
-function stormVault(M, F, O, f, f0, n, h, gap) {
-  if (f === f0) {
-    const side = O.x >= F.x ? 1 : -1, lim = ARENA.half - ARENA.wallPad;
-    let x1 = O.x + side * gap;
-    if (Math.abs(x1) > lim - 4) x1 = O.x - side * gap;
-    F.vault = { x0: F.x, x1 };
-  }
-  const V = F.vault;
-  if (!V || f < f0 || f >= f0 + n) return;
-  const u = (f - f0 + 1) / n;
-  const g = statsOf(F).gravity * F.grav;
-  F.vx = (lerp(V.x0, V.x1, Ease.sine(u)) - F.x) / DT;
-  F.vy = (-h * 4 * u * (1 - u) - F.y) / DT - g * DT;
-  if (f === f0 + n - 1) { F.face = sgn(O.x - V.x1) || F.face; F.vault = null; }
+// empurra o rival junto (o corredor anda com ele recuando no mesmo compasso), sem passar da parede
+function lncShove(F, O, dx) {
+  O.x = clamp(O.x + F.face * dx, -lncLim(), lncLim());
+  O.vx = 0;
+}
+// leva o rival preso de pé até ficar a `gap` dele (a ponta precisa do rival na distância dela)
+function lncAfasta(F, O, gap, k) {
+  O.x = lerp(O.x, clamp(F.x + F.face * gap, -lncLim(), lncLim()), k);
 }
 
+Object.assign(LNC_DEF.poses, lncPoses({
+  // ---------- etapas 2 ----------
+  lncArCeu: { hip: [0, -92], ln: -6, hd: -22, hF: [36, -34], fF: [20, -40], fB: [-12, -20], sa: -52, sg: 84, sb: 30, zap: 0.6 },
+  lncChute2: { hip: [4, -84], ln: -16, hd: 4, hF: [14, 10], hB: [-30, 14], fF: [-10, 0], fB: [80, -50], sa: -96, sg: 120, sb: -1 },
+  lncJoelhoF: { hip: [18, -88], ln: 4, hd: -8, hF: [30, 0], fF: [56, -36], fB: [-22, 0], sa: -70, sg: 110, sb: 60 },
+  lncPeVara: { hip: [0, -92], ln: -28, hd: -12, hF: [10, -20], hB: [-30, 10], fF: [62, -86], fB: [-8, -20], sa: -92, sg: 60, sb: -1 },
+  // ---------- combos ----------
+  // arado: a ponta no chão, o corpo empurrando; a alavanca: o conto desce e a ponta levanta o pé dele
+  lncArado: { hip: [4, -48], ln: 38, hd: -12, hF: [50, 36], fF: [56, 0], fB: [-50, 0], sa: 22, sg: 96, sb: 40 },
+  lncAlavancaB: { hip: [-6, -56], ln: 10, hd: -10, hF: [44, 10], fF: [46, 0], fB: [-48, 0], sa: -28, sg: 96, sb: 30, zap: 0.6 },
+  // prato na vara: a lança de pé, o conto no chão, ele embaixo olhando para cima
+  lncPrato: { hip: [10, -74], ln: 8, hd: -24, hF: [44, -30], fF: [40, 0], fB: [-36, 0], sa: -90, sg: 154, sb: 112 },
+  // chutes na vara: a lança cravada é o mastro
+  lncMastro1: { hip: [4, -70], ln: -10, hd: 4, hF: [20, -10], fF: [84, -30], fB: [-12, 0], sa: -92, sg: 130, sb: 96 },
+  lncMastro2: { hip: [0, -96], ln: -30, hd: 8, hF: [16, 10], fF: [88, -66], fB: [20, -40], sa: -92, sg: 112, sb: 86 },
+  lncMastro3: { hip: [10, -110], ln: -60, hd: 20, hF: [-10, 30], fF: [96, -104], fB: [70, -80], sa: -100, sg: 100, sb: 80 },
+  // salto com vara: o conto no chão à frente, a haste dobrada; e a voadora de dois pés
+  lncVaraDobra: { hip: [-8, -58], ln: 30, hd: -10, hF: [36, -20], fF: [30, 0], fB: [-44, 0], sa: -118, sg: 120, sb: 64 },
+  lncVoadora: { hip: [0, -96], ln: -40, hd: 14, hF: [-10, 10], hB: [-30, 24], fF: [96, -84], fB: [90, -66], sa: -150, sg: 60, sb: -1 },
+  // rasteira e conto
+  lncRasteira: { hip: [0, -38], ln: 36, hd: -10, hF: [30, 40], hB: [-30, 16], fF: [100, -4], fB: [-30, 0], sa: -150, sg: 100, sb: -1 },
+  lncContoAlto: { hip: [6, -84], ln: 6, hd: 10, hF: [40, -40], fF: [30, 0], fB: [-30, 0], sa: -90, sg: 96, sb: 60 },
+  lncContoBate: { hip: [8, -62], ln: 20, hd: 14, hF: [42, 10], fF: [34, 0], fB: [-34, 0], sa: -90, sg: 100, sb: 62 },
+  // a ponta parada a um dedo da garganta
+  lncGarganta: { hip: [4, -74], ln: 12, hd: -4, hF: [52, -18], fF: [44, 0], fB: [-44, 0], sa: -10, sg: 96, sb: 40, zap: 0.8 },
+}));
+
 Object.assign(MOVES.storm, {
-  // ---------- leve → : avanço ----------
-  // segundo passo-relâmpago: recolhe a lança e estoca de novo, avançando
+  // ================= leve → =================
   LF2: {
-    name: 'Passo do Trovão', s: 6, a: 3, r: 15,
-    anim: [[0, { p: 'spLunge', gh: 0.2 }], [3, { p: 'spDraw2', hip: [4, -70], gh: 0.3 }, 'o'], [6, { p: 'spLunge', hF: [90, -10], sa: -6, zap: 0.9, gh: 0.8 }, 'snap'], [9, { p: 'spLunge', zap: 0.6, gh: 0.3 }], [16, { p: 'spThrust', hip: [16, -66], zap: 0.3, gh: 0 }, 'o'], [24, 'ready', 'sine']],
-    vel: [[0, 0], [2, 620], [7, 240], [10, 0]],
-    hits: [{ f: 6, n: 3, seg: STV_LINE, pad: 15, dmg: 30, stun: 21, bstun: 11, kb: [200, 0], stop: 4, h: 'mid', fx: 'pierce', sfx: 'L' }],
-    ev: [[2, 'zapStep']],
+    name: 'Segunda Ponta', s: 6, a: 3, r: 15,
+    anim: [[0, 'lncEstoca'], [3, { p: 'lncRecolhe', hip: [-4, -70] }, 'o'], [6, { p: 'lncEstoca', hip: [14, -64], ln: 28, hF: [56, 10], sa: 4, gh: 0.5, zap: 0.5 }, 'snap'], [9, { p: 'lncEstoca', hip: [14, -64], ln: 28, hF: [56, 10], sa: 4 }],
+      [16, { p: 'lncEstoca', hip: [4, -70], ln: 16, hF: [44, 14], zap: 0, gh: 0 }, 'o'], [24, 'ready', 'sine']],
+    vel: [[0, 0], [2, 700], [6, 300], [9, 0]],
+    script: lncParaNaPonta,
+    hits: [{ f: 6, n: 3, seg: LNC_PONTA, pad: 14, dmg: 36, stun: 21, bstun: 11, kb: [200, 0], stop: 4, h: 'mid', fx: 'lncFuro', sfx: 'lncEstoca', lncTip: true }],
+    ev: [[2, 'lncDeslizaFx'], [6, 'lncRiscoFx']],
   },
-  // rajada de quatro estocadas andando e investida elétrica que arremessa na horizontal
+  // corredor: quatro estocadas andando (os pés nunca se cruzam), o rival recuando no mesmo compasso; a quinta é a
+  // linha inteira do corpo, do pé de trás à ponta
   LCF: {
-    name: 'Avalanche de Estocadas', s: 4, a: 28, r: 18, multi: true,
+    name: 'Corredor', s: 3, a: 28, r: 23, multi: true,
     anim: [
-      [0, 'spLunge'], [2, { p: 'spDraw2', gh: 0.2 }, 'o'], [4, { p: 'spThrust', gh: 0.7, zap: 0.4 }, 'snap'],
-      [6, { p: 'spDraw', gh: 0.2 }, 'o'], [8, { p: 'spThrust', hF: [66, -18], sa: -14, gh: 0.7 }, 'snap'],
-      [10, { p: 'spDraw2', gh: 0.2 }, 'o'], [12, { p: 'spLowThrust', gh: 0.7 }, 'snap'],
-      [14, { p: 'spDraw', gh: 0.2 }, 'o'], [16, { p: 'spThrust', hF: [68, -4], gh: 0.7, zap: 0.7 }, 'snap'],
-      [20, { p: 'spTwirl', sa: 200, zap: 1, gh: 0.3 }, 'o'], [23, { p: 'spDraw', hip: [-16, -70], zap: 1, gh: 0 }, 'o'],
-      [26, { p: 'spLunge', hF: [92, -4], zap: 1, gh: 1 }, 'snap'], [32, { p: 'spLunge', zap: 1, gh: 0.8 }], [38, { p: 'spLunge', hip: [20, -62], zap: 0.5, gh: 0 }, 'o'], [50, 'ready', 'sine'],
+      [0, 'lncEstoca'], [1, { p: 'lncRecolhe', hip: [-6, -72] }, 'o'], [3, { p: 'lncEstoca', hF: [54, -6], sa: -8, gh: 0.5, zap: 0.4 }, 'snap'],
+      [7, { p: 'lncRecolhe', hip: [-4, -70], fF: [34, 0], fB: [-40, 0] }, 'o'], [9, { p: 'lncEstoca', hF: [54, 10], sa: 2, gh: 0.5, zap: 0.4 }, 'snap'],
+      [13, { p: 'lncRecolhe', hip: [-6, -72] }, 'o'], [15, { p: 'lncEstoca', hF: [54, -2], sa: -6, gh: 0.5, zap: 0.5 }, 'snap'],
+      [19, { p: 'lncRecolhe', hip: [-4, -70], fF: [34, 0], fB: [-40, 0] }, 'o'], [21, { p: 'lncEstoca', hF: [54, 12], sa: 4, gh: 0.5, zap: 0.6 }, 'snap'],
+      [24, { p: 'lncRecolhe', hip: [-24, -60], ln: -20, zap: 1 }, 'o'], [27, { p: 'lncLinha', gh: 0.6, zap: 1 }, 'snap'], [33, { p: 'lncLinha', gh: 0.5 }], [42, { p: 'lncLonga', hip: [10, -62], ln: 30, zap: 0, gh: 0 }, 'o'], [54, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 240], [17, 220], [19, 0], [24, 0], [25, 1100], [30, 700], [33, 100], [35, 0]],
     hits: [
-      { f: 4, n: 2, seg: STV_LINE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'pierce', sfx: 'L' },
-      { f: 8, n: 2, seg: STV_LINE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'high', fx: 'pierce', sfx: 'L' },
-      { f: 12, n: 2, seg: STV_LINE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'low', fx: 'pierce', sfx: 'L' },
-      { f: 16, n: 2, seg: STV_LINE, pad: 16, dmg: 17, stun: 24, bstun: 10, kb: [90, 0], stop: 3, h: 'mid', fx: 'storm', sfx: 'zapHit' },
-      { f: 26, n: 6, seg: STV_LINE, pad: 18, dmg: 56, stun: 34, bstun: 16, kb: [1050, -220], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 2, seg: LNC_PONTA, pad: 16, dmg: 18, stun: 28, bstun: 9, kb: [30, 0], stop: 3, h: 'mid', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 9, n: 2, seg: LNC_PONTA, pad: 16, dmg: 18, stun: 28, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 15, n: 2, seg: LNC_PONTA, pad: 16, dmg: 20, stun: 28, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 21, n: 2, seg: LNC_PONTA, pad: 16, dmg: 20, stun: 28, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 27, n: 4, seg: LNC_PONTA, pad: 20, dmg: 54, stun: 36, bstun: 16, kb: [980, -260], akb: [980, -280], wb: true, stop: 10, h: 'mid', fx: 'lncFuro', sfx: 'lncEstoca', big: 2, lncTip: true },
     ],
-    ev: [[20, 'skyCall'], [25, 'lightningDash']],
-    cancel: ['X'], cw: [27, 40],
+    noPush: [4, 28],
+    ev: [[1, 'lncDeslizaFx'], [7, 'lncDeslizaFx'], [13, 'lncDeslizaFx'], [19, 'lncDeslizaFx'], [27, 'lncLinhaFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 140, 560);
+      if (!lncCanHold(F, O)) return;
+      if (f >= 4 && f <= 23) { lncShove(F, O, 3.6); lncPin(M, F, O, f, 4, 23, 'hitMid'); chaseTo(F, O, 142, 380); }
+      if (f >= 24 && f <= 26) { lncPin(M, F, O, f, 24, 26, 'hitMid'); F.vx = F.face * 60; }
+    },
+    cancel: ['X'], cw: [31, 48],
   },
 
-  // ---------- leve ↓ : rasteira ----------
-  // corte baixo com a lança varrendo rente ao chão
+  // ================= leve ↓ =================
   LD2: {
-    name: 'Corte Rasteiro', s: 6, a: 3, r: 15,
-    anim: [[0, 'spLowThrust'], [3, { p: 'spLow', hip: [-16, -48], ln: 40, sa: 56, hF: [8, 34], gh: 0.2 }, 'o'], [6, { p: 'spSweep', hF: [66, 40], sa: 0, gh: 0.8 }, 'snap'], [9, { p: 'spSweep', gh: 0.3 }], [16, { p: 'spLow', gh: 0 }, 'o'], [24, 'ready', 'sine']],
+    name: 'Ponta no Joelho', s: 6, a: 3, r: 15,
+    anim: [[0, 'lncPe'], [3, { p: 'lncBaixa', hip: [-8, -52] }, 'o'], [6, { p: 'lncPe', hip: [12, -50], hF: [54, 24], sa: 4, gh: 0.5, zap: 0.4 }, 'snap'], [9, { p: 'lncPe', hip: [12, -50], hF: [54, 24], sa: 4 }], [16, { p: 'lncBaixa', gh: 0 }, 'o'], [24, 'ready', 'sine']],
     vel: [[0, 0], [2, 260], [7, 0]],
-    hits: [{ f: 6, n: 3, seg: SV_LINE, pad: 15, dmg: 28, stun: 21, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'slash', sfx: 'slash' }],
+    hits: [{ f: 6, n: 3, seg: LNC_PONTA, pad: 14, dmg: 32, stun: 21, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'lncFuro', sfx: 'lncEstoca', lncTip: true }],
+    ev: [[6, 'lncSulcoFx']],
   },
-  // estocada baixa, varredura que levanta, corte subindo e a lança cravada com raio no oponente (quica)
+  // arado: a ponta desce ao chão e ele a empurra rasgando o piso até os pés do rival; dois toques nos tornozelos; a
+  // ponta entra debaixo do pé e a haste faz alavanca: o rival vira no ar e senta. No fim a ponta volta ao chão (Terra)
   LCD: {
-    name: 'Raiz do Trovão', s: 4, a: 26, r: 22, multi: true,
+    name: 'Arado', s: 3, a: 21, r: 25, multi: true,
     anim: [
-      [0, 'spSweep'], [2, { p: 'spLow', sa: 30, gh: 0.2 }, 'o'], [4, { p: 'spLowThrust', gh: 0.7 }, 'snap'],
-      [7, { p: 'spLow', sa: 60, hF: [14, 30] }, 'o'], [9, { p: 'spSweep', hF: [70, 42], sa: -2, gh: 0.8 }, 'snap'],
-      [12, { p: 'spLow', sa: 20 }, 'o'], [15, { p: 'spUpper', zap: 0.5, gh: 0.7 }, 'snap'],
-      [19, { p: 'spOver', hip: [-4, -90], zap: 1, gh: 0.2 }, 'o'], [23, { p: 'spOver', hip: [0, -96], zap: 1 }],
-      [26, { p: 'spGroundStab', zap: 1, gh: 0.9 }, 'snap'], [34, { p: 'spGroundStab', zap: 0.8, gh: 0 }], [40, { p: 'spGroundStab', zap: 0.4, hip: [10, -60] }], [52, 'ready', 'sine'],
+      [0, 'lncPe'], [1, 'lncBaixa', 'o'], [3, { p: 'lncArado', gh: 0.6, zap: 0.4 }, 'snap'], [9, { p: 'lncArado', hip: [10, -46] }], [10, { p: 'lncArado', hF: [54, 34], gh: 0.6, zap: 0.6 }, 'snap'],
+      [14, { p: 'lncArado', hip: [14, -44], zap: 0.6 }], [18, { p: 'lncArado', hip: [16, -42], ln: 44, zap: 0.8 }, 'o'], [20, { p: 'lncAlavancaB', gh: 0.6, zap: 1 }, 'snap'], [24, 'lncAlavancaB'],
+      [26, { p: 'lncArado', zap: 0.4 }, 'o'], [34, { p: 'lncArado', hip: [0, -52], zap: 0, gh: 0 }], [49, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [16, 160], [18, 0], [24, 0], [26, 220], [28, 0]],
-    impulse: [[19, -380]],
     hits: [
-      { f: 4, n: 2, seg: SV_LINE, pad: 15, dmg: 20, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'low', fx: 'pierce', sfx: 'L' },
-      { f: 9, n: 3, seg: SV_LINE, pad: 16, dmg: 22, stun: 24, bstun: 10, kb: [50, -440], akb: [50, -420], stop: 4, h: 'low', fx: 'slash', sfx: 'slash' },
-      { f: 15, n: 3, seg: SV_LINE, pad: 18, dmg: 20, stun: 26, bstun: 10, kb: [40, -600], akb: [40, -600], stop: 4, h: 'mid', fx: 'storm', sfx: 'zapHit' },
-      { f: 26, n: 4, seg: SV_LINE, pad: 20, dmg: 52, stun: 34, bstun: 16, kb: [120, 950], akb: [120, 950], kd: true, gb: true, stop: 10, h: 'high', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, box: [60, -70, 170, 70], dmg: 22, stun: 28, bstun: 10, kb: [0, 0], stop: 4, h: 'low', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 10, n: 2, box: [60, -70, 180, 70], dmg: 24, stun: 28, bstun: 10, kb: [0, 0], stop: 4, h: 'low', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 20, n: 4, box: [40, -230, 230, 230], dmg: 74, stun: 36, bstun: 16, kb: [70, -620], akb: [70, -620], kd: true, gb: true, stop: 10, h: 'low', fx: 'lncPancada', sfx: 'lncVara', big: 2 },
     ],
-    ev: [[19, 'skyCall'], [26, 'spearSlam'], [27, 'skyToSpear']],
-    cancel: ['X'], cw: [27, 40],
+    noPush: [2, 22],
+    lncGnd: 26, lncGndO: { x: 190 },
+    ev: [[3, 'lncAradoFx'], [10, 'lncSulcoFx'], [18, 'lncVergaFx'], [20, 'lncAlavancaFx'], [26, 'lncCravaFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 150, 560);
+      if (!lncCanHold(F, O)) return;
+      lncPin(M, F, O, f, 4, 19, 'hitLow');
+      if (f >= 4 && f <= 16) chaseTo(F, O, 150, 420);
+      if (f >= 17) F.vx = 0;
+    },
+    cancel: ['X'], cw: [24, 44],
   },
 
-  // ---------- leve ↑ : lançador ----------
-  // crava a lança e salta com a vara atrás do lançado, estocando para cima
+  // ================= leve ↑ =================
   LU2: {
-    name: 'Vara ao Céu', s: 7, a: 4, r: 19, landEnds: true, landLag: 6,
-    anim: [[0, 'spThrustUp'], [2, { p: 'svPlant', hip: [-8, -56], ln: 38 }, 'o'], [4, { p: 'svSwing', rot: 6 }, 'o'], [7, { p: 'spAirPoke', hF: [50, -28], sa: -38, zap: 0.8, gh: 0.8, rot: -8 }, 'snap'], [11, { p: 'spAirPoke', hF: [46, -32], sa: -44, zap: 0.5, gh: 0.3, rot: -6 }], [20, { p: 'stFall', sa: -66, rot: 0, gh: 0 }, 'sine'], [30, { p: 'stFall', sa: -66 }]],
-    impulse: [[4, -860, 140]],
-    hits: [{ f: 7, n: 4, seg: SV_LINE, pad: 18, dmg: 30, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'mid', fx: 'pierce', sfx: 'L' }],
-    ev: [[2, 'vaultPlant']],
+    name: 'Vara ao Alto', s: 7, a: 4, r: 19, landEnds: true, landLag: 6,
+    anim: [[0, 'lncQueixo'], [2, { p: 'lncAgacha', gh: 0.2 }, 'o'], [4, { p: 'lncSobe', gh: 0.5 }, 'o'], [7, { p: 'lncArCeu', gh: 0.5, zap: 0.8 }, 'snap'], [14, { p: 'lncArCeu', gh: 0.3 }], [22, { p: 'lncCai', gh: 0, zap: 0 }, 'sine'], [30, 'lncCai']],
+    script(M, F, O, f) {
+      if (f === 3) leapAfter(F, O, -760, 420);
+      if (f >= 3 && f <= 10) chaseTo(F, O, 66, 480);
+    },
+    hits: [{ f: 7, n: 4, seg: LNC_TODA, pad: 22, dmg: 38, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'high', fx: 'lncFuro', sfx: 'lncEstoca', lncTip: true }],
+    lncUp: [7, 14],
+    ev: [[3, 'lncContoFx'], [7, 'lncErgueFx']],
   },
-  // no ar: a lança vira hélice (três cortes subindo junto) e crava o oponente para baixo com raio
+  // prato na vara: a estocada lança; ele crava o conto e deixa a lança de pé; o rival cai sobre a asa da guarda e fica
+  // equilibrado lá em cima; duas voltas de haste girando-o como prato e um tranco que o despeja ATRÁS dele: a lança
+  // tomba para trás por cima do ombro e o rival escorrega da asa, passa por cima da cabeça dele e quica do outro lado
   LCU: {
-    name: 'Hélice Trovejante', s: 3, a: 24, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Prato na Vara', s: 3, a: 29, r: 24, multi: true,
     anim: [
-      [0, { p: 'spAirPoke', hF: [46, -32], sa: -44 }], [2, { p: 'svHeli', sa: 0, gh: 0.4, zap: 0.6 }, 'o'],
-      [5, { sa: 180 }, 'l'], [9, { sa: 360, fF: [30, -40] }, 'l'], [13, { sa: 540 }, 'l'], [17, { sa: 720 }, 'l'],
-      [19, { p: 'spAirWind', sa: 760, hip: [0, -96], zap: 1, gh: 0.2 }, 'o'], [21, { p: 'spAirSpike', sa: 788, zap: 1, gh: 1, rot: 20 }, 'snap'],
-      [27, { p: 'spAirSpike', sa: 788, zap: 0.8, gh: 0.6, rot: 30 }], [43, { p: 'spDiveDown', sa: 806, rot: 0, zap: 0.3, gh: 0 }, 'sine'],
+      [0, 'lncQueixo'], [1, 'lncBaixa', 'o'], [3, { p: 'lncPontaCeu', gh: 0.6, zap: 0.6 }, 'snap'], [7, 'lncPrato', 'o'], [13, { p: 'lncPrato', hF: [46, -28], hd: -28 }], [14, { p: 'lncPrato', hF: [42, -32], gh: 0.4 }, 'snap'],
+      [20, { p: 'lncPrato', hF: [46, -28] }], [21, { p: 'lncPrato', hF: [42, -32], gh: 0.4 }, 'snap'], [26, { p: 'lncPrato', hip: [4, -76], ln: -4 }, 'o'],
+      [28, { p: 'lncPrato', hip: [-8, -76], ln: -16, hd: -30, hF: [30, -40], sa: -116, gh: 0.6, zap: 0.8 }, 'snap'], [34, { p: 'lncPrato', hip: [-10, -76], ln: -18, hd: -26, hF: [28, -38], sa: -122 }], [44, { p: 'lncPontaCeu', sa: -60, zap: 0, gh: 0 }, 'o'], [56, 'ready', 'sine'],
     ],
-    impulse: [[2, -760, 60], [21, 1300, 100]],
     hits: [
-      { f: 5, n: 2, seg: ['butt', 'tip'], pad: 16, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'storm', sfx: 'zapHit' },
-      { f: 9, n: 2, seg: ['butt', 'tip'], pad: 16, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'storm', sfx: 'zapHit' },
-      { f: 13, n: 2, seg: ['butt', 'tip'], pad: 16, dmg: 20, stun: 28, kb: [30, -420], akb: [30, -420], stop: 3, h: 'mid', fx: 'storm', sfx: 'zapHit' },
-      { f: 21, n: 6, seg: SV_LINE, pad: 20, dmg: 58, stun: 34, kb: [140, 1000], akb: [140, 1050], gb: true, stop: 10, h: 'high', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, seg: LNC_TODA, pad: 18, dmg: 24, stun: 30, kb: [20, -300], akb: [20, -300], stop: 3, h: 'mid', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 14, n: 2, box: [0, -340, 160, 240], dmg: 18, stun: 30, kb: [0, 0], akb: [0, -10], stop: 3, h: 'mid', fx: 'lncPancada', sfx: 'lncHaste' },
+      { f: 21, n: 2, box: [0, -340, 160, 240], dmg: 18, stun: 30, kb: [0, 0], akb: [0, -10], stop: 3, h: 'mid', fx: 'lncPancada', sfx: 'lncHaste' },
+      { f: 28, n: 4, box: [0, -350, 210, 270], dmg: 60, stun: 36, kb: [-460, -560], akb: [-460, -560], gb: true, stop: 10, h: 'high', fx: 'lncPancada', sfx: 'lncVara', big: 2 },
     ],
-    ev: [[2, 'heliSpin'], [17, 'zapCast'], [21, 'thunderDive']],
-    onLand(M, F) { emit(M, 'mvfx', F, { name: 'spearSlam', o: {}, mv: 'LCU' }); },
-    cancel: ['X'], cw: [22, 34],
+    noPush: [4, 28],
+    ev: [[3, 'lncErgueFx'], [7, 'lncContoFx'], [14, 'lncGiraFx'], [21, 'lncPratoRaio'], [28, 'lncDespejaFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 96, 520);
+      if (!lncCanHold(F, O)) return;
+      F.vx = 0;
+      // sobe até a asa da guarda e fica lá, girando como prato
+      if (f >= 4 && f <= 27) lncHoldAt(O, F.x + F.face * 62, f < 9 ? lerp(-60, -178, Ease.o((f - 3) / 5)) : -178, 0.55, f < 12 ? 'lncNoAlto' : 'cineSpin');
+    },
+    cancel: ['X'], cw: [32, 50],
   },
 
-  // ---------- leve ← : contra-giro ----------
-  // gira o corpo com a lança estendida e engancha o oponente, puxando de volta
+  // ================= leve ← =================
   LB2: {
-    name: 'Giro do Gancho', s: 8, a: 4, r: 17,
-    anim: [[0, 'spSlashBack'], [2, { p: 'spDraw2', turn: 0.15 }, 'o'], [5, { p: 'spSpinSlash', turn: 0.85, sa: 160, gh: 0.6 }, 'i2'], [8, { p: 'spPoint', turn: 2, hF: [72, -8], sa: -4, zap: 0.6, gh: 0.8 }, 'o'], [11, { p: 'spPoint', turn: 2, hF: [64, 0], sa: 8, gh: 0.3 }], [15, { p: 'spDraw2', turn: 2, hF: [6, 22], sa: 18, gh: 0.5 }, 'o'], [29, { p: 'ready', turn: 2, gh: 0 }, 'sine']],
-    vel: [[0, 0], [3, 320], [8, 120], [10, 0]],
-    hits: [{ f: 8, n: 4, seg: SV_LINE, pad: 18, dmg: 30, stun: 26, bstun: 12, kb: [0, 0], pullTo: 84, stop: 4, h: 'mid', fx: 'pierce', sfx: 'slash' }],
-    ev: [[3, 'twirlWind']],
+    name: 'Gancho da Asa', s: 8, a: 4, r: 17,
+    anim: [[0, 'lncRecolhe'], [4, { p: 'lncEstoca', hip: [12, -66], hF: [56, 4], sa: -2, sg: 70 }, 'o'], [8, { p: 'lncRecolhe', hip: [-16, -72], ln: -10, gh: 0.5 }, 'snap'], [12, { p: 'lncRecolhe', hip: [-16, -72], ln: -10 }], [20, { p: 'lncRecolhe', gh: 0 }, 'o'], [29, 'ready', 'sine']],
+    vel: [[0, 0], [2, 380], [5, 0], [8, -160], [12, 0]],
+    hits: [{ f: 8, n: 4, box: [40, -150, 220, 120], dmg: 36, stun: 26, bstun: 12, kb: [0, 0], pullTo: 90, stop: 4, h: 'mid', fx: 'lncPancada', sfx: 'lncHaste' }],
+    ev: [[8, 'lncGanchoFx']],
   },
-  // crava a lança e salta com a vara POR CIMA do oponente; do outro lado, corte giratório e investida
+  // troca de ponta: conto para trás no estômago; a haste rola pela nuca dele e troca de mão enquanto ele passa para o
+  // outro lado; a ponta, que estava atrás, vem por cima em dois cortes diagonais
   LCB: {
-    name: 'Salto Sobre o Trovão', s: 3, a: 40, r: 14, multi: true,
+    name: 'Troca de Ponta', s: 3, a: 23, r: 26, multi: true,
     anim: [
-      [0, 'spDraw2'], [3, { p: 'svPlant', zap: 0.6, gh: 0.5 }, 'snap'], [6, { p: 'svLoad', gh: 0 }, 'o'],
-      [8, { p: 'svSwing', rot: 30, gh: 0.5 }, 'o'], [13, { p: 'svOver', rot: 120, gh: 0.6 }], [18, { p: 'svOver', rot: 250, gh: 0.5 }], [23, { p: 'svLand', rot: 360, gh: 0 }, 'o'],
-      [25, { p: 'spTwirl', rot: 360, sa: 120, gh: 0.4 }, 'o'], [27, { p: 'spSlashEnd', rot: 360, sa: 20, gh: 0.8 }, 'snap'],
-      [29, { p: 'spDraw2', rot: 360, gh: 0.2 }, 'o'], [31, { p: 'spThrust', rot: 360, gh: 0.7, zap: 0.6 }, 'snap'],
-      [34, { p: 'spDraw', rot: 360, hip: [-16, -70], zap: 1, gh: 0 }, 'o'], [38, { p: 'spLunge', rot: 360, hF: [92, -4], zap: 1, gh: 1 }, 'snap'],
-      [44, { p: 'spLunge', rot: 360, zap: 0.6, gh: 0.5 }], [57, { p: 'ready', rot: 360, gh: 0 }, 'sine'],
+      [0, 'lncRecolhe'], [1, { p: 'lncVolta', hip: [0, -72], sa: -120 }, 'o'], [3, { p: 'lncVolta', sa: -188, gh: 0.5 }, 'snap'], [8, { p: 'lncVolta', hip: [4, -78], hF: [30, -30], sa: -150 }, 'o'],
+      [10, { p: 'lncAlto', sa: -110 }, 'o'], [14, { p: 'lncAlto', zap: 0.6 }], [16, { p: 'lncMalho', hip: [8, -62], ln: 30, hF: [52, 6], sa: 20, gh: 0.6, zap: 0.6 }, 'snap'], [19, { p: 'lncAlto', hip: [-10, -82], zap: 1 }, 'o'],
+      [22, { p: 'lncMalho', gh: 0.6, zap: 1 }, 'snap'], [28, { p: 'lncMalho', gh: 0.4 }], [38, { p: 'lncMalho', hip: [6, -62], ln: 30, zap: 0, gh: 0 }, 'o'], [52, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 120], [5, 0], [24, 0], [29, 120], [36, 0], [37, 900], [42, 300], [45, 0]],
-    noPush: [5, 24],
-    script(M, F, O, f) { stormVault(M, F, O, f, 6, 17, 200, 96); },
     hits: [
-      { f: 3, n: 2, seg: SV_LINE, pad: 16, dmg: 24, stun: 42, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'storm', sfx: 'zapHit' },
-      { f: 27, n: 3, seg: SV_LINE, pad: 18, dmg: 26, stun: 24, bstun: 10, kb: [60, 0], stop: 4, h: 'mid', fx: 'slash', sfx: 'slash' },
-      { f: 31, n: 2, seg: STV_LINE, pad: 16, dmg: 20, stun: 24, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'pierce', sfx: 'L' },
-      { f: 38, n: 5, seg: STV_LINE, pad: 18, dmg: 56, stun: 34, bstun: 16, kb: [960, -240], akb: [960, -260], wb: true, stop: 10, h: 'mid', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, seg: LNC_HASTE, pad: 18, dmg: 26, stun: 30, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'lncPancada', sfx: 'lncHaste' },
+      { f: 16, n: 3, box: [20, -210, 230, 210], dmg: 28, stun: 30, bstun: 10, kb: [0, 0], stop: 4, h: 'high', fx: 'lncFuro', sfx: 'lncEstoca' },
+      { f: 22, n: 4, seg: LNC_PONTA, pad: 26, dmg: 66, stun: 36, bstun: 16, kb: [920, -260], akb: [920, -280], wb: true, stop: 10, h: 'high', fx: 'lncFuro', sfx: 'lncEstoca', big: 2, lncTip: true },
     ],
-    ev: [[3, 'vaultPlant'], [34, 'skyCall'], [37, 'lightningDash']],
-    cancel: ['X'], cw: [39, 50],
+    noPush: [4, 21],
+    ev: [[3, 'lncHasteFx'], [8, 'lncTrocaFx'], [16, 'lncRiscoFx'], [22, 'lncBorlaFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 118, 560);
+      if (!lncCanHold(F, O)) return;
+      lncPin(M, F, O, f, 4, 21, 'hitMid');
+      if (f === 10) crossUp(M, F, O, 136);
+      if (f >= 11 && f <= 21) { lncFaceO(F, O); F.vx = 0; }
+    },
+    cancel: ['X'], cw: [26, 48],
   },
 
-  // ---------- chute parado ----------
-  // finca a lança à frente e, pendurado nela, solta um chute lateral
+  // ================= chute parado =================
   K2: {
-    name: 'Chute na Vara', s: 8, a: 4, r: 17,
-    anim: [[0, 'spKick'], [4, { p: 'spPoleKick0', hip: [-4, -52], ln: 42 }, 'o'], [8, { p: 'spPoleSide', gh: 0.7 }, 'snap'], [12, { p: 'spPoleSide', gh: 0.3 }], [19, { p: 'spLow', gh: 0 }, 'o'], [29, 'ready', 'sine']],
-    vel: [[0, 0], [3, 280], [9, 140], [12, 0]],
-    hits: [{ f: 8, n: 4, seg: SV_KICK, pad: 20, dmg: 40, stun: 23, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'hit', sfx: 'K' }],
-    ev: [[4, 'spearPlant']],
+    name: 'Segunda Sola', s: 8, a: 4, r: 17,
+    anim: [[0, 'lncChute'], [4, { p: 'lncChute', hip: [-2, -82], ln: -6, fF: [10, 0], fB: [20, -40] }, 'o'], [8, { p: 'lncChute2', gh: 0.6 }, 'snap'], [12, 'lncChute2'], [19, { p: 'lncChute2', fB: [30, -14], gh: 0 }, 'o'], [29, 'ready', 'sine']],
+    vel: [[0, 0], [3, 320], [8, 120], [11, 0]],
+    hits: [{ f: 8, n: 4, seg: ['hip', 'kB', 'fB'], pad: 20, dmg: 44, stun: 23, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' }],
   },
-  // gira em volta da lança cravada (hélice na vara): três chutes e um coice duplo elétrico que arremessa
+  // chutes na vara: crava a lança e chuta em volta dela como num mastro — três chutes, cada um mais alto; a haste
+  // verga com o peso e, ao voltar, arremessa o corpo dele no terceiro
   KC: {
-    name: 'Hélice na Vara', s: 4, a: 30, r: 18, multi: true,
+    name: 'Chutes na Vara', s: 3, a: 22, r: 26, multi: true,
     anim: [
-      [0, 'spPoleSide'], [3, { p: 'spPoleKick0', hip: [10, -64] }, 'o'],
-      [6, { p: 'spPoleSpinA', turn: 0, gh: 0.7 }, 'snap'],
-      [9, { p: 'spPoleSpinB', turn: 0.9, gh: 0.4 }, 'i2'], [12, { p: 'spPoleSpinB', turn: 1.6 }],
-      [14, { p: 'spPoleSpinA', turn: 2, gh: 0.7 }, 'o'],
-      [17, { p: 'spPoleSpinB', turn: 2.9, gh: 0.4 }, 'i2'], [20, { p: 'spPoleSpinB', turn: 3.6 }],
-      [22, { p: 'spPoleSpinA', turn: 4, gh: 0.7, zap: 0.6 }, 'o'],
-      [26, { p: 'spPoleSpinB', turn: 4, hip: [4, -122], zap: 1, gh: 0.2 }, 'o'],
-      [30, { p: 'spPoleKick', turn: 4, zap: 1, gh: 1 }, 'snap'], [36, { p: 'spPoleKick', turn: 4, zap: 0.6, gh: 0.4 }],
-      [42, { p: 'svLand', turn: 4, gh: 0 }, 'o'], [52, { p: 'ready', turn: 4 }, 'sine'],
+      [0, 'lncChute2'], [1, { p: 'lncMastro1', fF: [30, -10] }, 'o'], [3, { p: 'lncMastro1', gh: 0.6 }, 'snap'], [7, { p: 'lncMastro1', hip: [0, -76], fF: [20, -30] }, 'o'], [9, { p: 'lncMastro2', fF: [30, -50] }, 'o'],
+      [11, { p: 'lncMastro2', gh: 0.45 }, 'snap'], [15, { p: 'lncMastro2', hip: [-10, -100], ln: -10, fF: [10, -60] }, 'o'], [19, { p: 'lncMastro2', hip: [-16, -102], ln: 0, fF: [0, -66], fB: [-10, -60] }],
+      [21, { p: 'lncMastro3', gh: 0.6 }, 'snap'], [27, 'lncMastro3'], [36, { p: 'lncPouso', gh: 0 }, 'o'], [51, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 160], [5, 0], [28, 0], [30, 260], [34, 0]],
     hits: [
-      { f: 6, n: 3, seg: STV_BOTH, pad: 20, dmg: 25, stun: 22, bstun: 10, kb: [90, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 14, n: 3, seg: STV_BOTH, pad: 20, dmg: 25, stun: 22, bstun: 10, kb: [90, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 22, n: 3, seg: STV_BOTH, pad: 20, dmg: 25, stun: 26, bstun: 10, kb: [90, 0], stop: 4, h: 'mid', fx: 'storm', sfx: 'K' },
-      { f: 30, n: 5, seg: STV_BOTH, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [900, -560], akb: [900, -560], wb: true, stop: 10, h: 'mid', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, seg: LNC_PERNA_Q, pad: 22, dmg: 28, stun: 26, bstun: 10, kb: [30, 0], stop: 4, h: 'low', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 11, n: 3, seg: [LNC_PERNA_Q, LNC_CALC], pad: 22, dmg: 32, stun: 28, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 21, n: 4, box: [0, -230, 200, 210], dmg: 70, stun: 36, bstun: 16, kb: [760, -520], akb: [760, -540], wb: true, stop: 10, h: 'high', fx: 'lncSolaHit', sfx: 'lncVara', big: 2 },
     ],
-    ev: [[3, 'spearPlant'], [6, 'heliSpin'], [29, 'zapCast']],
-    cancel: ['X'], cw: [31, 44],
+    noPush: [4, 20],
+    ev: [[1, 'lncContoFx'], [15, 'lncVergaFx'], [21, 'lncArremessoFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 96, 560);
+      if (!lncCanHold(F, O)) return;
+      lncPin(M, F, O, f, 4, 20, 'hitMid');
+      if (f >= 4 && f <= 20) chaseTo(F, O, 96, 200);
+    },
+    cancel: ['X'], cw: [25, 46],
   },
 
-  // ---------- chute → : avanço ----------
-  // pula com a vara e entra numa voadora de dois pés, alcançando quem foi empurrado
+  // ================= chute → =================
   KF2: {
-    name: 'Salto na Vara', s: 7, a: 5, r: 18,
-    anim: [[0, 'spPoleKick'], [3, { p: 'svPlant', hip: [10, -66] }, 'o'], [5, { p: 'svSwing', rot: 8, gh: 0.5 }, 'o'], [7, { p: 'spFlyKick', gh: 0.8 }, 'snap'], [12, { p: 'spFlyKick', gh: 0.3 }], [19, { p: 'svLand', gh: 0 }, 'o'], [30, 'ready', 'sine']],
-    vel: [[0, 0], [3, 760], [10, 520], [14, 0]],
-    impulse: [[4, -420]],
-    hits: [{ f: 7, n: 5, seg: STV_BOTH, pad: 22, dmg: 42, stun: 22, bstun: 13, kb: [380, 0], akb: [380, -200], stop: 5, h: 'mid', fx: 'hit', sfx: 'K' }],
-    ev: [[3, 'vaultPlant']],
+    name: 'Passo e Joelho', s: 7, a: 5, r: 18,
+    anim: [[0, 'lncSobre'], [3, { p: 'lncChute', hip: [0, -82], ln: -4, fF: [24, -20] }, 'o'], [7, { p: 'lncJoelhoF', gh: 0.45 }, 'snap'], [12, 'lncJoelhoF'], [19, { p: 'lncJoelhoF', fF: [40, -10], gh: 0 }, 'o'], [30, 'ready', 'sine']],
+    vel: [[0, 0], [3, 700], [9, 400], [13, 0]],
+    hits: [{ f: 7, n: 5, seg: LNC_PERNA_Q, pad: 22, dmg: 48, stun: 22, bstun: 13, kb: [380, 0], akb: [380, -200], stop: 5, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' }],
+    ev: [[3, 'lncDeslizaFx']],
   },
-  // chute frontal, chute na vara, calcanhar girando e voadora elétrica que arremessa na horizontal
+  // salto com vara: dois passos, conto no chão, a haste dobra em arco e o desdobra numa voadora de dois pés; ele pousa
+  // já com a lança de volta na guarda baixa
   KCF: {
-    name: 'Investida de Chutes', s: 4, a: 30, r: 18, multi: true,
+    name: 'Salto com Vara', s: 3, a: 25, r: 24, multi: true,
     anim: [
-      [0, 'spFlyKick'], [2, { p: 'spKickChamber', gh: 0.2 }, 'o'], [5, { p: 'spKick', gh: 0.7 }, 'snap'],
-      [8, { p: 'spPoleKick0', hip: [12, -66], gh: 0.2 }, 'o'], [11, { p: 'spPoleSide', gh: 0.7 }, 'snap'],
-      [14, { p: 'spKickChamber', turn: 0.5, gh: 0.3 }, 'i2'], [17, { p: 'spHeelKick', turn: 1, gh: 0.8 }, 'snap'], [20, { p: 'spGuard', turn: 2, gh: 0.2 }, 'o'],
-      [23, { p: 'spDraw', turn: 2, hip: [-14, -72], zap: 1 }, 'o'], [27, { p: 'spFlyKick', turn: 2, zap: 1, gh: 1 }, 'snap'],
-      [33, { p: 'spFlyKick', turn: 2, zap: 0.7, gh: 0.6 }], [40, { p: 'svLand', turn: 2, gh: 0 }, 'o'], [52, { p: 'ready', turn: 2 }, 'sine'],
+      [0, 'lncJoelhoF'], [1, { p: 'lncChute', fF: [30, -30] }, 'o'], [3, { p: 'lncChute', gh: 0.5 }, 'snap'], [7, { p: 'lncJoelhoF', fF: [30, -10] }, 'o'], [10, { p: 'lncJoelhoF', gh: 0.5 }, 'snap'],
+      [14, 'lncVaraDobra', 'o'], [17, { p: 'lncVaraDobra', hip: [4, -70], ln: 10 }, 'sine'], [20, { p: 'lncVara', rot: -20 }, 'o'], [23, { p: 'lncVoadora', gh: 0.6 }, 'snap'], [29, 'lncVoadora'],
+      [38, { p: 'lncPouso', gh: 0 }, 'o'], [52, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 300], [20, 260], [22, 0], [25, 0], [26, 1200], [31, 800], [34, 100], [37, 0]],
-    impulse: [[26, -380]],
     hits: [
-      { f: 5, n: 3, seg: SV_KICK, pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 11, n: 3, seg: SV_KICK, pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 17, n: 3, seg: STV_HEEL, pad: 20, dmg: 26, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 27, n: 6, seg: STV_BOTH, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, seg: LNC_PERNA_Q, pad: 24, dmg: 26, stun: 32, bstun: 10, kb: [30, 0], stop: 4, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 10, n: 3, seg: LNC_PERNA_Q, pad: 26, dmg: 30, stun: 32, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 23, n: 5, box: [0, -210, 220, 210], dmg: 74, stun: 36, bstun: 16, kb: [1000, -280], akb: [1000, -300], wb: true, stop: 10, h: 'mid', fx: 'lncSolaHit', sfx: 'lncVara', big: 2 },
     ],
-    ev: [[23, 'skyCall'], [26, 'lightningDash']],
-    cancel: ['X'], cw: [28, 42],
+    noPush: [4, 26],
+    ev: [[14, 'lncContoFx'], [17, 'lncVergaFx'], [20, 'lncVaraFx'], [23, 'lncArremessoFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 100, 620);
+      if (!lncCanHold(F, O)) return;
+      lncPin(M, F, O, f, 4, 22, 'hitMid');
+      if (f >= 4 && f <= 13) { lncShove(F, O, 2.2); chaseTo(F, O, 100, 300); }
+      if (f >= 14 && f <= 16) F.vx = 0;
+      if (f === 17) F.vy = -600;
+      if (f >= 17 && f <= 23) F.vx = F.face * 200;
+    },
+    cancel: ['X'], cw: [28, 48],
   },
 
-  // ---------- chute ↓ : rasteira ----------
-  // agachado, o pé sobe rente ao chão e levanta de novo quem a varredura derrubou
+  // ================= chute ↓ =================
   KD2: {
-    name: 'Chute Levanta-Poeira', s: 5, a: 4, r: 17,
-    anim: [[0, 'spSweep'], [2, { p: 'spLow', hip: [-16, -48], ln: 42, sa: 42, gh: 0.2 }, 'o'], [5, { p: 'spScoopKick', gh: 0.8 }, 'snap'], [9, { p: 'spScoopKick', gh: 0.3 }], [16, { p: 'spLow', gh: 0 }, 'o'], [26, 'ready', 'sine']],
-    vel: [[0, 0], [2, 340], [6, 60], [8, 0]],
-    hits: [{ f: 5, n: 4, seg: SV_KICK, pad: 22, dmg: 38, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'hit', sfx: 'K' }],
+    name: 'Conto no Tornozelo', s: 5, a: 4, r: 17,
+    anim: [[0, 'lncCeifa'], [2, { p: 'lncCeifaW', hip: [-6, -48] }, 'o'], [5, { p: 'lncCeifa', hip: [8, -40], hF: [54, 36], gh: 0.5 }, 'snap'], [9, { p: 'lncCeifa', hip: [8, -40], hF: [54, 36] }], [16, { p: 'lncCeifaW', gh: 0 }, 'o'], [26, { p: 'ready', sa: 26 }, 'sine']],
+    vel: [[0, 0], [2, 320], [6, 60], [8, 0]],
+    hits: [{ f: 5, n: 4, seg: LNC_HASTE, pad: 18, dmg: 44, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'lncPancada', sfx: 'lncHaste' }],
+    ev: [[5, 'lncCeifaFx']],
   },
-  // três rasteiras mantendo o oponente no ar baixo, sobe na vara e desce o martelo com raio (quica)
+  // rasteira e conto: rasteira de sola, gancho de calcanhar que tira o outro pé, e o conto desce de pé no chão AO LADO
+  // da cabeça do rival caído (o susto é a reação lncSusto; quem bate é o tremor do piso)
   KCD: {
-    name: 'Martelo da Vara', s: 4, a: 26, r: 20, multi: true,
+    name: 'Rasteira e Conto', s: 3, a: 23, r: 27, multi: true,
     anim: [
-      [0, 'spScoopKick'], [2, { p: 'spLow', sa: 30, gh: 0.2 }, 'o'], [4, { p: 'spSweepKick', fF: [96, -54], gh: 0.8 }, 'snap'],
-      [7, { p: 'spLow', sa: 30 }, 'o'], [10, { p: 'spScoopKick', fF: [92, -84], gh: 0.8 }, 'snap'],
-      [13, { p: 'spLow', sa: 30 }, 'o'], [16, { p: 'spScoopKick', hip: [8, -70], fF: [80, -118], gh: 0.8 }, 'snap'],
-      [19, { p: 'svPlant', hip: [6, -64] }, 'o'], [21, { p: 'svSwing', rot: 0, gh: 0.4 }, 'o'], [24, { p: 'spAxeUp', zap: 1, gh: 0.3 }, 'o'],
-      [27, { p: 'spAxeDown', zap: 1, gh: 1 }, 'snap'], [33, { p: 'spAxeDown', zap: 0.6, gh: 0.5 }], [40, { p: 'svLand', gh: 0 }, 'o'], [50, 'ready', 'sine'],
+      [0, 'lncCeifa'], [1, { p: 'lncRasteira', fF: [40, 0] }, 'o'], [3, { p: 'lncRasteira', gh: 0.45 }, 'snap'], [7, { p: 'lncRasteira', hip: [4, -44], fF: [84, -14] }, 'o'], [10, { p: 'lncRasteira', hip: [-4, -46], ln: 22, fF: [44, -22], gh: 0.6 }, 'snap'],
+      [14, { p: 'lncContoAlto', hip: [2, -70], hF: [36, -20] }, 'o'], [19, 'lncContoAlto', 'o'], [21, { p: 'lncContoAlto', hip: [6, -86], hF: [40, -44] }], [22, { p: 'lncContoBate', gh: 0.6 }, 'snap'], [30, 'lncContoBate'],
+      [40, { p: 'lncContoBate', hip: [4, -72], ln: 10, gh: 0 }, 'o'], [53, { p: 'ready', sa: 26 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 220], [17, 180], [19, 0], [21, 160], [27, 60], [30, 0]],
-    impulse: [[21, -780]],
     hits: [
-      { f: 4, n: 3, seg: SV_KICK, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, -420], akb: [50, -440], stop: 4, h: 'low', fx: 'hit', sfx: 'K' },
-      { f: 10, n: 3, seg: SV_KICK, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, -420], akb: [50, -460], stop: 4, h: 'low', fx: 'hit', sfx: 'K' },
-      { f: 16, n: 3, seg: SV_KICK, pad: 22, dmg: 24, stun: 28, bstun: 10, kb: [50, -520], akb: [40, -620], stop: 4, h: 'mid', fx: 'storm', sfx: 'K' },
-      { f: 27, n: 6, seg: SV_KICK, pad: 24, dmg: 60, stun: 34, bstun: 16, kb: [120, 1000], akb: [120, 1050], kd: true, gb: true, stop: 10, h: 'high', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, box: [0, -80, 190, 80], dmg: 26, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -100], stop: 4, h: 'low', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 10, n: 3, box: [0, -90, 190, 90], dmg: 28, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'low', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 22, n: 4, box: [-10, -90, 230, 110], dmg: 76, stun: 36, bstun: 16, kb: [200, 0], akb: [160, -420], kd: true, stop: 10, h: 'low', fx: 'lncTremor', sfx: 'lncConto', big: 2 },
     ],
-    ev: [[19, 'spearPlant'], [24, 'skyCall'], [27, 'thunderKick']],
-    cancel: ['X'], cw: [28, 42],
+    noPush: [4, 26],
+    ev: [[3, 'lncCeifaFx'], [10, 'lncGanchoFx'], [22, 'lncTremorFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 96, 620);
+      if (!lncCanHold(F, O)) return;
+      F.vx = 0;
+      if (f >= 4 && f <= 10) lncPin(M, F, O, f, 4, 10, 'hitLow');
+      // o gancho tirou o outro pé: ele fica deitado; o conto sobe e ele se assusta
+      if (f >= 11 && f <= 21) lncHoldAt(O, F.x + F.face * 104, -14, 0.4, f >= 19 ? 'lncSusto' : 'knockdown');
+    },
+    cancel: ['X'], cw: [26, 48],
   },
 
-  // ---------- chute ↑ : lançador ----------
-  // a lança gira sobre a cabeça como hélice, sobe mais e chuta o lançado para cima de novo
+  // ================= chute ↑ =================
   KU2: {
-    name: 'Chute Hélice', s: 6, a: 4, r: 18, landEnds: true, landLag: 8,
-    anim: [[0, { p: 'svHeli', sa: 0 }], [3, { p: 'svHeli', sa: 240, gh: 0.3 }, 'l'], [6, { p: 'spAirKickUp', sa: 480, gh: 0.8 }, 'snap'], [10, { p: 'spAirKickUp', sa: 600, gh: 0.3 }], [18, { p: 'stFall', sa: 654, gh: 0 }, 'o'], [28, { p: 'stFall', sa: 654 }]],
-    impulse: [[2, -1000, 90]],
-    hits: [{ f: 6, n: 4, seg: SV_KICK, pad: 24, dmg: 40, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'mid', fx: 'storm', sfx: 'K' }],
-    ev: [[2, 'heliSpin']],
+    name: 'Pé na Vara', s: 6, a: 4, r: 18, landEnds: true, landLag: 8,
+    anim: [[0, 'lncJoelho'], [2, { p: 'lncAgacha', sa: -92, sg: 120, sb: -1, gh: 0.3 }, 'o'], [6, { p: 'lncPeVara', gh: 0.5 }, 'snap'], [10, { p: 'lncPeVara', gh: 0.3 }], [18, { p: 'lncCai', gh: 0 }, 'o'], [28, 'lncCai']],
+    script(M, F, O, f) { if (f === 2) leapAfter(F, O, -1120, 260); },
+    hits: [{ f: 6, n: 4, seg: LNC_PERNA, pad: 24, dmg: 48, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'high', fx: 'lncSolaHit', sfx: 'lncSola' }],
+    ev: [[2, 'lncContoFx']],
   },
-  // ciclone: a hélice segura o voo, três chutes em tesoura e o chute duplo que lança alto com raio
+  // escada: o chute lança; ele sobe apoiado na vara, dois chutes no ar em degraus, solta, pousa primeiro e recebe o
+  // rival com a Ponta ao Céu (o último acerto: rival no ar, a ponta ganha)
   KCU: {
-    name: 'Ciclone da Vara', s: 3, a: 26, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Escada', s: 3, a: 31, r: 24, multi: true,
     anim: [
-      [0, 'spAirKickUp'], [2, { p: 'svHeli', sa: 0, gh: 0.3 }, 'o'],
-      [4, { p: 'spScissorA', sa: 160, gh: 0.8 }, 'snap'], [7, { p: 'svHeli', sa: 300 }, 'o'],
-      [9, { p: 'spScissorB', sa: 460, gh: 0.8 }, 'snap'], [12, { p: 'svHeli', sa: 600 }, 'o'],
-      [14, { p: 'spScissorA', sa: 760, gh: 0.8 }, 'snap'], [17, { p: 'spAirWind', sa: 860, zap: 1, gh: 0.2 }, 'o'],
-      [22, { p: 'spDoubleUp', sa: 900, zap: 1, gh: 1, rot: 4 }, 'snap'], [28, { p: 'spDoubleUp', sa: 900, zap: 0.7, gh: 0.5, rot: -24 }],
-      [45, { p: 'stFall', sa: 1014, rot: 0, gh: 0 }, 'sine'],
+      [0, 'lncPeVara'], [1, { p: 'lncChute', fF: [30, -30] }, 'o'], [3, { p: 'lncPeVara', gh: 0.6 }, 'snap'], [7, { p: 'lncMastro2', fF: [30, -40] }, 'o'], [10, { p: 'lncMastro2', gh: 0.6 }, 'snap'],
+      [13, { p: 'lncMastro2', fF: [20, -40], fB: [30, -50] }, 'o'], [16, { p: 'lncMastro2', fF: [20, -40], fB: [88, -70], gh: 0.6 }, 'snap'], [20, 'lncCai', 'o'], [26, 'lncBaixa', 'o'],
+      [30, { p: 'lncPontaCeu', gh: 0.5, zap: 1 }, 'snap'], [36, 'lncPontaCeu'], [46, { p: 'lncPontaCeu', hF: [40, -20], sa: -40, zap: 0, gh: 0 }, 'o'], [58, 'ready', 'sine'],
     ],
-    impulse: [[2, -700, 40], [12, -560, 20]],
     hits: [
-      { f: 4, n: 3, seg: STV_BOTH, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 9, n: 3, seg: STV_BOTH, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 14, n: 3, seg: STV_BOTH, pad: 22, dmg: 24, stun: 28, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'storm', sfx: 'K' },
-      { f: 22, n: 5, seg: STV_BOTH, pad: 24, dmg: 58, stun: 36, kb: [260, -1200], akb: [260, -1200], stop: 10, h: 'mid', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, seg: LNC_PERNA_Q, pad: 28, dmg: 24, stun: 30, kb: [20, -300], akb: [20, -300], stop: 4, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 10, n: 2, box: [-20, -230, 210, 290], dmg: 22, stun: 30, kb: [0, 0], akb: [0, -10], stop: 3, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 16, n: 2, box: [-20, -230, 210, 290], dmg: 22, stun: 30, kb: [0, 0], akb: [0, -10], stop: 3, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 30, n: 4, seg: LNC_TODA, pad: 32, dmg: 62, stun: 36, kb: [120, -900], akb: [120, -900], stop: 10, h: 'high', fx: 'lncFuro', sfx: 'lncEstoca', big: 2, lncTip: true },
     ],
-    ev: [[2, 'heliSpin'], [12, 'heliSpin'], [22, 'skyToSpear']],
-    cancel: ['X'], cw: [23, 36],
+    lncUp: [30, 36],
+    ev: [[7, 'lncContoFx'], [10, 'lncDegrauFx'], [16, 'lncDegrauFx'], [30, 'lncErgueFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 90, 560);
+      if (!lncCanHold(F, O)) return;
+      // sobe pela vara com o rival na frente
+      if (f >= 4 && f <= 18) { lncGoTo(F, F.x, lerp(F.y, -150, 0.22)); lncHoldAt(O, F.x + F.face * 78, F.y - 96, 0.6, 'airHit'); }
+      // solta e pousa primeiro; o rival fica lá em cima um instante e cai na ponta
+      if (f >= 19 && f <= 26) lncGoTo(F, F.x, lerp(F.y, 0, 0.45));
+      if (f >= 19 && f <= 29) lncHoldAt(O, F.x + F.face * 80, lerp(-270, -150, Ease.i2((f - 18) / 11)), 0.6, 'airHit');
+      if (f >= 27) F.vx = 0;
+    },
+    cancel: ['X'], cw: [34, 52],
   },
 
-  // ---------- chute ← : contra-giro ----------
-  // dispara girando e engancha o oponente com o calcanhar, trazendo-o de volta
+  // ================= chute ← =================
   KB2: {
-    name: 'Gancho Relâmpago', s: 6, a: 4, r: 18,
-    anim: [[0, { p: 'spHeelKick', turn: 2 }], [3, { p: 'spKickChamber', turn: 2.5, gh: 0.4 }, 'i2'], [6, { p: 'spHookKick', turn: 3, gh: 0.9, zap: 0.5 }, 'snap'], [10, { p: 'spHookKick', turn: 3.15, gh: 0.3 }], [17, { p: 'spGuard', turn: 4, gh: 0 }, 'o'], [28, { p: 'ready', turn: 4 }, 'sine']],
-    vel: [[0, 0], [2, 960], [7, 360], [10, 0]],
-    hits: [{ f: 6, n: 4, seg: STV_HEEL, pad: 22, dmg: 40, stun: 26, bstun: 13, kb: [0, 0], akb: [0, -300], pullTo: 80, stop: 5, h: 'high', fx: 'hit', sfx: 'K' }],
-    ev: [[2, 'zapStep']],
+    name: 'Calcanhar de Volta', s: 6, a: 4, r: 18,
+    anim: [[0, { p: 'ready', turn: 2 }], [3, { p: 'lncCalcW', turn: 2.5 }, 'i2'], [6, { p: 'lncCalc', turn: 3, fB: [-100, -80], gh: 0.45 }, 'snap'], [10, { p: 'lncCalc', turn: 3.1, fB: [-100, -80], gh: 0.3 }], [18, { p: 'ready', turn: 4, gh: 0 }, 'o'], [28, { p: 'ready', turn: 4 }]],
+    vel: [[0, 0], [2, 900], [6, 200], [8, 0]],
+    hits: [{ f: 6, n: 4, seg: ['hip', 'kB', 'fB'], pad: 26, dmg: 50, stun: 24, bstun: 15, kb: [0, 0], pullTo: 96, stop: 5, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' }],
   },
-  // chute que prende, voo com a vara por cima (pés na cabeça dele), calcanhar girando e voadora de volta
+  // meia-volta: coice de costas; o giro continua e a haste vem inteira na horizontal, com o corpo atrás dela; conto no
+  // estômago; a ponta para a um dedo da garganta do rival, SEGURA 6 quadros (pausa viva), e um piparote de pulso o derruba
   KCB: {
-    name: 'Voo Sobre a Vara', s: 3, a: 38, r: 14, multi: true,
+    name: 'Meia-Volta', s: 3, a: 32, r: 25, multi: true,
     anim: [
-      [0, 'spHookKick'], [3, { p: 'spKick', gh: 0.7 }, 'snap'],
-      [6, { p: 'svPlant', gh: 0.2 }, 'o'], [9, { p: 'svSwing', gh: 0.5 }, 'o'], [13, { p: 'spVaultKick', gh: 0.8 }, 'o'], [16, { p: 'spVaultKick', gh: 0.5 }],
-      [20, { p: 'svOver', rot: 200, gh: 0.4 }, 'i2'], [24, { p: 'svLand', rot: 360, gh: 0 }, 'o2'],
-      [25, { p: 'spKickChamber', rot: 360, turn: 0.5 }, 'i2'], [27, { p: 'spHeelKick', fB: [-92, -112], rot: 360, turn: 1, gh: 0.8 }, 'snap'], [30, { p: 'spGuard', rot: 360, turn: 2 }, 'o'],
-      [33, { p: 'spDraw', rot: 360, turn: 2, zap: 1, hip: [-14, -72] }, 'o'], [36, { p: 'spFlyKick', rot: 360, turn: 2, zap: 1, gh: 1 }, 'snap'],
-      [42, { p: 'spFlyKick', rot: 360, turn: 2, zap: 0.6, gh: 0.4 }], [55, { p: 'ready', rot: 360, turn: 2 }, 'sine'],
+      [0, { p: 'ready', turn: 0 }], [1, { p: 'lncCalcW', turn: 0.5 }, 'i2'], [3, { p: 'lncCalc', turn: 1, gh: 0.6 }, 'snap'], [7, { p: 'lncGiro', turn: 1.5, hF: [30, -10], sa: -180 }, 'o'],
+      [11, { p: 'lncGiro', turn: 2, hF: [44, -6], sa: -360, gh: 0.6 }, 'snap'], [14, { p: 'lncVolta', hip: [0, -72], sa: -470 }, 'o'], [17, { p: 'lncVolta', sa: -548, gh: 0.5 }, 'snap'],
+      [20, { p: 'lncRecolhe', sa: -354 }, 'o'], [22, { p: 'lncGarganta', sa: -370, zap: 1 }, 'snap'], [28, { p: 'lncGarganta', hF: [53, -18], sa: -370, zap: 1 }], [30, { p: 'lncGarganta', hF: [50, -22], sa: -376, zap: 1 }, 'o'],
+      [31, { p: 'lncGarganta', hF: [54, -10], sa: -352, gh: 0.5, zap: 1 }, 'snap'], [37, { p: 'lncGarganta', hF: [54, -10], sa: -352, gh: 0.3 }], [46, { p: 'lncEstoca', sa: -356, zap: 0, gh: 0 }, 'o'], [60, { p: 'ready', sa: -334 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 140], [5, 0], [25, 0], [27, 100], [32, 0], [35, 1000], [40, 400], [43, 0]],
-    impulse: [[35, -360]],
-    noPush: [6, 25],
-    script(M, F, O, f) { stormVault(M, F, O, f, 7, 17, 210, 86); },
     hits: [
-      { f: 3, n: 3, seg: SV_KICK, pad: 20, dmg: 24, stun: 46, bstun: 12, kb: [0, 0], akb: [0, -560], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 14, n: 5, seg: STV_BOTH, pad: 22, dmg: 22, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -320], stop: 4, h: 'high', fx: 'storm', sfx: 'K' },
-      { f: 27, n: 3, seg: STV_HEEL, pad: 22, dmg: 26, stun: 26, bstun: 10, kb: [120, 0], akb: [120, -520], stop: 4, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 36, n: 5, seg: STV_BOTH, pad: 22, dmg: 58, stun: 34, bstun: 16, kb: [1000, -240], akb: [1000, -260], wb: true, stop: 10, h: 'mid', fx: 'stormHuge', sfx: 'thunder', big: 2 },
+      { f: 3, n: 3, seg: ['hip', 'kB', 'fB'], pad: 24, dmg: 26, stun: 32, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'lncSolaHit', sfx: 'lncSola' },
+      { f: 11, n: 3, seg: LNC_TODA, pad: 18, dmg: 24, stun: 34, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'mid', fx: 'lncPancada', sfx: 'lncHaste' },
+      { f: 17, n: 3, seg: LNC_HASTE, pad: 20, dmg: 26, stun: 36, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'mid', fx: 'lncPancada', sfx: 'lncHaste' },
+      { f: 31, n: 4, seg: LNC_PONTA, pad: 20, dmg: 60, stun: 36, bstun: 16, kb: [300, 0], akb: [300, -300], kd: true, stop: 10, h: 'high', fx: 'lncFuro', sfx: 'lncEstoca', big: 2, lncTip: true },
     ],
-    ev: [[6, 'vaultPlant'], [33, 'skyCall'], [35, 'lightningDash']],
-    cancel: ['X'], cw: [37, 50],
+    noPush: [4, 31],
+    ev: [[11, 'lncHasteFx'], [17, 'lncHasteFx'], [22, 'lncGargantaFx'], [31, 'lncPiparoteFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) chaseTo(F, O, 96, 560);
+      if (!lncCanHold(F, O)) return;
+      F.vx = 0;
+      lncPin(M, F, O, f, 4, 30, f >= 22 ? 'hitHigh' : 'hitMid');
+      // a haste o empurra até a distância da ponta: ela vai parar na garganta dele
+      if (f >= 12 && f <= 21 && O.y >= -2) lncAfasta(F, O, f < 18 ? 130 : 186, 0.3);
+    },
+    cancel: ['X'], cw: [35, 54],
   },
 });

@@ -1,355 +1,484 @@
-// Mestre da Ginga — especiais, golpes aéreos e supremo (com cinemática).
-// Especiais (todos com a MALÍCIA: fintas que leem a guarda, esquivas que contam e a malícia cheia que
-// torna o próximo especial malicioso — veja src/moves/capoeira.js): o aú de malícia (ameaça passar por
-// cima e para de ponta-cabeça na frente), a tesoura voadora (anti-aéreo que agarra com as pernas, dá o
-// mortal com o oponente preso e o crava do outro lado), a negativa de angola (esquiva baixa cuja rasteira
-// puxa as pernas) e a vingativa (esquiva por trás e derrubada). No ar: ponteira, chapa, martelo voador,
-// folha seca (finta de martelo que vira mortal e cai devagar), ponteira descendente, martelo de cima,
-// chapa mergulhante e escorpião (finta de mergulho). Supremo: a Roda da Madrugada — o berimbau toca, uma roda de
-// capoeiristas-fantasma se forma, e vem a sequência: rasteira, meia-lua de frente, armada, martelo
-// voador, bananeira com chute duplo e a meia-lua de compasso final que arremessa.
+// Mestre da Ginga — as PERGUNTAS e as respostas, os especiais, a Chamada de Angola, o supremo e a IA.
+//   especial        Finta de Martelo      pergunta (gngAsk 9): livre Queixada · fechado QNF Banda · aberto QNA Esquiva de Lado
+//   → especial      Aú de Malícia         pergunta (10): livre Aú Batido · QFF Vingativa · QFA Aú Fechado
+//   ↓ especial      Negativa              esquiva baixa 3 a 16 e a rasteira (48 e puxa, se esquivou de verdade)
+//   ↑ especial      S-Dobrado             anti-aéreo: a mão da frente no chão e as pernas sobem em hélice
+//   ↓ pesado        Chamada de Angola     para de gingar; +1 de Malícia por quadro com o rival perto
+//   ← pesado        Compasso Fingido      pergunta (11): livre meia-lua atrasada · QBF Arrastão · QBA Queda de Rins
+//   no ar especial  Folha Seca            pergunta (7): livre Martelo Voador · QJF Tesoura · QJA Mortal de Folha
+//   no ar ↓ esp.    Chapéu de Couro       mergulho girando com o calcanhar
+//   supremo         Roda ao Pé do Berimbau  CINE.gngRoda
+// As oito respostas (Q**) são golpes ocultos: não aparecem na lista de golpes nem têm comando; só a leitura as solta.
 'use strict';
 
-Object.assign(CHAR_DEFS.capoeira.poses, {
-  // ---- especiais ----
-  // aú batido: de ponta-cabeça (rot 180), mãos no chão, a perna da frente desce chutando (valores pré-giro)
-  cpBatido: { hip: [0, -84], ln: 0, hd: 0, hF: [20, -30], hB: [-20, -30], fF: [-72, -28], fB: [20, 2] },
-  // parafuso: torce agachado, sobe girando (turn) e as pernas chicoteiam uma de cada vez
-  cpParafusoW: { hip: [-6, -60], ln: 10, hd: -4, hF: [-20, 20], hB: [30, 0], fF: [36, 0], fB: [-36, 0] },
-  cpParafuso: { hip: [0, -96], ln: -30, hd: -12, hF: [-10, -20], hB: [-24, -10], fF: [-10, -40], fB: [-90, -90] },
-  cpParafusoMid: { hip: [0, -98], ln: -10, hd: -8, hF: [20, -30], hB: [-20, -20], fF: [40, -60], fB: [-30, -50] },
-  cpParafuso2: { hip: [0, -100], ln: -28, hd: -10, hF: [-14, -16], hB: [-26, -8], fF: [92, -104], fB: [-10, -40] },
-  // negativa: cai baixo com a perna da frente esticada no chão e a mão de trás apoiada; a rasteira de
-  // compasso que sai dela varre com a perna de trás (turn 1)
-  cpNegativa: { hip: [-10, -34], ln: 34, hd: 0, hF: [34, 30], hB: [-26, 40], fF: [78, 0], fB: [-20, 0] },
-  cpNegSweep: { hip: [4, -38], ln: 54, hd: -10, hF: [26, 50], hB: [-26, 36], fF: [40, 0], fB: [-96, -12] },
-  // vingativa: esquiva inclinando para trás e, do outro lado, a perna entra atrás da perna dele e o braço empurra
-  cpDodge: { hip: [-18, -74], ln: -20, hd: 6, hF: [16, 4], hB: [-30, 10], fF: [30, 0], fB: [-50, 0] },
-  cpVingativa: { hip: [12, -70], ln: 20, hd: 0, hF: [56, 10], hB: [-20, 26], fF: [80, 0], fB: [-30, 0] },
-  // tesoura voadora: salta torcido, abre as pernas em tesoura à frente, fecha no oponente e, no fim do
-  // mortal para trás, as pernas o cravam do outro lado
-  cpSUOpen: { hip: [0, -100], ln: -34, hd: -10, hF: [-20, 10], hB: [-34, 0], fF: [86, -96], fB: [70, -40] },
-  cpSUClose: { hip: [0, -98], ln: -30, hd: -8, hF: [-16, 14], hB: [-30, 6], fF: [64, -70], fB: [58, -56] },
-  // folha seca: o tronco cai para trás e os dois pés saem juntos à frente, abrindo o mortal
-  cpFolhaKick: { hip: [0, -88], ln: -36, hd: -12, hF: [-22, -40], hB: [-32, -30], fF: [94, -40], fB: [76, -22] },
-  cpSUSlam: { hip: [0, -92], ln: 24, hd: 10, hF: [30, -20], hB: [-18, -30], fF: [58, 14], fB: [46, 6] },
-  // ---- no ar ----
-  cpAirPonteiraW: { hip: [0, -90], ln: 6, hd: 0, hF: [24, 8], hB: [-16, 16], fF: [22, -46], fB: [-8, -26] },
-  cpAirPonteira: { hip: [0, -88], ln: -8, hd: 4, hF: [18, 12], hB: [-20, 14], fF: [88, -70], fB: [-10, -30] },
-  cpAirChapaW: { hip: [0, -88], ln: -6, hd: 4, hF: [10, 16], hB: [-20, 10], fF: [30, -56], fB: [-10, -30] },
-  cpAirChapa: { hip: [0, -88], ln: -26, hd: 12, hF: [-6, 20], hB: [-26, 8], fF: [100, -52], fB: [-12, -34] },
-  cpAirMarteloW: { hip: [0, -88], ln: 10, hd: 0, hF: [22, 10], hB: [-20, 14], fF: [20, -56], fB: [-6, -26] },
-  cpAirMartelo: { hip: [0, -90], ln: -24, hd: 8, hF: [10, 18], hB: [-24, 16], fF: [94, -110], fB: [-10, -30] },
-  // macaco chutando: a perna da frente sai esticada à frente e sobe com o giro para trás (rot negativo)
-  cpMacacoKick: { hip: [0, -88], ln: -30, hd: -14, hF: [-16, -50], hB: [-20, -48], fF: [84, -104], fB: [60, -58] },
-  cpAirDownW: { hip: [0, -90], ln: 10, hd: 6, hF: [24, 0], hB: [-16, 10], fF: [16, -50], fB: [-10, -26] },
-  cpAirDown: { hip: [0, -88], ln: 14, hd: 12, hF: [26, 10], hB: [-14, 20], fF: [70, 6], fB: [-10, -34] },
-  cpAxeUp: { hip: [0, -92], ln: -14, hd: -8, hF: [22, -34], hB: [-14, -26], fF: [40, -170], fB: [-12, -28] },
-  cpAxeDown: { hip: [0, -96], ln: 14, hd: 12, hF: [20, 10], hB: [-16, 20], fF: [78, -20], fB: [-14, -38] },
-  cpDiveChapa: { hip: [0, -88], ln: -34, hd: 14, hF: [-10, -30], hB: [-28, -14], fF: [64, 10], fB: [-20, -40] },
-  // escorpião: o tronco dobra para a frente e o calcanhar de trás passa por cima da cabeça
-  cpEscorpiaoW: { hip: [0, -92], ln: 16, hd: 0, hF: [26, 10], hB: [-10, 20], fF: [14, -40], fB: [-30, -70] },
-  cpEscorpiao: { hip: [0, -92], ln: 44, hd: 14, hF: [30, 26], hB: [10, 32], fF: [-16, -56], fB: [-6, -168] },
-  // ---- supremo e cinemática ----
-  // chamada: braços abertos, convidando para a roda
-  cpChamada: { hip: [-4, -74], ln: 4, hd: -6, hF: [46, -28], hB: [-44, -24], fF: [44, 0], fB: [-44, 0] },
-  // meia-lua de frente: a perna da frente sobe esticada por dentro
-  cpMeiaLuaFrente: { hip: [2, -84], ln: -14, hd: -6, hF: [20, -10], hB: [-26, 10], fF: [60, -140], fB: [-12, 0] },
-  // bananeira chutando: parada de mão (rot 180) com uma perna descendo à frente (valores pré-giro)
-  cpBananeiraKick: { hip: [0, -96], ln: 0, hd: 0, hF: [10, -40], hB: [-10, -40], fF: [-64, -40], fB: [20, -10] },
-});
+const GNG_X_LEN = 300, GNG_X_FINAL = 226, GNG_X_OPEN = 24, GNG_X_FINAL_DMG = 94;
+// os seis golpes da roda: [quadro, dano]
+const GNG_X_GOLPES = [[60, 16], [76, 20], [96, 24], [116, 28], [138, 30], [164, 36]];
+const GNG_X_BONUS_DIV = 5;        // a bênção final ganha floor(Malícia / 5), até +20
+const GNG_X_CHASE = [7, 15, 56, 1600];   // a cabeçada persegue: [do quadro, até o quadro, para a, velocidade máxima]
+const GNG_DERRUBA = [6, -64, 88, 64];   // a caixa curta das derrubadas: 90 à frente, do joelho para baixo
+// do nível 6 para cima a pergunta solta de meia distância sai menos: ali o cérebro da CPU joga o neutro melhor que ela
+// (medido no equilíbrio do nível 8)
+const GNG_AI_SOLTA_ALTO = 0.3, GNG_AI_BATEDOR = 0.3;
+const GNG_AI_TIRO = 320;          // o Rolê da IA passa por baixo do tiro que vem a menos disto
 
-const CP_AIR = 'cpFall';
+Object.assign(GNG_DEF.poses, gngPoses({
+  // a ameaça do martelo: a perna sobe de verdade até a metade do chute
+  gngAmeaca: { hip: [-4, -82], ln: -14, hd: 6, hF: [18, 14], hB: [-18, 22], fF: [60, -80], fB: [-12, 0], aux: 0.4 },
+  // queixada: o corpo sai para trás e a perna vem de fora para dentro, alta
+  gngQueixW: { hip: [-12, -74], ln: -10, hd: 4, hF: [10, 6], hB: [-26, 10], fF: [34, 0], fB: [-48, 0] },
+  gngQueix: { hip: [2, -84], ln: -18, hd: 6, hF: [-10, 18], hB: [-30, 14], fF: [94, -108], fB: [-14, 0], aux: 1 },
+  gngQueixFim: { hip: [0, -80], ln: -8, hd: 4, hF: [6, 20], hB: [-22, 18], fF: [56, -30], fB: [-14, 0], aux: 0.3 },
+  // banda: entra baixo, o calcanhar engancha atrás da perna dele e a mão empurra o peito
+  gngBandaW: { hip: [6, -56], ln: 18, hd: -6, hF: [34, -10], hB: [10, 20], fF: [50, 0], fB: [-36, 0] },
+  gngBanda: { hip: [22, -52], ln: 28, hd: -10, hF: [58, -18], hB: [-20, 24], fF: [86, -6], fB: [-34, 0], aux: 0.6 },
+  gngBandaFim: { hip: [14, -56], ln: 16, hd: -6, hF: [40, 0], hB: [-10, 24], fF: [58, 0], fB: [-36, 0] },
+  // esquiva de lado: o tronco some para trás e o golpe passa no vazio
+  gngEsqLado: { hip: [-22, -70], ln: -30, hd: 16, hF: [10, -10], hB: [-24, 6], fF: [26, 0], fB: [-52, 0] },
+  // aú batido: de ponta-cabeça numa mão só (rot 180; valores antes do giro) e o pé desce
+  gngBatidoW: { hip: [0, -90], ln: 0, hd: 0, hF: [8, -38], hB: [-34, -16], fF: [-30, -50], fB: [30, -30], aux: 1 },
+  gngBatido: { hip: [0, -90], ln: 0, hd: 0, hF: [8, -38], hB: [-34, -16], fF: [-84, -70], fB: [34, -40], aux: 1 },
+  // vingativa: a perna entra atrás das pernas dele e o ombro empurra
+  gngVinga: { hip: [12, -64], ln: 24, hd: -8, hF: [56, 4], hB: [-18, 26], fF: [80, 0], fB: [-30, 0], aux: 0.5 },
+  // chapa de chão: de lado, as duas mãos no chão atrás, e a sola sai rente
+  gngChapaChaoW: { hip: [-6, -40], ln: -70, hd: 30, hF: [18, 54], hB: [-4, 57], fF: [30, -40], fB: [10, -10] },
+  gngChapaChao: { hip: [2, -44], ln: -74, hd: 34, hF: [11, 56], hB: [-11, 57], fF: [90, -58], fB: [20, -8], aux: 1 },
+  // a rasteira que sai da negativa: a perna estendida engancha e puxa
+  gngNegRast: { hip: [0, -28], ln: -50, hd: 34, hF: [34, -8], hB: [-24, 58], fF: [88, -2], fB: [-6, 0], aux: 0.7 },
+  gngNegPuxa: { hip: [-8, -30], ln: -46, hd: 30, hF: [30, -10], hB: [-16, 60], fF: [52, -2], fB: [-10, 0] },
+  // S-dobrado: a mão da frente no chão e as pernas sobem uma depois da outra, em hélice
+  gngSDobW: { hip: [-4, -34], ln: 60, hd: -14, hF: [6, 58], hB: [-30, 10], fF: [36, 0], fB: [-40, 0] },
+  gngSDob1: { hip: [10, -60], ln: 100, hd: -20, hF: [-14, 51], hB: [-40, 0], fF: [30, 0], fB: [60, -130], aux: 1 },
+  gngSDob2: { hip: [14, -70], ln: 110, hd: -24, hF: [-16, 52], hB: [-44, 6], fF: [50, -150], fB: [84, -88], aux: 1 },
+  gngSDobFim: { hip: [8, -44], ln: 70, hd: -16, hF: [-10, 60], hB: [-30, 10], fF: [60, 0], fB: [-10, 0], aux: 0.3 },
+  // arrastão: mergulha rente ao chão, abraça as duas pernas e puxa
+  gngArrW: { hip: [0, -36], ln: 50, hd: -10, hF: [40, 30], hB: [30, 36], fF: [30, 0], fB: [-40, 0] },
+  gngArr: { hip: [30, -26], ln: 78, hd: -28, hF: [56, 18], hB: [50, 26], fF: [-10, 0], fB: [-52, 0] },
+  gngArrPuxa: { hip: [-4, -36], ln: 36, hd: -4, hF: [44, 34], hB: [38, 38], fF: [28, 0], fB: [-44, 0] },
+  // queda de rins: os dois pés saem um depois do outro, de baixo para cima
+  gngQR1: { hip: [0, -52], ln: -96, hd: 22, hF: [12, 47], hB: [-8, 47], fF: [88, -88], fB: [44, -64], aux: 1 },
+  gngQR2: { hip: [2, -56], ln: -98, hd: 22, hF: [10, 49], hB: [-10, 49], fF: [50, -70], fB: [80, -128], aux: 1 },
+  // no ar: a ameaça, o martelo voador, a tesoura, o mortal de folha e o pisão
+  gngMartArW: { hip: [0, -90], ln: -4, hd: 2, hF: [24, 8], hB: [-16, 20], fF: [28, -52], fB: [-10, -40] },
+  gngAmeacaAr: { hip: [0, -90], ln: -12, hd: 6, hF: [18, 12], hB: [-18, 20], fF: [58, -82], fB: [-10, -44], aux: 0.4 },
+  gngMartAr: { hip: [0, -88], ln: -24, hd: 8, hF: [14, 16], hB: [-24, 20], fF: [82, -58], fB: [-12, -44], aux: 0.7 },
+  gngTesoura: { hip: [0, -88], ln: -34, hd: 18, hF: [-14, -28], hB: [-42, -16], fF: [74, -52], fB: [50, -14], aux: 1 },
+  gngTesouraFecha: { hip: [0, -88], ln: -40, hd: 20, hF: [-10, -30], hB: [-40, -20], fF: [66, -28], fB: [62, -40], aux: 0.6 },
+  gngPisaoW: { hip: [0, -90], ln: 6, hd: 0, hF: [30, -34], hB: [-30, -34], fF: [20, -50], fB: [-8, -44] },
+  gngPisao: { hip: [0, -90], ln: 12, hd: -6, hF: [34, -30], hB: [-34, -26], fF: [16, -6], fB: [-10, -46], aux: 0.8 },
+  // chapéu de couro: o calcanhar na frente, descendo
+  gngChapeuW: { hip: [0, -90], ln: 10, hd: -4, hF: [26, -10], hB: [-20, 10], fF: [20, -56], fB: [-14, -40] },
+  gngChapeu: { hip: [0, -88], ln: -36, hd: 18, hF: [-18, -30], hB: [-44, -12], fF: [62, -30], fB: [-16, -58], aux: 1 },
+  // a cabeçada que abre a roda: os braços abertos como na chamada, e a testa entra
+  gngCabW: { hip: [-10, -70], ln: -14, hd: -16, hF: [40, -26], hB: [-34, -30], fF: [36, 0], fB: [-44, 0] },
+  gngCab: { hip: [24, -64], ln: 46, hd: 14, hF: [-10, 38], hB: [-22, 40], fF: [62, 0], fB: [-40, 0] },
+}));
+
+// as derrubadas só pegam quem está no chão: no ar (pela posição do fim do quadro passado, igual nos dois slots) o acerto
+// fica mascarado; se ele pousar ainda dentro dos ativos, volta a valer
+function gngSoChao(F, O) {
+  const h = histAt(O, 0), air = (h ? h.y : O.y) < -2;
+  if (air) F.hitMask |= 1; else if (!F.connected) F.hitMask &= ~1;
+}
+const gngCaiDeBanda = (M, A, D) => { if (D.st === 'juggle' && D.hp > 0) playAnim(D, 'gngBanda'); };
 
 Object.assign(MOVES.capoeira, {
-  // aú de malícia: a estrela avança invulnerável (passa por cima de golpes e projéteis: esquiva que
-  // conta) e ameaça passar por cima do oponente — o fantasma segue o aú para o outro lado —, mas para
-  // de ponta-cabeça na frente dele e o batido desce de cima. Malicioso, o batido crava (quica no chão).
-  SF: {
-    name: 'Aú de Malícia', s: 12, a: 5, r: 23, special: true,
-    anim: [
-      [0, 'ready'], [4, { p: 'cpAuW', gh: 0.4 }, 'o'], [8, { p: 'cpAu', rot: 100, gh: 1 }, 'o'], [12, { p: 'cpBatido', rot: 180, gh: 1, glow: 0.7 }, 'snap'],
-      [16, { p: 'cpBatido', rot: 180, fF: [-40, -60], gh: 0.6 }], [22, { p: 'cpAu', rot: 300, gh: 0.5, glow: 0 }, 'l'], [28, { p: 'cpLand', rot: 360, gh: 0 }, 'o'], [40, { p: 'ready', rot: 360 }, 'sine'],
-    ],
-    vel: [[0, 0], [3, 1100], [11, 700], [15, 0]],
-    inv: [3, 10],
-    script(M, F, O, f) {
-      cpMalCheia(M, F, f);
-      cpEsquiva(M, F, O, f, 3, 10, false);
-      cpFinta(M, F, O, f, 9, { p: 'cpAu', rot: 240, dx: 110, dy: -30 });
-    },
-    hits: [{
-      f: 12, n: 5, seg: CP_LEGF, pad: 22, dmg: 70, stun: 28, bstun: 14, kb: [260, -640], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1,
-      ch: { unblock: true, dmg: 84, stun: 34, kd: true, gb: true, kb: [160, -200], akb: [140, 1050], stop: 10, big: 2, fx: 'malicia' },
-    }],
-    ev: [[4, 'cpSand'], [8, 'cpStar'], [12, 'cpArc']],
-    cancel: ['X'], cw: [12, 26],
+  // ---------- especial: Finta de Martelo ----------
+  SN: {
+    name: 'Finta de Martelo', s: 17, a: 4, r: 20, special: true, gngAsk: 9,
+    desc: 'Ameaça o martelo e pergunta. Guarda fechada leva a banda; golpe solto leva o martelo de verdade.',
+    anim: [[0, 'ready'], [4, 'gngMartW', 'o'], [9, { p: 'gngAmeaca', glow: 0.4 }, 'o'], [12, { p: 'gngQueixW', gh: 0.4 }, 'o'], [17, { p: 'gngQueix', gh: 0.9, glow: 0.6 }, 'snap'],
+      [21, { p: 'gngQueix', fF: [70, -130], gh: 0.4 }], [28, { p: 'gngQueixFim', gh: 0, glow: 0 }, 'o'], [41, 'ready', 'sine']],
+    vel: [[0, 0], [4, 110], [8, 0], [12, 0], [14, 720], [18, 160], [21, 0]],
+    script(M, F, O, f) { gngPergunta(M, F, O, f, { fechado: 'QNF', aberto: 'QNA' }); },
+    hits: [{ f: 17, n: 4, seg: GNG_PERNA, pad: 20, dmg: 60, stun: 24, bstun: 14, kb: [420, -100], gngAkb: [120, -520], stop: 7, h: 'high', fx: 'gngForte', sfx: 'gngChute', big: 1 }],
+    ev: [[4, 'gngArco'], [17, 'gngArcoAlto']],
+    cancel: ['X'], cw: [17, 30],
   },
-  // tesoura voadora: salta e abre as pernas em tesoura; se fechar no oponente (no ar ou de pé), dá o
-  // mortal para trás com ele preso entre as pernas — o oponente passa por cima da cabeça do mestre — e o
-  // crava no chão do outro lado (anti-aéreo que agarra e troca de lado)
-  SU: {
-    name: 'Tesoura Voadora', s: 7, a: 18, r: 24, special: true, landEnds: true, landLag: 10, noPush: [7, 26],
-    anim: [
-      [0, 'cpParafusoW'], [4, { p: 'cpCrouch', gh: 0.3 }, 'o'], [7, { p: 'cpSUOpen', gh: 1, glow: 0.6 }, 'snap'], [10, { p: 'cpSUClose', gh: 0.6 }, 'o'],
-      [14, { p: 'cpMacaco', rot: -120, gh: 0.8, glow: 0.8 }, 'i2'], [19, { p: 'cpMacaco', rot: -280, gh: 0.9 }, 'l'], [23, { p: 'cpSUSlam', rot: -360, gh: 1, glow: 1 }, 'snap'],
-      [30, { p: 'cpSUSlam', rot: -360, gh: 0.3, glow: 0.2 }], [40, { p: CP_AIR, rot: -360, gh: 0, glow: 0 }, 'sine'], [49, { p: CP_AIR, rot: -360 }],
-    ],
-    impulse: [[4, -1080, 150]],
-    inv: [1, 6],
-    script(M, F, O, f) {
-      cpMalCheia(M, F, f);
-      // o salto procura o oponente: vai até a altura e o lado dele (as pernas abertas chegam antes das mãos)
-      if (f >= 4 && f <= 15 && !(F.hitMask & 1)) {
-        const tx = O.x - F.face * 56, ty = Math.min(-20, O.y + 30);
-        cpSteerF(F, F.x + clamp(tx - F.x, -26, 26), F.y + clamp(ty - F.y, -42, f < 8 ? -14 : 30));
-      }
-      // fechou a tesoura: o oponente fica preso entre as pernas até o fim do mortal
-      if (!F.cpTes && f >= 7 && f <= 16 && (F.hitMask & 1) && (O.st === 'juggle' || O.st === 'hitstun')) F.cpTes = { c: f, side: F.face, at: F.mvAt };
-      const T = F.cpTes;
-      if (!T || T.at !== F.mvAt) return;
-      if (f < 23) {
-        const u = (f - T.c + 1) / (23 - T.c), a = Math.PI * Ease.io(clamp(u, 0, 1));
-        F.vx = 0; F.vy = -statsOf(F).gravity * F.grav * DT * 0.6;
-        const lim = ARENA.half - ARENA.wallPad;
-        O.x = clamp(F.x + T.side * Math.cos(a) * 66, -lim, lim);
-        O.y = Math.min(-4, F.y - 86 - Math.sin(a) * 74 + (1 - Math.sin(a)) * 30);
-        O.vx = 0; O.vy = -statsOf(O).gravity * O.grav * DT; O.sf = 0;
-        if (O.st !== 'juggle') go(O, 'juggle', 'airHit');
-        O.stunT = Math.max(O.stunT, 40);
-      } else if (f === 23) {
-        const mal = F.chargeLv === 2;
-        cpScriptHit(M, F, O, {
-          dmg: mal ? 74 : 54, stun: 34, kb: [300, -200], akb: [240, 1250], gb: true, stop: mal ? 12 : 9, h: 'high',
-          fx: mal ? 'malicia' : 'gingaHuge', sfx: 'H', big: 2, unblock: true,
-        }, 30);
-        F.face = sgn(O.x - F.x) || -T.side;
-        emit(M, 'mvfx', F, { name: 'cpTesSlam', o: {}, mv: 'SU' });
-        F.cpTes = null;
-      }
-    },
-    hits: [{ f: 7, n: 9, seg: CP_FEET, pad: 24, dmg: 34, stun: 60, bstun: 12, kb: [0, -300], akb: [0, -220], stop: 5, h: 'mid', fx: 'ginga', sfx: 'K', jp: 0 }],
-    ev: [[4, 'cpSpin'], [7, 'cpArc']],
-    cancel: ['X'], cw: [24, 34],
+  // fechado: a banda. Entra por baixo, engancha e empurra (não se bloqueia; curta, e cara se errar)
+  QNF: {
+    name: 'Banda', s: 7, a: 3, r: 26, hidden: true,
+    anim: [[0, 'gngAmeaca'], [3, { p: 'gngBandaW', gh: 0.5 }, 'o'], [7, { p: 'gngBanda', gh: 0.8 }, 'snap'], [10, 'gngBanda'], [16, { p: 'gngBandaFim', gh: 0 }, 'o'], [36, 'ready', 'sine']],
+    vel: [[0, 380], [3, 560], [6, 160], [8, 0]],
+    script(M, F, O, f) { if (gngMandinga(M, F, O, f, 'QNA')) return; gngSoChao(F, O); },
+    hits: [{ f: 7, n: 3, box: GNG_DERRUBA, dmg: 34, stun: 30, kb: [160, 0], kd: true, unblock: true, stop: 7, h: 'low', fx: 'gngBanda', sfx: 'gngBanda', onHit: gngCaiDeBanda }],
+    ev: [[7, 'gngVarre']],
   },
-  // negativa de angola: cai na negativa (invulnerável; se um golpe passa por cima é esquiva que conta e
-  // a rasteira sai maliciosa) e a perna de trás varre em compasso puxando as pernas do oponente para
-  // junto dele (derruba trazendo, em vez de empurrar)
-  SD: {
-    name: 'Negativa de Angola', s: 12, a: 5, r: 21, special: true,
-    anim: [
-      [0, 'ready'], [3, { p: 'cpNegativa', gh: 0.5 }, 'o'], [9, { p: 'cpNegativa', hip: [-14, -30], turn: 0.2 }], [12, { p: 'cpNegSweep', turn: 1, gh: 0.9, glow: 0.5 }, 'snap'],
-      [17, { p: 'cpNegSweep', turn: 1, fB: [-70, -44], gh: 0.5 }], [24, { p: 'cpRasteiraW', turn: 1.6, gh: 0, glow: 0 }, 'o'], [38, { p: 'ready', turn: 2 }, 'sine'],
-    ],
-    vel: [[0, 0], [2, -90], [8, 0], [11, 200], [16, 0]],
-    inv: [2, 11],
-    script(M, F, O, f) { cpMalCheia(M, F, f); cpEsquiva(M, F, O, f, 2, 11, true); },
-    hits: [{
-      f: 12, n: 5, seg: CP_LEGB, pad: 20, dmg: 62, stun: 24, bstun: 14, kb: [260, 0], kd: true, pullTo: 58, stop: 7, h: 'low', fx: 'rasteira', sfx: 'K', big: 1,
-      ch: { unblock: true, dmg: 82, stun: 32, gb: true, stop: 10, big: 2, fx: 'malicia' },
-    }],
-    ev: [[3, 'cpDodge'], [12, 'cpSweep']],
-    cancel: ['X'], cw: [12, 26],
-  },
-  // vingativa: esquiva inclinando para trás (se o golpe dele passa, é esquiva que conta e a derrubada
-  // sai maliciosa), passa para as costas do oponente e derruba com a perna atrás da dele e o braço no
-  // peito (termina do outro lado)
-  SB: {
-    name: 'Vingativa', s: 10, a: 4, r: 20, special: true,
-    anim: [
-      [0, 'ready'], [4, { p: 'cpDodge', gh: 0.6 }, 'o'], [8, { p: 'cpAuW', gh: 1 }, 'o'], [10, { p: 'cpVingativa', gh: 0.8 }, 'snap'],
-      [14, { p: 'cpVingativa', hip: [20, -66], fF: [94, 0], hF: [64, 4], gh: 0.3 }], [20, { p: 'cpVingativa', hip: [4, -74], gh: 0 }, 'o'], [34, 'ready', 'sine'],
-    ],
-    inv: [2, 9],
-    noPush: [8, 12],
-    script(M, F, O, f) {
-      cpMalCheia(M, F, f);
-      cpEsquiva(M, F, O, f, 2, 8, true);
-      if (f === 8) crossUp(M, F, O, 72, 'cpCross');
-    },
-    hits: [{
-      f: 10, n: 4, seg: [CP_LEGF, CP_HAND], pad: 20, dmg: 58, stun: 26, bstun: 14, kb: [360, -260], kd: true, stop: 7, h: 'mid', fx: 'gingaBig', sfx: 'H', big: 1,
-      ch: { unblock: true, dmg: 78, stun: 34, kb: [640, -460], akb: [640, -460], wb: true, stop: 10, big: 2, fx: 'malicia' },
-    }],
-    ev: [[3, 'cpDodge']],
-    cancel: ['X'], cw: [10, 24],
+  // aberto: a esquiva de lado e o martelo de verdade
+  QNA: {
+    name: 'Esquiva de Lado', s: 10, a: 4, r: 16, hidden: true, gngEsq: [1, 9],
+    anim: [[0, 'gngAmeaca'], [3, { p: 'gngEsqLado', gh: 0.7 }, 'o'], [7, { p: 'gngMartW', gh: 0.4 }, 'o'], [10, { p: 'gngMart', gh: 0.9, glow: 0.7 }, 'snap'], [14, 'gngMart'], [19, { p: 'gngMartFim', gh: 0, glow: 0 }, 'o'], [30, 'ready', 'sine']],
+    vel: [[0, -180], [4, 0], [7, 0], [8, 640], [12, 200], [15, 0]],
+    script(M, F, O, f) { gngMandinga(M, F, O, f, 'QNF'); },
+    hits: [{ f: 10, n: 4, seg: GNG_PERNA, pad: 21, dmg: 62, stun: 26, bstun: 14, kb: [460, -80], stop: 8, h: 'high', fx: 'gngForte', sfx: 'gngForte', big: 1 }],
+    ev: [[2, 'gngVazio'], [10, 'gngArco']],
   },
 
-  // ---------- no ar ----------
-  JL: {
-    name: 'Ponteira', s: 5, a: 4, r: 10, air: true, landLag: 5,
-    anim: [[0, CP_AIR], [3, 'cpAirPonteiraW', 'o'], [5, { p: 'cpAirPonteira', gh: 0.5 }, 'snap'], [9, 'cpAirPonteira'], [19, CP_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: CP_LEGF, pad: 17, dmg: 32, stun: 18, kb: [200, -180], akb: [180, -360], stop: 4, h: 'high', fx: 'ginga', sfx: 'L' }],
-    cancel: ['JK', 'JH', 'JS', 'JLD', 'JKD', 'JHD', 'JSD'], cw: [5, 15],
+  // ---------- → especial: Aú de Malícia ----------
+  SF: {
+    name: 'Aú de Malícia', s: 16, a: 4, r: 16, special: true, gngAsk: 10,
+    desc: 'Ameaça passar por cima. Guarda fechada: passa e derruba por trás. Golpe solto: o aú fecha e chuta do chão.',
+    anim: [[0, 'ready'], [3, { p: 'gngAuW', gh: 0.4 }, 'o'], [6, { p: 'gngAu', rot: 100, hip: [0, -66], hF: [44, -34], gh: 0.9 }, 'l'], [10, { p: 'gngAu', rot: 170, hip: [0, -84], gh: 1, glow: 0.4 }, 'l'],
+      [13, { p: 'gngBatidoW', rot: 180, gh: 0.6 }, 'o'], [16, { p: 'gngBatido', rot: 180, gh: 0.9, glow: 0.7 }, 'snap'], [20, { p: 'gngBatido', rot: 180, fF: [-70, -40] }], [26, { p: 'gngCoco', rot: 360, gh: 0.2, glow: 0 }, 'o'], [36, { p: 'ready', rot: 360, gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 1260], [9, 1260], [12, 200], [14, 0]],
+    script(M, F, O, f) { gngPergunta(M, F, O, f, { fechado: 'QFF', aberto: 'QFA' }); },
+    hits: [{ f: 16, n: 4, seg: GNG_PERNA, pad: 22, dmg: 58, stun: 24, bstun: 14, kb: [300, -160], gngAkb: [100, -600], stop: 7, h: 'high', fx: 'gngForte', sfx: 'gngChute', big: 1 }],
+    ev: [[3, 'gngMaoChao'], [6, 'gngArco'], [16, 'gngArcoAlto']],
+    cancel: ['X'], cw: [16, 28],
   },
-  JK: {
-    name: 'Chapa', s: 6, a: 6, r: 12, air: true, landLag: 6,
-    anim: [[0, CP_AIR], [4, 'cpAirChapaW', 'o'], [6, { p: 'cpAirChapa', gh: 0.6 }, 'snap'], [12, 'cpAirChapa'], [24, CP_AIR, 'sine']],
-    hits: [{ f: 6, n: 6, seg: CP_LEGF, pad: 20, dmg: 46, stun: 20, kb: [330, -120], akb: [290, -340], stop: 5, h: 'high', fx: 'ginga', sfx: 'K' }],
-    cancel: ['JH', 'JS', 'JHD', 'JSD'], cw: [6, 18],
-  },
-  // martelo voador: o chute semicircular no ar e a perna que desce como martelo, cravando
-  JH: {
-    name: 'Martelo Voador', s: 8, a: 9, r: 15, air: true, multi: true, landLag: 9,
-    anim: [
-      [0, CP_AIR], [5, { p: 'cpAirMarteloW', gh: 0.3 }, 'o'], [8, { p: 'cpAirMartelo', gh: 0.9 }, 'snap'], [12, { p: 'cpAirMartelo', fF: [72, -34], ln: -4, gh: 0.9 }, 'snap'],
-      [17, { p: 'cpAirMartelo', fF: [50, -10], ln: 10, gh: 0.3 }], [32, { p: CP_AIR, gh: 0 }, 'sine'],
-    ],
-    hits: [
-      { f: 8, n: 3, seg: CP_LEGF, pad: 20, dmg: 28, stun: 20, kb: [200, -240], akb: [200, -300], stop: 4, h: 'high', fx: 'ginga', sfx: 'K' },
-      { f: 12, n: 5, seg: CP_LEGF, pad: 22, dmg: 42, stun: 22, kb: [240, -200], akb: [160, 950], gb: true, stop: 8, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1 },
-    ],
-    ev: [[8, 'cpArc']],
-    cancel: ['JS', 'JSD'], cw: [12, 22],
-  },
-  // folha seca: no ar ameaça o martelo para a frente (o fantasma chuta), mas vira um mortal para trás e os
-  // dois pés acertam de baixo para cima; depois ele cai devagar, balançando como uma folha seca. Lê a
-  // guarda de quem espera embaixo: malicioso, o chute crava o oponente no chão.
-  JS: {
-    name: 'Folha Seca', s: 8, a: 5, r: 26, air: true, special: true, landLag: 8,
-    anim: [
-      [0, CP_AIR], [3, { p: 'cpAirMarteloW', gh: 0.3 }, 'o'], [5, { p: 'cpAirMarteloW', fF: [44, -72], ln: -12 }, 'o'], [8, { p: 'cpFolhaKick', rot: -10, gh: 1, glow: 0.7 }, 'snap'],
-      [11, { p: 'cpFolhaKick', rot: -70, gh: 0.9 }, 'l'], [14, { p: 'cpMacacoKick', rot: -200, gh: 0.7 }, 'l'], [18, { p: 'cpMacaco', rot: -330, gh: 0.4, glow: 0.2 }], [24, { p: CP_AIR, rot: -360, gh: 0, glow: 0 }, 'sine'],
-      [31, { p: CP_AIR, rot: -360, hF: [44, -30], hB: [-44, -26], fB: [-30, -20] }, 'sine'], [39, { p: CP_AIR, rot: -360 }, 'sine'],
-    ],
-    impulse: [[10, -560, -60]],
+  // fechado: a vingativa. O aú passa por cima da guarda e a perna entra por trás; joga para o lado de onde ele veio
+  QFF: {
+    name: 'Vingativa', s: 8, a: 3, r: 23, hidden: true,
+    anim: [[0, { p: 'gngAu', rot: 170, hip: [0, -84] }], [3, { p: 'gngAu', rot: 262, hip: [0, -66], gh: 0.8 }, 'l'], [6, { p: 'gngCoco', rot: 360, gh: 0.4 }, 'o'], [8, { p: 'gngVinga', rot: 360, gh: 0.7 }, 'snap'],
+      [11, { p: 'gngVinga', rot: 360 }], [18, { p: 'gngBandaFim', rot: 360, gh: 0 }, 'o'], [34, { p: 'ready', rot: 360 }, 'sine']],
+    vel: [[0, 300], [3, 0]],
     script(M, F, O, f) {
-      cpMalCheia(M, F, f);
-      cpFinta(M, F, O, f, 5, { p: 'cpAirMartelo' });
-      // a folha seca: queda lenta, balançando de um lado para o outro
-      if (f >= 17) { F.vy = Math.min(F.vy, 230 - statsOf(F).gravity * F.grav * DT); F.vx = -F.face * 90 * Math.sin((f - 17) * 0.22); }
+      // só passa para as costas de quem está ao alcance (medido no fim do quadro passado, igual nos dois slots)
+      if (f === 3 && Math.abs(gngOx(O) - gngFx(F)) <= 150) gngCruza(M, F, O, 70);
+      if (gngMandinga(M, F, O, f, 'QFA')) return;
+      gngSoChao(F, O);
     },
-    hits: [{
-      f: 8, n: 5, seg: CP_FEET, pad: 22, dmg: 56, stun: 30, bstun: 14, kb: [160, -760], akb: [120, -880], stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1,
-      ch: { unblock: true, dmg: 70, stun: 32, kd: true, gb: true, kb: [140, -200], akb: [120, 1050], stop: 10, big: 2, fx: 'malicia' },
-    }],
-    ev: [[5, 'cpSpin'], [8, 'cpArc'], [17, 'cpFolha']],
+    hits: [{ f: 8, n: 3, box: GNG_DERRUBA, dmg: 36, stun: 30, kb: [260, 0], kd: true, unblock: true, stop: 7, h: 'low', fx: 'gngBanda', sfx: 'gngBanda', onHit: gngCaiDeBanda }],
+    ev: [[8, 'gngVarre']],
   },
-  JLD: {
-    name: 'Ponteira Descendente', s: 5, a: 4, r: 10, air: true, landLag: 5,
-    anim: [[0, CP_AIR], [3, 'cpAirDownW', 'o'], [5, { p: 'cpAirDown', gh: 0.5 }, 'snap'], [9, 'cpAirDown'], [19, CP_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: CP_LEGF, pad: 17, dmg: 34, stun: 18, kb: [150, -100], akb: [150, 360], stop: 4, h: 'high', fx: 'ginga', sfx: 'L' }],
-    cancel: ['JK', 'JH', 'JS', 'JKD', 'JHD', 'JSD'], cw: [5, 15],
+  // aberto: o aú fecha. Desce nas duas mãos (presas no chão, quadros 8 a 24) e a chapa sai rente
+  QFA: {
+    name: 'Aú Fechado', s: 12, a: 4, r: 20, hidden: true, gngEsq: [1, 10],
+    anim: [[0, { p: 'gngAu', rot: 170, hip: [0, -84] }], [4, { p: 'gngAu', rot: 262, hip: [0, -66], hB: [-44, -30], gh: 0.8 }, 'l'], [8, { p: 'gngChapaChaoW', rot: 360, gh: 0.5 }, 'o'],
+      [12, { p: 'gngChapaChao', rot: 360, gh: 0.9, glow: 0.7 }, 'snap'], [16, { p: 'gngChapaChao', rot: 360 }], [24, { p: 'gngChapaChaoW', rot: 360, gh: 0, glow: 0 }, 'o'], [36, { p: 'ready', rot: 360 }, 'sine']],
+    vel: [[0, 240], [5, 0]],
+    script(M, F, O, f) { gngMandinga(M, F, O, f, 'QFF'); },
+    hits: [{ f: 12, n: 4, seg: GNG_PERNA, pad: 22, dmg: 58, stun: 26, bstun: 14, kb: [420, -200], akb: [420, -260], stop: 8, h: 'mid', fx: 'gngForte', sfx: 'gngForte', big: 1 }],
+    ev: [[2, 'gngVazio'], [8, 'gngMaoChao'], [12, 'gngSola']],
   },
-  // martelo de cima: a perna sobe esticada e desce como um machado enquanto ele mergulha
-  JHD: {
-    name: 'Martelo de Cima', s: 9, a: 14, r: 12, air: true, landEnds: true, landLag: 12,
-    anim: [[0, CP_AIR], [6, { p: 'cpAxeUp', gh: 0.4 }, 'o'], [9, { p: 'cpAxeDown', gh: 1 }, 'snap'], [23, { p: 'cpAxeDown', gh: 0.5 }], [35, { p: CP_AIR, gh: 0 }, 'sine']],
-    impulse: [[9, 1600, 120]],
-    hits: [{ f: 9, n: 14, seg: CP_LEGF, pad: 22, dmg: 64, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 7, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1 }],
-    ev: [[9, 'cpArc']],
-    onLand(M, F) { emit(M, 'mvfx', F, { name: 'cpStomp', o: {}, mv: 'JHD' }); },
+
+  // ---------- ↓ especial: Negativa ----------
+  // desce em três quadros; do 3 ao 16 o que é alto e médio passa por cima (e conta). A mão de trás fica presa no chão
+  SD: {
+    name: 'Negativa', s: 18, a: 4, r: 18, special: true, gngEsq: [3, 16], gngEsqLow: true,
+    desc: 'Desce na negativa: golpe alto e médio passa por cima. A rasteira sai em seguida.',
+    anim: [[0, 'ready'], [3, { p: 'gngNegativa', gh: 0.5 }, 'snap'], [15, { p: 'gngNegativa', hip: [-14, -28] }], [18, { p: 'gngNegRast', gh: 0.7 }, 'snap'], [22, { p: 'gngNegPuxa', gh: 0.3 }, 'o'], [30, { p: 'gngCoco', gh: 0 }, 'sine'], [40, 'ready', 'sine']],
+    vel: [[0, 0], [15, 0], [16, 420], [19, 0]],
+    hits: [{ f: 18, n: 4, seg: GNG_PERNA, pad: 18, dmg: 36, stun: 22, bstun: 12, kb: [200, 0], kd: true, stop: 6, h: 'low', fx: 'gngBanda', sfx: 'gngBanda', gngOk: { dmg: 48, pullTo: 60, stun: 30, big: 1 } }],
+    ev: [[3, 'gngMaoChao'], [18, 'gngVarre']],
+    cancel: ['X'], cw: [18, 30],
   },
-  // chapa mergulhante: mergulho em diagonal com a sola que quica no alvo e devolve ao ar
-  JKD: {
-    name: 'Chapa Mergulhante', s: 6, a: 16, r: 10, air: true, landEnds: true, landLag: 8,
-    anim: [[0, CP_AIR], [4, { p: 'cpAirChapaW' }, 'o'], [6, { p: 'cpDiveChapa', gh: 0.7 }, 'snap'], [22, { p: 'cpDiveChapa', gh: 0.4 }], [32, CP_AIR, 'sine']],
-    impulse: [[6, 1150, 860]],
-    hitBounce: [240, 780],
-    hits: [{ f: 6, n: 16, seg: CP_LEGF, pad: 22, dmg: 48, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'ginga', sfx: 'K' }],
+
+  // ---------- ↑ especial: S-Dobrado ----------
+  SU: {
+    name: 'S-Dobrado', s: 7, a: 7, r: 24, special: true, inv: [1, 6],
+    desc: 'Mão no chão e as pernas sobem em hélice.',
+    anim: [[0, 'ready'], [3, { p: 'gngSDobW', gh: 0.4 }, 'o'], [7, { p: 'gngSDob1', gh: 0.9, glow: 0.5 }, 'snap'], [9, 'gngSDob1'], [11, { p: 'gngSDob2', gh: 1, glow: 0.7 }, 'snap'], [14, 'gngSDob2'],
+      [20, { p: 'gngSDobFim', gh: 0.2, glow: 0 }, 'o'], [28, { p: 'gngCoco', gh: 0 }, 'sine'], [38, 'ready', 'sine']],
+    vel: [[0, 0], [1, 300], [3, 0]],
+    hits: [
+      { f: 7, n: 3, seg: GNG_PERNAB, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [30, -620], akb: [30, -620], stop: 5, h: 'mid', fx: 'gngChute', sfx: 'gngChute', jp: 0 },
+      { f: 11, n: 3, seg: GNG_PERNA, pad: 24, dmg: 38, stun: 30, bstun: 14, kb: [60, -1050], akb: [60, -1050], stop: 7, h: 'mid', fx: 'gngForte', sfx: 'gngForte', big: 1, jp: 0 },
+    ],
+    ev: [[3, 'gngMaoChao'], [7, 'gngArcoAlto'], [11, 'gngGiro']],
+    cancel: ['X'], cw: [11, 22],
   },
-  // escorpião: ameaça o mergulho reto de sola (o fantasma mergulha), mas o tronco dobra e o calcanhar de
-  // trás passa por cima da cabeça e crava o oponente no chão (invulnerável ao armar). Lê a guarda.
+
+  // ---------- ↓ pesado: Chamada de Angola ----------
+  // o único momento em que ele fica imóvel. Do quadro 14 ao 44, +1 de Malícia por quadro (até +30), só com o rival a
+  // menos de 300; vulnerável o tempo todo (apanhar tira o que rendeu e mais 10). Dali cancela nas perguntas e na Negativa
+  HD: {
+    name: 'Chamada de Angola', s: 14, a: 31, r: 11, cd: GNG_CHAM_CD, gngCham: true, tierCancel: false, whiffCancel: true,
+    desc: 'Para de gingar e abre os braços diante do rival. Se ele não bater, a Malícia volta.',
+    anim: [[0, 'ready'], [8, { p: 'gngStand', hF: [20, 40], hB: [-16, 40] }, 'o'], [14, 'gngChamada', 'o'], [30, { p: 'gngChamada', hd: -10, hF: [48, -26] }, 'sine'], [44, 'gngChamada', 'sine'], [56, 'ready', 'sine']],
+    script(M, F, O, f) {
+      if (f < GNG_CHAM_F[0] || f > GNG_CHAM_F[1] || F.gngChamAt !== F.mvAt || !gngLive(M)) return;
+      if (f === GNG_CHAM_F[0]) { gngRotulo(F, GNG_ROT.CHAMADA); emit(M, 'gngChamada', F, { target: O.slot }); }
+      if (F.gngChamG >= GNG_CHAM_MAX || Math.abs(gngOx(O) - gngFx(F)) >= GNG_CHAM_DIST) return;
+      F.gngChamG++; gngAdd(M, F, 1, 'chamada');
+    },
+    cancel: ['SN', 'SF', 'HB', 'SD'], cw: GNG_CHAM_F,
+  },
+
+  // ---------- ← pesado: Compasso Fingido ----------
+  HB: {
+    name: 'Compasso Fingido', s: 20, a: 5, r: 23, gngAsk: 11, tierCancel: false,
+    desc: 'As mãos descem como na meia-lua. Guarda fechada: arrastão nas pernas. Golpe solto: queda de rins e dois pés.',
+    anim: [[0, 'ready'], [4, 'gngCompW', 'o'], [7, { p: 'gngCompChao', glow: 0.3 }, 'o'], [11, { p: 'gngCompArma', glow: 0.5 }, 'sine'], [16, { p: 'gngCompArma', fB: [-4, -116], gh: 0.4 }, 'sine'],
+      [20, { p: 'gngComp', gh: 0.9, glow: 0.8 }, 'snap'], [24, { p: 'gngCompPassa', gh: 0.7 }, 'l'], [28, { p: 'gngCompVolta', gh: 0.3, glow: 0 }, 'o'], [33, { p: 'gngCompSai', gh: 0 }, 'sine'],
+      [40, { p: 'gngCompW', fB: [-40, 0] }, 'sine'], [48, 'ready', 'sine']],
+    vel: [[0, 0], [1, 460], [5, 120], [7, 0]],
+    script(M, F, O, f) { gngPergunta(M, F, O, f, { fechado: 'QBF', aberto: 'QBA' }); },
+    hits: [{ f: 20, n: 5, seg: GNG_PERNAB, pad: 20, dmg: 64, stun: 24, bstun: 16, kb: [400, -90], gngAkb: [140, -560], stop: 7, h: 'high', fx: 'gngForte', sfx: 'gngForte', g: 28, big: 1 }],
+    ev: [[7, 'gngMaoChao'], [11, 'gngArco'], [20, 'gngArcoAlto']],
+    cancel: ['X'], cw: [20, 34],
+  },
+  // fechado: o arrastão. Mergulha, abraça as duas pernas e puxa
+  QBF: {
+    name: 'Arrastão', s: 8, a: 3, r: 24, hidden: true,
+    anim: [[0, 'gngCompArma'], [3, { p: 'gngArrW', gh: 0.5 }, 'o'], [8, { p: 'gngArr', gh: 0.9 }, 'snap'], [11, 'gngArr'], [14, { p: 'gngArrPuxa', gh: 0.3 }, 'o'], [22, { p: 'gngCoco', gh: 0 }, 'sine'], [35, 'ready', 'sine']],
+    vel: [[0, 0], [3, 300], [6, 860], [9, 120], [11, -320], [14, 0]],
+    script(M, F, O, f) { if (gngMandinga(M, F, O, f, 'QBA')) return; gngSoChao(F, O); },
+    hits: [{ f: 8, n: 3, box: [10, -56, 96, 56], dmg: 38, stun: 30, kb: [100, 0], kd: true, unblock: true, pullTo: 56, stop: 8, h: 'low', fx: 'gngBanda', sfx: 'gngBanda',
+      onHit(M, A, D) { if (D.st === 'juggle' && D.hp > 0) playAnim(D, 'gngPuxado'); } }],
+    ev: [[6, 'gngVarre'], [11, 'gngPe']],
+  },
+  // aberto: a queda de rins. Cai nos braços (mãos presas no chão), o golpe passa, e os dois pés sobem um depois do outro
+  QBA: {
+    name: 'Queda de Rins', s: 13, a: 6, r: 22, hidden: true, gngEsq: [2, 12],
+    anim: [[0, 'gngCompArma'], [4, { p: 'gngQuedaRins', gh: 0.6 }, 'o'], [10, { p: 'gngQuedaRins', hip: [-2, -50] }], [13, { p: 'gngQR1', gh: 0.9, glow: 0.6 }, 'snap'], [16, { p: 'gngQR2', gh: 1, glow: 0.8 }, 'snap'], [19, 'gngQR2'],
+      [25, { p: 'gngCompSai', gh: 0, glow: 0 }, 'o'], [33, { p: 'gngCompW', fB: [-40, 0] }, 'sine'], [41, 'ready', 'sine']],
+    script(M, F, O, f) { gngMandinga(M, F, O, f, 'QBF'); },
+    hits: [
+      { f: 13, n: 3, seg: GNG_PERNA, pad: 22, dmg: 30, stun: 22, bstun: 10, kb: [120, -400], akb: [120, -400], stop: 5, h: 'mid', fx: 'gngChute', sfx: 'gngChute', jp: 0 },
+      { f: 16, n: 3, seg: GNG_PERNAB, pad: 24, dmg: 34, stun: 30, bstun: 14, kb: [200, -900], akb: [200, -900], stop: 7, h: 'mid', fx: 'gngForte', sfx: 'gngForte', big: 1, jp: 0 },
+    ],
+    ev: [[2, 'gngVazio'], [4, 'gngMaoChao'], [13, 'gngSola'], [16, 'gngSola']],
+  },
+
+  // ---------- no ar: Folha Seca ----------
+  JS: {
+    name: 'Folha Seca', s: 13, a: 5, r: 14, special: true, air: true, landLag: 8, gngAsk: 7,
+    desc: 'No ar, ameaça o martelo. Guarda fechada embaixo: tesoura no pescoço. Golpe solto: mortal para trás e pisão.',
+    anim: [[0, 'gngFall'], [4, 'gngMartArW', 'o'], [7, { p: 'gngAmeacaAr', glow: 0.4 }, 'o'], [10, { p: 'gngMartArW', gh: 0.3 }, 'o'], [13, { p: 'gngMartAr', gh: 0.9, glow: 0.6 }, 'snap'], [18, { p: 'gngMartAr', gh: 0.4 }], [32, { p: 'gngFall', gh: 0, glow: 0 }, 'sine']],
+    script(M, F, O, f) { gngPergunta(M, F, O, f, { fechado: 'QJF', aberto: 'QJA' }); },
+    hits: [{ f: 13, n: 5, seg: GNG_PERNA, pad: 22, dmg: 46, stun: 22, kb: [320, -160], akb: [300, -300], gngAkb: [120, -520], stop: 6, h: 'high', fx: 'gngChute', sfx: 'gngChute', big: 1 }],
+    ev: [[4, 'gngArco'], [13, 'gngArcoAlto']],
+  },
+  // fechado: a tesoura. Desce em cima dele, as pernas fecham e torcem (só em rival no chão)
+  QJF: {
+    name: 'Tesoura', s: 8, a: 8, r: 12, hidden: true, air: true, landLag: 10,
+    anim: [[0, 'gngAmeacaAr'], [4, { p: 'gngTesoura', gh: 0.7 }, 'o'], [8, { p: 'gngTesouraFecha', gh: 0.9 }, 'snap'], [12, { p: 'gngTesouraFecha', turn: 0.3 }, 'o'], [16, { p: 'gngTesouraFecha', turn: 0, gh: 0.3 }, 'sine'], [28, { p: 'gngFall', gh: 0 }, 'sine']],
+    script(M, F, O, f) {
+      if (f === 1) { F.vy = 320; F.vx = clamp((gngOx(O) - gngFx(F)) * 6, -1000, 1000); }
+      gngSoChao(F, O);
+    },
+    hits: [{ f: 8, n: 8, seg: GNG_PES, pad: 26, dmg: 40, stun: 30, kb: [220, 0], kd: true, unblock: true, stop: 8, h: 'mid', fx: 'gngBanda', sfx: 'gngBanda', onHit: gngCaiDeBanda }],
+    ev: [[8, 'gngSopro']],
+  },
+  // aberto: o mortal de folha. Para no ar (a queda freia em 220), o golpe passa por baixo e o pisão desce
+  QJA: {
+    name: 'Mortal de Folha', s: 16, a: 8, r: 10, hidden: true, air: true, landLag: 8, gngEsq: [1, 10],
+    anim: [[0, 'gngAmeacaAr'], [3, { p: 'gngTuck', rot: -90, gh: 0.7 }, 'o'], [8, { p: 'gngTuck', rot: -260, gh: 0.7 }, 'l'], [12, { p: 'gngPisaoW', rot: -360, gh: 0.4 }, 'o'], [16, { p: 'gngPisao', rot: -360, gh: 0.9, glow: 0.7 }, 'snap'],
+      [24, { p: 'gngPisao', rot: -360, gh: 0.4 }], [34, { p: 'gngFall', rot: -360, gh: 0, glow: 0 }, 'sine']],
+    script(M, F, O, f) {
+      if (f <= 12) { F.vy = Math.min(F.vy, 220); F.vx *= 0.9; }
+      if (f === 14) { F.vy = 1150; F.vx = F.face * 120; }
+    },
+    hits: [{ f: 16, n: 8, seg: GNG_PERNA, pad: 24, dmg: 50, stun: 24, kb: [200, -200], akb: [160, 760], gb: true, stop: 8, h: 'high', fx: 'gngForte', sfx: 'gngForte', big: 1 }],
+    ev: [[2, 'gngVazio'], [14, 'gngSopro']],
+  },
+
+  // ---------- no ar ↓ especial: Chapéu de Couro ----------
   JSD: {
-    name: 'Escorpião', s: 8, a: 14, r: 12, air: true, special: true, landEnds: true, landLag: 12,
-    anim: [[0, CP_AIR], [4, { p: 'cpEscorpiaoW', gh: 0.4 }, 'o'], [8, { p: 'cpEscorpiao', gh: 1, glow: 0.7 }, 'snap'], [22, { p: 'cpEscorpiao', fB: [40, -120], gh: 0.5 }], [34, { p: CP_AIR, gh: 0, glow: 0 }, 'sine']],
-    impulse: [[8, 1500, 260]],
-    inv: [2, 7],
-    script(M, F, O, f) { cpMalCheia(M, F, f); cpFinta(M, F, O, f, 4, { p: 'cpDiveChapa' }); },
-    hits: [{
-      f: 8, n: 14, seg: CP_LEGB, pad: 24, dmg: 58, stun: 26, bstun: 16, kb: [200, -300], akb: [120, 1200], gb: true, stop: 8, h: 'high', fx: 'gingaBig', sfx: 'H', big: 1,
-      ch: { unblock: true, dmg: 74, stun: 32, kd: true, stop: 10, big: 2, fx: 'malicia' },
-    }],
-    ev: [[8, 'cpArcB']],
-    onLand(M, F) { emit(M, 'mvfx', F, { name: 'cpStomp', o: {}, mv: 'JSD' }); },
+    name: 'Chapéu de Couro', s: 8, a: 14, r: 10, special: true, air: true, landLag: 12,
+    desc: 'Mergulha girando com o calcanhar.',
+    anim: [[0, { p: 'gngFall', turn: 0 }], [4, { p: 'gngChapeuW', turn: 1, gh: 0.5 }, 'l'], [8, { p: 'gngChapeu', turn: 2, gh: 1, glow: 0.5 }, 'snap'], [22, { p: 'gngChapeu', turn: 2, gh: 0.6 }], [32, { p: 'gngFall', turn: 2, gh: 0, glow: 0 }, 'sine']],
+    // mergulho a 55 graus, 1150 u/s
+    impulse: [[8, 942, 660]],
+    hits: [{ f: 8, n: 14, seg: GNG_PERNA, pad: 24, dmg: 44, stun: 22, bstun: 12, kb: [240, -200], akb: [200, 760], gb: true, stop: 7, h: 'high', fx: 'gngForte', sfx: 'gngChute', big: 1 }],
+    ev: [[4, 'gngGiro'], [8, 'gngSopro']],
   },
 
   // ---------- supremo ----------
-  // a chamada: ginga de braços abertos enquanto o berimbau toca; então um aú longo e a meia-lua de compasso
   X: {
-    name: 'Roda da Madrugada', super: true, special: true, freeze: 44,
-    s: 50, a: 6, r: 34,
-    anim: [
-      [0, 'ready'], [8, { p: 'cpChamada', hip: [-12, -74] }, 'sine'], [16, { p: 'cpChamada', hip: [6, -74], hF: [40, -32], hB: [-48, -20] }, 'sine'],
-      [24, { p: 'cpChamada', hip: [-12, -74] }, 'sine'], [32, { p: 'cpChamada', hip: [4, -74], glow: 0.5 }, 'sine'],
-      [36, { p: 'cpAuW', gh: 0.5, glow: 0.8 }, 'o'], [40, { p: 'cpAu', rot: 110, gh: 1, glow: 1 }, 'o'], [45, { p: 'cpAu', rot: 300, gh: 1 }, 'l'],
-      [47, { p: 'cpCompassDown', rot: 360, turn: 0.5, gh: 1 }, 'o'], [50, { p: 'cpCompass', rot: 360, turn: 1, gh: 1, glow: 1 }, 'snap'],
-      [56, { p: 'cpCompass', rot: 360, turn: 1, fB: [-70, -130] }], [64, { p: 'cpCompassEnd', rot: 360, turn: 1.6, gh: 0.3 }, 'o'], [90, { p: 'ready', rot: 360, turn: 2, glow: 0, gh: 0 }, 'sine'],
-    ],
-    vel: [[0, 0], [36, 0], [38, 1100], [48, 800], [52, 0]],
-    // o aú procura o oponente (o tempo está parado): a meia-lua chega onde ele está, até ~330 de distância
-    script(M, F, O, f) { if (f >= 37 && f <= 49) chaseTo(F, O, 70, 1500); },
-    hits: [{ f: 50, n: 6, seg: CP_LEGB, pad: 30, dmg: 30, stun: 40, bstun: 26, kb: [120, -200], stop: 10, h: 'high', fx: 'gingaHuge', sfx: 'H', chip: 24, g: 60, big: 2, cine: 'rodaMadrugada' }],
-    ev: [[6, 'cpX'], [36, 'cpSand'], [40, 'cpStar'], [50, 'cpArcB']],
+    name: 'Roda ao Pé do Berimbau', super: true, special: true, freeze: 10, s: 14, a: 5, r: 26,
+    desc: 'A roda se fecha, o berimbau chama e o jogo termina num aperto de mão.',
+    anim: [[0, 'ready'], [5, { p: 'gngChamada', glow: 0.6 }, 'o'], [9, { p: 'gngCabW', gh: 0.5, glow: 1 }, 'o'], [14, { p: 'gngCab', gh: 1, glow: 1 }, 'snap'], [19, { p: 'gngCab', gh: 0.5 }], [28, { p: 'gngBandaFim', gh: 0, glow: 0 }, 'o'], [45, 'ready', 'sine']],
+    vel: [[0, 0], [10, 0], [11, 1000], [15, 340], [18, 0]],
+    // a cabeçada vai atrás do rival (quadros 7 a 15, até o primeiro acerto) e para colada: alcança de 60 a uns 390 sem
+    // passar de quem já está perto (com velocidade fixa ela atravessava o rival de perto). A ficha dizia alcance 150; o
+    // supremo comum do elenco sai de 260 (tests/sim.test.mjs:232)
+    script(M, F, O, f) { if (f >= GNG_X_CHASE[0] && f <= GNG_X_CHASE[1] && !(F.hitMask & 1)) gngChase(F, O, GNG_X_CHASE[2], GNG_X_CHASE[3]); },
+    // a cabeçada entra: só este acerto não se bloqueia
+    hits: [{ f: 14, n: 5, seg: [GNG_CAB, GNG_OMBRO], pad: 26, dmg: GNG_X_OPEN, stun: 40, bstun: 24, kb: [60, -100], unblock: true, stop: 10, h: 'mid', fx: 'gngCabeca', sfx: 'gngForte', big: 2, cine: 'gngRoda' }],
+    ev: [[2, 'gngXChama'], [14, 'gngSopro']],
   },
 });
 
-// ---------- cinemática do supremo ----------
-Object.assign(GENERIC_ANIMS, {
-  // derrubado pela rasteira: cai de costas e fica no chão
-  cineSwept: { k: [[0, { p: 'hit', ln: -30, hd: -20 }], [6, { p: 'lie', sq: 0.9 }, 'o'], [10, 'lie', 'sine'], [40, { p: 'lie', hd: -10 }]], blend: 2 },
-  // no ar, sem rumo, depois de um chute
-  cineFloat: { k: [[0, { p: 'flyBack', ln: -40, hd: -30 }], [6, 'flyBack', 'o'], [30, { p: 'flyBack', rot: -30 }]], blend: 1 },
-});
-
-CHAR_DEFS.capoeira.anims['cine.rodaMadrugada'] = {
+// ---------- cinemática do supremo: Roda ao Pé do Berimbau ----------
+GNG_DEF.anims['cine.gngRoda'] = {
   k: [
-    // a meia-lua que abriu a roda termina e vira rasteira
-    [0, { p: 'cpCompass', turn: 1, glow: 1 }], [6, { p: 'cpCompassEnd', turn: 1.6 }, 'o'], [10, { p: 'cpRasteiraW', turn: 2 }, 'o'], [14, { p: 'cpRasteira', turn: 2, gh: 1 }, 'snap'], [20, 'cpRasteira'],
-    // meia-lua de frente levanta o oponente do chão
-    [26, { p: 'cpMarteloW', turn: 2 }, 'o'], [34, { p: 'cpMeiaLuaFrente', turn: 2, gh: 1, glow: 0.6 }, 'snap'], [40, { p: 'cpMeiaLuaFrente', fF: [20, -160] }],
-    // armada
-    [44, { p: 'cpArmadaW', turn: 2.15, glow: 0.4 }, 'o'], [48, { p: 'cpArmadaMid', turn: 2.6 }, 'i2'], [52, { p: 'cpArmada', turn: 3, gh: 1, glow: 0.8 }, 'snap'], [58, { p: 'cpArmada', turn: 3, fB: [-50, -150] }],
-    [64, { p: 'cpArmadaW', turn: 4, fB: [-30, -30] }, 'o'],
-    // martelo voador
-    [68, { p: 'cpCrouch', turn: 4 }, 'o'], [70, { p: 'cpAirMarteloW', turn: 4 }, 'o'], [74, { p: 'cpAirMartelo', turn: 4, gh: 1, glow: 0.8 }, 'snap'], [80, { p: 'cpAirMartelo', fF: [70, -30] }], [86, { p: 'cpLand', turn: 4 }, 'o'],
-    // bananeira com chute duplo
-    [90, { p: 'cpAuW', glow: 0.6 }, 'o'], [96, { p: 'cpBananeira', rot: 180, gh: 0.6 }, 'o'], [100, { p: 'cpBananeiraKick', rot: 180, gh: 1, glow: 1 }, 'snap'],
-    [106, { p: 'cpBananeira', rot: 180, gh: 0.4 }], [112, { p: 'cpBananeiraKick', rot: 180, fF: [20, -10], fB: [-64, -40], gh: 1, glow: 1 }, 'snap'],
-    [118, { p: 'cpBananeira', rot: 180, fF: [40, -26], fB: [-40, -26] }], [124, { p: 'cpAu', rot: 300, gh: 0.5 }, 'o'], [128, { p: 'cpLand', rot: 360, gh: 0 }, 'o'],
-    // chamada: a roda fecha, o berimbau chama
-    [134, { p: 'cpChamada', rot: 360, hip: [-10, -74], glow: 0.3 }, 'sine'], [142, { p: 'cpChamada', rot: 360, hip: [6, -74], hF: [40, -32], hB: [-48, -20] }, 'sine'],
-    // a meia-lua de compasso final
-    [150, { p: 'cpCompassW', rot: 360, turn: 4.1, glow: 0.6 }, 'o'], [156, { p: 'cpCompassDown', rot: 360, turn: 4.55, glow: 1 }, 'i2'],
-    [162, { p: 'cpCompass', rot: 360, turn: 5, gh: 1, glow: 1, fB: [-100, -90] }, 'snap'], [168, { p: 'cpCompass', turn: 5, fB: [-70, -134] }],
-    [176, { p: 'cpCompassEnd', turn: 5.6, gh: 0.3, glow: 0.3 }, 'o'], [186, { p: 'cpBerimbau', turn: 6, glow: 0, gh: 0 }, 'o'], [196, { p: 'cpBerimbau', turn: 6, hd: 22 }],
+    // volta para o pé do berimbau e toca três notas (a mão de trás no arame)
+    [0, { p: 'gngCab', glow: 0.6 }], [8, { p: 'gngPe', glow: 0 }, 'o'], [12, { p: 'gngPe', hB: [40, 12] }, 'snap'], [18, { p: 'gngPe', hB: [34, 20] }, 'sine'], [22, { p: 'gngPe', hB: [40, 12] }, 'snap'],
+    [28, { p: 'gngPe', hB: [34, 20] }, 'sine'], [32, { p: 'gngPe', hB: [40, 12] }, 'snap'], [36, { p: 'gngPe', hB: [22, -26], hd: -34 }, 'o'],
+    // o aú até o rival
+    [40, { p: 'gngAuW', gh: 0.5 }, 'o'], [45, { p: 'gngAu', rot: 110, hip: [0, -66], gh: 1 }, 'l'], [50, { p: 'gngAu', rot: 180, gh: 1 }, 'l'], [55, { p: 'gngAu', rot: 262, hip: [0, -70], gh: 0.8 }, 'l'], [58, { p: 'gngRastW', rot: 360, gh: 0.4 }, 'o'],
+    // 60 rasteira · 76 chapa de chão quando ele tenta levantar
+    [60, { p: 'gngRast', rot: 360, gh: 0.8 }, 'snap'], [66, { p: 'gngRast', rot: 360 }], [71, { p: 'gngNegativa', rot: 360, gh: 0 }, 'o'], [74, { p: 'gngChapaChaoW', rot: 360 }, 'o'], [76, { p: 'gngChapaChao', rot: 360, gh: 0.9 }, 'snap'],
+    [82, { p: 'gngChapaChao', rot: 360 }], [88, { p: 'gngCoco', rot: 360, gh: 0 }, 'o'],
+    // 96 meia-lua de frente que ergue · 116 armada que o gira no ar
+    [92, { p: 'gngMLFW', rot: 360 }, 'o'], [96, { p: 'gngMLF', rot: 360, gh: 0.9 }, 'snap'], [102, { p: 'gngMLF', rot: 360, fF: [40, -150] }], [108, { p: 'gngArmW', rot: 360, turn: 0.15, gh: 0.3 }, 'o'],
+    [113, { p: 'gngArmMeio', rot: 360, turn: 0.6, gh: 0.6 }, 'i2'], [116, { p: 'gngArm', rot: 360, turn: 1, gh: 1 }, 'snap'], [121, { p: 'gngArmAlto', rot: 360, turn: 1.2 }], [128, { p: 'gngAuW', rot: 360, turn: 2, gh: 0.5 }, 'o'],
+    // 138 aú batido que o crava
+    [133, { p: 'gngBatidoW', rot: 540, turn: 2, gh: 0.9 }, 'o'], [138, { p: 'gngBatido', rot: 540, turn: 2, gh: 1, glow: 0.6 }, 'snap'], [144, { p: 'gngBatido', rot: 540, turn: 2, fF: [-70, -40] }], [150, { p: 'gngCoco', rot: 720, turn: 2, gh: 0.2, glow: 0 }, 'o'],
+    // 164 meia-lua de compasso que o deixa de pé e tonto
+    [154, { p: 'gngCompW', rot: 720, turn: 2 }, 'o'], [158, { p: 'gngCompChao', rot: 720, turn: 2 }, 'o'], [161, { p: 'gngCompArma', rot: 720, turn: 2, gh: 0.5 }, 'sine'], [164, { p: 'gngComp', rot: 720, turn: 2, gh: 1, glow: 0.8 }, 'snap'],
+    [168, { p: 'gngCompPassa', rot: 720, turn: 2, gh: 0.6 }, 'l'], [172, { p: 'gngCompVolta', rot: 720, turn: 2, gh: 0.2, glow: 0 }, 'o'], [178, { p: 'gngCompSai', rot: 720, turn: 2, gh: 0 }, 'sine'],
+    // o silêncio: uma ginga curta, e a mão estendida
+    [186, { p: 'ready', rot: 720, turn: 2 }, 'sine'], [194, { p: 'gngMeioA', rot: 720, turn: 2 }, 'sine'], [202, { p: 'gngBaseB', rot: 720, turn: 2 }, 'sine'], [208, { p: 'gngMeioB', rot: 720, turn: 2 }, 'sine'],
+    [214, { p: 'gngMaoDada', rot: 720, turn: 2 }, 'o'], [222, { p: 'gngMaoDada', rot: 720, turn: 2, hip: [0, -76], hF: [56, 10] }, 'sine'],
+    // 226: puxa a mão e a bênção entra no peito de quem vem puxado
+    [224, { p: 'gngBencaoW', rot: 720, turn: 2, hF: [30, 10] }, 'snap'], [GNG_X_FINAL, { p: 'gngBencao', rot: 720, turn: 2, gh: 1, glow: 1 }, 'snap'], [234, { p: 'gngBencao', rot: 720, turn: 2 }], [242, { p: 'gngBencaoFim', rot: 720, turn: 2, gh: 0, glow: 0 }, 'o'],
+    // volta ao pé do berimbau: a mão no chão e na testa
+    [252, { p: 'ready', rot: 720, turn: 2 }, 'sine'], [264, { p: 'gngMeioB', rot: 720, turn: 2 }, 'sine'], [274, { p: 'gngCoco', rot: 720, turn: 2 }, 'sine'], [282, { p: 'gngPe', rot: 720, turn: 2, hB: [-10, 58], hd: -10 }, 'o'],
+    [292, { p: 'gngPe', rot: 720, turn: 2, hB: [22, -26], hd: -34 }, 'o'], [GNG_X_LEN, { p: 'gngPe', rot: 720, turn: 2, hB: [22, -26], hd: -34 }],
   ],
   blend: 2,
 };
 
-CINE.rodaMadrugada = {
-  len: 196, aAnim: 'cine.rodaMadrugada',
-  vAnim: [[0, 'cineHit'], [8, 'cineSwept'], [30, 'cineHitLoop'], [34, 'airHit'], [52, 'cineSpin'], [74, 'airHit'], [100, 'cineFloat'], [112, 'cineFloat'], [124, 'cineFall'], [134, 'cineSwept'], [150, 'cineHitLoop'], [158, 'cineHit']],
+CINE.gngRoda = {
+  len: GNG_X_LEN, aAnim: 'cine.gngRoda',
+  vAnim: [[0, 'cineHit'], [10, 'dizzy'], [60, 'gngBanda'], [70, 'knockdown'], [76, 'cineHit'], [88, 'dizzy'], [96, 'launch'], [116, 'cineSpin'], [138, 'cineFall'], [146, 'knockdown'], [156, 'getup'],
+    [164, 'hitHigh'], [174, 'dizzy'], [196, 'gngMao'], [224, 'hitMid']],
   setup(M, A, D) {
-    const f = A.face, lim = ARENA.half - ARENA.wallPad - 60;
-    const ax = clamp(A.x, -lim + 180, lim - 180);
-    const near = ax + f * 96, far = ax + f * 150, ban = ax + f * 72;
+    gngInit(M, A);
+    const f = A.face, lim = gngLim() - 40;
+    // o centro da roda: o rival, com espaço dos dois lados para o berimbau (atrás do mestre) e para o voo final
+    const vx = clamp(D.x, -lim + 220, lim - 220), pe = vx - f * 176, fim = vx + f * 44;
+    A.gngXPe = pe; A.gngXMal = A.gngMal;
+    emit(M, 'gngXSetup', A, { target: D.slot, cx: vx, pe, side: f });
     return {
-      // derrubado pela rasteira, levantado pela meia-lua de frente, jogado pela armada, martelado no ar,
-      // chutado duas vezes de ponta-cabeça, cai, e a meia-lua final o arremessa
-      v: [[0, D.x, D.y], [8, near + f * 10, -40, 'o'], [14, near + f * 20, -4, 'i2'], [30, near + f * 20, -4], [34, near + f * 10, -60, 'o'],
-        [42, near + f * 8, -150, 'o'], [52, near + f * 10, -130, 'sine'], [56, far, -110, 'o'], [66, far + f * 10, -140, 'sine'],
-        [74, far, -120, 'sine'], [80, far + f * 6, -150, 'o'], [92, ban, -120, 'sine'], [100, ban, -130, 'sine'], [106, ban, -190, 'o'],
-        [112, ban, -150, 'sine'], [118, ban, -210, 'o'], [128, near, -10, 'i2'], [150, near, -10], [156, near, -70, 'o'], [162, near + f * 10, -90]],
-      // o mestre fica plantado; salta para o martelo voador e recua um passo na chamada
-      a: [[0, ax, 0], [64, ax, 0], [70, ax + f * 16, -110, 'o'], [80, ax + f * 16, -60, 'sine'], [86, ax, 0, 'i2'], [128, ax, 0],
-        [134, ax - f * 20, 0, 'o'], [142, ax - f * 20, 0], [150, ax - f * 10, 0], [156, ax, 0, 'o'], [196, ax, 0]],
+      a: [
+        [0, A.x, 0], [8, pe, 0, 'o'], [38, pe, 0], [58, vx - f * 104, 0, 'sine'], [66, vx - f * 104, 0], [76, vx - f * 96, 0, 'sine'], [92, vx - f * 84, 0, 'sine'], [108, vx - f * 80, 0],
+        [116, vx - f * 62, 0, 'sine'], [128, vx - f * 60, 0], [138, fim - f * 100, 0, 'sine'], [152, fim - f * 150, 0, 'sine'], [164, fim - f * 124, 0, 'sine'], [186, fim - f * 150, 0, 'sine'],
+        [214, fim - f * 136, 0, 'sine'], [222, fim - f * 136, 0], [GNG_X_FINAL, fim - f * 124, 0, 'o'], [250, fim - f * 124, 0], [278, pe, 0, 'sine'], [GNG_X_LEN, pe, 0],
+      ],
+      v: [
+        [0, D.x, D.y], [8, vx, 0, 'o'], [60, vx, 0], [66, vx + f * 14, -30, 'o'], [72, vx + f * 20, 0, 'i2'], [76, vx + f * 20, 0], [84, vx + f * 34, -14, 'o'], [90, vx + f * 36, 0, 'i2'], [96, vx + f * 36, 0],
+        [108, vx + f * 40, -130, 'o'], [116, vx + f * 42, -150, 'sine'], [134, vx + f * 44, -160, 'sine'], [138, fim, -120, 'sine'], [143, fim, 0, 'i2'], [GNG_X_FINAL - 1, fim, 0],
+      ],
     };
   },
   events: [
-    [2, 'cpRodaCall'], [14, 'dmg', { dmg: 16, fx: 'rasteira', sfx: 'K' }], [14, 'cpRasteiraX'],
-    [34, 'dmg', { dmg: 24, fx: 'gingaBig', sfx: 'K', big: 1 }], [52, 'dmg', { dmg: 26, fx: 'gingaBig', sfx: 'H', big: 1 }],
-    [74, 'dmg', { dmg: 30, fx: 'gingaBig', sfx: 'H', big: 1 }], [96, 'cpBananeiraX'],
-    [100, 'dmg', { dmg: 26, fx: 'ginga', sfx: 'K' }], [112, 'dmg', { dmg: 28, fx: 'gingaBig', sfx: 'K', big: 1 }],
-    [128, 'cpQuedaX'], [134, 'cpChamadaX'], [150, 'cpFinalCallX'],
+    [1, 'gngXToque'], [12, 'gngXNota'], [22, 'gngXNota'], [32, 'gngXNota'], [40, 'gngXAu'],
+    ...GNG_X_GOLPES.map(([f, dmg], i) => [f, 'dmg', { dmg, fx: i === 0 ? 'gngBanda' : i >= 4 ? 'gngForte' : 'gngChute', sfx: i === 0 ? 'gngBanda' : i >= 4 ? 'gngForte' : 'gngChute', big: i >= 4 ? 1 : 0 }]),
+    ...GNG_X_GOLPES.map(([f]) => [f, 'gngXPalma']),
+    [143, 'gngXCrava'], [176, 'gngXSilencio'], [214, 'gngXMao'], [GNG_X_FINAL - 2, 'gngXFim'], [240, 'gngXVolta'], [292, 'gngXTesta'],
   ],
-  final: { f: 162, hit: { dmg: 96, stun: 44, kb: [600, -900], wb: true, stop: 18, h: 'mid', fx: 'gingaHuge', sfx: 'H', big: 2 } },
-  cam: [[0, 'mid', 1.15], [8, 'victim', 1.25], [26, 'mid', 1.1], [64, 'mid', 1.0], [90, 'attacker', 1.15], [124, 'mid', 0.9], [134, 'mid', 0.95], [150, 'victim', 1.2], [166, 'mid', 0.9]],
+  // a bênção ganha floor(Malícia / 5) (no mesmo quadro, antes do golpe final); depois a Malícia zera
+  step(M, A, D, f) {
+    if (f === GNG_X_FINAL) {
+      const bonus = Math.floor(clamp(A.gngXMal || 0, 0, GNG_MAX) / GNG_X_BONUS_DIV);
+      if (bonus > 0 && D.hp > 1) {
+        D.hp = Math.max(1, D.hp - bonus); D.comboDmg += bonus;
+        emit(M, 'gngXBonus', A, { target: D.slot, dmg: bonus, px: D.x, py: D.y - 110 });
+      }
+      // o lado da bênção vem das posições (o rival está à frente dele, puxado pela mão)
+      A.gngXSide = sgn(D.x - A.x) || A.face; A.gngXDx = D.x;
+    }
+    // se o motor ainda não dá a direção do golpe final, o rival voa para o lado certo assim mesmo
+    if (f === GNG_X_FINAL + 1 && A.gngXSide && !(Number.isFinite(D.vx) && D.vx * A.gngXSide > 0)) {
+      D.vx = A.gngXSide * 900; if (!Number.isFinite(D.x)) D.x = A.gngXDx;
+    }
+    if (f === GNG_X_LEN - 2) { gngSet(M, A, 0, 'supremo'); A.gngXMal = 0; }
+  },
+  final: { f: GNG_X_FINAL, hit: { dmg: GNG_X_FINAL_DMG, stun: 44, kb: [900, -260], akb: [900, -260], wb: true, stop: 18, h: 'mid', fx: 'gngXFinal', sfx: 'gngForte', big: 2 } },
+  cam: [[0, 'mid', 1.05], [10, 'attacker', 1.3], [36, 'attacker', 1.2], [58, 'mid', 1.1], [96, 'victim', 1.1], [116, 'victim', 1.0], [138, 'victim', 1.2], [164, 'mid', 1.15], [186, 'mid', 1.2],
+    [214, 'mid', 1.4], [222, 'mid', 1.4], [GNG_X_FINAL, 'victim', 1.3], [244, 'mid', 0.9], [278, 'attacker', 1.2], [GNG_X_LEN, 'attacker', 1.25]],
 };
 
-// a IA usa o parafuso como anti-aéreo, a negativa e a vingativa para sair da pressão e o aú batido para chegar
-Object.assign(AI_DATA.capoeira, {
-  mid: ['SF'], antiAir: ['SU', 'HU', 'KU'], counter: 'SB',
-  combos: AI_DATA.capoeira.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'SF'], ['KD', 'SD'], ['L1', 'L2', 'HU', 'J', 'JK', 'JS']]),
-  punish: AI_DATA.capoeira.punish.concat([['L1', 'L2', 'SF'], ['SB', 'L1', 'L2', 'L3']]),
-});
+// ---------- IA ----------
+// Ela pergunta quando a resposta paga: contra guarda parada, contra golpe lento que vem (a leitura cai nos ativos dele)
+// e desce na Negativa quando o golpe é rápido demais para a pergunta; rola por baixo de projétil; sem Malícia, chama.
+// a Negativa adianta agora? O golpe do rival é de chão, não é baixo nem agarrão, e o primeiro acerto cai dentro da janela
+// de esquiva (quadros 3 a 16), contando o quadro que o comando leva para sair
+function gngAiDesce(F, O) {
+  const m = O.st === 'attack' ? moveOf(O) : null;
+  if (!m || m.air || O.y < -2 || !m.hits.length || Math.abs(O.x - F.x) > 190) return false;
+  const h = m.hits.find(x => x.f >= O.mf) || m.hits[0], falta = h.f - O.mf;
+  return !h.grab && h.h !== 'low' && falta >= 5 && falta <= 15;
+}
+// a pressão que pergunta: um toque curto e, se ele encostou (bloqueado ou não), a finta cancela em cima. Na guarda
+// fechada a leitura acha a guarda (a banda derruba); no acerto acha o rival tonto (floreio, que segura o combo)
+function gngAiPressao(AI, F, id) {
+  const bits = slotBits(F, id), sn = slotBits(F, 'SN');
+  let n = 0;
+  const finta = F2 => {
+    const m = F2.st === 'attack' && F2.mv === id ? moveOf(F2) : null;
+    if (n < 2 && (n > 0 || (m && F2.connected && F2.mf >= m.cw[0] && F2.mf <= m.cw[1]))) { n++; return sn; }
+    return 0;
+  };
+  AI.plan = [{ bits, n: 2 }, { bits: finta, n: 16 }];
+  return bits;
+}
+// o rolê com saída: rola e, se chegou colado, levanta já batendo (galopante colado, rasteira um pouco mais longe)
+function gngAiRole(AI, F) {
+  const bits = slotBits(F, 'SB');
+  const sai = (F2, O2) => {
+    if (F2.st !== 'attack' || F2.mv !== 'SB' || F2.mf < 14) return 0;
+    const d = Math.abs(O2.x - F2.x);
+    return d > 150 || O2.y < -40 ? 0 : slotBits(F2, d < 100 ? 'L1' : 'KD');
+  };
+  AI.plan = [{ bits, n: 2 }, { bits: sai, n: 24 }];
+  return bits;
+}
+// a mecânica: pergunta quando a resposta paga (guarda parada, golpe que vem, a pressão que encosta), desce na Negativa
+// quando o golpe é rápido demais para a pergunta, rola por baixo de projétil e, sem Malícia, chama
+function gngAiMecanica(AI, M, F, O, dist, lvl, R) {
+  const C = charOf(F), pode = F.gngMal >= GNG_CUSTO, alto = lvl >= 6;
+  // guarda parada: a pergunta que derruba (colado, a finta; de meia distância, o aú)
+  if (pode && AI.gngBlk >= 20) {
+    if (dist < 150 && R() < 0.2) return aiPress(AI, F, 'SN');
+    if (dist >= 150 && dist < 300 && R() < 0.14) return aiPress(AI, F, 'SF');
+  }
+  // guarda que acabou de fechar perto: quem fecha a guarda costuma segurá-la mais do que os nove quadros da pergunta (a
+  // banda alcança uns 140). Do nível 5 para cima ele pergunta mais e mais cedo
+  if (pode && AI.gngBlk >= (lvl >= 5 ? 2 : 3) && dist < 140 && R() < (lvl >= 5 ? 0.3 : 0.18)) return aiPress(AI, F, 'SN');
+  // colado: o toque que vira pergunta (galopante ou martelo e, se encostou, a finta). Até o nível 5: acima, o cérebro
+  // da CPU já pressiona a guarda
+  if (!alto && pode && dist < 125 && O.y >= -2 && O.st !== 'attack' && !GNG_TONTO.has(O.st) && R() < 0.035) return gngAiPressao(AI, F, R() < 0.6 ? 'L1' : 'K');
+  // de meia distância, a pergunta solta: quem responde (fechando a guarda ou batendo) paga. Com Malícia sobrando (60 ou
+  // mais) pergunta o dobro: guardar não rende nada
+  if (pode && O.y >= -2 && !GNG_TONTO.has(O.st)) {
+    // (acima do nível 5, só quem bate o tempo todo leva a pergunta solta no ritmo normal: a leitura cai no golpe dele)
+    const k = (F.gngMal >= 60 ? 2 : 1) * (alto && AI.gngAtk < GNG_AI_BATEDOR ? GNG_AI_SOLTA_ALTO : 1);
+    if (dist > 80 && dist < 190 && R() < 0.02 * k) return aiPress(AI, F, 'SN');
+    if (dist >= 190 && dist < 330 && R() < 0.014 * k) return aiPress(AI, F, 'SF');
+  }
+  // golpe do rival saindo perto
+  const omv = O.st === 'attack' ? moveOf(O) : null;
+  if (omv && omv.hits.length && !omv.air && dist < 150 && O.mf < omv.s) {
+    const falta = omv.hits[0].f - O.mf, ask = C.moves.SN.gngAsk;
+    // a pergunta cronometrada (o golpe dele chega depois da leitura e dentro da esquiva): do nível 7 para cima é o
+    // normal; abaixo, às vezes
+    if (pode && falta >= ask + 3 && falta <= ask + 9 && R() < (lvl >= 7 ? 0.6 : 0.3)) return aiPress(AI, F, 'SN');
+    if (lvl >= 4 && gngAiDesce(F, O) && R() < (alto && F.gngBlkN >= 2 ? 0.8 : 0.3 + lvl * 0.03)) return aiPress(AI, F, 'SD');
+  }
+  // projétil chegando: rola por baixo (do nível 6 para cima o cérebro da CPU escolhe a defesa contra tiro)
+  // (só tiro de verdade: gerentes sem corpo, como o prtNet do Porteiro, e o que está preso ou inativo não contam)
+  if (!alto && !(F.cd.SB > 0) && gngTiroVem(M, F, O, GNG_AI_TIRO) && R() < 0.3) return gngAiRole(AI, F);
+  // sem malícia e o rival quieto por perto: a chamada
+  if (!pode && dist > 200 && dist < 300 && !omv && !(F.cd.HD > 0) && R() < 0.06) return aiPress(AI, F, 'HD');
+  return undefined;
+}
+// o resto do neutro dele, só até o nível 5 (do 6 para cima o cérebro da CPU pune, cerca e guarda o supremo melhor)
+function gngAiNeutro(AI, M, F, O, dist, R) {
+  const quieto = O.st !== 'attack' && O.y >= -2;
+  // de meia distância, o rolê para entrar por baixo (e sair batendo)
+  if (!(F.cd.SB > 0) && quieto && dist > 150 && dist < 240 && R() < 0.012) return gngAiRole(AI, F);
+  // anti-aéreo
+  if (O.y < -90 && O.vy < 300 && dist < 170 && R() < 0.1) return aiPress(AI, F, 'SU');
+  if (F.meter >= 100 && dist < 150 && (GNG_TONTO.has(O.st) || R() < 0.04)) return IN.SUPER;
+  // de meia distância ele não espera: entra gingando até o alcance do jogo de dentro
+  if (quieto && dist > 150 && dist < 340 && R() < 0.06) {
+    AI.plan = [{ bits: fwdBit(F), n: 8 + Math.floor(R() * 10) }];
+    return fwdBit(F);
+  }
+  return undefined;
+}
+function gngAiHook(AI, M, F, O, dist) {
+  if (F.gngRound !== M.round || !aiFree(F)) return undefined;
+  const R = () => aiRand(AI), lvl = AI.cfg.level || 4;
+  AI.gngBlk = GNG_FECHADO.has(O.st) ? (AI.gngBlk || 0) + 1 : 0;
+  // quanto do tempo o rival passa batendo (média que esquece devagar)
+  AI.gngAtk = (AI.gngAtk || 0) * 0.98 + (O.st === 'attack' ? 0.02 : 0);
+  const b = gngAiMecanica(AI, M, F, O, dist, lvl, R);
+  if (b !== undefined || lvl >= 6) return b;
+  return gngAiNeutro(AI, M, F, O, dist, R);
+}
+
+AI_PLUS.capoeira = {
+  plan: 'rush', range: 135, keep: 60,
+  poke: ['L1', 'LF', 'K', 'KF', 'KD', 'LD'], mid: ['SN', 'SF', 'HB'], approach: ['SB', 'SF'], antiAir: ['SU', 'HU', 'KU'], counter: 'SD',
+  // a defesa de reação troca a guarda pela Negativa quando ela adianta (a guarda custa Malícia; a esquiva a devolve)
+  dodge: 'SD', dodgeK: 0.55, dodgeIf: gngAiDesce,
+  combos: [['L1', 'L2', 'LC'], ['K', 'K2', 'KC'], ['L1', 'L2', 'H'], ['L1', 'L2', 'SN'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['K', 'HF'], ['LF', 'LF2', 'SN'], ['KD']],
+  punish: [['L1', 'L2', 'LC'], ['K', 'K2', 'KC'], ['HF'], ['L1', 'L2', 'H'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['KF', 'KF2', 'KCF']],
+  aiHook: gngAiHook,
+};

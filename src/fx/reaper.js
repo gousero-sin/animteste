@@ -1,113 +1,325 @@
-// Efeitos do Ceifador de Sangue: os cortes de sangue (impactos opacos com contorno, gotas e o rasgo carmesim), a foice que
-// voa na corrente, os espinhos de sangue, o Crescente, a névoa do passo e a mecânica à vista: cada corte faz a ferida
-// sangrar, a COLHEITA puxa fios de sangue da vítima até a lâmina e o Cálice transborda; o Kairos marca os momentos grandes
-// (colheita, Crescente, gole do supremo). Só apresentação: nada daqui entra na simulação. As funções de desenho do
-// aparelho (cfFlyingScythe…) estão em fighters/draw-reaper-rig.js e só são chamadas dentro dos desenhos.
+// Ceifador de Sangue (motor 4.5): impactos, o crescente que voa e os eventos de Sangue no Gume.
+// Linguagem: o SANGUE É TINTA — miolo escuro (#8e0717), borda viva (#e8283e), contorno (#1c0105); nada de brilho chapado
+// nem de ferida no rival. O AÇO é frio e largo: o leque do corte é um crescente opaco com fio branco; a madeira e a
+// terra são surdas (poeira de terra, cal, palha). As gotas deste arquivo são próprias (não as do motor): caem e somem a
+// 12 do piso. Nada fica no palco por mais de 30 quadros. Combos fluidos em fx/reaper-combo.js; supremo em
+// fx/reaper-cine.js.
 'use strict';
 
-const BLOOD_IMPACT = '255,70,90';
-const CFX_INK = '28,1,6';
-const CFX_RGB = [200, 12, 36];
-const cfxK = () => (typeof Kairos !== 'undefined' ? Kairos : null);
+const cefK4 = () => typeof Kairos !== 'undefined';
+const CEF_FX_INK = '#1c0105', CEF_FX_SANGUE = '#8e0717', CEF_FX_VIVO = '#e8283e', CEF_FX_VIVO_RGB = '232,40,62', CEF_FX_SANGUE_RGB = '142,7,23';
+const CEF_FX_PALHA = [201, 164, 90], CEF_FX_TERRA = [92, 70, 54], CEF_FX_CAL = [236, 232, 220];
+const CEF_FX_PISO = -12;                  // as gotas somem a 12 do piso
 
-Object.assign(PROJ_SFX, { cfSickle: 'chain', cfXChain: 'chain', cfThorns: 'cfThorns', cfCrescent: 'cfCrescent' });
+Object.assign(PROJ_SFX, { cefCrescente: 'cefCrescente' });
 Object.assign(MVFX_SFX, {
-  cfSwing: ['cfSwish', 0.7], cfYank: ['chain', 0.6], cfRaise: ['cfSwish', 0.45], scytheChop: ['stomp', 0.6], cfSpinStart: ['cfSwish', 0.8],
-  cfRiseArc: ['cfSwish', 0.8], cfSweepDust: ['skid', 0.6], cfChainSpin: ['chain', 0.8], cfWhirl: ['cfSwish', 0.9], cfPlant: ['stomp', 0.9],
-  cfMistIn: ['cfMist', 0.9], cfMistOut: ['cfMist', 0.7], cfStep: ['dash', 0.4], cfImpaleLand: ['stomp', 1], cfXCall: ['cfCall', 1], cfReapFlash: ['cfReap', 0.7],
+  cefFioFx: ['cefSilvo', 0.35], cefArcoFx: ['cefSilvo', 0.6], cefErgueFx: ['cefPano', 0.5], cefContoFx: ['cefConto', 0.25], cefPisaFx: ['cefPisa', 0.6],
+  cefTerraFx: ['cefTerra', 0.3], cefPoeiraFx: ['cefPisa', 0.3], cefRestolhoFx: ['cefPalha', 0.5], cefRodaFx: ['cefSilvo', 0.8], cefVeiaFx: ['cefPano', 0.4],
+  cefZeniteFx: ['cefSilvo', 0.9], cefCovaFx: ['cefTerra', 0.6], cefXChama: ['cefVeia', 0.8],
 });
-Object.assign(ELEMENT_SFX, { cfCut: 'cfFlesh', cfCutBig: 'cfFlesh', cfCutHuge: 'bloodBurst', cfHook: 'cfFlesh', cfReap: 'cfReap' });
+Object.assign(ELEMENT_SFX, { cefColhe: 'cefColhe', cefGotas: 'cefDerrama', cefCal: 'cefCal', cefXHit: 'cefXCorte' });
+
+// ---------- peças ----------
+// gotas próprias: caem, achatam e somem antes do piso (FXD.cefGotas guarda as suas)
+FXD.cefGotas = {
+  life: 0.5,
+  draw(ctx, e, age) {
+    if (!e.d) {
+      const rr = rng(e.seed || 7), n = e.n || 8, d = e.dir || 1;
+      e.d = [];
+      for (let i = 0; i < n; i++) {
+        const a = ((e.ang !== undefined ? e.ang : -60) + (rr() - 0.5) * (e.spread || 90)) * DEG, v = (e.v || 420) * (0.5 + rr() * 0.7);
+        e.d.push({ x: e.p[0], y: e.p[1], vx: Math.cos(a) * v * d, vy: Math.sin(a) * v, r: (e.r || 3) * (0.6 + rr() * 0.7) });
+      }
+      e.t0 = age;
+    }
+    const dt = Math.max(0, age - (e.tl || 0)); e.tl = age;
+    for (const g of e.d) {
+      g.vy += 1900 * dt; g.x += g.vx * dt; g.y += g.vy * dt;
+      if (g.y >= CEF_FX_PISO) continue;
+      const k = 1 - age / e.life, st = clamp(Math.hypot(g.vx, g.vy) / 900, 0, 1), ang = Math.atan2(g.vy, g.vx);
+      ctx.globalAlpha = Math.min(1, k * 2.4);
+      ctx.fillStyle = CEF_FX_INK; ctx.beginPath(); ctx.ellipse(g.x, g.y, g.r * (1 + st) + 1, g.r + 1, ang, 0, TAU); ctx.fill();
+      ctx.fillStyle = e.cor || CEF_FX_SANGUE; ctx.beginPath(); ctx.ellipse(g.x, g.y, g.r * (1 + st), g.r, ang, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  },
+};
+const cefGotasEm = (x, y, n, o = {}) => Effects.spawn('cefGotas', Object.assign({ p: [x, y], n, seed: (Math.abs(x * 13 + y * 7) | 0) + n }, o));
+// o leque do corte: o caminho da lâmina entre dois quadros vira um crescente opaco (aço frio, fio branco)
+FXD.cefRastro = {
+  life: 0.14, layer: 'back',
+  draw(ctx, e, age) {
+    const k = age / e.life, a = (1 - k) * (e.alpha || 1);
+    ctx.globalAlpha = a;
+    poly(ctx, [e.a0, e.a1, e.b1, e.b0]); ctx.closePath();
+    ctx.fillStyle = e.sangue ? `rgba(${CEF_FX_SANGUE_RGB},0.75)` : 'rgba(214,218,228,0.55)'; ctx.fill();
+    ctx.strokeStyle = e.sangue ? CEF_FX_VIVO : 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; poly(ctx, [e.a0, e.b0]); ctx.stroke();
+    ctx.globalAlpha = 1;
+  },
+};
+// o arco grande dos cortes pesados: meia-lua larga com contorno de tinta
+FXD.cefArco = {
+  life: 0.2, layer: 'front',
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), R = e.r || 150, f = e.face || 1, u = Ease.o(Math.min(1, k * 2.6));
+    const a0 = (e.a0 !== undefined ? e.a0 : -120) * DEG, a1 = (e.a1 !== undefined ? e.a1 : 40) * DEG, end = lerp(a0, a1, u), start = lerp(a0, a1, Math.max(0, u - 0.6 - k * 0.3));
+    const W = (e.w || 26) * (1 - k * 0.4), inner = [], outer = [];
+    for (let i = 0; i <= 14; i++) {
+      const v = i / 14, a = lerp(start, end, v), w = W * Math.sin(Math.PI * Math.min(1, v * 1.1));
+      inner.push([x + Math.cos(a) * (R - w / 2) * f, y + Math.sin(a) * (R - w / 2)]); outer.push([x + Math.cos(a) * (R + w / 2) * f, y + Math.sin(a) * (R + w / 2)]);
+    }
+    ctx.globalAlpha = 1 - k * k;
+    poly(ctx, inner.concat(outer.slice().reverse())); ctx.closePath();
+    ctx.fillStyle = e.sangue ? `rgba(${CEF_FX_SANGUE_RGB},0.85)` : 'rgba(201,204,212,0.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(20,21,27,0.7)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = e.sangue ? CEF_FX_VIVO : 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; poly(ctx, outer.slice(4)); ctx.stroke();
+    ctx.globalAlpha = 1;
+  },
+};
+// texto no mundo (+40, DERRAMOU −12, COLHEU +38, EXANGUE)
+FXD.cefTag = {
+  life: 0.75,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env);
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : Math.min(1, k * 8);
+    ctx.font = `700 ${e.size || 22}px "Bebas Neue", Impact, sans-serif`;
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 5; ctx.strokeStyle = CEF_FX_INK; ctx.strokeText(e.text, x, y - k * 26);
+    ctx.fillStyle = e.color || CEF_FX_VIVO; ctx.fillText(e.text, x, y - k * 26);
+    ctx.globalAlpha = 1;
+  },
+};
+// os fios que sobem pelo cabo até o braço (colher)
+FXD.cefSobe = {
+  life: 0.42, layer: 'front',
+  draw(ctx, e, age, env) {
+    const k = age / e.life, a = e.de(), b = e.ate();
+    if (!a || !b) return;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const u0 = clamp(k * 1.6 - i * 0.12, 0, 1), u1 = clamp(u0 - 0.25, 0, 1), w = Math.sin(i * 1.7 + age * 20) * 6;
+      const p0 = [lerp(a[0], b[0], u1) + w, lerp(a[1], b[1], u1)], p1 = [lerp(a[0], b[0], u0) - w, lerp(a[1], b[1], u0)];
+      ctx.strokeStyle = CEF_FX_INK; ctx.lineWidth = 5; poly(ctx, [p0, p1]); ctx.stroke();
+      ctx.strokeStyle = i % 2 ? CEF_FX_SANGUE : CEF_FX_VIVO; ctx.lineWidth = 2.6; poly(ctx, [p0, p1]); ctx.stroke();
+    }
+  },
+};
+// coalho: o sangue escurece no gume (pó grosso que cai)
+const cefPo = (x, y, n = 4, rgb = CEF_FX_TERRA, dir = -90) => Particles.burst(PT.DUST, x, y, n, { dir, spread: 120, speed: 200, size: 12, flat: 0.3, life: 0.45, alpha: 0.34, grow: 1.5, drag: 3.4, rgb });
+const cefTerraSobe = (x, n = 5, speed = 360) => Particles.burst(PT.DEBRIS, x, -4, n, { dir: -90, spread: 100, speed, size: 4, life: 0.5, drag: 0.6, grav: 1500, spin: 12, rgb: CEF_FX_TERRA });
+const cefPalhaSobe = (x, y, n = 6, speed = 340) => Particles.burst(PT.DEBRIS, x, y, n, { dir: -90, spread: 140, speed, size: 3, life: 0.5, drag: 1, grav: 900, spin: 18, rgb: CEF_FX_PALHA });
+const cefTag = (x, y, text, color, size = 24) => Effects.spawn('cefTag', { p: [x, y], text, color, size });
+const cefExFx = view => (view && view.extra && view.extra.cef ? view.extra : null);
+// a ponta da lâmina desenhada (ou um ponto à frente dele, sem vista)
+function cefPontaFx(F, view) {
+  const ex = cefExFx(view);
+  if (ex && ex.geo) return ex.geo.sangue ? ex.geo.sangue.ponta.slice() : ex.geo.ponta.slice();
+  return view && view.S && view.S.tip ? view.S.tip.slice() : [F.x + F.face * 150, F.y - 120];
+}
 
 // ---------- impactos ----------
-// gotas opacas com contorno (o palco pode ser claro): a mancha principal na direção do corte e respingos
-function cfxDrops(x, y, n, dir, speed = 560, spread = 80) {
-  bloodSpray(x, y, n, dir, speed, spread);
-  Particles.burst(PT.BLOOD, x, y, Math.max(2, n >> 1), { dir: dir > 0 ? -30 : -150, spread, speed: speed * 0.7, size: 4.5, life: 1.6, drag: 0.5, grav: 1500, rgb: [120, 4, 18], minSpeed: 0.3 });
-}
-function cfxCut(x, y, dir, big, dmg, s) {
-  const k = (1 + big * 0.4) * s, rr = Math.random() * 40 - 20;
-  // rasgo: crescente carmesim com miolo branco, na direção do corte
-  Effects.spawn('cfRend', { p: [x, y], r: 70 * k, face: dir, a0: -130 + rr, a1: 40 + rr, life: 0.22 });
-  Effects.spawn('impact', { p: [x, y], size: 38 * k, spikes: 9, color: BLOOD_IMPACT, spikeColor: '255,235,235', life: 0.18 });
-  cfxDrops(x, y, Math.round((5 + dmg / 8) * s), dir, 560 * s, 90);
-  sparks(x, y, Math.round(5 * k), [255, 230, 230], dir, 620, 110);
+function cefImpacto(x, y, dir, dmg, s, big = 0, sangue = 1) {
+  Effects.spawn('impact', { p: [x, y], size: 34 * s, color: '232,226,230', spikeColor: '255,255,255', spikes: 7 });
+  if (sangue) cefGotasEm(x, y, Math.round(4 + dmg / 10), { dir, ang: -30, spread: 80, v: 480, r: 3 });
+  // fim de combo fluido: dois quadros em tinta e papel de palha
+  if (big >= 2) {
+    if (cefK4()) { Kairos.impactFrame(2, { ink: [28, 1, 6], paper: [242, 214, 150] }); Kairos.shot('slam', { dir }); Kairos.wave(x, y, { amp: 16, r: 280, life: 0.28 }); }
+    Camera.shake(11, 0.3);
+  }
 }
 Object.assign(FXP.hitTypes, {
-  cfCut: (x, y, dir, big, dmg) => cfxCut(x, y, dir, big, dmg, 1),
-  cfCutBig: (x, y, dir, big, dmg) => {
-    cfxCut(x, y, dir, big, dmg, 1.3);
-    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 120, w: 5, color: BLOOD_IMPACT, life: 0.3 });
+  // o corte: um risco largo de aço que atravessa e as gotas do rival
+  cefCorte: (x, y, dir, big, dmg) => {
+    cefImpacto(x, y, dir, dmg, 0.85 + big * 0.25, big);
+    Effects.spawn('cefArco', { p: [x - dir * 60, y], r: 70, face: dir, a0: -70, a1: 50, w: 12, life: 0.14 });
   },
-  cfCutHuge: (x, y, dir, big, dmg) => {
-    cfxCut(x, y, dir, big, dmg, 1.6);
-    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 210, w: 7, color: BLOOD_IMPACT, life: 0.4 });
-    Particles.burst(PT.BLOOD, x, y, 24, { dir: -90, spread: 90, speed: 820, size: 4.5, life: 2.6, drag: 0.4, grav: 1500, rgb: BLOOD_RGB, minSpeed: 0.4 });
-    const K = cfxK();
-    if (K) { K.wave(x, y, { amp: 22, r: 220, life: 0.4 }); K.grade('blood', 0.5, 0.5); }
+  cefCorteGrande: (x, y, dir, big, dmg) => {
+    cefImpacto(x, y, dir, dmg, 1.2 + big * 0.25, big);
+    Effects.spawn('cefArco', { p: [x - dir * 90, y + 10], r: 120, face: dir, a0: -100, a1: 50, w: 22, life: 0.2 });
+    if (big) Camera.shake(5 + big * 3, 0.22);
   },
-  // o gancho: o corte e o tranco (gotas para trás, na direção do puxão)
-  cfHook: (x, y, dir, big, dmg) => {
-    cfxCut(x, y, dir, big, dmg, 1.1);
-    cfxDrops(x, y, 6, -dir, 420, 60);
-    Effects.spawn('ring', { p: [x, y], r0: 70, r1: 14, w: 4, color: BLOOD_IMPACT, life: 0.22 });
+  // o conto e o dorso: madeira e ferro que batem
+  cefConto: (x, y, dir, big, dmg) => {
+    cefImpacto(x, y, dir, dmg, 0.9 + big * 0.3, big, 0);
+    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 64 + big * 24, w: 4, color: '230,220,210', life: 0.18 });
+    Particles.burst(PT.DEBRIS, x, y, 3 + big * 2, { dir: dir > 0 ? -40 : -140, spread: 100, speed: 360, size: 3.2, life: 0.5, drag: 0.8, grav: 1400, spin: 16, rgb: [70, 40, 30] });
   },
-  cfKick: (x, y, dir, big, dmg) => {
-    Effects.spawn('impact', { p: [x, y], size: 40 * (1 + big * 0.4), spikes: 8, color: '255,190,190', spikeColor: '255,255,255', life: 0.18 });
-    Particles.burst(PT.DUST, x, y, 5, { spread: 360, speed: 180, size: 14, life: 0.45, alpha: 0.35, grow: 1.6, drag: 3, rgb: [90, 20, 30] });
-    sparks(x, y, 4, [255, 220, 220], dir, 520);
+  // as botas: poeira de terra seca
+  cefSola: (x, y, dir, big, dmg) => {
+    cefImpacto(x, y, dir, dmg, 0.9 + big * 0.3, big, 0);
+    cefPo(x, y, 4 + big * 2, CEF_FX_TERRA, dir > 0 ? 0 : 180);
   },
-  // a colheita: a ferida explode para cima e o Cálice bebe
-  cfReap: (x, y, dir, big, dmg) => {
-    cfxCut(x, y, dir, big, dmg, 1.4);
-    Particles.burst(PT.BLOOD, x, y, 30, { dir: -90, spread: 70, speed: 900, size: 4.5, life: 3, drag: 0.4, grav: 1500, rgb: BLOOD_RGB, minSpeed: 0.4 });
-    Effects.spawn('ring', { p: [x, y], r0: 16, r1: 170, w: 6, color: '255,40,64', life: 0.36 });
-  },
-  // tipos antigos (outros efeitos ainda os usam pelo nome)
-  blood: (x, y, dir, big, dmg) => cfxCut(x, y, dir, big, dmg, 1),
-  bloodBig: (x, y, dir, big, dmg) => FXP.hitTypes.cfCutBig(x, y, dir, big, dmg),
-  bloodHuge: (x, y, dir, big, dmg) => FXP.hitTypes.cfCutHuge(x, y, dir, big, dmg),
+  // o leque de gotas da veia aberta
+  cefGotas: (x, y, dir, big, dmg) => { cefGotasEm(x, y, 12, { dir, ang: -20, spread: 70, v: 560, r: 3.6 }); Effects.spawn('impact', { p: [x, y], size: 26, color: CEF_FX_VIVO_RGB, spikes: 9 }); void big; void dmg; },
+  // colher: o corte que traz e o sangue que sobe pelo cabo (o evento cefColheu faz o resto)
+  cefColhe: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1.1, big); Effects.spawn('cefArco', { p: [x + dir * 50, y], r: 110, face: -dir, a0: -60, a1: 70, w: 18, sangue: 1 }); },
+  cefPoda: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1, big); Effects.spawn('cefArco', { p: [x, y - 70], r: 80, face: -dir, a0: 40, a1: 160, w: 14 }); },
+  cefTerra: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1.1, big); cefTerraSobe(x, 8, 520); cefPo(x, -4, 6); Camera.shake(6, 0.2); },
+  cefCal: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1, big, 0); cefPo(x, y, 10, CEF_FX_CAL); },
+  cefPa: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1.1 + big * 0.2, big, 0); Effects.spawn('ring', { p: [x, y], r0: 10, r1: 90, w: 6, color: '201,204,212', life: 0.2, squash: 0.4 }); },
+  cefRisco: (x, y, dir) => { Particles.burst(PT.SPARK, x, -4, 5, { dir: -90, spread: 120, speed: 300, size: 2, life: 0.25, drag: 4, grav: 900, rgb: [255, 230, 210] }); cefPo(x, -4, 2, CEF_FX_TERRA, dir > 0 ? 0 : 180); },
+  cefPalha: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1.1, big, 0); cefPalhaSobe(x, y, 14, 520); },
+  cefCrescenteHit: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1.1, big); cefGotasEm(x, y, 10, { dir, ang: -40, spread: 110, v: 520, r: 3.4 }); },
+  cefXHit: (x, y, dir, big, dmg) => { cefImpacto(x, y, dir, dmg, 1.6, 2); cefPalhaSobe(x, y, 30, 760); if (cefK4()) Kairos.grade({ sat: 1.15, tint: [1.08, 0.96, 0.8], contrast: 1.12 }, 0.5, 0.7); },
 });
 
-// rasgo em crescente: opaco, carmesim, contorno de tinta e o fio branco por dentro
-FXD.cfRend = {
-  layer: 'front', life: 0.22,
-  draw(ctx, e, age) {
-    const k = age / e.life, g = Ease.o(Math.min(1, age / 0.06));
-    const [x, y] = e.p, r = e.r * (0.8 + 0.3 * g), f = e.face || 1;
-    const a0 = e.a0 * DEG, a1 = lerp(e.a0, e.a1, g) * DEG;
-    const pts = [], inner = [];
-    for (let i = 0; i <= 12; i++) {
-      const a = lerp(a0, a1, i / 12), w = Math.sin(Math.PI * i / 12);
-      pts.push([x + f * Math.cos(a) * r, y + Math.sin(a) * r]);
-      inner.push([x + f * Math.cos(a) * (r - 14 * w * (1 - k)), y + Math.sin(a) * (r - 14 * w * (1 - k))]);
+// ---------- o Crescente que voa (o sangue que se soltou da lâmina) ----------
+PROJ.cefCrescente.draw = (ctx, P, x, y) => {
+  const d = Math.sign(P.vx) || P.face || 1, ang = Math.atan2(P.vy, Math.abs(P.vx)) * d, k = clamp(P.t / 6, 0, 1), R = 46 * (0.7 + 0.3 * k);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(d, 1);
+  const out = [], inn = [];
+  for (let i = 0; i <= 12; i++) {
+    const a = lerp(-1.35, 1.35, i / 12);
+    out.push([Math.cos(a) * R, Math.sin(a) * R * 1.05]);
+    inn.push([Math.cos(a) * R * 0.62 - 10, Math.sin(a) * R * 0.86]);
+  }
+  poly(ctx, out.concat(inn.reverse())); ctx.closePath();
+  ctx.fillStyle = CEF_FX_SANGUE; ctx.fill(); ctx.strokeStyle = CEF_FX_INK; ctx.lineWidth = 3.2; ctx.stroke();
+  ctx.strokeStyle = CEF_FX_VIVO; ctx.lineWidth = 2; ctx.lineCap = 'round'; poly(ctx, out.slice(1, 12)); ctx.stroke();
+  // o rabo que pinga para trás
+  ctx.strokeStyle = `rgba(${CEF_FX_SANGUE_RGB},0.6)`; ctx.lineWidth = 6; poly(ctx, [[-R * 0.4, 0], [-R * 1.4, Math.sin(P.t * 0.6) * 5]]); ctx.stroke();
+  ctx.restore();
+  if (P.t % 4 === 0) cefGotasEm(x - d * 30, y, 2, { dir: -d, ang: 20, spread: 40, v: 120, r: 2.4 });
+};
+
+// ---------- movimento base e golpes ----------
+Object.assign(FXP.moves, {
+  // a cada quadro: o leque do corte (o caminho da lâmina), o pano andando e o coalho
+  'frame.reaper'(F, view) {
+    if (!view || !view.S) return;
+    const ex = cefExFx(view), t = view.t || 0;
+    if (ex && ex.geo && (F.st === 'attack' || F.st === 'cine')) {
+      const G = ex.geo, a = [G.ponta[0], G.ponta[1]], b = [G.fio[3][0], G.fio[3][1]];
+      if (ex.rA) {
+        const d = Math.hypot(a[0] - ex.rA[0], a[1] - ex.rA[1]);
+        if (d > 14 && d < 260) Effects.spawn('cefRastro', { a0: ex.rA, a1: ex.rB, b0: a, b1: b, sangue: G.sangue ? 1 : 0, alpha: clamp(d / 60, 0.3, 1) });
+      }
+      ex.rA = a; ex.rB = b;
+    } else if (ex) ex.rA = null;
+    // andando: só o pano (não há passo)
+    if (F.st === 'walk' && t % 26 === 0) Sound.sfx('cefPano', 0.25);
+    if (F.st === 'run' && t % 14 === 0) Sound.sfx('cefPano', 0.4, { pitch: 1.3 });
+    // o coalho: o gume escurece e solta pó grosso
+    if (F.cefSecoT > 300 && F.cefGume > 0 && t % 40 === 0 && ex && ex.geo) { cefPo(ex.geo.ponta[0], ex.geo.ponta[1], 2, [60, 8, 14], 90); if (t % 120 === 0) Sound.sfx('cefCoalha', 0.4); }
+    // gestos soltos com som (a pedra no gume, o estalo do pescoço, a espiga que vira pó)
+    const fid = view.m45Idle && view.m45Idle.fid, ft = view.m45Idle ? view.m45Idle.fidT : 0;
+    if (fid && fid.f && view.m45Live) {
+      if (fid.f.anim === 'fid.cefAmolar' && (ft === 18 || ft === 30 || ft === 42)) { const p = ex && ex.geo ? ex.geo.fio[4] : view.S.hB; Particles.burst(PT.SPARK, p[0], p[1], 5, { dir: -60, spread: 90, speed: 320, size: 2, life: 0.3, drag: 3, grav: 800, rgb: [255, 240, 220] }); Sound.sfx('cefAmolar', 0.5); }
+      if (fid.f.anim === 'fid.cefPescoco' && ft === 29) Sound.sfx('cefEstala', 0.6);
+      if (fid.f.anim === 'fid.cefEspiga' && ft === 30) { cefPalhaSobe(view.S.hB[0], view.S.hB[1], 8, 160); cefPo(view.S.hB[0], view.S.hB[1], 3, CEF_FX_PALHA); Sound.sfx('cefPalha', 0.4); }
     }
-    ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.lineJoin = 'round';
-    ctx.fillStyle = `rgb(${CFX_INK})`; poly(ctx, pts.concat(inner.slice().reverse())); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = `rgb(${CFX_INK})`; ctx.lineWidth = 5; poly(ctx, pts); ctx.stroke();
-    ctx.strokeStyle = 'rgb(200,14,40)'; ctx.lineWidth = 3; poly(ctx, pts); ctx.stroke();
-    ctx.strokeStyle = 'rgb(255,236,238)'; ctx.lineWidth = 1.4; poly(ctx, pts.slice(3, 10)); ctx.stroke();
-    ctx.restore();
+    // entrada: a seara seca em volta do espantalho; vira pó quando ele se desprende
+    if (F.anim === 'intro') {
+      if (F.af === 1) Effects.spawn('cefSearaSeca', { x: F.x, life: 1.6 });
+      if (F.af === 88) { for (let i = -3; i <= 3; i++) cefPalhaSobe(F.x + i * 40, -20, 4, 300); cefPo(F.x, -6, 10, CEF_FX_PALHA); Sound.sfx('cefPalha', 0.8); }
+      if (F.af === 100) Sound.sfx('cefCrava', 0.6);
+    }
+    // vitória: a gota sobe do gume para a palma aberta
+    if (F.anim === 'victory' && F.af === 20) Sound.sfx('cefCorte', 0.6, { pitch: 0.8 });
+    if (F.anim === 'victory' && F.af === 90 && ex && ex.geo) Effects.spawn('cefSobe', { de: () => (ex.geo ? ex.geo.fio[5] : null), ate: () => view.S.hB, life: 0.5 });
   },
-};
+  // pouso: ele pisa um instante; a pedra de amolar bate na coxa
+  'land.reaper'(F, view, e) {
+    const v = e && e.v ? e.v : 600, ex = cefExFx(view);
+    if (ex && ex.land) ex.land(v);
+    if (v > 700) Sound.sfx('cefPedra', 0.5);
+    cefPo(F.x, -3, 3);
+  },
+  'jump.reaper'(F, view, e) { Sound.sfx('cefPano', 0.5, { pitch: e && e.n === 2 ? 1.4 : 1 }); if (e && e.n === 2) Effects.spawn('cefArco', { follow: () => view.S.hF, r: 90, face: F.face, a0: -90, a1: 250, w: 16, life: 0.24 }); },
+  'dash.reaper'(F) { Sound.sfx('cefPano', 0.5, { pitch: 1.2 }); cefPo(F.x - F.face * 30, -4, 4, CEF_FX_TERRA, F.face > 0 ? 180 : 0); },
 
-// corte reto atravessando a tela (cinemáticas; também usado pelo Ninja da Sombra)
-FXD.cutLine = {
-  layer: 'front', life: 0.25,
+  // o fio que corta: um risco curto de aço no caminho da lâmina
+  cefFioFx(F, view) { const p = cefPontaFx(F, view); Effects.spawn('cefArco', { p: [p[0] - F.face * 70, p[1] + 10], r: 80, face: F.face, a0: -80, a1: 40, w: 10, life: 0.12, sangue: F.cefGume >= 1 ? 1 : 0 }); },
+  cefArcoFx(F, view) { Effects.spawn('cefArco', { follow: () => view.S.sh, r: 170, face: F.face, a0: -140, a1: 50, w: 26, sangue: F.cefGume >= 20 ? 1 : 0 }); if (cefK4()) Kairos.gust(F.x, F.face * 240, 220); },
+  cefErgueFx(F, view) { const p = cefPontaFx(F, view); Effects.spawn('ring', { p, r0: 30, r1: 6, w: 3, color: '255,255,255', life: 0.14 }); },
+  cefContoFx(F, view) { const b = view.S.butt || view.S.hF; cefPo(b[0], Math.min(-3, b[1]), 3, CEF_FX_TERRA); },
+  cefPisaFx(F) { cefPo(F.x, -3, 4, CEF_FX_TERRA, F.face > 0 ? 180 : 0); },
+  cefTerraFx(F) { cefTerraSobe(F.x + F.face * 110, 4, 300); },
+  cefPoeiraFx(F) { cefPo(F.x + F.face * 40, -3, 3); },
+  cefRestolhoFx(F) { cefPalhaSobe(F.x + F.face * 130, -6, 8, 380); cefPo(F.x + F.face * 120, -4, 4, CEF_FX_PALHA, F.face > 0 ? 0 : 180); },
+  cefRodaFx(F, view) { Effects.spawn('cefArco', { follow: () => view.S.hF, r: 110, face: F.face, a0: -90, a1: 270, w: 20, life: 0.4, sangue: F.cefGume >= 20 ? 1 : 0 }); },
+  cefVeiaFx(F, view) { Effects.spawn('charge', { follow: () => view.S.hB, life: 0.2, r: 70, n: 10, color: CEF_FX_VIVO_RGB }); },
+  cefZeniteFx(F, view) { Effects.spawn('cefArco', { follow: () => view.S.hF, r: 120, face: F.face, a0: -200, a1: 40, w: 22, life: 0.3, sangue: F.cefGume >= 20 ? 1 : 0 }); cefPo(F.x, -3, 5); },
+  cefCovaFx(F) { const x = F.x + F.face * 140; cefTerraSobe(x, 10, 560); cefPo(x, -4, 8); Camera.shake(6, 0.2); },
+  cefXChama(F, view) { Effects.spawn('charge', { follow: () => cefPontaFx(F, view), life: 0.3, r: 170, n: 22, color: CEF_FX_VIVO_RGB }); if (cefK4()) Kairos.grade({ sat: 1.1, tint: [1.08, 0.97, 0.82], contrast: 1.08 }, 0.4, 0.5); },
+});
+
+// ---------- eventos da mecânica ----------
+Object.assign(FXP.events, {
+  // abrir a veia: a palma corre o gume, o sangue sobe na lâmina e o número da vida paga
+  cefPaga(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], p = cefPontaFx(F, v);
+    cefTag(F.x, F.y - 250, '−' + e.n, '#ffb0b8', 24);
+    cefGotasEm(v.S.hB[0], v.S.hB[1], 6, { dir: F.face, ang: 60, spread: 60, v: 200, r: 2.6 });
+    Effects.spawn('ring', { p, r0: 10, r1: 80, w: 5, color: CEF_FX_VIVO_RGB, life: 0.24 });
+    if (cefK4()) { Kairos.grade('blood', 0.3, 0.5); Kairos.light(p[0], p[1], [255, 46, 72], 240, 0.35, 0.6); }
+    Sound.sfx('cefVeia', 0.9);
+  },
+  // Punho Cerrado: o gesto sai sem sangue (EXANGUE ou gume cheio)
+  cefPunho(e, G) {
+    const F = G.M.fighters[e.slot];
+    cefTag(F.x, F.y - 250, e.exangue ? 'EXANGUE' : 'GUME CHEIO', '#b89aa0', 22);
+    Sound.sfx(e.exangue ? 'cefExangue' : 'cefPunho', 0.7);
+  },
+  // beber: o sangue do corte corre para a lâmina
+  cefBebe(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot];
+    Effects.spawn('cefSobe', { de: () => [e.px, e.py], ate: () => cefPontaFx(F, v), life: 0.3 });
+    if (e.fim) cefTag(e.px, e.py - 60, '+' + Math.round(e.n), '#ff8a96', 22);
+    Sound.sfx('cefBebe', 0.35 + (e.fim ? 0.3 : 0));
+  },
+  // derramar: as gotas saem no rumo do golpe levado (o hooks.react do perfil já sacode a lâmina)
+  cefDerrama(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], p = e.tombo ? [F.x, F.y - 30] : cefPontaFx(F, v);
+    cefGotasEm(p[0], p[1], Math.min(16, 4 + Math.round(e.n / 2)), { dir: e.dir || -F.face, ang: -35, spread: 80, v: 520, r: 3.4 });
+    if (e.n >= 3) cefTag(F.x, F.y - 240, '−' + e.n, CEF_FX_VIVO, 22);
+    Sound.sfx('cefDerrama', clamp(0.3 + e.n / 40, 0.3, 1));
+  },
+  // corte na guarda: o sangue espirra no escudo dele
+  cefEspirra(e) { cefGotasEm(e.px, e.py, 5, { dir: 1, ang: -90, spread: 160, v: 300, r: 2.6 }); Sound.sfx('cefDerrama', 0.3); },
+  // colher: os fios sobem pelo cabo até o braço e a vida volta
+  cefColheu(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], ex = cefExFx(v);
+    Effects.spawn('cefSobe', { de: () => cefPontaFx(F, v), ate: () => v.S.sh, life: 0.42 });
+    cefTag(F.x, F.y - 260, '+' + e.n, '#ffd0a0', 28);
+    if (ex) ex.colhe = 1;
+    if (cefK4()) Kairos.light(F.x, F.y - 120, [255, 120, 110], 260, 0.4, 0.6);
+    Sound.sfx('cefColhe', 0.6);
+  },
+  // o crescente se soltou
+  cefSolta(e, G) {
+    const F = G.M.fighters[e.slot], v = G.views[e.slot], p = cefPontaFx(F, v);
+    cefGotasEm(p[0], p[1], 8, { dir: F.face, ang: -20, spread: 90, v: 420, r: 3 });
+    Sound.sfx('cefCrescente', 0.9);
+  },
+  cefTroca() { Sound.sfx('cefSilvo', 0.6, { pitch: 0.8 }); },
+});
+
+// a seara seca da entrada: hastes de palha em volta do espantalho, balançando; viram pó no quadro 88
+FXD.cefSearaSeca = {
+  life: 1.6, layer: 'back',
   draw(ctx, e, age) {
-    const k = age / e.life;
-    const g = Ease.o(Math.min(1, age / 0.05));
-    const a = e.a, b = [lerp(e.a[0], e.b[0], g), lerp(e.a[1], e.b[1], g)];
+    const k = age / e.life, some = age > 88 / 60 ? clamp((age - 88 / 60) / 0.2, 0, 1) : 0;
+    if (some >= 1) return;
+    ctx.globalAlpha = Math.min(1, age * 3) * (1 - some);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(${e.color || '255,255,255'},${(1 - k) * 0.7})`;
-    ctx.lineWidth = 14 * (1 - k);
-    poly(ctx, [a, b]); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,255,255,${1 - k})`;
-    ctx.lineWidth = 4 * (1 - k * 0.5);
-    poly(ctx, [a, b]); ctx.stroke();
+    const rr = rng(311);
+    for (let i = 0; i < 26; i++) {
+      const x = e.x + (rr() - 0.5) * 420, h = 70 + rr() * 70, sw = Math.sin(age * 2 + i) * 4;
+      ctx.strokeStyle = '#5a4520'; ctx.lineWidth = 4; poly(ctx, [[x, 0], [x + sw, -h]]); ctx.stroke();
+      ctx.strokeStyle = '#c9a45a'; ctx.lineWidth = 2; poly(ctx, [[x, 0], [x + sw, -h]]); ctx.stroke();
+      ctx.fillStyle = '#c9a45a'; ctx.strokeStyle = '#5a4520'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(x + sw, -h - 7, 3, 9, sw * 0.04, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    void k;
   },
 };
 
-// gotas de sangue que voam de um ponto até outro (roubo de vida genérico, colheita)
+// ---------- LEGADO EM USO por fx/present.js:215 e fx/supreme.js:256 (o roubo de vida da Destiny, inclusive no supremo
+// dela): gotas de sangue que voam de um ponto até outro. Corpo do kit antigo (HEAD:src/fx/reaper.js, linhas 110–137),
+// sem mudar nada além do nome da cor de tinta ----------
+const CEF_LEGADO_INK = '28,1,6';
 FXD.lifeSteal = {
   layer: 'front', life: 0.7,
   draw(ctx, e, age) {
@@ -125,7 +337,7 @@ FXD.lifeSteal = {
       const x = v * v * e.from[0] + 2 * v * w * cx + w * w * to[0];
       const y = v * v * e.from[1] + 2 * v * w * cy + w * w * to[1];
       const s = 3.5 + rr() * 3;
-      ctx.fillStyle = `rgb(${CFX_INK})`; circle(ctx, x, y, s + 1.4); ctx.fill();
+      ctx.fillStyle = `rgb(${CEF_LEGADO_INK})`; circle(ctx, x, y, s + 1.4); ctx.fill();
       ctx.fillStyle = 'rgb(210,16,40)'; circle(ctx, x, y, s); ctx.fill();
       ctx.fillStyle = 'rgba(255,170,180,0.8)'; circle(ctx, x - 1, y - 1, s * 0.4); ctx.fill();
     }
@@ -135,212 +347,3 @@ FXD.lifeSteal = {
     }
   },
 };
-
-// fios de sangue da ferida até a lâmina (a colheita): fitas grossas que se esticam e são bebidas
-FXD.cfStreams = {
-  layer: 'front', life: 0.6,
-  draw(ctx, e, age) {
-    const to = e.to(), from = e.from(), k = age / e.life, n = e.n || 4;
-    const rr = rng(e.seed || 3);
-    ctx.save(); ctx.lineCap = 'round';
-    for (let i = 0; i < n; i++) {
-      const lag = rr() * 0.25, bend = (rr() - 0.5) * 160, up = 50 + rr() * 90;
-      const u0 = clamp((k - lag) * 1.8, 0, 1), u1 = clamp((k - lag - 0.25) * 1.8, 0, 1);
-      if (u0 <= u1) continue;
-      const P = u => {
-        const cx = (from[0] + to[0]) / 2 + bend, cy = Math.min(from[1], to[1]) - up, v = 1 - u;
-        return [v * v * from[0] + 2 * v * u * cx + u * u * to[0], v * v * from[1] + 2 * v * u * cy + u * u * to[1]];
-      };
-      const pts = [];
-      for (let j = 0; j <= 10; j++) pts.push(P(lerp(u1, u0, j / 10)));
-      ctx.strokeStyle = `rgb(${CFX_INK})`; ctx.lineWidth = 7; poly(ctx, pts); ctx.stroke();
-      ctx.strokeStyle = 'rgb(196,10,34)'; ctx.lineWidth = 4.4; poly(ctx, pts); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,150,160,0.8)'; ctx.lineWidth = 1.4; poly(ctx, pts.slice(4)); ctx.stroke();
-    }
-    ctx.restore();
-  },
-};
-
-// névoa de sangue (passo da névoa): nuvem opaca de gotas finas e fumaça escura
-function cfxMist(x, y, n = 14) {
-  Particles.burst(PT.SMOKE, x, y, n, { spread: 360, speed: 160, size: 30, life: 0.8, alpha: 0.5, grow: 1.6, drag: 3, rgb: [70, 4, 14] });
-  Particles.burst(PT.BLOOD, x, y, n, { spread: 360, speed: 380, size: 2.6, life: 1.1, drag: 1.2, grav: 900, rgb: CFX_RGB });
-}
-
-// ---------- golpes ----------
-function cfxBlade(view) {
-  const ex = view.extra, S = view.S;
-  if (ex && ex.blade && ex.blade.point) return ex.blade.point;
-  return S.tip || S.hF;
-}
-Object.assign(FXP.moves, {
-  cfSwing(F, view) {
-    const p = cfxBlade(view);
-    Particles.burst(PT.BLOOD, p[0], p[1], 3, { dir: F.face > 0 ? -20 : -160, spread: 80, speed: 300, size: 2.4, life: 0.9, drag: 0.8, grav: 1400, rgb: CFX_RGB });
-  },
-  cfYank(F, view) {
-    const S = view.S;
-    Effects.spawn('ring', { p: S.hF.slice(), r0: 60, r1: 10, w: 3, color: '255,120,130', life: 0.2 });
-  },
-  cfRaise(F, view) {
-    Effects.spawn('charge', { follow: () => view.S.tip || view.S.hF, life: 0.25, r: 90, n: 12, color: '255,70,90' });
-  },
-  // a lâmina tocando o chão: só marca o chão quando a ponta da foice o alcança de verdade
-  scytheChop(F, view) {
-    const tip = view.S.tip;
-    if (!tip || tip[1] < -24) return false;
-    Decals.crack(tip[0], 46, 6, 2);
-    sparks(tip[0], -6, 14, [255, 230, 210], F.face, 600, 160);
-    Effects.spawn('ring', { p: [tip[0], 0], r0: 8, r1: 120, squash: 0.18, w: 4, color: '255,120,130', life: 0.3 });
-  },
-  cfSpinStart(F, view) {
-    Effects.spawn('wind', { follow: () => [view.S.hip[0], view.S.hip[1] - 30], r: 120, squash: 0.5, n: 6, spin: 16, life: 0.4, alpha: 0.6, color: '255,90,110', w: 3 });
-  },
-  cfRiseArc(F, view) {
-    const p = cfxBlade(view);
-    Particles.burst(PT.BLOOD, p[0], p[1], 5, { dir: -90, spread: 60, speed: 500, size: 2.8, life: 1.1, drag: 0.6, grav: 1400, rgb: CFX_RGB });
-  },
-  cfSweepDust(F) {
-    Particles.burst(PT.DUST, F.x + F.face * 70, -4, 10, { dir: F.face > 0 ? 0 : 180, spread: 40, speed: 380, size: 14, flat: 0.3, life: 0.5, alpha: 0.4, grow: 1.5, drag: 3, rgb: DUST_RGB });
-  },
-  cfChainSpin(F, view) {
-    Effects.spawn('wind', { follow: () => view.S.hF, r: 70, squash: 0.6, n: 5, spin: 22, life: 0.3, alpha: 0.5, color: '200,200,210', w: 2 });
-  },
-  cfWhirl(F, view) {
-    Effects.spawn('wind', { follow: () => [view.S.hip[0], view.S.hip[1] - 30], r: 140, squash: 0.55, n: 9, spin: 20, life: 0.5, alpha: 0.7, color: '255,70,96', w: 3 });
-  },
-  cfPlant(F, view) {
-    const tip = view.S.tip || [F.x + F.face * 120, 0];
-    Decals.crack(tip[0], 60, 8, 3);
-    Particles.burst(PT.DEBRIS, tip[0], -4, 10, { dir: -90, spread: 120, speed: 420, size: 6, life: 0.9, drag: 0.5, grav: 1500, rgb: [70, 50, 44] });
-    const K = cfxK();
-    if (K) K.wave(tip[0], -10, { amp: 12, r: 140, life: 0.3 });
-  },
-  cfMistIn(F) { cfxMist(F.x, F.y - 90, 16); },
-  cfMistOut(F) { cfxMist(F.x, F.y - 90, 12); },
-  cfStep(F) { Particles.burst(PT.DUST, F.x - F.face * 20, -4, 4, { dir: F.face > 0 ? 180 : 0, spread: 40, speed: 200, size: 12, flat: 0.3, life: 0.4, alpha: 0.3, grow: 1.4, drag: 3, rgb: DUST_RGB }); },
-  cfImpaleLand(F) {
-    Decals.crack(F.x + F.face * 40, 70, 8, 3);
-    Effects.spawn('ring', { p: [F.x + F.face * 40, 0], r0: 10, r1: 150, squash: 0.2, w: 5, color: '255,90,110', life: 0.35 });
-    const K = cfxK();
-    if (K) K.debris('rock', F.x + F.face * 40, -6, 6, { dir: -90, spread: 100, speed: 520, size: 7 });
-  },
-  cfXCall(F, view) {
-    Effects.spawn('charge', { follow: () => view.S.tip || view.S.hF, life: 0.7, r: 170, n: 30, color: '255,40,70' });
-    Particles.burst(PT.SMOKE, F.x, -10, 10, { dir: -90, spread: 160, speed: 90, size: 36, life: 1.2, alpha: 0.4, grow: 1.5, drag: 2, rgb: [90, 6, 18] });
-    const K = cfxK();
-    if (K) K.grade('blood', 1.2, 0.7);
-  },
-  cfReapFlash(F, view) {
-    const p = cfxBlade(view);
-    Effects.spawn('ring', { p: p.slice(), r0: 20, r1: 110, w: 4, color: '255,60,80', life: 0.26 });
-  },
-});
-
-// ---------- a mecânica à vista ----------
-FXP.events = FXP.events || {};
-// corte com sangria: a ferida pinga no oponente (mais quanto mais aberta)
-FXP.events.cfCut = (e, G) => {
-  const D = G.M.fighters[e.target];
-  const n = 2 + Math.round((e.n || 0) / 25);
-  Particles.burst(PT.BLOOD, e.px, e.py, n, { dir: 90, spread: 50, speed: 80, size: 2.6, life: 1.4, drag: 0.6, grav: 1400, rgb: CFX_RGB });
-  void D;
-};
-// colheita: fios de sangue da vítima até a lâmina, a vida que volta e o Cálice que enche
-FXP.events.cfHarvest = (e, G) => {
-  const av = G.views[e.slot], dv = G.views[e.target];
-  const from = () => { const S = dv.S; return [lerp(S.hip[0], S.neck[0], 0.5), lerp(S.hip[1], S.neck[1], 0.5)]; };
-  const to = () => cfxBlade(av);
-  Effects.spawn('cfStreams', { from, to, n: Math.min(7, 2 + Math.round(e.n / 12)), life: 0.6, seed: e.n + 1 });
-  if (e.heal > 0) Effects.spawn('lifeSteal', { from: [e.px, e.py], to: () => { const S = av.S; return [lerp(S.hip[0], S.neck[0], 0.6), lerp(S.hip[1], S.neck[1], 0.6)]; }, n: Math.min(10, 3 + (e.heal >> 2)), life: 0.6 });
-  Sound.sfx('cfReap', clamp(0.5 + e.n / 80, 0.5, 1.2));
-  const K = cfxK();
-  if (K && e.n >= 20) { K.grade('blood', 0.6, Math.min(1, e.n / 60)); K.light(e.px, e.py, [255, 40, 60], 260, 0.4, 0.8); }
-};
-// bloquear um corte espirra o sangue do Cálice
-FXP.events.cfSpill = (e) => {
-  Particles.burst(PT.BLOOD, e.px, e.py, 6, { spread: 140, dir: -90, speed: 360, size: 2.6, life: 1, drag: 0.6, grav: 1400, rgb: CFX_RGB });
-};
-// o gole do supremo
-FXP.events.cfDrink = (e, G) => {
-  const av = G.views[e.slot];
-  const p = cfxBlade(av);
-  Particles.burst(PT.GLOW, p[0], p[1], 10, { spread: 360, speed: 120, size: 26, life: 0.6, drag: 3, alpha: 0.8, rgb: [255, 40, 70] });
-  const K = cfxK();
-  if (K) { K.impactFrame(3, { ink: [20, 0, 4], paper: [235, 30, 50] }); K.wave(p[0], p[1], { amp: 30, r: 260, life: 0.5 }); }
-};
-
-// ---------- projéteis ----------
-function cfxRig() { return CHARS.reaper.R; }
-PROJ.cfSickle.draw = (ctx, P, x, y, G) => {
-  const view = G && G.views ? G.views[P.owner] : null, F = G && G.M ? G.M.fighters[P.owner] : null;
-  if (typeof cfFlyingScythe !== 'function') return;
-  cfFlyingScythe(ctx, x, y, P.spin || P.t * 0.55, P.face || 1, view ? view.R : cfxRig(), F ? (F.cfBlood || 0) : 0, P.t);
-};
-PROJ.cfXChain.draw = (ctx, P, x, y, G) => {
-  PROJ.cfSickle.draw(ctx, P, x, y, G);
-  ctx.save(); ctx.globalAlpha = 0.5;
-  ctx.fillStyle = 'rgb(255,40,64)'; circle(ctx, x, y, 34 + Math.sin(P.t * 0.6) * 6); ctx.fill();
-  ctx.restore();
-};
-// espinhos de sangue brotando do chão sob o oponente
-PROJ.cfThorns.draw = (ctx, P, x) => {
-  const u = clamp((P.t - 5) / 4, 0, 1), fade = clamp((26 - P.t) / 8, 0, 1);
-  if (u <= 0) {
-    ctx.fillStyle = 'rgba(120,4,18,0.8)'; ctx.beginPath(); ctx.ellipse(x, -2, 30 + P.t * 4, 6, 0, 0, TAU); ctx.fill();
-    return;
-  }
-  ctx.save(); ctx.globalAlpha = fade; ctx.lineJoin = 'round';
-  const spikes = [[-34, 90, -0.3], [-12, 150, -0.08], [10, 170, 0.06], [30, 110, 0.28], [-48, 60, -0.5], [44, 70, 0.48]];
-  for (const [dx, h, a] of spikes) {
-    const H = h * Ease.o(u), bx = x + dx, tx = bx + Math.sin(a) * H, ty = -Math.cos(a) * H;
-    const pts = [[bx - 9, 0], [tx, ty], [bx + 9, 0]];
-    ctx.fillStyle = `rgb(${CFX_INK})`; poly(ctx, [[bx - 12, 2], [tx, ty - 3], [bx + 12, 2]]); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgb(176,8,30)'; poly(ctx, pts); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,150,160,0.8)'; ctx.lineWidth = 1.4; poly(ctx, [[bx - 3, -4], [tx, ty + 6]]); ctx.stroke();
-  }
-  ctx.restore();
-};
-// crescente de sangue: meia-lua opaca que corre rente ao chão
-PROJ.cfCrescent.draw = (ctx, P, x, y) => {
-  const f = sgn(P.vx || 1), wob = Math.sin(P.t * 0.8) * 3;
-  const outer = [], inner = [];
-  for (let i = 0; i <= 14; i++) {
-    const a = lerp(-80, 80, i / 14) * DEG, w = Math.cos(a);
-    outer.push([x + f * Math.cos(a) * 46, y + Math.sin(a) * 78 + wob]);
-    inner.push([x + f * (Math.cos(a) * 46 - 22 * w), y + Math.sin(a) * 66 + wob]);
-  }
-  ctx.save(); ctx.lineJoin = 'round';
-  ctx.fillStyle = `rgb(${CFX_INK})`; poly(ctx, outer.concat(inner.slice().reverse())); ctx.closePath(); ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = `rgb(${CFX_INK})`; poly(ctx, outer); ctx.stroke();
-  const o2 = outer.map((p, i) => [lerp(p[0], inner[i][0], 0.15), lerp(p[1], inner[i][1], 0.15)]), i2 = inner.map((p, i) => [lerp(p[0], outer[i][0], 0.2), lerp(p[1], outer[i][1], 0.2)]);
-  ctx.fillStyle = 'rgb(206,16,42)'; poly(ctx, o2.concat(i2.slice().reverse())); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgb(255,230,234)'; ctx.lineWidth = 2; poly(ctx, o2.slice(3, 12)); ctx.stroke();
-  ctx.restore();
-  if (Math.random() < 0.6) Particles.spawn(PT.BLOOD, x - f * 20, y + (Math.random() - 0.5) * 100, -f * 60, 60, { life: 1, size: 2.4, drag: 0.6, grav: 1400, rgb: CFX_RGB });
-};
-
-// ---------- supremo ----------
-Object.assign(Supreme.extra, {
-  cfXHook(e, G, A, D) {
-    Sound.sfx('chainHit', 1);
-    cfxDrops(D.x, D.y - 120, 12, -A.face, 520, 70);
-  },
-  cfXSlash(e, G, A, D) {
-    const rr = Math.random() * Math.PI;
-    const x = D.x, y = D.y - 110, L = 210;
-    Effects.spawn('cutLine', { a: [x - Math.cos(rr) * L, y - Math.sin(rr) * L], b: [x + Math.cos(rr) * L, y + Math.sin(rr) * L], life: 0.22, color: '255,60,80' });
-    Effects.spawn('cfRend', { p: [x, y], r: 90, face: A.face, a0: -140, a1: 50, life: 0.22 });
-    cfxDrops(x, y, 9, Math.cos(rr) > 0 ? 1 : -1, 620, 140);
-  },
-  cfXDrinkFx(e, G, A) {
-    Sound.sfx('cfDrink', 1);
-    ScreenFX.darkTarget = 0.7;
-    Particles.burst(PT.SMOKE, A.x, -10, 8, { dir: -90, spread: 120, speed: 80, size: 30, life: 1, alpha: 0.4, grow: 1.4, drag: 2, rgb: [110, 6, 20] });
-  },
-  cfXRaiseFx(e, G, A, D) {
-    Sound.sfx('cfCall', 0.8);
-    Particles.burst(PT.BLOOD, D.x, D.y - 120, 40, { dir: -90, spread: 70, speed: 900, size: 5, life: 3, drag: 0.4, grav: 1500, rgb: BLOOD_RGB, minSpeed: 0.4 });
-    Camera.shake(12, 0.4);
-  },
-});

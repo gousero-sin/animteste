@@ -1,308 +1,416 @@
-// Golpes do Ceifador de Sangue (dados) — a base: os leves de gume curto, a volta do cabo, o gancho da nuca, a Ceifada, a
-// Meia-Lua, a Lua Nascente, as botas e os aéreos. Os especiais, aéreos ↓ e o supremo ficam em reaper-special.js; as direções
-// e o combo fluido parado em reaper-plus.js; as sequências e os outros combos fluidos em reaper-combos.js.
+// Golpes do Ceifador de Sangue (dados) — a base: a pega curta, o revés do conto, a Ceifada, o Eito, a Garfada de Feno,
+// as botas e os aéreos. Os outros ficam em reaper-special.js (especiais, ↓ e ← pesado, supremo e IA), reaper-plus.js
+// (direções, aéreos de ↓ e o combo neutro) e reaper-combos.js (sequências).
 //
-// MECÂNICA DE ASSINATURA — SANGRIA, COLHEITA E O CÁLICE DA FOICE. Tudo é estado da simulação (determinístico):
-//  - SANGRIA (O.cfBleed, 0..100, no oponente): todo corte de lâmina (campo `cut` no acerto) abre ferida e soma sangria.
-//    Bloqueado, soma um terço. Depois de 180 quadros sem corte novo a ferida coagula (−0,35 por quadro).
-//  - COLHEITA (campo `reap` no acerto, a fração colhida: ↓ especial, o fim dos dez combos fluidos, o puxão da corrente, a
-//    Ceifada carregada e o supremo): arranca a sangria de uma vez. 60% do que foi colhido vira dano extra, 35% volta como
-//    vida e 90% enche o Cálice.
-//  - O CÁLICE (F.cfBlood, 0..100, na foice): três níveis (a cada terço). Cada nível faz a lâmina de sangue crescer 20 unidades
-//    para a frente (alcance de verdade, pelo gancho genérico `hitPortal`), soma 5% de dano e 20% de sangria aos cortes e 5% de
-//    roubo de vida. O sangue seca devagar (−0,03 por quadro), espirra na guarda (−6 por corte bloqueado) e derrama quando o
-//    ceifador apanha (−2 − 4% do dano).
-//  - GASTOS: a Ceifada carregada ao máximo com o Cálice no primeiro nível solta o Crescente de Sangue (onda que viaja, gasta
-//    34); o supremo bebe o Cálice inteiro (dano extra por unidade bebida).
+// MECÂNICA DE ASSINATURA — SANGUE NO GUME. Uma regra só: o sangue dele só entra e sai pela foice. Tudo é estado da
+// simulação (determinístico), com o prefixo `cef`; nada é escrito no rival e nada fica no palco.
+//  - GUME (F.cefGume, 0 a 120; 1 de Gume = 1 de vida) zera a cada round e fora da luta.
+//  - ABRIR A VEIA (SD): no quadro 8 paga 40 de vida e soma 40 de Gume. Exige vida ≥ 200 (abaixo, EXANGUE) e Gume ≤ 80;
+//    senão o gesto sai sem pagar e sem o leque de gotas (Punho Cerrado). Interrompido antes, nada é pago.
+//  - ALCANCE: a caixa de todo golpe de lâmina (`cefLam` no acerto) estica round(0,5 × Gume) para a frente (hitPortal);
+//    a lâmina de sangue não passa por parede sólida.
+//  - BEBER: golpe de lâmina que acerta com Gume ≥ 20 soma 10% do dano aplicado (14% com Gume ≥ 80); o último golpe de
+//    cada combo fluido (`cefFim`) bebe em dobro. FARTO (Gume ≥ 80): golpes de lâmina com +6% de dano.
+//  - DERRAMAR: apanhou → −(0,25 × Gume + 0,10 × dano), mínimo 4; corte bloqueado −5, aparado −15; caiu −10; COALHO:
+//    300 quadros sem contato de lâmina e o Gume seca 0,05 por quadro.
+//  - COLHER (`cefColhe: k` no acerto): devolve k × Gume como vida; o que não cabe na vida cheia fica no gume.
+//  - ARREMESSAR: SN e JS com Gume ≥ 30 gastam 30 e soltam PROJ.cefCrescente.
+// SIMETRIA E TROCA DE GOLPES: o motor aplica o acerto do slot 0 inteiro antes do do slot 1. Por isso tudo o que acontece
+// no contato (beber, derramar, colher) vai para contas pendentes (cefBebeP, cefDerrP, cefColheK), aplicadas numa ordem
+// fixa no onTick seguinte; os limiares leem F.cefGumeQ, a cópia do começo do quadro. O que é só dele (pagar, cair,
+// coalhar, arremessar) mexe no valor vivo no próprio passo.
 'use strict';
 
-const CF_BLEED_HOLD = 180;     // quadros sem corte antes de a ferida coagular
-const CF_BLEED_DECAY = 0.35;
-const CF_BLOOD_DECAY = 0.03;
-const CF_TIER = 100 / 3;
-const CF_REACH = 20;           // alcance a mais por nível do Cálice
-const CF_REAP_DMG = 0.6, CF_REAP_HEAL = 0.35, CF_REAP_FILL = 0.9;
-const CF_SPILL_BLOCK = 6;
-const CF_CRESCENT_COST = 34;
-const CF_CUT_K = 1.3;          // sangria aberta por ponto de `cut`
+const CEF_MAX = 120, CEF_PAGA = 40, CEF_PAGA_F = 8, CEF_VIDA_MIN = 200, CEF_PAGA_TETO = 80, CEF_PISO = 160;
+const CEF_ALC_K = 0.5;
+const CEF_BEBE_MIN = 20, CEF_BEBE_K = 0.10, CEF_BEBE_FARTO_K = 0.14, CEF_FARTO = 80, CEF_FARTO_DMG = 1.06;
+const CEF_DERR_K = 0.25, CEF_DERR_DMG = 0.10, CEF_DERR_MIN = 4, CEF_DERR_BLOQ = 5, CEF_DERR_APARO = 15, CEF_DERR_TOMBO = 10;
+const CEF_COALHO_T = 300, CEF_COALHO = 0.05;
+const CEF_CRESC_CUSTO = 30, CEF_CRESC_DMG = 34, CEF_CRESC_DIV = 8, CEF_CRESC_V = 950, CEF_CRESC_VIDA = 34;
+const CEF_ROTULO_T = 45;
 
-const CF_SC = ['hF', 'tip', 'blade'];            // da mão à ponta da lâmina
-const CF_SCL = ['sh', 'hF', 'tip', 'blade'];     // cortes que avançam (do ombro à lâmina: acerta colado)
-const CF_TW = ['sh', 'hF', 'tip'];               // lâmina torcida (aux 1): o cabo inteiro
-const CF_BUTT = ['hF', 'butt'];
-const CF_LEG = ['kF', 'fF'];
-const CF_LEG_HIP = ['hip', 'kF', 'fF'];
-const CF_HEEL = ['kB', 'fB'];
-const CF_HEEL_HIP = ['hip', 'kB', 'fB'];
-const CF_HELD_ST = new Set(['hitstun', 'juggle']);
-const CF_AIR = 'cfFall';
+// trechos de acerto (juntas do esqueleto): a lâmina vai da mão à ponta da lâmina (`blade`, 60 além da ponta do cabo)
+const CEF_LAM = ['hF', 'tip', 'blade'];
+const CEF_LAM_AV = ['sh', 'hF', 'tip', 'blade'];         // cortes que avançam: do ombro (acerta colado)
+const CEF_PA = ['tip', 'blade'];                         // a pá da lâmina, de chapa (não é corte)
+const CEF_CONTO = ['hF', 'butt'];
+const CEF_CABO = ['butt', 'tip'];
+const CEF_PERNA = ['kF', 'fF'];
+const CEF_PERNA_Q = ['hip', 'kF', 'fF'];
+const CEF_CALC = ['kB', 'fB'];
+const CEF_PAD = 20;                                      // folga das caixas dos cortes de lâmina (o desenho bate com ela)
 
-const cfLim = () => ARENA.half - ARENA.wallPad;
+const cefLim = () => ARENA.half - ARENA.wallPad;
+// ganhos, gastos e regras só valem na luta (nada na entrada, no fim de round nem na cinemática)
+const cefVivo = M => M.phase === 'fight' && !M.cine;
+const cefAlcance = F => Math.round(CEF_ALC_K * (F.cefGume || 0));
+
+// ---------- a mira da foice (poses de golpe) ----------
+// Monta a pose de um corte a partir de onde a lâmina deve estar: dado o ângulo do cabo `sa` e a junta `blade` em `at`
+// (unidades do rig, a partir da âncora), acha a ponta do cabo e põe a mão da frente no ponto do cabo mais perto do
+// ombro (sg). Assim a lâmina fica onde o golpe pede sem conta à mão, e o conto nunca entra no chão.
+const CEF_HASTE = 168, CEF_LAM_N = 60, CEF_LAM_U = 20 / 1.04;
+function cefMira(base, sa, at, o = {}) {
+  const tw = o.aux ? -1 : 1, a = sa * DEG, ux = Math.cos(a), uy = Math.sin(a), nx = -uy * tw, ny = ux * tw;
+  const tip = [at[0] - nx * CEF_LAM_N + ux * CEF_LAM_U, at[1] - ny * CEF_LAM_N + uy * CEF_LAM_U];
+  const ln = (base.ln || 0) * DEG, sh = [base.hip[0] + 52.08 * Math.sin(ln), base.hip[1] - 52.08 * Math.cos(ln)];
+  // ponto do cabo mais perto do ombro: tip − u·t, com a mão entre o conto e um palmo abaixo da lâmina
+  const t = clamp((tip[0] - sh[0]) * ux + (tip[1] - sh[1]) * uy, o.tMin || 22, CEF_HASTE - (o.sgMin || 8));
+  const h = [tip[0] - ux * t, tip[1] - uy * t];
+  return Object.assign({}, base, { sa, sg: CEF_HASTE - t, hF: [h[0] - sh[0], h[1] - sh[1]], aux: o.aux ? 1 : 0 }, o.mais || {});
+}
 
 // ---------- estado ----------
-function cfInit(M, F) {
-  if (F.cfRound === M.round) return;
-  F.cfRound = M.round; F.cfBlood = 0; F.cfCresSeq = -1;
+function cefInit(M, F) {
+  if (F.cefRound === M.round) return;
+  F.cefRound = M.round;
+  F.cefGume = 0; F.cefGumeQ = 0; F.cefSecoT = 0; F.cefPagoSeq = -1; F.cefSoltaSeq = -1; F.cefSt = F.st; F.cefHp0 = F.hp;
+  F.cefBebeP = 0; F.cefDerrP = 0; F.cefColheK = 0;
+  F.cefDerrT = 0; F.cefDerrN = 0; F.cefColheT = 0; F.cefColheN = 0; F.cefPunhoT = 0;
 }
-function cfInitFoe(M, O) {
-  if (O.cfBleedRound === M.round) return;
-  O.cfBleedRound = M.round; O.cfBleed = 0; O.cfBleedT = 999;
-}
-const cfTier = F => Math.min(3, Math.floor((F.cfBlood || 0) / CF_TIER + 1e-6));
+const cefSet = (F, g) => { F.cefGume = clamp(g, 0, CEF_MAX); };
 
-function cfOnTick(M, F, O) {
-  cfInit(M, F); cfInitFoe(M, O);
-  if (O.cfBleed > 0) {
-    O.cfBleedT++;
-    if (O.cfBleedT > CF_BLEED_HOLD) O.cfBleed = Math.max(0, O.cfBleed - CF_BLEED_DECAY);
+// as contas do contato, aplicadas numa ordem fixa (derrame, bebida, colheita): igual nos dois slots
+function cefAplica(M, F) {
+  if (F.cefDerrP > 0) {
+    const g0 = F.cefGume;
+    cefSet(F, g0 - F.cefDerrP);
+    const n = Math.round(g0 - F.cefGume);
+    if (n > 0) { F.cefDerrT = CEF_ROTULO_T; F.cefDerrN = n; }
   }
-  if (F.cfBlood > 0 && !M.cine) F.cfBlood = Math.max(0, F.cfBlood - CF_BLOOD_DECAY);
+  if (F.cefBebeP > 0) cefSet(F, F.cefGume + F.cefBebeP);
+  if (F.cefColheK > 0) cefColhe(M, F, F.cefColheK);
+  F.cefDerrP = 0; F.cefBebeP = 0; F.cefColheK = 0;
 }
-
-// soma sangria (corte) e colhe (reap): chamadas pelo contato e pelas cinemáticas
-function cfAddBleed(M, A, D, n) {
-  cfInitFoe(M, D);
-  D.cfBleed = Math.min(100, D.cfBleed + n); D.cfBleedT = 0;
-}
-function cfFill(M, A, n) {
-  cfInit(M, A);
-  A.cfBlood = clamp(A.cfBlood + n, 0, 100);
-}
-function cfHarvest(M, A, D, k, p) {
-  cfInit(M, A); cfInitFoe(M, D);
-  const n = D.cfBleed * k;
-  if (n < 0.5) return 0;
-  const heal = Math.round(n * CF_REAP_HEAL);
-  if (A.hp > 0) A.hp = Math.min(A.hpMax, A.hp + heal);
-  cfFill(M, A, n * CF_REAP_FILL);
-  D.cfBleed = Math.max(0, D.cfBleed - n);
-  emit(M, 'cfHarvest', A, { target: D.slot, n: Math.round(n), heal, px: p ? p[0] : D.x, py: p ? p[1] : D.y - 100 });
-  return n;
+// colher: k × Gume volta como vida; o que não cabe na vida cheia fica no gume
+function cefColhe(M, F, k) {
+  const tira = F.cefGume * k;
+  if (tira < 0.5 || F.hp <= 0 || F.koed) return 0;
+  const vaga = Math.max(0, F.hpMax - F.hp), cura = Math.min(Math.round(tira), Math.floor(vaga));
+  if (cura < 1) return 0;
+  F.hp += cura;
+  cefSet(F, F.cefGume - (cura < Math.round(tira) ? cura : tira));
+  F.cefColheT = CEF_ROTULO_T; F.cefColheN = cura;
+  emit(M, 'cefColheu', F, { n: cura, g: Math.round(F.cefGume) });
+  return cura;
 }
 
-// o golpe sai com o Cálice: lâmina mais forte, ferida mais funda, roubo de vida; a colheita leva a sangria como dano extra
-function cfModHit(M, A, D, h, p, P) {
-  cfInit(M, A); cfInitFoe(M, D);
-  const tier = cfTier(A);
-  let out = h;
-  if (h.cut && tier) {
-    out = Object.assign({}, h, { dmg: Math.round(h.dmg * (1 + 0.05 * tier)), cut: h.cut * (1 + 0.2 * tier), ls: (h.ls || 0) + 0.05 * tier });
+// ---------- ganchos ----------
+function cefOnTick(M, F) {
+  cefInit(M, F);
+  cefAplica(M, F);
+  if (F.cefDerrT > 0) F.cefDerrT--;
+  if (F.cefColheT > 0) F.cefColheT--;
+  if (F.cefPunhoT > 0) F.cefPunhoT--;
+  if (cefVivo(M)) {
+    // coalho: parado, o sangue seca no gume até ele voltar a cortar
+    if (++F.cefSecoT > CEF_COALHO_T && F.cefGume > 0) cefSet(F, F.cefGume - CEF_COALHO);
   }
-  if (h.reap && D.cfBleed >= 0.5) {
-    out = Object.assign({}, out, { dmg: out.dmg + Math.round(D.cfBleed * h.reap * CF_REAP_DMG), cfReapK: h.reap });
+  F.cefGumeQ = F.cefGume;
+}
+// Farto: +6% de dano nos golpes de lâmina; e a vida do rival guardada para a bebida (dano aplicado, já com a escala)
+function cefModHit(M, A, D, h, p, P) {
+  cefInit(M, A);
+  A.cefHp0 = D.hp;
+  if (P || !h.cefLam || !cefVivo(M) || A.cefGumeQ < CEF_FARTO) return h;
+  return Object.assign({}, h, { dmg: Math.round(h.dmg * CEF_FARTO_DMG), cefFarto: 1 });
+}
+function cefOnContact(M, A, D, r, h, p, P) {
+  cefInit(M, A);
+  if (P || !cefVivo(M)) return;
+  if (h.cefLam && (r === 'hit' || r === 'block' || r === 'parry' || r === 'armor')) A.cefSecoT = 0;
+  if (r === 'block') {
+    if (h.cefLam && A.cefGume > 0) { A.cefDerrP += CEF_DERR_BLOQ; emit(M, 'cefEspirra', A, { px: p[0], py: p[1], n: CEF_DERR_BLOQ, target: D.slot }); }
+    if (h.cefColhe) A.cefColheK = Math.max(A.cefColheK, h.cefColhe * 0.5);
+    return;
   }
-  void P;
-  return out;
-}
-function cfOnContact(M, A, D, r, h, p) {
-  if (r === 'hit') {
-    if (h.cfReapK) cfHarvest(M, A, D, h.cfReapK, p);
-    if (h.cut) { cfAddBleed(M, A, D, h.cut * CF_CUT_K); emit(M, 'cfCut', A, { target: D.slot, n: Math.round(D.cfBleed), px: p[0], py: p[1] }); }
-    if (h.cfFill) cfFill(M, A, h.cfFill);
-  } else if (r === 'block' && h.cut) {
-    cfAddBleed(M, A, D, h.cut * CF_CUT_K / 3);
-    if (A.cfBlood > 0) { A.cfBlood = Math.max(0, A.cfBlood - CF_SPILL_BLOCK); emit(M, 'cfSpill', A, { px: p[0], py: p[1] }); }
+  if (r === 'parry') {
+    if (h.cefLam && A.cefGume > 0) { A.cefDerrP += CEF_DERR_APARO; emit(M, 'cefEspirra', A, { px: p[0], py: p[1], n: CEF_DERR_APARO, target: D.slot }); }
+    return;
   }
+  if (r !== 'hit') return;
+  if (h.cefLam && A.cefGumeQ >= CEF_BEBE_MIN) {
+    const dano = Math.max(0, A.cefHp0 - D.hp), k = (A.cefGumeQ >= CEF_FARTO ? CEF_BEBE_FARTO_K : CEF_BEBE_K) * (h.cefFim ? 2 : 1);
+    const n = dano * k;
+    if (n > 0) { A.cefBebeP += n; emit(M, 'cefBebe', A, { px: p[0], py: p[1], n: Math.round(n * 10) / 10, fim: h.cefFim ? 1 : 0, target: D.slot }); }
+  }
+  if (h.cefColhe) A.cefColheK = Math.max(A.cefColheK, h.cefColhe);
 }
-// apanhar derrama o Cálice
-function cfOnDefend(M, D, A, r, h) {
-  if (r !== 'hit' || !D.cfBlood) return;
-  D.cfBlood = Math.max(0, D.cfBlood - 2 - (h.dmg || 0) * 0.04);
+// derramar: apanhou (golpe ou projétil). O que derrama é vida que já foi paga e some
+function cefOnDefend(M, D, A, r, h, p, P) {
+  cefInit(M, D);
+  if (r !== 'hit' || !cefVivo(M) || D.cefGume <= 0) return;
+  const n = Math.max(CEF_DERR_MIN, CEF_DERR_K * D.cefGume + CEF_DERR_DMG * (h.dmg || 0));
+  D.cefDerrP += n;
+  emit(M, 'cefDerrama', D, { px: p ? p[0] : D.x, py: p ? p[1] : D.y - 100, n: Math.round(Math.min(n, D.cefGume)), dir: sgn(D.x - A.x) || -D.face });
 }
-// a lâmina de sangue alcança mais: a caixa do corte se estende para a frente
-function cfHitPortal(M, A, D, h, box) {
-  if (!h.cut) return null;
-  const tier = cfTier(A);
-  if (!tier) return null;
-  const ext = CF_REACH * tier;
-  return [{ box: [box[0] - (A.face > 0 ? 0 : ext), box[1], box[2] + ext, box[3]] }];
+// a lâmina de sangue: a caixa do corte estica para a frente, só em x, pela face (não passa por parede sólida)
+function cefHitPortal(M, A, D, h, box) {
+  if (!h.cefLam || A.cefRound !== M.round) return null;
+  const ext = cefAlcance(A);
+  if (ext < 1) return null;
+  const b = [A.face > 0 ? box[0] : box[0] - ext, box[1], box[2] + ext, box[3]];
+  for (const W of M.projectiles) if (!W.dead && W.owner === D.slot && PROJ[W.type].solid && overlapBox(b, projBox(W)) && !wallOpenToOwner(M, W)) return null;
+  return [{ box: b }];
 }
-Object.assign(CHAR_DEFS.reaper, { onTick: cfOnTick, modHit: cfModHit, onContact: cfOnContact, onDefend: cfOnDefend, hitPortal: cfHitPortal });
+// depois do estado (aqui o F.mf já é o do quadro): a queda, o pagamento da veia e o arremesso do crescente
+function cefAfterState(M, F, O) {
+  cefInit(M, F);
+  const prev = F.cefSt;
+  F.cefSt = F.st;
+  if (M.phase !== 'fight') { F.cefGume = 0; F.cefGumeQ = 0; F.cefBebeP = 0; F.cefDerrP = 0; F.cefColheK = 0; return; }
+  if (M.cine) return;
+  if (F.st === 'down' && prev !== 'down' && F.cefGume > 0) {
+    const n = Math.min(F.cefGume, CEF_DERR_TOMBO);
+    cefSet(F, F.cefGume - CEF_DERR_TOMBO);
+    F.cefDerrT = CEF_ROTULO_T; F.cefDerrN = Math.round(n);
+    emit(M, 'cefDerrama', F, { px: F.x, py: F.y - 30, n: Math.round(n), dir: -F.face, tombo: 1 });
+  }
+  if (F.st !== 'attack' || !F.mv) return;
+  const mv = moveOf(F);
+  if (mv && mv.cefPaga === F.mf && F.cefPagoSeq !== F.mvAt) cefPaga(M, F);
+  if (mv && mv.cefSolta === F.mf && F.cefSoltaSeq !== F.mvAt) cefSolta(M, F, O, mv);
+}
+// abrir a veia: paga 40 e o gume cresce 40; recusado (EXANGUE ou gume cheio), o gesto sai sem sangue
+function cefPaga(M, F) {
+  F.cefPagoSeq = F.mvAt;
+  const exangue = F.hp < CEF_VIDA_MIN, cheio = F.cefGume > CEF_PAGA_TETO;
+  if (exangue || cheio) {
+    F.hitMask |= 1;                                    // o leque de gotas não sai
+    F.cefPunhoT = CEF_ROTULO_T;
+    emit(M, 'cefPunho', F, { exangue: exangue ? 1 : 0 });
+    return false;
+  }
+  F.hp = Math.max(CEF_PISO, F.hp - CEF_PAGA);
+  cefSet(F, F.cefGume + CEF_PAGA);
+  F.cefSecoT = 0;
+  emit(M, 'cefPaga', F, { n: CEF_PAGA, g: Math.round(F.cefGume) });
+  return true;
+}
+// Crescente Derramado e Crescente Cadente: com Gume ≥ 30 o sangue se solta e voa
+function cefSolta(M, F, O, mv) {
+  F.cefSoltaSeq = F.mvAt;
+  if (F.cefGume < CEF_CRESC_CUSTO) return false;
+  const dmg = CEF_CRESC_DMG + Math.floor(F.cefGume / CEF_CRESC_DIV);
+  cefSet(F, F.cefGume - CEF_CRESC_CUSTO);
+  F.cefSecoT = 0;
+  spawnProjectile(M, F, O, 'cefCrescente', { dmg, ang: mv.cefSoltaAng || 0, dx: mv.cefSoltaX || 120, dy: mv.cefSoltaY || -112 });
+  emit(M, 'cefSolta', F, { dmg, ar: mv.air ? 1 : 0 });
+  return true;
+}
+function cefOnStart(M, F) { cefInit(M, F); }
+Object.assign(CEF_DEF, {
+  onTick: cefOnTick, afterState: cefAfterState, onStart: cefOnStart,
+  modHit: cefModHit, onContact: cefOnContact, onDefend: cefOnDefend, hitPortal: cefHitPortal,
+});
 
-// ---------- a pegada: o oponente preso na lâmina (combos fluidos e especiais) ----------
-function cfJointAt(F, f, joint) {
-  const C = charOf(F), S = sampleSkel(C, C.anims['mv.' + F.mv], f);
-  return jointAt(S, joint);
+// ---------- projétil: o Crescente (o sangue que se soltou da lâmina; não volta, não bebe) ----------
+PROJ.cefCrescente = {
+  life: CEF_CRESC_VIDA, hits: 1, noReflect: false,
+  hit: { dmg: CEF_CRESC_DMG, stun: 20, bstun: 12, kb: [260, 0], akb: [240, -360], stop: 5, h: 'mid', chip: 4, fx: 'cefCrescenteHit', sfx: 'cefCrescente' },
+  init(M, P, F, O, o) {
+    const a = (o.ang || 0) * DEG;
+    P.x = F.x + F.face * o.dx; P.y = Math.min(-20, F.y + o.dy);
+    P.vx = F.face * CEF_CRESC_V * Math.cos(a); P.vy = CEF_CRESC_V * Math.sin(a); P.face = F.face;
+    P.hitOverride = Object.assign({}, projHit(P), { dmg: o.dmg });
+  },
+  step(M, P) {
+    P.x += P.vx * DT; P.y += P.vy * DT;
+    if (P.y >= -6) killProj(M, P, 'chao');
+  },
+  box(P) { return [P.x - 30, P.y - 44, 60, 88]; },
+};
+
+// ---------- ajudas dos roteiros ----------
+// leva o ceifador até (tx, ty) neste quadro, compensando a gravidade
+function cefGoTo(F, tx, ty) {
+  const lim = cefLim();
+  F.vx = (clamp(tx, -lim, lim) - F.x) / DT;
+  F.vy = (Math.min(0, ty) - F.y) / DT - statsOf(F).gravity * F.grav * DT;
 }
-// entre f0 e f1 o oponente fica preso no gancho da lâmina (ponto `joint` da pose), desde que o acerto `mask` tenha entrado.
-// `ground`: preso de pé (arrastado de joelhos); senão, pendurado no ar
-function cfGrip(M, F, O, f, f0, f1, o = {}) {
-  if (f < f0 || f > f1 || !(F.hitMask & (o.mask || 1)) || !CF_HELD_ST.has(O.st) || O.hp <= 0) return false;
-  const p = cfJointAt(F, f, o.joint || 'blade');
-  if (!p) return false;
-  const lim = cfLim(), k = o.k || 0.5;
-  const tx = clamp(F.x + F.face * (p[0] + (o.dx || 0)), -lim, lim);
-  if (o.ground && O.y >= -2 && O.st === 'hitstun') {
-    O.x = lerp(O.x, tx, k); O.vx = 0; O.noPush = 1;
-    O.stunT = Math.max(O.stunT, O.sf + 8);
-    const anim = o.anim || 'cfDragged';
-    if (O.anim !== anim) playAnim(O, anim);
-    if (f === f1) O.noPush = 0;
-    return true;
-  }
-  const ty = Math.min(-2, F.y + p[1] + (o.dy !== undefined ? o.dy : 90));
+// segura o rival num ponto do mundo (atordoado, sem deslizar). SIMETRIA: o rival integra a gravidade depois deste
+// roteiro quando ele é o slot 1 (o ceifador anda primeiro) e antes, quando é o slot 0. Ainda por andar, ele leva a
+// gravidade do quadro pré-compensada (com o fator de malabarismo do motor); já andado, fica parado. Nas duas ordens o
+// quadro termina com ele no mesmo lugar e com velocidade vertical zero (o primeiro quadro solto também fica igual)
+function cefHoldAt(O, x, y, k, anim) {
   if (O.st === 'hitstun') { setState(O, 'juggle'); O.stunT = 12; }
-  O.x = lerp(O.x, tx, k); O.y = lerp(O.y, ty, k);
-  O.vx = 0; O.vy = 0; O.grav = 1; O.noPush = 1;
+  O.x = lerp(O.x, clamp(x, -cefLim(), cefLim()), k); O.y = Math.min(-2, lerp(O.y, y, k));
+  O.vx = 0; O.grav = 1; O.noPush = 1;
+  O.vy = O.slot === 0 ? 0 : -statsOf(O).gravity * (O.st === 'juggle' ? 0.92 + O.juggle * 0.045 : 1) * DT;
   O.stunT = Math.max(O.stunT, O.sf + 8);
-  const anim = o.anim || 'cfHung';
-  if (O.anim !== anim) playAnim(O, anim);
+  if (anim && O.anim !== anim) playAnim(O, anim);
+}
+const CEF_PRESO = new Set(['hitstun', 'juggle']);
+// o primeiro acerto do combo entrou e o rival ainda está atordoado. SIMETRIA: dentro da janela em que o roteiro o
+// segura (f0 a f1), o rival volta para onde estava no fim do quadro anterior (O.hist): no slot 1 ele já integrou este
+// quadro antes do roteiro, no slot 0 ainda não. Fora da janela (o golpe final o lançou) ele voa livre
+function cefCanHold(F, O, f, f0, f1) {
+  if (!((F.hitMask & 1) && CEF_PRESO.has(O.st) && O.hp > 0 && F.connected && F.confirmed)) return false;
+  if (f === undefined || f < f0 || f > f1) return true;
+  const marca = F.mvAt * 4096 + f, h = O.hist && O.hist.length ? O.hist[O.hist.length - 1] : null;
+  if (h && O.cefReb !== marca) { O.cefReb = marca; O.x = h.x; O.y = h.y; }
+  return true;
+}
+// segura o rival de pé (ou no ar, onde estiver) enquanto a foice trabalha
+function cefPin(M, F, O, f, f0, f1, anim) {
+  if (f < f0 || f > f1 || !cefCanHold(F, O)) return false;
+  if (O.y < -2) { cefHoldAt(O, O.x, O.y, 0.4, 'airHit'); return true; }
+  O.vx = 0; O.noPush = 1;
+  O.stunT = Math.max(O.stunT, O.sf + 8);
+  if (anim && O.anim !== anim) playAnim(O, anim);
   if (f === f1) O.noPush = 0;
   return true;
 }
+const cefFaceO = (F, O) => { F.face = sgn(O.x - F.x) || F.face; };
+const cefGap = (F, O) => (O.x - F.x) * F.face;
+// SIMETRIA: o rival como estava no fim do quadro anterior (no slot 1 ele já andou neste quadro antes do roteiro dele)
+const cefOAnt = O => (typeof histAt === 'function' && histAt(O, 0)) || O;
+const cefGapAnt = (F, O) => (cefOAnt(O).x - F.x) * F.face;
+// o chaseTo do motor, com o rival do quadro anterior
+function cefChase(F, O, gap, maxV) {
+  const d = cefGapAnt(F, O) - gap;
+  F.vx = F.face * clamp(d * 14, -maxV * 0.3, maxV);
+}
+// o leapAfter do motor, com o rival do quadro anterior
+function cefSaltaAtras(F, O, vy, maxVx) {
+  F.vy = vy;
+  F.vx = clamp((cefOAnt(O).x - F.x) * 3, -maxVx, maxVx);
+}
+// empurra o rival junto, sem passar da parede
+function cefShove(F, O, dx) { O.x = clamp(O.x + F.face * dx, -cefLim(), cefLim()); O.vx = 0; }
+// lado do rival com desempate: colados no mesmo x, vale o lado anterior (o motor tem sgn(0) = 1)
+const cefLado = (F, O, ant) => { const d = O.x - F.x; return Math.abs(d) > 1 ? Math.sign(d) : (ant || F.face); };
 
 // ---------- poses de base ----------
-Object.assign(CHAR_DEFS.reaper.poses, cfPoses({
-  // gume curto: a mão sobe o cabo (pega curta), puxa a lâmina para trás do ombro e corta em diagonal na altura do peito
-  cfL1W: { hip: [-14, -74], ln: 4, hd: 12, hF: [-4, -24], hB: [-24, 20], fF: [34, 0], fB: [-42, 0], sa: -156, sg: 124 },
-  cfL1: { hip: [12, -72], ln: 24, hd: 4, hF: [52, -4], hB: [-28, 24], fF: [54, 0], fB: [-40, 0], sa: 14, sg: 124 },
-  cfL1End: { hip: [14, -70], ln: 28, hd: 8, hF: [38, 22], hB: [-30, 26], fF: [54, 0], fB: [-40, 0], sa: 64, sg: 124 },
-  // volta do cabo: torce a foice nas mãos e sobe de volta, a ponta da lâmina na frente
-  cfL2W: { hip: [-4, -64], ln: 30, hd: 10, hF: [32, 30], hB: [-18, 32], fF: [44, 0], fB: [-44, 0], sa: 84, sg: 112, aux: 1 },
-  cfL2: { hip: [14, -80], ln: -2, hd: -8, hF: [50, -18], hB: [-30, 18], fF: [50, 0], fB: [-40, 0], sa: -34, sg: 112, aux: 1 },
-  cfL2End: { hip: [10, -82], ln: -8, hd: -10, hF: [40, -40], hB: [-30, 14], fF: [48, 0], fB: [-40, 0], sa: -80, sg: 112, aux: 1 },
-  // gancho da nuca: a foice passa por cima, crava atrás do pescoço e puxa
-  cfL3W: { hip: [-16, -80], ln: -14, hd: 6, hF: [10, -50], hB: [-30, 4], fF: [36, 0], fB: [-46, 0], sa: -130, sg: 58 },
-  cfL3: { hip: [8, -74], ln: 16, hd: 2, hF: [56, -26], hB: [-24, 20], fF: [48, 0], fB: [-42, 0], sa: -14, sg: 58 },
-  cfL3Pull: { hip: [-14, -72], ln: -10, hd: 10, hF: [18, 6], hB: [-30, 14], fF: [40, 0], fB: [-46, 0], sa: 8, sg: 58 },
-  // Ceifada: arqueia para trás com a foice no alto e crava a lâmina no chão
-  cfHW: { hip: [-18, -86], ln: -26, hd: -12, hF: [-6, -62], hB: [-30, -10], fF: [38, 0], fB: [-48, 0], sa: -152, sg: 96, sbw: 1, sb: 26 },
-  cfHHit: { hip: [18, -56], ln: 40, hd: 8, hF: [48, 34], hB: [8, 34], fF: [62, 0], fB: [-46, 0], sa: 52, sg: 96, sbw: 1, sb: 26 },
-  cfHEnd: { hip: [14, -60], ln: 36, hd: 14, hF: [42, 38], hB: [4, 36], fF: [60, 0], fB: [-46, 0], sa: 66, sg: 96, sbw: 1, sb: 26 },
-  // Meia-Lua: a foice dá a volta inteira por trás e por cima e cai na frente, com um passo largo
-  cfHFW: { hip: [-18, -64], ln: 26, hd: 6, hF: [-34, 26], hB: [-46, 12], fF: [36, 0], fB: [-52, 0], sa: 162, sg: 70 },
-  cfHF1: { hip: [10, -82], ln: -8, hd: -10, hF: [30, -50], hB: [-26, 10], fF: [50, 0], fB: [-44, 0], sa: 296, sg: 70 },
-  cfHF2: { hip: [24, -66], ln: 30, hd: 4, hF: [56, -2], hB: [-22, 24], fF: [70, 0], fB: [-44, 0], sa: 370, sg: 70 },
-  cfHFEnd: { hip: [22, -62], ln: 34, hd: 10, hF: [40, 30], hB: [-26, 28], fF: [70, 0], fB: [-46, 0], sa: 420, sg: 70 },
-  // Lua Nascente: afunda, torce a lâmina e sobe com tudo, levando o oponente na ponta
-  cfHUW: { hip: [-6, -50], ln: 34, hd: 12, hF: [30, 34], hB: [-22, 30], fF: [42, 0], fB: [-46, 0], sa: 66, sg: 100, aux: 1 },
-  cfHUMid: { hip: [8, -76], ln: 8, hd: -4, hF: [52, -6], hB: [-26, 22], fF: [48, 0], fB: [-42, 0], sa: -24, sg: 100, aux: 1 },
-  cfHU: { hip: [6, -88], ln: -10, hd: -14, hF: [36, -44], hB: [-28, 14], fF: [40, -6], fB: [-36, 0], sa: -84, sg: 100, aux: 1 },
-  // Bota do Coveiro: a foice vai para trás no braço e a bota sola entra reta
-  cfKCh: { hip: [-8, -86], ln: -10, hd: 6, hF: [-26, -6], hB: [-34, 18], fF: [30, -54], fB: [-12, 0], sa: -150, sg: 60 },
-  cfK: { hip: [-12, -84], ln: -24, hd: 10, hF: [-30, -2], hB: [-40, 16], fF: [84, -66], fB: [-14, 0], sa: -160, sg: 60 },
-  // Rasteira da Cova: o corpo cai, a mão de trás apoia no chão e a perna varre
-  cfKDW: { hip: [-10, -50], ln: 30, hd: 10, hF: [-10, 26], hB: [-30, 40], fF: [30, 0], fB: [-40, 0], sa: -110, sg: 70 },
-  cfKD: { hip: [-6, -30], ln: 40, hd: 14, hF: [-20, 30], hB: [-38, 46], fF: [92, -4], fB: [-36, 0], sa: -130, sg: 70 },
-  // aéreos
-  cfJW: { hip: [-6, -92], ln: -24, hd: 10, hF: [-14, -44], hB: [-42, -6], fF: [30, -54], fB: [-20, -14], sa: -150, sg: 100 },
-  cfJL: { hip: [2, -88], ln: 18, hd: 4, hF: [54, 10], hB: [-30, 10], fF: [24, -36], fB: [-12, -16], sa: 34, sg: 100 },
-  cfJKCh: { hip: [0, -88], ln: 16, hd: 6, hF: [20, -20], hB: [-30, 10], fF: [26, -50], fB: [-6, -40], sa: -120, sg: 70 },
-  cfJK: { hip: [0, -88], ln: -18, hd: 4, hF: [10, -30], hB: [-40, 10], fF: [78, -24], fB: [-6, -40], sa: -140, sg: 70 },
-  cfJHW: { hip: [-4, -94], ln: -30, hd: 12, hF: [-8, -60], hB: [-40, -20], fF: [24, -60], fB: [-24, -18], sa: -166, sg: 96, sbw: 1, sb: 30 },
-  cfJH: { hip: [0, -88], ln: 42, hd: 18, hF: [44, 38], hB: [6, 30], fF: [-12, -40], fB: [-30, -30], sa: 88, sg: 96, sbw: 1, sb: 30 },
+// corpos das poses de corte (quadril, tronco, cabeça, pés); a mão e o cabo saem da mira
+const CEF_CORPO = {
+  passo: { hip: [2, -80], ln: 20, hd: 4, hB: [-26, 30], fF: [40, 0], fB: [-40, 0] },
+  baixo: { hip: [10, -54], ln: 34, hd: 0, hB: [-20, 30], fF: [56, 0], fB: [-50, 0] },
+  lanco: { hip: [26, -62], ln: 32, hd: -4, hB: [-30, 26], fF: [70, 0], fB: [-46, 0] },
+  alto: { hip: [-18, -80], ln: -16, hd: 6, hB: [-30, -20], fF: [36, 0], fB: [-46, 0] },
+  ar: { hip: [0, -90], ln: 14, hd: 4, hB: [-26, 20], fF: [14, -40], fB: [-18, -22] },
+};
+Object.assign(CEF_DEF.poses, cefPoses({
+  // pega curta: a mão sobe até perto da lâmina; preparo com a lâmina para trás do ombro, corte curto em diagonal
+  cefL1W: cefMira(CEF_CORPO.alto, -132, [10, -196]),
+  cefL1: cefMira(CEF_CORPO.passo, -72, [124, -128], { mais: { hd: 8 } }),
+  // revés do conto: o cabo dá a volta e o pé dele bate na frente; a lâmina fica para trás e para cima
+  cefL2W: { hip: [-8, -76], ln: 6, hd: 8, hF: [20, -20], hB: [-30, 20], fF: [38, 0], fB: [-42, 0], sa: -150, sg: 70 },
+  cefL2: { hip: [8, -72], ln: 24, hd: 2, hF: [-6, 34], hB: [24, 30], fF: [50, 0], fB: [-42, 0], sa: 168, sg: 104 },
+  // Ceifada: a foice sobe por trás do ombro (o peso dela inclina o corpo para trás) e cai num arco largo na cabeça
+  cefHW: cefMira(CEF_CORPO.alto, -176, [-60, -220], { mais: { hip: [-24, -80], ln: -24 } }),
+  cefH: cefMira({ hip: [24, -64], ln: 34, hd: 2, hB: [-24, 30], fF: [68, 0], fB: [-46, 0] }, -60, [188, -140]),
+  cefHSai: { hip: [18, -62], ln: 30, hd: 6, hF: [36, 26], hB: [-24, 30], fF: [66, 0], fB: [-46, 0], sa: 40, sg: 90 },
+  // Eito: passo largo, o corte rente à cintura e a volta do mesmo giro, de lâmina virada, por baixo
+  cefHFW: cefMira(CEF_CORPO.alto, -150, [-10, -200]),
+  cefHF1: cefMira(CEF_CORPO.lanco, -64, [192, -118]),
+  cefHF2: cefMira(CEF_CORPO.lanco, 100, [190, -72], { aux: 1 }),
+  // a volta continua por cima até fechar o giro (a mão sobe e o conto passa alto)
+  cefHFSai: { hip: [18, -66], ln: 24, hd: 4, hF: [30, -40], hB: [-26, 26], fF: [64, 0], fB: [-46, 0], sa: 160, sg: 40, aux: 1 },
+  // Garfada de Feno: a lâmina rente ao chão entra debaixo do rival e sobe de dorso
+  cefHUW: cefMira(CEF_CORPO.baixo, 112, [120, -26], { aux: 1 }),
+  cefHU: cefMira({ hip: [8, -76], ln: 10, hd: -14, hB: [-20, 30], fF: [46, 0], fB: [-40, 0] }, 58, [124, -96], { aux: 1 }),
+  cefHUSai: cefMira({ hip: [2, -82], ln: -6, hd: -20, hB: [-20, 20], fF: [40, 0], fB: [-40, 0] }, -10, [120, -196], { aux: 1 }),
+  // Sola de Terra: a foice de pé é a muleta, a sola vai no peito
+  cefSola: { hip: [0, -84], ln: -22, hd: 6, hF: [10, -2], hB: [-30, 14], fF: [86, -62], fB: [-10, 0], sa: -94, sg: 120 },
+  cefSolaW: { hip: [-4, -82], ln: -10, hd: 8, hF: [12, 2], hB: [-26, 20], fF: [30, -50], fB: [-12, 0], sa: -94, sg: 116 },
+  // Rasteira de Restolho: agachado na foice fincada atrás, a perna varre o restolho
+  cefRasteiraW: { hip: [0, -46], ln: 30, hd: 4, hF: [-24, 6], hB: [-40, 20], fF: [40, 0], fB: [-40, 0], sa: 176, sg: 30 },
+  cefRasteira: { hip: [20, -30], ln: 44, hd: -6, hF: [-30, -6], hB: [-46, 10], fF: [104, -4], fB: [-24, 0], sa: 186, sg: 30 },
+  // no ar
+  cefArW: cefMira(CEF_CORPO.ar, -150, [0, -200]),
+  cefArCorte: cefMira(CEF_CORPO.ar, -70, [118, -122]),
+  cefArSola: { hip: [0, -88], ln: -18, hd: 4, hF: [12, -10], hB: [-32, 12], fF: [82, -42], fB: [-8, -30], sa: -100, sg: 60 },
+  cefArAlto: cefMira({ hip: [0, -92], ln: -20, hd: -6, hB: [-30, -10], fF: [20, -40], fB: [-12, -24] }, -160, [-30, -230]),
+  cefArCai: cefMira({ hip: [0, -88], ln: 40, hd: 16, hB: [-20, 30], fF: [-14, -40], fB: [-30, -50] }, 20, [116, -6]),
 }));
 
 MOVES.reaper = {
   L1: {
-    name: 'Gume Curto', s: 5, a: 3, r: 12,
-    anim: [[0, 'ready'], [3, { p: 'cfL1W', gh: 0.2 }, 'o'], [5, { p: 'cfL1', gh: 0.9 }, 'snap'], [8, { p: 'cfL1', gh: 0.5 }], [13, { p: 'cfL1End', gh: 0.1 }, 'o'], [20, { p: 'ready', gh: 0 }, 'sine']],
-    vel: [[0, 0], [3, 200], [6, 0]],
-    hits: [{ f: 5, n: 3, seg: CF_SCL, pad: 17, dmg: 34, stun: 18, bstun: 11, kb: [190, 0], stop: 4, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 10 }],
-    ev: [[5, 'cfSwing']],
-    cancel: ['L2', 'K', 'HF', 'HU', 'S', 'X'], cw: [5, 15],
+    name: 'Pega Curta', s: 5, a: 3, r: 12,
+    anim: [[0, 'ready'], [3, 'cefL1W', 'o'], [5, { p: 'cefL1', gh: 0.5 }, 'snap'], [8, 'cefL1'], [13, { p: 'cefL1', hip: [-2, -78], ln: 14, gh: 0 }, 'o'], [20, 'ready', 'sine']],
+    vel: [[0, 0], [2, 180], [6, 0]],
+    hits: [{ f: 5, n: 3, seg: CEF_LAM, pad: CEF_PAD, dmg: 36, stun: 18, bstun: 10, kb: [190, 0], stop: 4, h: 'mid', fx: 'cefCorte', sfx: 'cefCorte', cefLam: true }],
+    ev: [[5, 'cefFioFx']],
+    cancel: ['L2', 'K', 'HF', 'HU', 'S', 'X'], cw: [5, 16],
   },
   L2: {
-    name: 'Volta do Cabo', s: 6, a: 3, r: 13,
-    anim: [[0, 'cfL1End'], [3, { p: 'cfL2W', gh: 0.2 }, 'o'], [6, { p: 'cfL2', gh: 0.9 }, 'snap'], [9, { p: 'cfL2', gh: 0.4 }], [15, { p: 'cfL2End', gh: 0.1 }, 'o'], [22, { p: 'ready', gh: 0 }, 'sine']],
-    vel: [[0, 0], [3, 170], [7, 0]],
-    hits: [{ f: 6, n: 3, seg: CF_TW, pad: 20, dmg: 30, stun: 22, bstun: 12, kb: [230, 0], stop: 5, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 8 }],
-    ev: [[6, 'cfSwing']],
-    cancel: ['L3', 'H', 'HF', 'HU', 'K', 'S', 'X'], cw: [6, 17],
+    name: 'Revés do Conto', s: 6, a: 3, r: 13,
+    anim: [[0, 'cefL1'], [3, 'cefL2W', 'o'], [6, { p: 'cefL2', gh: 0.4 }, 'snap'], [9, 'cefL2'], [15, { p: 'cefL2', hip: [2, -74], ln: 14, gh: 0 }, 'o'], [22, 'ready', 'sine']],
+    vel: [[0, 0], [3, 200], [7, 0]],
+    hits: [{ f: 6, n: 3, seg: CEF_CONTO, pad: 16, dmg: 32, stun: 20, bstun: 12, kb: [220, 0], stop: 5, h: 'mid', fx: 'cefConto', sfx: 'cefConto' }],
+    ev: [[6, 'cefContoFx']],
+    cancel: ['H', 'HF', 'HU', 'K', 'S', 'X'], cw: [6, 18],
   },
-  // a lâmina passa por cima, crava na nuca e puxa o oponente de volta para perto
-  L3: {
-    name: 'Gancho da Nuca', s: 9, a: 4, r: 16,
-    anim: [[0, 'cfL2'], [4, { p: 'cfL3W', gh: 0.2 }, 'o'], [9, { p: 'cfL3', gh: 0.9 }, 'snap'], [12, { p: 'cfL3Pull', gh: 0.6 }, 'o'], [18, 'cfL3Pull'], [29, { p: 'ready', gh: 0 }, 'sine']],
-    vel: [[0, 0], [4, 260], [9, 60], [11, -160], [15, 0]],
-    hits: [{ f: 9, n: 4, seg: CF_SCL, pad: 22, dmg: 44, stun: 26, bstun: 13, kb: [100, 0], pullTo: 74, stop: 6, h: 'high', fx: 'cfHook', sfx: 'cfHook', cut: 14, big: 1 }],
-    ev: [[9, 'cfSwing'], [11, 'cfYank']],
-    cancel: ['S', 'X'], cw: [9, 24],
-  },
-  // a Ceifada: segure o pesado para carregar; carregada ao máximo quebra a guarda e colhe metade da sangria; com o Cálice
-  // no primeiro nível, solta o Crescente de Sangue (bebe um terço)
+  // a Ceifada: preparo grande, arco largo; a lâmina passa do alvo e leva o corpo meio passo antes de assentar (o giro
+  // continua na recuperação até fechar a volta: coreografia, não estado)
   H: {
-    name: 'Ceifada', s: 14, a: 4, r: 21,
-    anim: [[0, 'ready'], [8, { p: 'cfHW', gh: 0.2 }, 'o'], [11, { p: 'cfHW', hip: [-20, -88], gh: 0.3 }], [14, { p: 'cfHHit', gh: 1 }, 'snap'], [18, { p: 'cfHHit', gh: 0.6 }], [27, { p: 'cfHEnd', gh: 0.15 }], [39, { p: 'ready', gh: 0 }, 'sine']],
-    vel: [[0, 0], [12, 0], [14, 240], [17, 0]],
+    name: 'Ceifada', s: 15, a: 4, r: 23,
+    anim: [[0, 'ready'], [8, { p: 'cefHW', gh: 0.2 }, 'o'], [11, { p: 'cefHW', hip: [-26, -82], ln: -28 }], [13, { p: 'cefHW', sa: -190 }],
+      [15, { p: 'cefH', gh: 0.7 }, 'snap'], [19, { p: 'cefH', sa: -52 }], [26, { p: 'cefHSai', sa: 40, gh: 0.3 }, 'o'], [34, { p: 'cefHSai', sa: 150, gh: 0 }, 'sine'], [42, { p: 'ready', sa: 264 }, 'sine']],
+    vel: [[0, 0], [13, 0], [15, 260], [19, 0], [22, 90], [28, 0]],
     charge: { at: 11, min: 18, max: 45, btn: IN.HEAVY },
     hits: [{
-      f: 14, n: 4, seg: CF_SCL, pad: 20, dmg: 86, stun: 24, bstun: 17, kb: [360, 0], stop: 7, h: 'high', fx: 'cfCutBig', sfx: 'cfHeavy', big: 1, cut: 20,
-      ch: { dmg: 112, gbreak: true, kb: [560, -480], stop: 11, g: 100, big: 2, fx: 'cfCutHuge', reap: 0.5 },
+      f: 15, n: 4, seg: CEF_LAM_AV, pad: CEF_PAD, dmg: 95, stun: 24, bstun: 17, kb: [360, 0], stop: 8, h: 'high', fx: 'cefCorteGrande', sfx: 'cefCorteGrande', g: 34, big: 1, cefLam: true,
+      ch: { dmg: 124, gbreak: true, kb: [560, -480], stop: 11, g: 100, big: 2 },
     }],
-    ev: [[8, 'cfRaise'], [14, 'scytheChop']],
-    script(M, F, O, f) {
-      cfInit(M, F);
-      if (f === 14 && F.chargeLv >= 2 && F.cfBlood >= CF_CRESCENT_COST && F.cfCresSeq !== F.aseq) {
-        F.cfCresSeq = F.aseq; F.cfBlood -= CF_CRESCENT_COST;
-        spawnProjectile(M, F, O, 'cfCrescent', {});
-      }
-    },
-    cancel: ['S', 'X'], cw: [14, 27],
+    ev: [[8, 'cefErgueFx'], [15, 'cefArcoFx']],
+    cancel: ['S', 'X'], cw: [15, 30],
   },
-  // a foice dá a volta inteira por trás e cai na frente com um passo largo: dois cortes
   HF: {
-    name: 'Meia-Lua', s: 11, a: 6, r: 20,
-    anim: [
-      [0, 'ready'], [6, { p: 'cfHFW', gh: 0.2 }, 'o'], [11, { p: 'cfHF1', gh: 1 }, 'snap'], [14, { p: 'cfHF2', gh: 1 }, 'l'], [17, { p: 'cfHF2', sa: 386, gh: 0.6 }],
-      [26, { p: 'cfHFEnd', gh: 0.1 }, 'o'], [37, { p: 'ready', sa: 259, gh: 0 }, 'sine'],
-    ],
-    vel: [[0, 0], [6, 0], [9, 640], [15, 280], [18, 0]],
+    name: 'Eito', s: 12, a: 6, r: 22,
+    anim: [[0, 'ready'], [7, { p: 'cefHFW', gh: 0.2 }, 'o'], [10, { p: 'cefHFW', sa: -160 }], [12, { p: 'cefHF1', gh: 0.6 }, 'snap'], [14, 'cefHF1'],
+      [15, { p: 'cefHF2', gh: 0.6 }, 'snap'], [17, 'cefHF2'], [24, { p: 'cefHFSai', sa: 160, gh: 0.2 }, 'o'], [32, { p: 'cefHFSai', sa: 220, gh: 0 }, 'sine'], [40, { p: 'ready', sa: 264 }, 'sine']],
+    vel: [[0, 0], [8, 0], [10, 520], [15, 300], [18, 0]],
     hits: [
-      { f: 11, n: 3, seg: CF_SCL, pad: 18, dmg: 40, stun: 22, bstun: 10, kb: [120, 0], stop: 4, h: 'mid', fx: 'cfCut', sfx: 'cfSlash', cut: 10 },
-      { f: 14, n: 3, seg: CF_SCL, pad: 20, dmg: 48, stun: 24, bstun: 14, kb: [460, 0], stop: 7, h: 'mid', fx: 'cfCutBig', sfx: 'cfHeavy', big: 1, cut: 14 },
+      { f: 12, n: 3, seg: CEF_LAM_AV, pad: CEF_PAD, dmg: 43, stun: 22, bstun: 12, kb: [120, 0], stop: 5, h: 'mid', fx: 'cefCorte', sfx: 'cefCorte', cefLam: true },
+      { f: 15, n: 3, seg: CEF_LAM_AV, pad: CEF_PAD, dmg: 54, stun: 22, bstun: 14, kb: [460, 0], stop: 7, h: 'mid', fx: 'cefCorteGrande', sfx: 'cefCorteGrande', big: 1, cefLam: true },
     ],
-    ev: [[6, 'cfSpinStart'], [11, 'cfSwing']],
-    cancel: ['S', 'X'], cw: [14, 28],
+    ev: [[10, 'cefPisaFx'], [12, 'cefArcoFx'], [15, 'cefArcoFx']],
+    cancel: ['S', 'X'], cw: [15, 30],
   },
   HU: {
-    name: 'Lua Nascente', s: 9, a: 4, r: 23,
-    anim: [[0, 'ready'], [5, { p: 'cfHUW', gh: 0.2 }, 'o'], [9, { p: 'cfHUMid', gh: 1 }, 'snap'], [12, { p: 'cfHU', gh: 0.8 }, 'o'], [15, { p: 'cfHU', gh: 0.3 }], [36, { p: 'ready', gh: 0 }, 'sine']],
-    vel: [[0, 0], [5, 160], [9, 0]],
-    hits: [{ f: 9, n: 4, seg: CF_TW, pad: 22, dmg: 62, stun: 30, bstun: 14, kb: [80, -1180], stop: 7, h: 'mid', fx: 'cfCutBig', sfx: 'cfHeavy', big: 1, jp: 0, cut: 14 }],
-    ev: [[9, 'cfRiseArc']],
-    jc: true, cancel: ['S', 'X'], cw: [9, 25],
+    name: 'Garfada de Feno', s: 9, a: 4, r: 23,
+    anim: [[0, 'ready'], [5, 'cefHUW', 'o'], [9, { p: 'cefHU', gh: 0.6 }, 'snap'], [13, 'cefHU'], [22, { p: 'cefHUSai', gh: 0 }, 'o'], [36, 'ready', 'sine']],
+    vel: [[0, 0], [4, 160], [9, 0]],
+    hits: [{ f: 9, n: 4, seg: CEF_LAM, pad: CEF_PAD, dmg: 68, stun: 30, bstun: 14, kb: [80, -1180], stop: 7, h: 'mid', fx: 'cefCorteGrande', sfx: 'cefCorte', big: 1, jp: 0, cefLam: true }],
+    ev: [[5, 'cefTerraFx'], [9, 'cefArcoFx']],
+    jc: true, cancel: ['S', 'X'], cw: [9, 26],
   },
   K: {
-    name: 'Bota do Coveiro', s: 7, a: 4, r: 15,
-    anim: [[0, 'ready'], [4, { p: 'cfKCh', gh: 0.1 }, 'o'], [7, { p: 'cfK', gh: 0.7 }, 'snap'], [11, { p: 'cfK', gh: 0.3 }], [18, { p: 'cfKCh', gh: 0 }, 'o'], [26, 'ready', 'sine']],
+    name: 'Sola de Terra', s: 7, a: 4, r: 15,
+    anim: [[0, 'ready'], [4, 'cefSolaW', 'o'], [7, { p: 'cefSola', gh: 0.4 }, 'snap'], [11, 'cefSola'], [17, { p: 'cefSolaW', gh: 0 }, 'o'], [26, 'ready', 'sine']],
     vel: [[0, 0], [5, 110], [8, 0]],
-    hits: [{ f: 7, n: 4, seg: CF_LEG_HIP, pad: 20, dmg: 50, stun: 18, bstun: 13, kb: [400, 0], stop: 6, h: 'mid', fx: 'cfKick', sfx: 'cfKick' }],
-    cancel: ['H', 'HF', 'HU', 'S', 'X'], cw: [7, 19],
+    hits: [{ f: 7, n: 4, seg: CEF_PERNA, pad: 20, dmg: 54, stun: 18, bstun: 13, kb: [400, 0], stop: 6, h: 'mid', fx: 'cefSola', sfx: 'cefSola' }],
+    ev: [[7, 'cefPoeiraFx']],
+    cancel: ['H', 'HF', 'HU', 'S', 'X'], cw: [7, 20],
   },
   KD: {
-    name: 'Rasteira da Cova', s: 9, a: 5, r: 18,
-    anim: [[0, 'ready'], [5, { p: 'cfKDW', gh: 0.1 }, 'o'], [9, { p: 'cfKD', gh: 0.8 }, 'snap'], [14, { p: 'cfKD', gh: 0.3 }], [22, { p: 'cfKDW', gh: 0 }, 'o'], [32, 'ready', 'sine']],
-    hits: [{ f: 9, n: 5, seg: CF_LEG, pad: 20, dmg: 48, stun: 20, bstun: 12, kb: [200, 0], kd: true, stop: 6, h: 'low', fx: 'cfKick', sfx: 'cfKick' }],
-    ev: [[9, 'cfSweepDust']],
+    name: 'Rasteira de Restolho', s: 9, a: 5, r: 18,
+    anim: [[0, 'ready'], [5, 'cefRasteiraW', 'o'], [9, { p: 'cefRasteira', gh: 0.5 }, 'snap'], [14, 'cefRasteira'], [22, { p: 'cefRasteiraW', gh: 0 }, 'o'], [32, 'ready', 'sine']],
+    vel: [[0, 0], [5, 160], [9, 0]],
+    hits: [{ f: 9, n: 5, seg: CEF_PERNA_Q, pad: 18, dmg: 52, stun: 20, bstun: 12, kb: [190, 0], kd: true, stop: 6, h: 'low', fx: 'cefSola', sfx: 'cefTerra' }],
+    ev: [[9, 'cefRestolhoFx']],
     cancel: ['S', 'X'], cw: [9, 22],
   },
   JL: {
-    name: 'Corte Aéreo', s: 6, a: 4, r: 12, air: true, landLag: 5,
-    anim: [[0, CF_AIR], [3, { p: 'cfJW', gh: 0.2 }, 'o'], [6, { p: 'cfJL', gh: 0.9 }, 'snap'], [10, { p: 'cfJL', gh: 0.4 }], [22, { p: CF_AIR, gh: 0 }, 'sine']],
-    hits: [{ f: 6, n: 4, seg: CF_SC, pad: 18, dmg: 40, stun: 18, kb: [200, -180], akb: [180, -360], stop: 4, h: 'high', fx: 'cfCut', sfx: 'cfSlash', cut: 10 }],
-    ev: [[6, 'cfSwing']],
-    cancel: ['JK', 'JH', 'JS', 'JLD', 'JKD', 'JHD', 'JSD'], cw: [6, 17],
+    name: 'Corte de Passagem', s: 6, a: 4, r: 12, air: true, landLag: 5,
+    anim: [[0, 'cefFall'], [3, 'cefArW', 'o'], [6, { p: 'cefArCorte', gh: 0.5 }, 'snap'], [10, 'cefArCorte'], [22, { p: 'cefFall', gh: 0 }, 'sine']],
+    hits: [{ f: 6, n: 4, seg: CEF_LAM, pad: CEF_PAD, dmg: 41, stun: 18, kb: [190, -170], akb: [170, -340], stop: 4, h: 'high', fx: 'cefCorte', sfx: 'cefCorte', cefLam: true }],
+    ev: [[6, 'cefFioFx']],
+    cancel: ['JK', 'JH', 'JS'], cw: [6, 17],
   },
   JK: {
-    name: 'Bota Aérea', s: 6, a: 6, r: 12, air: true, landLag: 6,
-    anim: [[0, CF_AIR], [4, 'cfJKCh', 'o'], [6, { p: 'cfJK', gh: 0.5 }, 'snap'], [12, 'cfJK'], [24, CF_AIR, 'sine']],
-    hits: [{ f: 6, n: 6, seg: CF_LEG, pad: 20, dmg: 48, stun: 20, kb: [320, -120], akb: [280, -340], stop: 5, h: 'high', fx: 'cfKick', sfx: 'cfKick' }],
-    cancel: ['JH', 'JS', 'JHD', 'JSD'], cw: [6, 18],
+    name: 'Sola no Ar', s: 6, a: 6, r: 12, air: true, landLag: 6,
+    anim: [[0, 'cefFall'], [4, { p: 'cefArSola', ln: 6, fF: [26, -44] }, 'o'], [6, { p: 'cefArSola', gh: 0.5 }, 'snap'], [12, 'cefArSola'], [24, { p: 'cefFall', gh: 0 }, 'sine']],
+    hits: [{ f: 6, n: 6, seg: CEF_PERNA, pad: 20, dmg: 50, stun: 20, kb: [300, -120], akb: [270, -330], stop: 5, h: 'mid', fx: 'cefSola', sfx: 'cefSola' }],
+    cancel: ['JH', 'JS'], cw: [6, 18],
   },
   JH: {
-    name: 'Foice Cadente', s: 10, a: 6, r: 16, air: true, landLag: 10,
-    anim: [[0, CF_AIR], [6, { p: 'cfJHW', rot: -24, gh: 0.3 }, 'o'], [10, { p: 'cfJH', rot: 0, gh: 1 }, 'snap'], [16, { p: 'cfJH', gh: 0.5 }], [32, { p: CF_AIR, gh: 0 }, 'sine']],
-    hits: [{ f: 10, n: 6, seg: CF_SC, pad: 20, dmg: 72, stun: 22, kb: [220, -200], akb: [150, 1000], gb: true, stop: 8, h: 'high', fx: 'cfCutBig', sfx: 'cfHeavy', big: 1, cut: 18 }],
-    ev: [[6, 'cfRaise'], [10, 'cfSwing']],
-    cancel: ['JS', 'JSD'], cw: [10, 21],
+    name: 'Gadanha Cadente', s: 10, a: 6, r: 16, air: true, landLag: 10,
+    anim: [[0, 'cefFall'], [7, { p: 'cefArAlto', gh: 0.2 }, 'o'], [10, { p: 'cefArCai', gh: 0.6 }, 'snap'], [16, 'cefArCai'], [32, { p: 'cefFall', gh: 0 }, 'sine']],
+    hits: [{ f: 10, n: 6, seg: CEF_LAM, pad: CEF_PAD, dmg: 79, stun: 22, kb: [210, -200], akb: [140, 980], gb: true, stop: 8, h: 'high', fx: 'cefCorteGrande', sfx: 'cefCorteGrande', big: 1, cefLam: true }],
+    ev: [[10, 'cefArcoFx']],
+    cancel: ['JS'], cw: [10, 21],
   },
-};
-
-// cutucar de meia distância: a foice alcança longe (a corrente mais ainda); perto, cortes que abrem sangria e fecham colhendo
-AI_DATA.reaper = {
-  plan: 'rush', range: 190, keep: 230, poke: ['L1', 'K', 'KD', 'HF', 'SN'], far: ['SN'], mid: ['SN', 'HF', 'SF'], approach: ['SF', 'HF'],
-  antiAir: ['HU', 'SU'],
-  combos: [['L1', 'L2', 'L3'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['K', 'HF'], ['L1', 'L2', 'SD'], ['L1', 'K', 'H']],
-  punish: [['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['HF'], ['L1', 'L2', 'L3', 'SD']],
 };

@@ -1,153 +1,183 @@
-// Apresentação do Ceifador de Sangue: o arquivo de efeitos carrega sozinho e cobre todo efeito que os golpes pedem; a
-// ceifada só marca o chão quando a foice o alcança; o desenho próprio (traje, foice, corrente que voa, HUD do Cálice) roda a
-// luta inteira, o boneco da seleção e a invisibilidade sem exceção nem NaN; os golpes básicos têm eco no impacto e voltam
-// à guarda sem rastro.
+// Testes do Ceifador de Sangue (porte 4.5), segunda parte: a vista 4.5 e o desenho (canvas de mentira; Puppet sem
+// partida) — perfil registrado, esqueleto, cordas, gotas e pano finitos numa partida inteira; o palmo de flutuação
+// (ponta do pé a 6 u ou mais do piso andando, pé de apoio no chão nos quadros ativos); o desenho da lâmina contra a
+// caixa (±4 u nos cortes horizontais; nos que sobem ou descem, a lâmina de sangue avança o alcance em x); as gotas somem
+// antes do piso; HUD e rótulos. A mecânica está em tests/reaper.test.mjs.
 // Rodar: node --test tests/reaper-visual.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { simFiles } from './harness.mjs';
+import { porteFiles, PORTE_IDS } from './final-harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-// efeitos sem o desenho do lutador (o arquivo de efeitos não pode depender dele no carregamento)
-function loadEffects() {
-  const files = ['src/engine/math.js', 'src/engine/pose.js', 'src/fx/particles.js', 'src/fx/decals.js', 'src/fx/effects.js', 'src/fx/presets.js'];
-  const env = `
-    const PROJ = { cfSickle: {}, cfXChain: {}, cfThorns: {}, cfCrescent: {} };
-    const PROJ_SFX = {}, MVFX_SFX = {}, ELEMENT_SFX = {}, Supreme = { extra: {} };
-    const Sound = { sfx() {} }, Camera = { shake() {} }, ScreenFX = { doFlash() {}, darkTarget: 0 };
-  `;
-  const api = `
-    Particles.init();
-    Decals.ctx = new Proxy({}, { get: (target, key) => target[key] || (() => {}) });
-    ({ FXP, FXD, Effects, Particles, PT, PROJ, Supreme, MVFX_SFX, PROJ_SFX, ELEMENT_SFX })
-  `;
-  return vm.runInNewContext(`${files.map(read).join('\n;\n')}\n${env}\n${read('src/fx/reaper.js')}\n${api}`, { console });
+function viewCtx() {
+  const html = read('index.html');
+  const all = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
+  const alien = new RegExp(`fighters/draw-(${PORTE_IDS.filter(x => x !== 'reaper').join('|')})(-[a-z]+)?\\.js$`);
+  const views = all.filter(f => (/src\/(v2|v3|v4)\/(?!kairos|debris)|fighters\/(ragdoll|view|draw[a-z-]*)\.js/.test(f)) && !alien.test(f));
+  const ctx = vm.createContext({ console: { log() {}, error: console.error, warn: (...a) => { throw new Error('aviso: ' + a.join(' ')); } }, location: { search: '' },
+    Particles: { spawn() {}, burst() {} }, PT: {}, Decals: new Proxy({}, { get: () => () => {} }) });
+  const code = [...porteFiles('reaper'), ...views].map(f => `// ---- ${f}\n${read(f)}`).join('\n;\n');
+  const K = vm.runInContext(`${code}\n;({ buildRoster, CHARS, createMatch, stepMatch, createAI, aiInput, makeFighterView, sampleSkel, startMove, NP, PX, IN, drawFighter, drawShadow, cefLaminaGeo,
+    V45: typeof FighterViewV45 !== 'undefined' ? FighterViewV45 : null, MOTION45: typeof MOTION45 !== 'undefined' ? MOTION45 : null })`, ctx, { filename: 'reaper-view.js' });
+  K.buildRoster();
+  return K;
 }
-
-// simulação + vistas (sem o pós do Kairos) + desenho genérico e o do ceifador
-const html = read('index.html');
-const all = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-const views = all.filter(f => /src\/(v2|v3|v4)\/(?!kairos|debris)|fighters\/(ragdoll|view)\.js/.test(f));
-const draws = ['src/fighters/draw.js', 'src/fighters/draw-reaper-rig.js', 'src/fighters/draw-reaper.js'];
-const K = vm.runInContext(`var G = { M: null };\n${[...simFiles(), ...views, ...draws].map(read).join('\n;\n')}\n;({ G, buildRoster, createMatch, stepMatch, startMove, makeFighterView, FighterViewV4, CHARS, MOVES, PROJ, CINE, IN, PX, NP, sampleAnim, drawFighter, cfFlyingScythe })`, vm.createContext({ console }));
-K.buildRoster();
+function mockCanvas2D() {
+  const check = (...nums) => { for (const v of nums) assert.ok(Number.isFinite(v), `canvas recebeu valor não finito: ${v}`); };
+  const grad = () => ({ addColorStop(o) { check(o); } });
+  return {
+    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, lineCap: 'butt', lineJoin: 'miter', globalCompositeOperation: 'source-over', font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic',
+    save() {}, restore() {}, beginPath() {}, closePath() {}, clip() {}, fill() {}, stroke() {},
+    moveTo(x, y) { check(x, y); }, lineTo(x, y) { check(x, y); },
+    quadraticCurveTo(a, b, c, d) { check(a, b, c, d); }, bezierCurveTo(a, b, c, d, e, f) { check(a, b, c, d, e, f); },
+    arc(x, y, r, a0, a1) { check(x, y, r, a0, a1); assert.ok(r >= 0); },
+    ellipse(x, y, rx, ry, rot, a0, a1) { check(x, y, rx, ry, rot, a0, a1); assert.ok(rx >= 0 && ry >= 0); },
+    rect(x, y, w, h) { check(x, y, w, h); }, fillRect(x, y, w, h) { check(x, y, w, h); }, strokeRect(x, y, w, h) { check(x, y, w, h); },
+    translate(x, y) { check(x, y); }, rotate(a) { check(a); }, scale(x, y) { check(x, y); }, transform() {}, setTransform() {},
+    createLinearGradient(a, b, c, d) { check(a, b, c, d); return grad(); }, createRadialGradient(a, b, c, d, e, f) { check(a, b, c, d, e, f); return grad(); },
+    getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: 640, f: 520 }; }, canvas: { width: 1280, height: 720 },
+    fillText(t, x, y) { check(x, y); }, strokeText(t, x, y) { check(x, y); }, measureText() { return { width: 40 }; },
+  };
+}
+function finito(view, label) {
+  for (const j of ['hip', 'neck', 'head', 'eF', 'hF', 'eB', 'hB', 'kF', 'fF', 'kB', 'fB']) {
+    const p = view.S[j];
+    assert.ok(p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 6000 && Math.abs(p[1]) < 6000, `${label}: ${j} = ${p}`);
+  }
+  const ex = view.extra;
+  assert.ok(ex && ex.cef && Number.isFinite(ex.g) && Number.isFinite(ex.mola.x[0]) && Math.abs(ex.mola.x[0]) <= 0.61, `${label}: aparelho`);
+  for (const r of [ex.capuz, ex.pedra, ...ex.atad, ...ex.espigas, ...ex.fios]) if (r.ready) for (const q of r.pts) assert.ok(Number.isFinite(q[0]) && Number.isFinite(q[1]), `${label}: corda`);
+  for (const g of ex.gotas) assert.ok(g.y < -12 && Number.isFinite(g.x), `${label}: gota abaixo de 12 do piso`);
+  for (const cl of view.cloths || []) if (cl.ready) for (let i = 0; i < cl.x.length; i++) assert.ok(Number.isFinite(cl.x[i]) && Number.isFinite(cl.y[i]), `${label}: pano ${cl.cfg.cef}`);
+  assert.equal(ex.clothResets, 0, `${label}: o pano disparou`);
+}
+const K = viewCtx();
 const C = K.CHARS.reaper;
 
-function fakeCtx() {
-  const n = { fill: 0, stroke: 0 };
-  const grad = { addColorStop() {} };
-  const ctx = new Proxy({}, {
-    get(t, k) {
-      if (k === 'fill' || k === 'stroke') return () => { n[k]++; };
-      if (k === 'createRadialGradient' || k === 'createLinearGradient') return () => grad;
-      if (k === 'measureText') return () => ({ width: 10 });
-      if (k in t) return t[k];
-      return () => {};
-    },
-    set(t, k, v) { t[k] = v; return true; },
-  });
-  ctx.globalAlpha = 1;
-  return { ctx, n };
-}
-const finitePt = p => p.every(v => Number.isFinite(v) && Math.abs(v) < 5000);
-
-test('o arquivo de efeitos carrega sozinho e cobre todo impacto, evento e projétil do kit', () => {
-  const fx = loadEffects();
-  const hitFx = new Set(), mvfx = new Set();
-  for (const d of Object.values(K.MOVES.reaper)) {
-    for (const h of d.hits || []) { hitFx.add(h.fx); if (h.ch && h.ch.fx) hitFx.add(h.ch.fx); }
-    for (const e of d.ev || []) mvfx.add(e[1]);
+test('vista 4.5: perfil registrado; o Puppet (sem partida) desenha boiando; partida inteira com esqueleto, cordas, gotas e pano finitos', () => {
+  assert.ok(K.MOTION45 && K.MOTION45.reaper, 'perfil em MOTION45');
+  const ctx2d = mockCanvas2D();
+  const puppetF = { char: 'reaper', slot: 0, x: 0, y: 0, vx: 0, vy: 0, face: 1, st: 'idle', anim: 'idle', af: 0, aseq: 0, armorT: 0 };
+  const pView = K.makeFighterView(puppetF, 0);
+  assert.ok(pView instanceof K.V45, 'vista 4.5');
+  for (let i = 0; i < 600; i++) {
+    pView.step(puppetF, false);
+    if (i % 5 === 0) { K.drawShadow(ctx2d, pView.S); K.drawFighter(ctx2d, pView, pView.S, { time: i / 60, frame: i, alpha: 1, M: null }); }
   }
-  for (const p of ['cfSickle', 'cfXChain', 'cfThorns', 'cfCrescent']) hitFx.add(K.PROJ[p].hit.fx);
-  const cine = K.CINE.cfBloodMoon;
-  for (const e of cine.events) if (e[1] === 'dmg') hitFx.add(e[2].fx); else assert.ok(fx.Supreme.extra[e[1]], `efeito da cinemática ${e[1]}`);
-  hitFx.add(cine.final.hit.fx);
-  for (const f of hitFx) assert.equal(typeof fx.FXP.hitTypes[f], 'function', `impacto ${f}`);
-  for (const m of mvfx) assert.equal(typeof fx.FXP.moves[m], 'function', `evento ${m}`);
-  for (const ev of ['cfCut', 'cfHarvest', 'cfSpill', 'cfDrink']) assert.equal(typeof fx.FXP.events[ev], 'function', `evento da mecânica ${ev}`);
-  for (const p of ['cfSickle', 'cfXChain', 'cfThorns', 'cfCrescent']) assert.equal(typeof fx.PROJ[p].draw, 'function', `desenho do projétil ${p}`);
-  // impactos rodam sem quebrar
-  for (const f of hitFx) fx.FXP.hitTypes[f](100, -100, 1, 2, 80);
-  assert.ok(fx.Effects.list.some(e => e.type === 'cfRend'), 'o corte deixa o rasgo carmesim');
+  finito(pView, 'Puppet');
+  assert.ok(pView.cefM.boia > 8.5 && pView.cefM.boia <= 10, 'o Puppet boia um palmo');
+  assert.equal(C.look.hudLabel(null, puppetF), null);
+
+  const M = K.createMatch({ p1: 'reaper', p2: 'koi', seed: 9 });
+  const vs = M.fighters.map((F, i) => K.makeFighterView(F, i));
+  const ai = [K.createAI(0, 'aggressive', 19), K.createAI(1, 'chaotic', 23)];
+  let f = 0;
+  while (M.phase !== 'matchEnd' && f < 60 * 60 * 4) {
+    K.stepMatch(M, [K.aiInput(ai[0], M), K.aiInput(ai[1], M)]);
+    if (f % 240 === 0 && M.phase === 'fight') M.fighters[0].cefGume = Math.min(120, M.fighters[0].cefGume + 40);
+    vs.forEach((v, i) => v.step(M.fighters[i], M.hitstop > 0));
+    if (f % 4 === 0) {
+      K.drawFighter(ctx2d, vs[0], vs[0].S, { time: f / 60, frame: f, alpha: 1, M });
+      C.look.hudDraw(ctx2d, M, M.fighters[0], { x: 40, y: 640, w: 400, h: 16, K: 1, side: 0 });
+      C.look.hudDraw(ctx2d, M, M.fighters[0], { x: 840, y: 640, w: 400, h: 16, K: 1, side: 1 });
+      assert.ok(C.look.hudLabel(M, M.fighters[0]).text.length > 0);
+    }
+    finito(vs[0], `quadro ${f}`);
+    f++;
+  }
 });
 
-test('ceifada no ar não marca o chão; junto ao chão marca exatamente na ponta da foice', () => {
-  let fx = loadEffects();
-  assert.equal(fx.FXP.moves.scytheChop({ face: 1 }, { S: { tip: [120, -120], hF: [20, -100] } }), false);
-  assert.ok(!fx.Effects.list.some(e => e.type === 'ring'));
-  assert.ok([...fx.Particles.type.slice(0, fx.Particles.n)].every(t => t !== fx.PT.SPARK));
-  fx = loadEffects();
-  fx.FXP.moves.scytheChop({ face: -1 }, { S: { tip: [95, -6], hF: [20, -90] } });
-  assert.ok(fx.Effects.list.some(e => e.type === 'ring' && e.p[0] === 95 && e.p[1] === 0));
-  assert.ok([...fx.Particles.type.slice(0, fx.Particles.n)].some(t => t === fx.PT.SPARK));
-});
-
-test('o desenho roda a luta inteira (todos os golpes, a corrente voando, o Cálice cheio) sem exceção nem NaN', () => {
-  const M = K.createMatch({ p1: 'reaper', p2: 'storm', seed: 5, skipIntro: true });
-  K.G.M = M;
-  const F = M.fighters[0];
-  F.x = -120; M.fighters[1].x = 120;
-  const view = K.makeFighterView(F, 0);
-  assert.ok(view instanceof K.FighterViewV4, 'vista do Kairos');
-  assert.ok(view.extra && view.extra.chain && view.extra.thrown, 'aparelho da foice e da corrente');
-  const { ctx, n } = fakeCtx();
-  const env = { M, time: 0, frame: 0, alpha: 1 };
-  let thrown = 0, frames = 0;
-  for (const id of Object.keys(C.moves)) {
-    M.fighters[1].x = F.x + (id === 'SN' || id === 'JS' ? 360 : 140);
-    F.cfBlood = (frames % 3) * 50;
-    if (id.startsWith('J')) { F.y = -200; F.st = 'air'; }
-    if (id === 'X') F.meter = 100;
-    K.startMove(M, F, id, 0);
-    for (let i = 0; i < 60; i++) {
-      K.stepMatch(M, [0, 0]);
-      view.step(F, M.hitstop > 0);
-      env.frame = frames++; env.time = frames / 60;
-      K.drawFighter(ctx, view, view.S, env);
-      for (const j of ['hip', 'neck', 'head', 'hF', 'hB', 'fF', 'fB']) assert.ok(finitePt(view.S[j]), `${id} quadro ${i}: ${j}`);
-      if (view.extra.thrownOn) {
-        thrown++;
-        assert.ok(view.extra.thrown.pts.every(p => finitePt(p) && p[1] <= 0), `${id} quadro ${i}: corrente fora do chão ou inválida`);
+test('flutuação: andando, a ponta do pé fica a 6 u ou mais do piso; nos quadros ativos de golpe de chão, o pé de apoio está no chão', () => {
+  const M = K.createMatch({ p1: 'reaper', p2: 'tide', seed: 2, skipIntro: true });
+  const [A, B] = M.fighters; A.x = -300; B.x = 500;
+  const v = K.makeFighterView(A, 0);
+  for (let i = 0; i < 40; i++) { K.stepMatch(M, [0, 0]); v.step(A, false); }
+  let min = 99;
+  for (let i = 0; i < 120; i++) { K.stepMatch(M, [K.IN.RIGHT, 0]); v.step(A, false); if (A.st === 'walk') min = Math.min(min, -Math.max(v.S.fF[1], v.S.fB[1])); }
+  assert.ok(min >= 6, `a ponta do pé andando fica a ${min.toFixed(1)} do piso`);
+  for (const id of ['L1', 'H', 'HF', 'K', 'SN', 'SB', 'HD']) {
+    const M2 = K.createMatch({ p1: 'reaper', p2: 'tide', seed: 2, skipIntro: true });
+    const [A2, B2] = M2.fighters; A2.x = -400; B2.x = 400;
+    const v2 = K.makeFighterView(A2, 0);
+    for (let i = 0; i < 30; i++) { K.stepMatch(M2, [0, 0]); v2.step(A2, false); }
+    K.startMove(M2, A2, id, 0);
+    const mv = C.moves[id];
+    for (let i = 0; i < mv.total; i++) {
+      K.stepMatch(M2, [0, 0]); v2.step(A2, false);
+      if (A2.st === 'attack' && A2.mf >= mv.s && A2.mf < mv.s + mv.a) {
+        assert.equal(v2.cefM.boia, 0, `${id}: ele pisa para cortar`);
+        assert.ok(Math.max(v2.S.fF[1], v2.S.fB[1]) > -3, `${id} q${A2.mf}: pé de apoio no chão (${Math.max(v2.S.fF[1], v2.S.fB[1]).toFixed(1)})`);
       }
     }
-    if (M.cine) for (let i = 0; i < 200 && M.cine; i++) { K.stepMatch(M, [0, 0]); view.step(F, false); K.drawFighter(ctx, view, view.S, env); }
-    M.projectiles.length = 0; F.hp = F.hpMax; M.fighters[1].hp = M.fighters[1].hpMax;
   }
-  assert.ok(thrown > 20, 'a corrente voou com a foice');
-  assert.ok(n.fill > frames * 20, `desenhou pouco (${n.fill})`);
-  // HUD do Cálice e da sangria
-  const label = C.look.hudLabel(M, F, M.fighters[1]);
-  assert.ok(label && /CÁLICE|SACIADA/.test(label.text));
-  C.look.hudDraw(ctx, M, F, { x: 10, y: 10, w: 300, h: 20, K: 1, side: 0 });
-  // foice solta (projétil) e boneco da seleção
-  K.cfFlyingScythe(ctx, 0, -100, 1.2, 1, C.R, 80, 10);
-  const P = { char: 'reaper', slot: 0, x: 0, y: 0, vx: 0, vy: 0, face: 1, st: 'idle', anim: 'idle', af: 0, aseq: 0, armorT: 0 };
-  const pv = K.makeFighterView(P, 0);
-  P.anim = 'mv.SN'; P.aseq++;
-  for (let i = 0; i < 60; i++) { P.af++; pv.step(P, false); K.drawFighter(ctx, pv, pv.S, { time: i / 60, frame: pv.t, alpha: 1, M: null }); }
-  // invisível: nada do traje nem da foice
-  const S2 = Object.assign({}, view.S, { P: Float32Array.from(view.S.P) });
-  S2.P[K.PX.vis] = 0;
-  const z = fakeCtx();
-  C.look.drawBody(z.ctx, S2, view); C.look.drawFront(z.ctx, S2, view);
-  assert.equal(z.n.fill + z.n.stroke, 0, 'o traje some com o lutador');
 });
 
-test('ataques básicos deixam eco no impacto e voltam à guarda sem rastro', () => {
-  for (const [move, windup, impact, end] of [['L1', 3, 6, 20], ['H', 8, 14, 39], ['HU', 5, 9, 36]]) {
-    const pose = new Float32Array(K.NP);
-    const anim = C.anims[`mv.${move}`];
-    K.sampleAnim(anim, windup, pose);
-    const before = pose[K.PX.gh];
-    K.sampleAnim(anim, impact, pose);
-    assert.ok(pose[K.PX.gh] > 0.5 && pose[K.PX.gh] > before, `${move}: impacto sem eco visual`);
-    K.sampleAnim(anim, end, pose);
-    assert.ok(Math.abs(pose[K.PX.gh]) < 0.01, `${move}: rastro persistiu depois da recuperação`);
+test('desenho contra caixa: nos cortes horizontais a ponta desenhada termina onde a caixa termina (±4 u, seco e molhado); nos que sobem ou descem, o sangue avança o alcance em x', () => {
+  // todo corte de lâmina que termina na junta da lâmina e, no quadro ativo, aponta até 35° da frente (inclusive combos)
+  const horizontais = new Set();
+  for (const id in C.moves) {
+    const mv = C.moves[id], A = C.anims['mv.' + id];
+    for (const h of mv.hits) {
+      if (!h.cefLam || !h.seg || h.seg[h.seg.length - 1] !== 'blade') continue;
+      for (let k = 0; k < h.n; k++) {
+        const S = K.sampleSkel(C, A, h.f + k);
+        if (!S.tip) continue;
+        // a direção da lâmina (perpendicular ao cabo, com a torção), a mesma do motor e do desenho
+        const G = K.cefLaminaGeo(S, 0, 0, true), L = Math.hypot(S.tip[0] - S.butt[0], S.tip[1] - S.butt[1]) || 1;
+        const nx = -(S.tip[1] - S.butt[1]) / L * G.f * G.tw, ny = (S.tip[0] - S.butt[0]) / L * G.f * G.tw;
+        if (nx * G.f > 0 && Math.abs(Math.atan2(ny, nx * G.f)) <= 35 * Math.PI / 180 && Math.abs(G.tw) > 0.15) horizontais.add(id + ':' + h.idx + ':' + k);
+      }
+    }
+  }
+  for (const id of ['L1', 'LF', 'HF', 'SN', 'SB']) assert.ok([...horizontais].some(x => x.startsWith(id + ':')), `${id} conta como corte horizontal`);
+  for (const chave of horizontais) {
+    const [id, hi, kk] = chave.split(':'), mv = C.moves[id], A = C.anims['mv.' + id], h = mv.hits[Number(hi)], k = Number(kk);
+    {
+      const S = K.sampleSkel(C, A, h.f + k);
+      for (const g of [0, 40, 120]) {
+        const ext = Math.round(0.5 * g), G = K.cefLaminaGeo(S, ext, 0, true);
+        let x = -1e9;
+        for (const p of G.lombo.concat(G.fio, G.sangue ? G.sangue.todos : [])) x = Math.max(x, p[0]);
+        const caixa = Math.max(...h.boxes[k].map(b => b[0] + b[2])) + ext;
+        assert.ok(Math.abs(x - caixa) <= 4, `${id} q${h.f + k} Gume ${g}: desenho ${x.toFixed(1)} × caixa ${caixa.toFixed(1)}`);
+      }
+    }
+  }
+  for (const id of ['HU', 'HD', 'JH', 'SU']) {
+    const mv = C.moves[id], A = C.anims['mv.' + id];
+    for (const h of mv.hits) for (let k = 0; k < h.n; k++) {
+      const S = K.sampleSkel(C, A, h.f + k);
+      for (const g of [40, 120]) {
+        const ext = Math.round(0.5 * g), G = K.cefLaminaGeo(S, ext, 0, true);
+        if (!G.sangue) continue;
+        assert.ok(Math.abs((G.sangue.ponta[0] - G.ponta[0]) * G.f - ext) <= 4, `${id} q${h.f + k}: o sangue avança ${ext} em x`);
+      }
+    }
+  }
+});
+
+test('a lâmina de sangue: comprimento em x igual ao alcance (0 a 60); nada com o gume seco; a lâmina fica de fio na torção', () => {
+  const S = K.sampleSkel(C, C.anims['mv.L1'], C.moves.L1.s);
+  assert.equal(K.cefLaminaGeo(S, 0, 0, true).sangue, null);
+  for (const ext of [10, 20, 40, 60]) { const G = K.cefLaminaGeo(S, ext, 0, true); assert.ok(Math.abs(G.sangue.ponta[0] - G.ponta[0] - ext) < 0.01); }
+  const P = Float32Array.from(S.P); P[K.PX.aux] = 0.5;
+  assert.equal(K.cefLaminaGeo(Object.assign({}, S, { P }), 60, 0, true).sangue, null, 'de fio: sem sangue desenhado');
+});
+
+test('a atadura da frente só fica rubra quando ele paga (recusada, o Punho Cerrado não abre a veia)', () => {
+  for (const [hp, rubra] of [[900, true], [150, false]]) {
+    const M = K.createMatch({ p1: 'reaper', p2: 'tide', seed: 2, skipIntro: true });
+    const [A, B] = M.fighters; A.x = -300; B.x = 300; A.hp = hp;
+    const v = K.makeFighterView(A, 0);
+    for (let i = 0; i < 10; i++) { K.stepMatch(M, [0, 0]); v.step(A, false); }
+    K.startMove(M, A, 'SD', 0);
+    for (let i = 0; i < 12; i++) { K.stepMatch(M, [0, 0]); v.step(A, false); }
+    assert.equal(v.extra.veia > 0.5, rubra, `vida ${hp}`);
   }
 });

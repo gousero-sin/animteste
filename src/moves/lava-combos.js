@@ -1,312 +1,396 @@
-// Punhos de Lava — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada direção).
-// → socos e joelhadas que avançam como avalanche; ↓ golpes no corpo e no chão que levantam erupções;
-// ↑ o foguete de magma persegue o oponente no ar e crava com martelada; ← giros que puxam, suplex e
-// o pulo-foguete por cima do oponente para bater do outro lado.
+// Punhos de Lava — sequências de leve e de chute (etapa 2 e combo fluido de cada direção). Nos combos fluidos só o
+// ÚLTIMO acerto tem braço (os dois, a soma das camadas, teto 4): é o único que quebra; os outros não quebram nem grudam.
+// Leve: → Britadeira (cinco toques de pistão andando, uma placa fecha à vista no braço de trás a cada um, e o direto de
+// trás); ↓ Rachadura (a fenda de luz corre por baixo dele, o pé afunda e o punho sai do chão puxando um fio de lava);
+// ↑ Supino de Laje (apara o rival que cai nos antebraços deitados, duas flexões e a cabeçada de baixo); ← Volta do
+// Touro (o revés, a mão em brasa fecha no pulso, meia-volta e o martelo nas costas).
+// Chute: parado Dohyō (dois pisões desenham o círculo, joelho e as duas palmas o põem para fora); → Trator (o rival
+// dobrado no ombro, 180 de corrida abrindo um sulco aceso, larga e pisa); ↓ Cratera (rasteira, pisão no caído e o
+// salto de dois pés: borda de cratera e jorro); ↑ Bomba Vulcânica (encolhido em bola, as costas no rival no ar, cai
+// primeiro e recebe a queda com o cotovelo); ← Bate-Estaca (abraça a cintura por trás e o suplex).
 'use strict';
 
-Object.assign(CHAR_DEFS.lava.poses, lvFitLib({
-  // gancho no corpo: desce o quadril, gira o tronco e enterra a manopla de trás no fígado
-  lvBodyWind: { hip: [-10, -54], ln: 20, hd: 12, hF: [36, 6], hB: [-26, 18], fF: [48, 0], fB: [-50, 0], glow: 0.6 },
-  lvBodyHook: { hip: [14, -52], ln: 36, hd: 10, hF: [28, 8], hB: [58, 24], fF: [58, 0], fB: [-46, 0], glow: 0.7 },
-  lvRocketUpper: { hip: [6, -94], ln: -12, hd: -18, hF: [34, -54], hB: [-18, 22], fF: [16, -24], fB: [-20, -8], glow: 1 },
-  lvAirCross: { hip: [0, -88], ln: 20, hd: 8, hF: [20, 16], hB: [60, -6], fF: [26, -32], fB: [-12, -16], glow: 0.8 },
-  lvAirHook: { hip: [0, -88], ln: 24, hd: 8, hF: [56, -22], hB: [16, 16], fF: [20, -34], fB: [-14, -18], glow: 0.9 },
-  // gancho que fisga: estica para pegar e arranca de volta com o corpo todo
-  lvHookReach: { hip: [18, -64], ln: 28, hd: 6, hF: [62, -14], hB: [20, 14], fF: [62, 0], fB: [-42, 0], glow: 0.9 },
-  lvHookPull: { hip: [-6, -64], ln: 4, hd: 10, hF: [30, -2], hB: [22, 16], fF: [46, 0], fB: [-52, 0], glow: 0.7 },
-  // suplex: abraça, ergue com as costas e arqueia até cravar do outro lado
-  lvSuplexLift: { hip: [-10, -80], ln: -30, hd: -16, hF: [12, -56], hB: [2, -52], fF: [40, 0], fB: [-36, 0], glow: 0.8 },
-  lvSuplexArch: { hip: [-18, -74], ln: -58, hd: -30, hF: [-26, -50], hB: [-34, -44], fF: [42, 0], fB: [-28, 0], glow: 1 },
-  // joelhada trocada de clinche: as manoplas seguram, o joelho de trás sobe
-  lvKneeSwitch: { hip: [14, -86], ln: -6, hd: 6, hF: [48, -2], hB: [38, 8], fF: [-10, 0], fB: [52, -56], glow: 0.6 },
-  // chute circular de peso: o tronco cai para trás para a perna subir, a manopla de trás equilibra
-  lvRoundhouse: { hip: [-10, -86], ln: -32, hd: 10, hF: [26, 2], hB: [-40, 6], fF: [92, -98], fB: [-12, 0], glow: 0.8 },
-  lvKneeDrive: { hip: [18, -90], ln: 14, hd: -2, hF: [-18, 22], hB: [42, -10], fF: [60, -62], fB: [-36, -10], glow: 0.8 },
-  lvDropKick: { hip: [0, -80], ln: -64, hd: 24, hF: [-20, -6], hB: [-30, 4], fF: [98, -32], fB: [90, -18], glow: 0.9 },
-  lvLowSweepK: { hip: [-8, -40], ln: 36, hd: 4, hF: [32, 36], hB: [-22, 44], fF: [98, -4], fB: [-26, 0], glow: 0.4 },
-  lvRisingKick: { hip: [0, -90], ln: -28, hd: -10, hF: [30, -20], hB: [-34, 10], fF: [60, -112], fB: [-10, -20], glow: 1 },
-  lvHeelDrop: { hip: [0, -88], ln: 26, hd: 14, hF: [22, 22], hB: [-30, 4], fF: [66, 26], fB: [-22, -42], glow: 1 },
-  lvHookKick: { hip: [-6, -90], ln: -30, hd: 10, hF: [20, 0], hB: [-30, 10], fF: [10, 0], fB: [98, -82], glow: 0.6 },
+// empurra o rival junto (ele recua no mesmo compasso dos passos), sem passar da parede
+function brsShoveO(F, O, dx) {
+  O.x = clamp(brsOAnt(O).x + F.face * dx, -brsLim(), brsLim());
+  O.vx = 0;
+}
+
+Object.assign(BRS_DEF.poses, brsPoses({
+  // ---------- etapas 2 ----------
+  brsCruzado: { hip: [16, -64], ln: 30, hd: 8, hF: [20, 30], hB: [60, 0], fF: [64, 0], fB: [-44, 0], glow: 0.6 },
+  brsRasteiroT: { hip: [10, -44], ln: 52, hd: 10, hF: [4, 40], hB: [40, 50], fF: [60, 0], fB: [-48, 0], glow: 0.5 },
+  brsArGanchoT: { hip: [0, -92], ln: -8, hd: -20, hF: [26, 20], hB: [34, -50], fF: [20, -36], fB: [-12, -18], glow: 0.8 },
+  brsMarteloCostas: { hip: [4, -68], ln: 20, hd: 10, hF: [30, 24], hB: [40, -40], fF: [50, 0], fB: [-54, 0], glow: 0.5 },
+  brsMarteloDesce: { hip: [10, -60], ln: 40, hd: 14, hF: [30, 30], hB: [52, 28], fF: [56, 0], fB: [-50, 0], glow: 0.8 },
+  brsJoelhoT: { hip: [10, -86], ln: -6, hd: 8, hF: [46, 10], hB: [36, 18], fF: [-6, 0], fB: [40, -58] },
+  brsPisaoAfunda: { hip: [6, -78], ln: -10, hd: 10, hF: [40, 10], hB: [-18, 20], fF: [70, -30], fB: [-16, 0], glow: 0.2 },
+  brsCascalho: { hip: [0, -40], ln: 34, hd: -8, hF: [30, 40], hB: [-30, 16], fF: [92, -4], fB: [-30, 0] },
+  brsArJoelhoS: { hip: [0, -92], ln: -14, hd: -14, hF: [36, -16], hB: [20, -6], fF: [36, -64], fB: [-8, -20] },
+  brsPatada2: { hip: [6, -82], ln: 40, hd: 14, hF: [20, 30], hB: [-4, 34], fF: [26, 0], fB: [-96, -76], glow: 0.2 },
+  // ---------- combos ----------
+  // britadeira: o pistão da frente; o de trás armado lá atrás (as placas fecham nele à vista)
+  brsPistao: { hip: [10, -64], ln: 22, hd: 10, hF: [60, -2], hB: [-30, 20], fF: [56, 0], fB: [-50, 0], glow: 0.6 },
+  brsPistaoR: { hip: [6, -64], ln: 18, hd: 10, hF: [30, 16], hB: [-32, 18], fF: [50, 0], fB: [-52, 0], glow: 0.3 },
+  // rachadura: murro no chão aos pés do rival; e o punho arrancado do chão
+  brsChao: { hip: [12, -44], ln: 60, hd: 16, hF: [24, 58], hB: [-20, 30], fF: [58, 0], fB: [-50, 0], glow: 1 },
+  brsArranca: { hip: [6, -58], ln: 30, hd: 4, hF: [50, 30], hB: [-20, 30], fF: [56, 0], fB: [-52, 0], glow: 1 },
+  // supino de laje: os dois antebraços deitados acima da cabeça
+  brsLaje: { hip: [0, -66], ln: -4, hd: -24, hF: [36, -50], hB: [28, -52], fF: [46, 0], fB: [-54, 0], glow: 0.6 },
+  brsLajeBaixa: { hip: [0, -58], ln: 4, hd: -20, hF: [34, -34], hB: [26, -36], fF: [46, 0], fB: [-54, 0], glow: 0.6 },
+  brsCabecada: { hip: [10, -84], ln: -18, hd: -34, hF: [30, -40], hB: [20, -40], fF: [44, 0], fB: [-36, 0], glow: 1 },
+  // volta do touro: a mão fecha no pulso e gira; o martelo nas costas
+  brsPulso: { hip: [4, -68], ln: 14, hd: 6, hF: [58, -8], hB: [-10, 30], fF: [50, 0], fB: [-54, 0], glow: 0.9 },
+  brsMarteloAlto: { hip: [-4, -78], ln: -10, hd: -6, hF: [40, 10], hB: [20, -56], fF: [46, 0], fB: [-54, 0], glow: 0.8 },
+  // dohyō: os dois pisões de sumô e as duas palmas
+  brsShikoT: { hip: [12, -86], ln: -14, hd: 10, hF: [40, -14], hB: [-36, -10], fF: [14, 0], fB: [-44, -96] },
+  brsShikoTDesce: { hip: [-6, -52], ln: 24, hd: 14, hF: [44, 14], hB: [-28, 20], fF: [52, 0], fB: [-62, 0], glow: 0.4 },
+  // trator: joelho em corrida e o ombro por baixo (o rival dobrado em cima)
+  brsTrator: { hip: [16, -66], ln: 48, hd: 16, hF: [30, -14], hB: [10, 10], fF: [40, 0], fB: [-36, -10], glow: 0.4 },
+  brsTratorPisa: { hip: [0, -58], ln: 20, hd: 16, hF: [44, 16], hB: [-26, 20], fF: [66, 0], fB: [-48, 0], glow: 0.5 },
+  // cratera: o salto de dois pés
+  brsCrateraSalta: { hip: [0, -96], ln: 10, hd: 12, hF: [34, 10], hB: [16, 16], fF: [30, -30], fB: [10, -30] },
+  brsCrateraCai: { hip: [4, -46], ln: 30, hd: 16, hF: [44, 30], hB: [24, 36], fF: [52, 0], fB: [-44, 0], glow: 0.8 },
+  // bomba vulcânica: encolhido em bola, punhos abraçando os joelhos; e o cotovelo que recebe
+  brsBola: { hip: [0, -86], ln: 70, hd: 30, hF: [20, 52], hB: [6, 54], fF: [24, -54], fB: [6, -46] },
+  brsCotoveloSobe: { hip: [6, -72], ln: -8, hd: -20, hF: [10, -40], hB: [20, 20], fF: [46, 0], fB: [-46, 0], glow: 0.9 },
+  // bate-estaca: abraça a cintura por trás e arqueia
+  brsCintura: { hip: [6, -70], ln: 10, hd: 0, hF: [48, 6], hB: [42, 12], fF: [50, 0], fB: [-52, 0], glow: 0.5 },
+  brsSuplex: { hip: [-10, -80], ln: -60, hd: -30, hF: [10, -50], hB: [4, -48], fF: [46, 0], fB: [-36, 0], glow: 0.7 },
+  brsLevanta: { hip: [0, -40], ln: 60, hd: 10, hF: [18, 60], hB: [-6, 60], fF: [40, 0], fB: [-44, 0] },
 }));
 
-const LV_KNEE = ['hip', 'kF'], LV_LEG = ['kF', 'fF'], LV_LEGB = ['kB', 'fB'];
-const LV_LIM = () => ARENA.half - ARENA.wallPad;
-
-// propulsão de foguete: paira na altura do oponente (dy acima dos pés dele), a `gap` dele
-function lvHover(F, O, dy, gap, ky) {
-  F.vy = clamp((O.y - dy - F.y) * ky, -1500, 700);
-  F.vx = clamp((O.x - F.face * gap - F.x) * 6, -560, 560);
-}
-// segura o oponente no alto (no estado de juggle, sem cair e sem se recuperar)
-function lvHold(O, x, y) {
-  if (O.st !== 'juggle') { setState(O, 'juggle'); playAnim(O, 'airHit'); }
-  O.stunT = Math.max(O.stunT, O.sf + 16);
-  O.x = clamp(x, -LV_LIM(), LV_LIM()); O.y = y;
-  O.vx = 0; O.vy = 0;
-}
-// passou por cima: vira de frente para o oponente
-function lvTurnTo(F, O) { const s = sgn(O.x - F.x); if (s && s !== F.face) F.face = s; }
-
 Object.assign(MOVES.lava, {
-  // → leve ×2: direto com a mão de trás, deslizando para alcançar o empurrão
+  // ================= leve → =================
   LF2: {
-    name: 'Cruzado Avançado', s: 6, a: 3, r: 14,
-    anim: [[0, 'jab'], [3, { p: 'crossWind', hip: [-4, -70] }, 'o'], [6, { p: 'cross', hip: [26, -66], gh: 0.6 }, 'snap'], [9, { p: 'cross', gh: 0.2 }], [15, { p: 'cross', hip: [16, -68], gh: 0 }, 'o'], [23, 'ready', 'sine']],
-    vel: [[0, 0], [2, 560], [7, 160], [10, 0]],
-    hits: [{ f: 6, n: 3, seg: LV_B, pad: 24, dmg: 32, stun: 21, bstun: 12, kb: [230, 0], stop: 5, h: 'mid', fx: 'fire', sfx: 'L' }],
+    name: 'Cruzado que Empurra', s: 6, a: 3, r: 14,
+    anim: [[0, 'brsJab'], [3, { p: 'brsDiretoW', hip: [-6, -66] }, 'o'], [6, { p: 'brsCruzado', gh: 0.5 }, 'snap'], [9, 'brsCruzado'], [15, { p: 'brsCruzado', hip: [8, -66], ln: 18, gh: 0, glow: 0.2 }, 'o'], [23, 'ready', 'sine']],
+    vel: [[0, 0], [2, 520], [6, 240], [9, 0]],
+    hits: [{ f: 6, n: 3, seg: BRS_PUNHO_T, pad: 24, dmg: 38, stun: 21, bstun: 11, kb: [260, 0], stop: 5, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle', brsArm: 1 }],
+    ev: [[2, 'brsPassoFx']],
   },
-  // → leve ×3: avalanche de socos andando para a frente e o direto que explode e arremessa
+  // britadeira: três passos curtos com o punho da frente em pistão (cinco toques, um a cada 6 quadros); a cada toque
+  // uma placa fecha à vista no punho de trás armado (só cena: fx); no fim, o direto de trás arremessa
   LCF: {
-    name: 'Avalanche de Magma', s: 3, a: 30, r: 20, multi: true, armor: [21, 30],
+    name: 'Britadeira', s: 3, a: 34, r: 22, multi: true,
     anim: [
-      [0, 'ready'], [1, 'jabWind', 'o'], [3, { p: 'jab', gh: 0.5 }, 'snap'], [6, { p: 'crossWind', gh: 0.2 }, 'o'], [8, { p: 'cross', gh: 0.5 }, 'snap'],
-      [11, { p: 'lvSway', ln: -6, gh: 0.2 }, 'o'], [13, { p: 'lvHook', gh: 0.6 }, 'snap'], [16, { p: 'lvBodyWind', gh: 0.2 }, 'o'], [18, { p: 'lvBodyHook', gh: 0.6 }, 'snap'],
-      [21, { p: 'hayWind', glow: 1, gh: 0 }, 'o'], [26, { p: 'hayWind', hip: [-20, -72], glow: 1 }], [29, { p: 'haymaker', glow: 1, gh: 1 }, 'snap'],
-      [34, { p: 'haymaker', gh: 0.3 }], [53, { p: 'ready', gh: 0 }, 'sine'],
+      [0, 'brsJab'], [1, 'brsPistaoR', 'o'], [3, { p: 'brsPistao', gh: 0.4 }, 'snap'], [6, 'brsPistaoR', 'o'], [9, { p: 'brsPistao', gh: 0.4 }, 'snap'], [12, 'brsPistaoR', 'o'],
+      [15, { p: 'brsPistao', gh: 0.4 }, 'snap'], [18, 'brsPistaoR', 'o'], [21, { p: 'brsPistao', gh: 0.4 }, 'snap'], [24, 'brsPistaoR', 'o'], [27, { p: 'brsPistao', gh: 0.4 }, 'snap'],
+      [30, { p: 'brsDiretoW', hB: [-38, 6], glow: 1 }, 'o'], [33, { p: 'brsCruzado', gh: 0.7, glow: 1 }, 'snap'], [40, { p: 'brsCruzado', gh: 0.3 }], [47, { p: 'brsCruzado', hip: [8, -66], ln: 18, gh: 0, glow: 0.2 }, 'o'], [59, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 260], [20, 200], [23, 0], [28, 0], [29, 540], [33, 0]],
     hits: [
-      { f: 3, n: 2, seg: LV_F, pad: 24, dmg: 20, stun: 16, bstun: 10, kb: [70, 0], stop: 3, h: 'high', fx: 'fire', sfx: 'L' },
-      { f: 8, n: 2, seg: LV_B, pad: 24, dmg: 22, stun: 18, bstun: 10, kb: [70, 0], stop: 4, h: 'mid', fx: 'fire', sfx: 'L' },
-      { f: 13, n: 3, seg: LV_F, pad: 24, dmg: 22, stun: 20, bstun: 10, kb: [70, 0], stop: 4, h: 'high', fx: 'fire', sfx: 'H' },
-      { f: 18, n: 3, seg: LV_B, pad: 24, dmg: 24, stun: 26, bstun: 12, kb: [60, 0], stop: 5, h: 'mid', fx: 'fire', sfx: 'H' },
-      { f: 29, n: 4, seg: LV_B, pad: 32, dmg: 46, stun: 34, bstun: 16, kb: [880, -260], akb: [880, -300], wb: true, stop: 10, h: 'mid', fx: 'fireHuge', sfx: 'fireHit', big: 2 },
+      { f: 3, n: 2, seg: BRS_PUNHO_F, pad: 24, dmg: 16, stun: 28, bstun: 9, kb: [30, 0], stop: 3, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle' },
+      { f: 9, n: 2, seg: BRS_PUNHO_F, pad: 24, dmg: 16, stun: 28, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle' },
+      { f: 15, n: 2, seg: BRS_PUNHO_F, pad: 24, dmg: 18, stun: 28, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle' },
+      { f: 21, n: 2, seg: BRS_PUNHO_F, pad: 24, dmg: 18, stun: 28, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle' },
+      { f: 27, n: 2, seg: BRS_PUNHO_F, pad: 24, dmg: 18, stun: 30, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle' },
+      { f: 33, n: 4, seg: BRS_PUNHO_T, pad: 30, dmg: 62, stun: 36, bstun: 16, kb: [980, -260], akb: [980, -280], wb: true, stop: 10, h: 'mid', fx: 'brsSocoGrande', sfx: 'brsCrunch', big: 2, brsArm: 2 },
     ],
-    ev: [[29, 'lavaBlast']],
-    cancel: ['X'], cw: [33, 42],
+    noPush: [4, 32],
+    ev: [[3, 'brsPlacaFecha', { i: 0 }], [9, 'brsPlacaFecha', { i: 1 }], [15, 'brsPlacaFecha', { i: 2 }], [21, 'brsPlacaFecha', { i: 3 }], [27, 'brsPlacaFecha', { i: 4 }], [33, 'brsBritaFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 100, 560);
+      if (!brsCanHold(F, O)) return;
+      if (f >= 4 && f <= 30) { brsPin(M, F, O, f, 4, 30, 'hitMid'); brsShoveO(F, O, 2.6); brsChase(F, O, 100, 320); }
+      if (f >= 31 && f <= 32) { brsPin(M, F, O, f, 31, 32, 'hitMid'); F.vx = 0; }
+    },
+    cancel: ['X'], cw: [37, 54],
   },
-  // ↓ leve ×2: gancho baixo no fígado com a mão de trás
+
+  // ================= leve ↓ =================
   LD2: {
-    name: 'Gancho no Fígado', s: 6, a: 3, r: 15,
-    anim: [[0, 'lvLowPunch'], [3, { p: 'lvBodyWind', hip: [-18, -46], ln: -18, hF: [-10, 20] }, 'o'], [6, { p: 'lvBodyHook', gh: 0.5 }, 'snap'], [9, { p: 'lvBodyHook', gh: 0.2 }], [16, { p: 'lvBodyHook', hip: [8, -54], gh: 0 }, 'o'], [24, 'ready', 'sine']],
-    vel: [[0, 0], [3, 220], [7, 0]],
-    hits: [{ f: 6, n: 3, seg: LV_B, pad: 24, dmg: 30, stun: 21, bstun: 12, kb: [160, 0], stop: 5, h: 'low', fx: 'fire', sfx: 'L' }],
+    name: 'Segundo Murro', s: 6, a: 3, r: 15,
+    anim: [[0, 'brsRasteiro'], [3, { p: 'brsGanchoW', hip: [-4, -50] }, 'o'], [6, { p: 'brsRasteiroT', gh: 0.4 }, 'snap'], [9, 'brsRasteiroT'], [16, { p: 'brsGanchoW', gh: 0, glow: 0 }, 'o'], [24, 'ready', 'sine']],
+    vel: [[0, 0], [2, 260], [7, 0]],
+    hits: [{ f: 6, n: 3, seg: BRS_PUNHO_T, pad: 22, dmg: 32, stun: 21, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'brsSoco', sfx: 'brsKnuckle', brsArm: 1 }],
+    ev: [[6, 'brsRasteiroFx']],
   },
-  // ↓ leve ×3: três socos no corpo e o punho no chão que levanta uma erupção sob o oponente
+  // rachadura: murro no chão aos pés dele (a fenda de luz corre por baixo); o segundo abre a fenda e o pé afunda (preso
+  // pelo tornozelo); o terceiro arranca o punho do chão puxando um fio de lava e bate baixo no rival preso
   LCD: {
-    name: 'Erupção Rasteira', s: 4, a: 22, r: 20, multi: true, armor: [16, 24],
+    name: 'Rachadura', s: 3, a: 25, r: 24, multi: true,
     anim: [
-      [0, 'lvLowPunch'], [2, { p: 'lvBodyWind', gh: 0 }, 'o'], [4, { p: 'lvLowPunch', gh: 0.5 }, 'snap'], [7, { p: 'lvBodyWind', gh: 0.2 }, 'o'], [9, { p: 'lvBodyHook', gh: 0.5 }, 'snap'],
-      [11, { p: 'lvBodyWind', hip: [-2, -54] }, 'o'], [12, { p: 'lvLowPunch', gh: 0.5 }, 'snap'], [16, { p: 'liftOver', hip: [-4, -76], glow: 1, gh: 0 }, 'o'],
-      [22, { p: 'groundPunch', gh: 1 }, 'snap'], [30, { p: 'groundPunch', gh: 0.2 }], [46, { p: 'ready', gh: 0 }, 'sine'],
+      [0, 'brsRasteiro'], [1, { p: 'brsHammerW', hip: [-2, -70], ln: 6 }, 'o'], [3, { p: 'brsChao', gh: 0.5 }, 'snap'], [8, { p: 'brsChao', hip: [8, -50], ln: 50 }, 'o'],
+      [10, { p: 'brsHammerW', hip: [0, -72], ln: 4 }, 'o'], [12, { p: 'brsChao', gh: 0.6 }, 'snap'], [18, 'brsChao'], [21, { p: 'brsChao', hip: [4, -50], ln: 52 }, 'o'],
+      [24, { p: 'brsArranca', gh: 0.7 }, 'snap'], [30, { p: 'brsArranca', gh: 0.3 }], [38, { p: 'brsArranca', hip: [2, -64], ln: 20, gh: 0, glow: 0.3 }, 'o'], [52, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [3, 140], [14, 90], [16, 0]],
     hits: [
-      { f: 4, n: 2, seg: LV_F, pad: 24, dmg: 20, stun: 18, bstun: 10, kb: [50, 0], stop: 3, h: 'low', fx: 'fire', sfx: 'L' },
-      { f: 9, n: 2, seg: LV_B, pad: 24, dmg: 22, stun: 20, bstun: 10, kb: [50, 0], stop: 4, h: 'low', fx: 'fire', sfx: 'L' },
-      { f: 12, n: 2, seg: LV_F, pad: 24, dmg: 22, stun: 24, bstun: 12, kb: [50, 0], stop: 4, h: 'low', fx: 'fire', sfx: 'H' },
-      { f: 22, n: 4, box: [0, -96, 200, 96], dmg: 48, stun: 34, bstun: 16, kb: [140, -700], akb: [140, -620], gb: true, stop: 9, h: 'low', fx: 'fireUp', sfx: 'eruption', big: 2 },
+      { f: 3, n: 3, box: [50, -80, 170, 80], dmg: 30, stun: 30, bstun: 10, kb: [0, 0], stop: 4, h: 'low', fx: 'brsRachaHit', sfx: 'brsStomp' },
+      { f: 12, n: 3, box: [50, -90, 170, 90], dmg: 34, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'low', fx: 'brsRachaHit', sfx: 'brsStomp' },
+      { f: 24, n: 4, box: [30, -110, 190, 110], dmg: 74, stun: 36, bstun: 16, kb: [260, 0], akb: [200, -420], kd: true, stop: 10, h: 'low', fx: 'brsFioHit', sfx: 'brsCrunch', big: 2, brsArm: 2 },
     ],
-    ev: [[22, 'groundPunch'], [22, 'lavaGeyser']],
-    cancel: ['X'], cw: [26, 36],
+    noPush: [4, 23],
+    ev: [[3, 'brsRachaFx', { i: 0 }], [12, 'brsRachaFx', { i: 1 }], [24, 'brsFioFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 120, 560);
+      if (!brsCanHold(F, O)) return;
+      F.vx = 0;
+      brsPin(M, F, O, f, 4, 23, f >= 12 ? 'brsSunk' : 'hitLow');
+    },
+    cancel: ['X'], cw: [28, 46],
   },
-  // ↑ leve ×2: soca o chão e o foguete sobe com o gancho atrás do oponente
+
+  // ================= leve ↑ =================
   LU2: {
-    name: 'Gancho Foguete', s: 6, a: 6, r: 18, landEnds: true, landLag: 6,
-    anim: [[0, 'uppercut'], [2, { p: 'upperWind', hip: [-12, -47], ln: 42, glow: 1 }, 'o'], [4, { p: 'lvPunchDown', gh: 0.3 }, 'snap'], [6, { p: 'lvRocketUpper', gh: 0.8 }, 'snap'], [12, { p: 'lvRocketUpper', gh: 0.3 }], [20, { p: 'lvRise', gh: 0 }, 'o'], [30, 'lvFall', 'sine']],
-    impulse: [[5, -900]],
+    name: 'Gancho que Persegue', s: 6, a: 6, r: 18, landEnds: true, landLag: 6,
+    anim: [[0, 'brsGanchoM'], [2, { p: 'brsLand', gh: 0.2 }, 'o'], [4, { p: 'brsRise', gh: 0.5 }, 'o'], [6, { p: 'brsArGanchoT', gh: 0.5 }, 'snap'], [12, { p: 'brsArGanchoT', gh: 0.3 }], [20, { p: 'brsFall', gh: 0 }, 'o'], [30, 'brsFall']],
     script(M, F, O, f) {
-      if (f >= 2 && f <= 11) F.vx = clamp((O.x - F.face * 52 - F.x) * 12, -820, 820);
-      if (f >= 5 && f <= 11) F.vy = clamp((O.y - 40 - F.y) * 7, -1500, 700);
+      if (f === 3) brsLeap(F, O, -820, 420);
+      if (f >= 3 && f <= 10) brsChase(F, O, 64, 480);
     },
-    hits: [{ f: 6, n: 6, seg: LV_F, pad: 28, dmg: 30, stun: 28, bstun: 12, kb: [40, -760], akb: [40, -820], stop: 5, h: 'high', fx: 'fireUp', sfx: 'H' }],
-    ev: [[4, 'rocketPop']],
+    hits: [{ f: 6, n: 6, seg: BRS_PUNHO_T, pad: 26, dmg: 38, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'high', fx: 'brsGanchoHit', sfx: 'brsKnuckle', brsArm: 1 }],
+    ev: [[3, 'brsSobeFx']],
   },
-  // ↑ leve ×3: no ar, jab, direto, explosão nos pés e gancho, e a martelada dupla que crava no chão
+  // supino de laje: o gancho lança; ele ergue os dois antebraços deitados e apara o rival que cai, como laje; duas
+  // flexões o quicam no ar e a cabeçada de baixo o manda para cima. O corpo dele não sai do chão
   LCU: {
-    name: 'Martelada Celeste', s: 2, a: 26, r: 14, multi: true, landEnds: true, landLag: 10,
+    name: 'Supino de Laje', s: 3, a: 31, r: 24, multi: true,
     anim: [
-      [0, 'lvRise'], [2, { p: 'airJab', gh: 0.5 }, 'snap'], [5, { p: 'airJab', hF: [30, 0], gh: 0.2 }, 'o'], [7, { p: 'lvAirCross', gh: 0.5 }, 'snap'],
-      [10, { p: 'lvBlast', gh: 0.3 }, 'o'], [13, { p: 'lvAirHook', gh: 0.6 }, 'snap'], [17, { p: 'liftOver', fF: [20, -30], fB: [-14, -16], glow: 1, gh: 0 }, 'o'],
-      [22, { p: 'lvSkyHammer', gh: 1 }, 'snap'], [28, { p: 'lvSkyHammer', gh: 0.4 }], [42, { p: 'lvFall', gh: 0 }, 'sine'],
+      [0, 'brsGanchoM'], [1, { p: 'brsGanchoW', hip: [-6, -56] }, 'o'], [3, { p: 'brsGanchoM', gh: 0.6 }, 'snap'], [8, 'brsLaje', 'o'], [13, { p: 'brsLajeBaixa' }, 'o'], [14, { p: 'brsLaje', gh: 0.4 }, 'snap'],
+      [20, { p: 'brsLajeBaixa' }, 'o'], [22, { p: 'brsLaje', gh: 0.4 }, 'snap'], [27, { p: 'brsLajeBaixa', hip: [0, -54] }, 'o'], [30, { p: 'brsCabecada', gh: 0.6 }, 'snap'], [38, 'brsCabecada'],
+      [46, { p: 'brsCabecada', hip: [6, -74], ln: 0, gh: 0, glow: 0.3 }, 'o'], [58, 'ready', 'sine'],
     ],
-    impulse: [[0, -560], [10, -620]],
-    script(M, F, O, f) {
-      if (f <= 20) lvHover(F, O, f < 17 ? 40 : 110, 70, 6);
-      else if (f === 23) F.vy = 900;
-    },
     hits: [
-      { f: 2, n: 3, seg: LV_F, pad: 26, dmg: 22, stun: 22, bstun: 10, kb: [50, -380], akb: [50, -420], stop: 3, h: 'high', fx: 'fire', sfx: 'L' },
-      { f: 7, n: 3, seg: LV_B, pad: 26, dmg: 24, stun: 22, bstun: 10, kb: [50, -380], akb: [50, -420], stop: 4, h: 'high', fx: 'fire', sfx: 'L' },
-      { f: 13, n: 3, seg: LV_F, pad: 28, dmg: 26, stun: 26, bstun: 12, kb: [40, -520], akb: [40, -560], stop: 5, h: 'high', fx: 'fireUp', sfx: 'H' },
-      { f: 22, n: 5, seg: [LV_F, LV_B], pad: 32, dmg: 46, stun: 34, bstun: 16, kb: [120, -200], akb: [120, 1250], gb: true, stop: 10, h: 'high', fx: 'fireHuge', sfx: 'stomp', big: 2 },
+      { f: 3, n: 3, seg: BRS_PUNHO_F, pad: 26, dmg: 34, stun: 30, kb: [20, -300], akb: [20, -300], stop: 3, h: 'mid', fx: 'brsGanchoHit', sfx: 'brsKnuckle' },
+      { f: 14, n: 2, box: [-20, -280, 180, 200], dmg: 24, stun: 30, kb: [0, 0], akb: [0, -10], stop: 3, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' },
+      { f: 22, n: 2, box: [-20, -280, 180, 200], dmg: 26, stun: 30, kb: [0, 0], akb: [0, -10], stop: 3, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' },
+      { f: 30, n: 4, box: [-20, -300, 190, 230], dmg: 60, stun: 36, kb: [120, -1000], akb: [120, -1000], stop: 10, h: 'high', fx: 'brsCabecadaHit', sfx: 'brsCrunch', big: 2, brsArm: 2 },
     ],
-    ev: [[10, 'rocketPop']],
-    cancel: ['X'], cw: [26, 34],
+    noPush: [4, 30],
+    ev: [[3, 'brsSobeFx'], [8, 'brsLajeFx'], [14, 'brsLajeFx'], [22, 'brsLajeFx'], [30, 'brsCabecadaFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 92, 520);
+      if (!brsCanHold(F, O)) return;
+      F.vx = 0;
+      // o rival cai sobre os antebraços deitados e quica neles a cada flexão
+      if (f >= 4 && f <= 29) {
+        let y = f < 10 ? lerp(-90, -166, Ease.o((f - 3) / 7)) : -166;
+        if (f === 13 || f === 20) y += 14;
+        if (f === 14 || f === 15 || f === 22 || f === 23) y -= 22;
+        brsHoldAt(F, O, F.x + F.face * 50, y, 0.55, 'cinePinned');
+      }
+    },
+    cancel: ['X'], cw: [34, 52],
   },
-  // ← leve ×2: gira o corpo inteiro e o gancho de frente fisga o oponente de volta
+
+  // ================= leve ← =================
   LB2: {
-    name: 'Gancho Giratório', s: 8, a: 4, r: 16,
-    anim: [[0, 'lvHook'], [3, { p: 'lvSpinWind', turn: 0.4 }, 'o'], [6, { p: 'lvSpinWind', turn: 1.2, gh: 0.5 }, 'i2'], [8, { p: 'lvHookReach', turn: 2, gh: 0.8 }, 'snap'], [12, { p: 'lvHookPull', turn: 2, gh: 0.3 }, 'o'], [20, { p: 'ready', turn: 2, gh: 0 }, 'sine'], [28, { p: 'ready', turn: 2 }]],
-    vel: [[0, 0], [3, 320], [9, 100], [12, 0]],
-    hits: [{ f: 8, n: 4, seg: LV_F, pad: 28, dmg: 32, stun: 26, bstun: 14, kb: [0, 0], pullTo: 62, stop: 6, h: 'high', fx: 'fire', sfx: 'H' }],
+    name: 'Martelo de Costas', s: 8, a: 4, r: 16,
+    anim: [[0, 'brsCotovelo'], [4, { p: 'brsMarteloCostas', gh: 0.2 }, 'o'], [8, { p: 'brsMarteloDesce', gh: 0.5 }, 'snap'], [12, 'brsMarteloDesce'], [19, { p: 'brsMarteloCostas', gh: 0, glow: 0.2 }, 'o'], [28, 'ready', 'sine']],
+    vel: [[0, 0], [2, 260], [6, 0], [8, -120], [12, 0]],
+    hits: [{ f: 8, n: 4, box: [30, -160, 150, 130], dmg: 40, stun: 26, bstun: 12, kb: [0, 0], pullTo: 80, stop: 5, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle', brsArm: 1 }],
   },
-  // ← leve ×3: agarra, ergue por cima da cabeça e crava do outro lado (suplex), e o soco que explode
+  // volta do touro: revés de costas; a mão em brasa fecha no pulso dele (chiado; fica a marca da mão acesa no braço por
+  // 60 quadros: fx) e o gira meia-volta; o outro punho desce como martelo nas costas
   LCB: {
-    name: 'Suplex Vulcânico', s: 3, a: 31, r: 22, multi: true, noPush: [3, 26],
+    name: 'Volta do Touro', s: 3, a: 25, r: 26, multi: true,
     anim: [
-      [0, 'ready'], [3, { p: 'grabReach', hip: [20, -66], gh: 0.4 }, 'snap'], [6, { p: 'grabReach', hip: [6, -70], gh: 0 }, 'o'],
-      [10, { p: 'lvSuplexLift', gh: 0.2 }, 'o'], [15, { p: 'lvSuplexArch', gh: 0.4 }], [18, { p: 'slamDown', glow: 1, gh: 0.8 }, 'snap'],
-      [24, 'slamDown'], [27, { p: 'hayWind', glow: 1, gh: 0 }, 'o'], [31, { p: 'haymaker', glow: 1, gh: 1 }, 'snap'], [36, { p: 'haymaker', gh: 0.3 }],
-      [56, { p: 'ready', gh: 0 }, 'sine'],
+      [0, 'brsCotovelo'], [1, { p: 'brsRevesW', turn: 0.3 }, 'o'], [3, { p: 'brsReves', turn: 0.9, gh: 0.5 }, 'snap'], [8, { p: 'brsPulso', turn: 0 }, 'o'], [12, { p: 'brsPulso', gh: 0.4 }, 'snap'],
+      [16, { p: 'brsPulso', hip: [-4, -70], ln: 4, turn: 0.5 }, 'o'], [19, { p: 'brsMarteloAlto', turn: 1 }, 'o'], [22, { p: 'brsMarteloAlto', turn: 1 }], [24, { p: 'brsMarteloDesce', turn: 1, gh: 0.6, glow: 1 }, 'snap'],
+      [30, { p: 'brsMarteloDesce', turn: 1, gh: 0.3 }], [40, { p: 'brsMarteloCostas', turn: 1.5, gh: 0, glow: 0.3 }, 'o'], [54, { p: 'ready', turn: 2 }, 'sine'],
     ],
-    vel: [[0, 0], [1, 300], [4, 0]],
-    script(M, F, O, f) {
-      // só carrega se o agarrão pegou
-      if (!(F.hitMask & 1) || O.hp <= 0 || f < 6 || f > 17) return;
-      const u = (f - 5) / 12, a = Math.PI * Ease.sine(u);
-      lvHold(O, F.x + F.face * Math.cos(a) * 62, -40 - Math.sin(a) * 150);
-      if (f === 17) { O.y = -30; F.face = -F.face; }
-    },
     hits: [
-      { f: 3, n: 3, seg: [LV_F, LV_B], pad: 28, dmg: 18, stun: 40, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'grab' },
-      { f: 18, n: 4, seg: [LV_F, LV_B], pad: 32, dmg: 46, stun: 34, bstun: 16, kb: [60, -500], akb: [60, 900], gb: true, stop: 8, h: 'mid', fx: 'fireBig', sfx: 'stomp', big: 1 },
-      { f: 31, n: 4, seg: LV_B, pad: 32, dmg: 54, stun: 34, bstun: 16, kb: [900, -340], akb: [900, -380], wb: true, stop: 10, h: 'mid', fx: 'fireHuge', sfx: 'fireHit', big: 2 },
+      { f: 3, n: 3, box: [-40, -150, 170, 120], dmg: 30, stun: 30, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'brsSoco', sfx: 'brsKnuckle' },
+      { f: 12, n: 3, seg: BRS_PUNHO_F, pad: 28, dmg: 36, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 5, h: 'mid', fx: 'brsPulsoHit', sfx: 'brsSizzle' },
+      { f: 24, n: 4, box: [-10, -170, 190, 160], dmg: 84, stun: 36, bstun: 16, kb: [880, -280], akb: [880, -300], wb: true, stop: 10, h: 'high', fx: 'brsSocoGrande', sfx: 'brsCrunch', big: 2, brsArm: 2 },
     ],
-    ev: [[18, 'suplexBlast'], [31, 'lavaBlast']],
-    cancel: ['X'], cw: [35, 44],
+    noPush: [4, 23],
+    ev: [[3, 'brsVarridaFx'], [12, 'brsMaoMarca'], [17, 'brsGiraFx'], [24, 'brsSocoFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 110, 560);
+      if (!brsCanHold(F, O)) return;
+      F.vx = 0;
+      brsPin(M, F, O, f, 4, 23, 'hitMid');
+      // meia-volta: puxa o rival pelo pulso e passa para o outro lado
+      if (f === 17) brsCross(M, F, O, 104, 'brsTrocaLado');
+      if (f >= 18 && f <= 23) brsFaceO(F, O);
+    },
+    cancel: ['X'], cw: [28, 50],
   },
-  // chute ×2: troca a perna e mete a segunda joelhada subindo
+
+  // ================= chute parado =================
   K2: {
-    name: 'Joelhada Dupla', s: 7, a: 4, r: 16,
-    anim: [[0, 'knee'], [3, { p: 'ready', hip: [-2, -74] }, 'o'], [7, { p: 'lvKneeSwitch', gh: 0.5 }, 'snap'], [11, { p: 'lvKneeSwitch', gh: 0.2 }], [18, { p: 'stompDown', gh: 0 }, 'o'], [27, 'ready', 'sine']],
-    vel: [[0, 0], [3, 300], [8, 60], [11, 0]],
-    hits: [{ f: 7, n: 4, seg: ['hip', 'kB'], pad: 26, dmg: 40, stun: 22, bstun: 13, kb: [300, 0], stop: 6, h: 'mid', fx: 'hit', sfx: 'K' }],
+    name: 'Joelho Duplo', s: 7, a: 4, r: 16,
+    anim: [[0, 'brsJoelho'], [3, { p: 'brsJoelhoW', hip: [0, -72] }, 'o'], [7, { p: 'brsJoelhoT', gh: 0.5 }, 'snap'], [11, 'brsJoelhoT'], [17, { p: 'brsJoelhoW', gh: 0 }, 'o'], [27, 'ready', 'sine']],
+    vel: [[0, 0], [2, 300], [7, 100], [10, 0]],
+    hits: [{ f: 7, n: 4, seg: BRS_PERNA_T, pad: 26, dmg: 42, stun: 22, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' }],
   },
-  // chute ×3: joelhada, joelhada trocada, chute frontal e o chute circular em chamas
+  // dohyō: pisão de sumô com a perna da frente e com a de trás — cada um tira o rival 10 do chão e desenha no piso um
+  // círculo de brasa em volta dos dois (fx); joelho no tronco e as duas palmas o põem para fora do círculo
   KC: {
-    name: 'Fúria do Vulcão', s: 2, a: 27, r: 20, multi: true,
+    name: 'Dohyō', s: 3, a: 28, r: 22, multi: true,
     anim: [
-      [0, 'ready'], [2, { p: 'knee', gh: 0.5 }, 'snap'], [4, { p: 'ready', hip: [0, -76], gh: 0 }, 'o'], [6, { p: 'lvKneeSwitch', gh: 0.5 }, 'snap'],
-      [9, { p: 'kickChamber', glow: 0.6, gh: 0 }, 'o'], [12, { p: 'lvFrontKick', gh: 0.6 }, 'snap'], [15, 'lvFrontKick'], [18, { p: 'stompDown', glow: 1, gh: 0 }, 'o'],
-      [22, { p: 'lvSpinWind', glow: 1 }, 'o'], [25, { p: 'lvRoundhouse', gh: 1 }, 'snap'], [30, { p: 'lvRoundhouse', gh: 0.4 }], [38, { p: 'stompDown', gh: 0 }, 'o'], [49, 'ready', 'sine'],
+      [0, 'brsJoelho'], [1, { p: 'brsShikoUp', hip: [-10, -84] }, 'o'], [3, { p: 'brsShiko', gh: 0.5 }, 'snap'], [8, { p: 'brsShikoT', hip: [8, -82] }, 'o'], [11, { p: 'brsShikoTDesce', gh: 0.5 }, 'snap'],
+      [15, { p: 'brsJoelhoW', hip: [0, -70] }, 'o'], [19, { p: 'brsJoelho', gh: 0.5 }, 'snap'], [23, { p: 'brsHugW', hip: [0, -66], ln: 10 }, 'o'], [27, { p: 'brsPalmas', gh: 0.7, glow: 1 }, 'snap'],
+      [33, { p: 'brsPalmas', gh: 0.3 }], [40, { p: 'brsPalmas', hip: [8, -66], ln: 14, gh: 0, glow: 0.3 }, 'o'], [53, 'ready', 'sine'],
     ],
-    vel: [[0, 320], [3, 220], [14, 120], [16, 0], [21, 0], [24, 240], [28, 0]],
     hits: [
-      { f: 2, n: 3, seg: LV_KNEE, pad: 28, dmg: 24, stun: 20, bstun: 10, kb: [60, 0], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 6, n: 3, seg: ['hip', 'kB'], pad: 26, dmg: 24, stun: 22, bstun: 10, kb: [60, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 12, n: 3, seg: LV_LEG, pad: 26, dmg: 28, stun: 26, bstun: 12, kb: [110, 0], stop: 5, h: 'mid', fx: 'fire', sfx: 'K' },
-      { f: 25, n: 4, seg: LV_LEG, pad: 30, dmg: 56, stun: 34, bstun: 16, kb: [900, -320], akb: [900, -360], wb: true, stop: 10, h: 'high', fx: 'fireHuge', sfx: 'K', big: 2 },
+      { f: 3, n: 3, box: [-60, -60, 260, 60], dmg: 22, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -120], stop: 4, h: 'low', fx: 'brsPisaoHit', sfx: 'brsStomp' },
+      { f: 11, n: 3, box: [-60, -60, 260, 60], dmg: 24, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -120], stop: 4, h: 'low', fx: 'brsPisaoHit', sfx: 'brsStomp' },
+      { f: 19, n: 3, seg: BRS_PERNA_F, pad: 28, dmg: 30, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' },
+      { f: 27, n: 4, seg: [BRS_PUNHO_F, BRS_PUNHO_T], pad: 32, dmg: 60, stun: 36, bstun: 16, kb: [760, 0], akb: [760, -260], stop: 10, h: 'mid', fx: 'brsEmpurraoHit', sfx: 'brsCrunch', big: 2, brsArm: 2 },
     ],
-    ev: [[25, 'fireKick']],
-    cancel: ['X'], cw: [29, 38],
+    noPush: [4, 26],
+    ev: [[3, 'brsDohyoFx', { i: 0 }], [11, 'brsDohyoFx', { i: 1 }], [27, 'brsPalmasFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 96, 560);
+      if (!brsCanHold(F, O)) return;
+      F.vx = 0;
+      brsPin(M, F, O, f, 4, 26, 'hitMid');
+      if (f >= 4 && f <= 26 && brsOAnt(O).y >= -2) O.x = lerp(brsOAnt(O).x, F.x + F.face * 96, 0.3);
+    },
+    cancel: ['X'], cw: [31, 48],
   },
-  // → chute ×2: arranca como um touro e mete a joelhada correndo
+
+  // ================= chute → =================
   KF2: {
-    name: 'Investida do Touro', s: 8, a: 5, r: 16,
-    anim: [[0, 'lvFrontKick'], [3, { p: 'lvCharge', gh: 0.8 }, 'o'], [8, { p: 'lvKneeDrive', gh: 0.8 }, 'snap'], [13, { p: 'lvKneeDrive', gh: 0.3 }], [19, { p: 'stompDown', gh: 0 }, 'o'], [29, 'ready', 'sine']],
-    vel: [[0, 0], [2, 700], [8, 700], [10, 200], [13, 0]],
-    script(M, F, O, f) { if (f >= 2 && f <= 8) chaseTo(F, O, 64, 1000); },
-    hits: [{ f: 8, n: 5, seg: LV_KNEE, pad: 28, dmg: 42, stun: 24, bstun: 14, kb: [320, 0], stop: 6, h: 'mid', fx: 'fire', sfx: 'K', big: 1 }],
-    ev: [[2, 'magmaTrail']],
+    name: 'Pisão que Afunda', s: 8, a: 5, r: 16,
+    anim: [[0, 'brsPisaoF'], [4, { p: 'brsPisaoFW', hip: [0, -80] }, 'o'], [8, { p: 'brsPisaoAfunda', gh: 0.5 }, 'snap'], [13, 'brsPisaoAfunda'], [19, { p: 'brsPisaoFW', gh: 0 }, 'o'], [29, 'ready', 'sine']],
+    vel: [[0, 0], [3, 620], [9, 320], [13, 0]],
+    hits: [{ f: 8, n: 5, seg: BRS_PERNA_F, pad: 26, dmg: 44, stun: 22, bstun: 13, kb: [380, 0], akb: [380, -200], stop: 5, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStomp' }],
+    ev: [[3, 'brsPassoFx']],
   },
-  // → chute ×3: joelhada correndo, chute frontal, joelhada que sobe e a voadora de dois pés em chamas
+  // trator: joelho em corrida, o ombro por baixo e ele continua correndo 180 com o rival dobrado no ombro, abrindo um
+  // sulco aceso no chão (fx); larga e pisa
   KCF: {
-    name: 'Trem de Lava', s: 3, a: 26, r: 18, multi: true, landEnds: true, landLag: 8,
+    name: 'Trator', s: 3, a: 33, r: 24, multi: true,
     anim: [
-      [0, 'ready'], [3, { p: 'lvKneeDrive', gh: 0.6 }, 'snap'], [6, { p: 'stompDown', gh: 0 }, 'o'], [9, { p: 'lvFrontKick', gh: 0.6 }, 'snap'], [12, 'lvFrontKick'],
-      [14, { p: 'stompDown', glow: 1, gh: 0 }, 'o'], [16, { p: 'lvKneeUp', gh: 0.6 }, 'snap'], [19, 'lvKneeUp'], [21, { p: 'tuck', glow: 1, gh: 0 }, 'o'],
-      [24, { p: 'lvDropKick', gh: 1 }, 'snap'], [30, { p: 'lvDropKick', gh: 0.4 }], [38, { p: 'lvFall', gh: 0 }, 'o'], [47, 'lvFall'],
+      [0, 'brsPisaoF'], [1, { p: 'brsJoelhoW', hip: [6, -70] }, 'o'], [3, { p: 'brsJoelho', gh: 0.5 }, 'snap'], [7, { p: 'brsTrator', hip: [10, -60] }, 'o'], [10, { p: 'brsTrator', gh: 0.4 }, 'snap'],
+      [16, { p: 'brsTrator', fF: [20, -14], fB: [-30, 0] }, 'sine'], [21, { p: 'brsTrator', fF: [40, 0], fB: [-10, -20] }, 'sine'], [26, { p: 'brsTrator', fF: [20, -14], fB: [-30, 0] }, 'sine'],
+      [30, { p: 'brsTrator', hip: [6, -70], ln: 20 }, 'o'], [34, { p: 'brsTratorPisa', gh: 0.6, glow: 1 }, 'snap'], [40, { p: 'brsTratorPisa', gh: 0.3 }], [47, { p: 'brsTratorPisa', gh: 0, glow: 0.3 }, 'o'], [60, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 420], [12, 300], [15, 200], [20, 0], [21, 520], [30, 300], [36, 0]],
-    impulse: [[21, -620]],
     hits: [
-      { f: 3, n: 3, seg: LV_KNEE, pad: 26, dmg: 24, stun: 22, bstun: 10, kb: [80, 0], stop: 3, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 9, n: 3, seg: LV_LEG, pad: 26, dmg: 26, stun: 24, bstun: 10, kb: [90, 0], stop: 4, h: 'mid', fx: 'fire', sfx: 'K' },
-      { f: 16, n: 3, seg: LV_KNEE, pad: 28, dmg: 26, stun: 26, bstun: 12, kb: [60, -300], akb: [60, -360], stop: 5, h: 'mid', fx: 'fireUp', sfx: 'K' },
-      { f: 24, n: 5, seg: [LV_LEG, LV_LEGB], pad: 30, dmg: 58, stun: 34, bstun: 16, kb: [1000, -260], akb: [1000, -320], wb: true, stop: 10, h: 'mid', fx: 'fireHuge', sfx: 'K', big: 2 },
+      { f: 3, n: 3, seg: BRS_PERNA_F, pad: 28, dmg: 28, stun: 32, bstun: 10, kb: [30, 0], stop: 4, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' },
+      { f: 10, n: 3, seg: BRS_OMBRO, pad: 32, dmg: 34, stun: 34, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'mid', fx: 'brsOmbroHit', sfx: 'brsTranco' },
+      { f: 34, n: 4, box: [10, -110, 200, 110], dmg: 94, stun: 36, bstun: 16, kb: [700, -260], akb: [700, -280], wb: true, stop: 10, h: 'mid', fx: 'brsPisaoHit', sfx: 'brsStomp', big: 2, brsArm: 2 },
     ],
-    ev: [[2, 'magmaTrail'], [24, 'fireKick']],
-    cancel: ['X'], cw: [28, 36],
+    noPush: [4, 33],
+    ev: [[3, 'brsPassoFx'], [10, 'brsOmbroFx'], [13, 'brsSulcoFx'], [34, 'brsPisaoFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 90, 620);
+      if (!brsCanHold(F, O)) return;
+      if (f >= 4 && f <= 9) { brsPin(M, F, O, f, 4, 9, 'hitMid'); F.vx = 0; }
+      // o rival dobrado no ombro e a corrida de 180
+      if (f >= 10 && f <= 30) { F.vx = f >= 12 && f <= 29 ? F.face * 600 : 0; brsHoldAt(F, O, F.x + F.face * 40, -112, 0.6, 'brsDobrado'); }
+      if (f >= 31 && f <= 33) { F.vx = 0; brsHoldAt(F, O, F.x + F.face * 96, -40, 0.5, 'airHit'); }
+    },
+    cancel: ['X'], cw: [38, 56],
   },
-  // ↓ chute ×2: rasteira rápida que pega o oponente ainda no ar depois do pisão
+
+  // ================= chute ↓ =================
   KD2: {
-    name: 'Rasteira de Brasa', s: 5, a: 4, r: 18,
-    anim: [[0, 'stompDown'], [2, { p: 'crouch', glow: 0.6 }, 'o'], [5, { p: 'lvLowSweepK', gh: 0.6 }, 'snap'], [9, { p: 'lvLowSweepK', gh: 0.2 }], [16, { p: 'crouch', gh: 0 }, 'o'], [27, 'ready', 'sine']],
-    vel: [[0, 0], [2, 220], [6, 0]],
-    hits: [{ f: 5, n: 4, seg: LV_LEG, pad: 30, dmg: 38, stun: 24, bstun: 13, kb: [120, -380], akb: [100, -380], stop: 6, h: 'low', fx: 'fire', sfx: 'K' }],
+    name: 'Rasteira de Cascalho', s: 5, a: 4, r: 18,
+    anim: [[0, 'brsShiko'], [2, { p: 'brsGanchoW', hip: [-6, -48] }, 'o'], [5, { p: 'brsCascalho', gh: 0.5 }, 'snap'], [9, 'brsCascalho'], [17, { p: 'brsGanchoW', gh: 0 }, 'o'], [27, 'ready', 'sine']],
+    vel: [[0, 0], [2, 360], [6, 60], [8, 0]],
+    hits: [{ f: 5, n: 4, box: [0, -110, 190, 110], dmg: 40, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'brsPisaoHit', sfx: 'brsStomp' }],
+    brsQuake: [5, 0, 180],
+    ev: [[5, 'brsCascalhoFx']],
   },
-  // ↓ chute ×3: rasteira, dois pisões e o pisão sísmico que levanta gêiseres de magma
+  // cratera: rasteira de canela; pisão no caído; ele salta um palmo e cai com os dois pés: a borda de uma cratera e o
+  // rival quica. O último faz jorrar uma poça dele por perto
   KCD: {
-    name: 'Terremoto de Magma', s: 3, a: 27, r: 20, multi: true, armor: [18, 28],
+    name: 'Cratera', s: 3, a: 27, r: 24, multi: true,
     anim: [
-      [0, 'stompDown'], [3, { p: 'lvLowSweepK', gh: 0.6 }, 'snap'], [6, { p: 'crouch', gh: 0 }, 'o'], [9, { p: 'stompDown', fF: [70, 0], gh: 0.6 }, 'snap'],
-      [12, { p: 'ready', gh: 0 }, 'o'], [15, { p: 'stompDown', fF: [66, 0], gh: 0.6 }, 'snap'], [18, { p: 'stompUp', glow: 1, gh: 0 }, 'o'], [22, { p: 'stompUp', hip: [0, -96], glow: 1 }],
-      [25, { p: 'stompDown', glow: 1, gh: 1, sq: 0.94 }, 'snap'], [31, 'stompDown'], [50, 'ready', 'sine'],
+      [0, 'brsCascalho'], [1, { p: 'brsGanchoW', hip: [-6, -48] }, 'o'], [3, { p: 'brsCascalho', gh: 0.5 }, 'snap'], [7, { p: 'brsShikoUp', hip: [-6, -82] }, 'o'], [11, { p: 'brsShiko', gh: 0.5 }, 'snap'],
+      [16, { p: 'brsLand', hip: [0, -54] }, 'o'], [20, { p: 'brsCrateraSalta' }, 'o'], [26, { p: 'brsCrateraSalta', fF: [26, -20], fB: [6, -20] }], [27, { p: 'brsCrateraCai', gh: 0.6 }, 'snap'],
+      [34, { p: 'brsCrateraCai', gh: 0.3 }], [42, { p: 'brsCrateraCai', hip: [2, -56], gh: 0, glow: 0.3 }, 'o'], [54, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 160], [16, 120], [18, 0]],
     hits: [
-      { f: 3, n: 3, seg: LV_LEG, pad: 28, dmg: 24, stun: 22, bstun: 10, kb: [60, -300], akb: [60, -300], stop: 3, h: 'low', fx: 'fire', sfx: 'K' },
-      { f: 9, n: 3, seg: LV_LEG, pad: 28, dmg: 26, stun: 24, bstun: 10, kb: [60, -280], akb: [60, -280], stop: 4, h: 'low', fx: 'fire', sfx: 'stomp' },
-      { f: 15, n: 3, seg: LV_LEG, pad: 28, dmg: 26, stun: 26, bstun: 12, kb: [60, -380], akb: [60, -380], stop: 4, h: 'low', fx: 'fire', sfx: 'stomp' },
-      { f: 25, n: 4, box: [-20, -110, 240, 110], dmg: 52, stun: 34, bstun: 16, kb: [160, -720], akb: [140, -760], gb: true, stop: 10, h: 'low', fx: 'fireUp', sfx: 'eruption', big: 2 },
+      { f: 3, n: 3, box: [0, -100, 190, 100], dmg: 30, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -100], stop: 4, h: 'low', fx: 'brsPisaoHit', sfx: 'brsStomp' },
+      { f: 11, n: 3, box: [0, -100, 190, 100], dmg: 34, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'low', fx: 'brsPisaoHit', sfx: 'brsStomp' },
+      { f: 27, n: 4, box: [-20, -110, 230, 110], dmg: 78, stun: 36, bstun: 16, kb: [200, -480], akb: [160, -480], gb: true, stop: 10, h: 'low', fx: 'brsCrateraHit', sfx: 'brsStomp', big: 2, brsArm: 2 },
     ],
-    ev: [[25, 'stompQuake'], [25, 'lavaGeyser']],
-    cancel: ['X'], cw: [29, 40],
+    noPush: [4, 26],
+    brsQuake: [27, -40, 200],
+    ev: [[3, 'brsCascalhoFx'], [11, 'brsPisaoFx'], [20, 'brsPassoFx'], [27, 'brsCrateraFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 96, 620);
+      if (!brsCanHold(F, O)) return;
+      F.vx = 0;
+      // caído na frente dele: no chão, sem quicar
+      if (f >= 4 && f <= 26) brsHoldAt(F, O, F.x + F.face * 100, -14, 0.4, f < 11 ? 'airHit' : 'knockdown');
+      // o salto: um palmo para cima e de volta
+      if (f === 20) F.vy = -520;
+    },
+    cancel: ['X'], cw: [31, 50],
   },
-  // ↑ chute ×2: explosão nos pés e o chute que sobe atrás do oponente lançado
+
+  // ================= chute ↑ =================
   KU2: {
-    name: 'Foguete de Joelho', s: 6, a: 6, r: 18, landEnds: true, landLag: 8,
-    anim: [[0, 'lvKneeUp'], [2, { p: 'tuck', glow: 1 }, 'o'], [4, { p: 'lvBlast', gh: 0.6 }, 'snap'], [6, { p: 'lvRisingKick', gh: 0.8 }, 'snap'], [11, { p: 'lvRisingKick', gh: 0.3 }], [20, { p: 'lvRise', gh: 0 }, 'o'], [30, 'lvFall', 'sine']],
-    impulse: [[4, -1200]],
-    script(M, F, O, f) { if (f >= 4 && f <= 11) lvHover(F, O, 30, 64, 9); },
-    hits: [{ f: 6, n: 6, seg: LV_LEG, pad: 30, dmg: 40, stun: 30, bstun: 13, kb: [40, -700], akb: [40, -640], stop: 6, h: 'high', fx: 'fireUp', sfx: 'K' }],
-    ev: [[4, 'rocketPop']],
+    name: 'Joelho de Fumarola', s: 6, a: 6, r: 18, landEnds: true, landLag: 8,
+    anim: [[0, 'brsJoelhoSobe'], [2, { p: 'brsLand', gh: 0.3 }, 'o'], [6, { p: 'brsArJoelhoS', gh: 0.5 }, 'snap'], [12, { p: 'brsArJoelhoS', gh: 0.3 }], [20, { p: 'brsFall', gh: 0 }, 'o'], [30, 'brsFall']],
+    script(M, F, O, f) { if (f === 2) brsLeap(F, O, -1080, 280); },
+    hits: [{ f: 6, n: 6, seg: BRS_PERNA_F, pad: 26, dmg: 42, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'high', fx: 'brsPedraHit', sfx: 'brsStep' }],
+    ev: [[2, 'brsSobeFx']],
   },
-  // ↑ chute ×3: joelhada e chute subindo, mortal no ar e o calcanhar que crava o oponente no chão
+  // bomba vulcânica: o joelho lança; ele salta encolhido em bola, punhos abraçando os joelhos (a fumarola em espiral
+  // atrás: fx), acerta o rival no ar com as costas; cai primeiro e recebe a queda dele com o cotovelo
   KCU: {
-    name: 'Cometa Flamejante', s: 3, a: 23, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Bomba Vulcânica', s: 3, a: 33, r: 24, multi: true,
     anim: [
-      [0, 'lvRise'], [3, { p: 'airKnee', gh: 0.5 }, 'snap'], [5, { p: 'tuck', gh: 0 }, 'o'], [8, { p: 'lvRisingKick', gh: 0.6 }, 'snap'],
-      [11, { p: 'tuck', rot: 100, glow: 1, gh: 0.4 }, 'i2'], [14, { p: 'tuck', rot: 220, gh: 0.8 }], [18, { p: 'tuck', rot: 320, gh: 0.6 }],
-      [21, { p: 'lvHeelDrop', rot: 360, gh: 1 }, 'snap'], [27, { p: 'lvHeelDrop', rot: 360, gh: 0.4 }], [42, { p: 'lvFall', rot: 360, gh: 0 }, 'sine'],
+      [0, 'brsJoelhoSobe'], [1, { p: 'brsJoelhoW', hip: [0, -64] }, 'o'], [3, { p: 'brsJoelhoSobe', gh: 0.6 }, 'snap'], [7, { p: 'brsLand', hip: [0, -56] }, 'o'], [10, { p: 'brsBola', rot: 0 }, 'o'],
+      [14, { p: 'brsBola', rot: 180, gh: 0.5 }, 'l'], [18, { p: 'brsBola', rot: 360, gh: 0.5 }, 'l'], [22, { p: 'brsFall', rot: 360, gh: 0 }, 'o'], [27, { p: 'brsLand', rot: 360 }, 'o'],
+      [32, { p: 'brsCotoveloSobe', rot: 360, gh: 0.6, glow: 1 }, 'snap'], [40, { p: 'brsCotoveloSobe', rot: 360, gh: 0.3 }], [47, { p: 'brsCotoveloSobe', rot: 360, gh: 0, glow: 0.3 }, 'o'], [60, { p: 'ready', rot: 360 }, 'sine'],
     ],
-    impulse: [[0, -600], [9, -700]],
-    script(M, F, O, f) {
-      if (f <= 19) lvHover(F, O, f < 10 ? 30 : 120, 72, 6);
-      else if (f === 22) F.vy = 950;
-    },
     hits: [
-      { f: 3, n: 3, seg: LV_KNEE, pad: 26, dmg: 26, stun: 24, bstun: 10, kb: [40, -400], akb: [40, -420], stop: 3, h: 'high', fx: 'hit', sfx: 'K' },
-      { f: 8, n: 3, seg: LV_LEG, pad: 28, dmg: 28, stun: 26, bstun: 10, kb: [40, -420], akb: [40, -460], stop: 4, h: 'high', fx: 'fireUp', sfx: 'K' },
-      { f: 14, n: 4, seg: [LV_LEG, LV_LEGB], pad: 30, dmg: 26, stun: 28, bstun: 12, kb: [40, -300], akb: [40, -320], stop: 4, h: 'high', fx: 'fire', sfx: 'K' },
-      { f: 21, n: 5, seg: LV_LEG, pad: 32, dmg: 54, stun: 34, bstun: 16, kb: [100, -200], akb: [100, 1250], gb: true, stop: 10, h: 'high', fx: 'fireHuge', sfx: 'stomp', big: 2 },
+      { f: 3, n: 3, seg: ['hip', 'kF'], pad: 30, dmg: 30, stun: 32, kb: [20, -520], akb: [20, -520], stop: 4, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' },
+      { f: 14, n: 4, box: [-60, -280, 200, 220], dmg: 46, stun: 34, kb: [0, 0], akb: [0, -10], stop: 5, h: 'mid', fx: 'brsBolaHit', sfx: 'brsCrunch' },
+      { f: 32, n: 4, box: [-10, -220, 190, 220], dmg: 70, stun: 36, kb: [600, -420], akb: [600, -440], stop: 10, h: 'high', fx: 'brsSocoGrande', sfx: 'brsCrunch', big: 2, brsArm: 2 },
     ],
-    ev: [[9, 'rocketPop'], [21, 'fireKick']],
-    cancel: ['X'], cw: [24, 32],
+    noPush: [4, 31],
+    ev: [[3, 'brsSobeFx'], [10, 'brsBolaFx'], [27, 'brsPousoFx'], [32, 'brsSocoFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 90, 560);
+      if (!brsCanHold(F, O)) return;
+      F.vx = 0;
+      // salta em bola até o rival lá em cima, cai primeiro e o recebe no cotovelo
+      if (f >= 4 && f <= 18) { brsGoTo(F, F.x, lerp(F.y, f < 10 ? -40 : -150, 0.3)); brsHoldAt(F, O, F.x + F.face * 70, -200, 0.4, 'airHit'); }
+      if (f >= 19 && f <= 27) { brsGoTo(F, F.x, lerp(F.y, 0, 0.5)); brsHoldAt(F, O, F.x + F.face * 72, -230, 0.5, 'airHit'); }
+      if (f >= 28 && f <= 31) brsHoldAt(F, O, F.x + F.face * 74, lerp(-230, -130, (f - 27) / 4), 0.7, 'airHit');
+    },
+    cancel: ['X'], cw: [36, 54],
   },
-  // ← chute ×2: chute em gancho girando que fisga com o calcanhar e puxa de volta
+
+  // ================= chute ← =================
   KB2: {
-    name: 'Gancho de Calcanhar', s: 9, a: 4, r: 17,
-    anim: [[0, 'lvMuleKick'], [3, { p: 'ready', turn: 0.4, hip: [0, -78] }, 'o'], [6, { p: 'lvSpinWind', turn: 1, glow: 0.8 }, 'i2'], [9, { p: 'lvHookKick', turn: 1.6, gh: 0.8 }, 'snap'], [13, { p: 'lvHookKick', turn: 1.9, gh: 0.3 }], [20, { p: 'ready', turn: 2, gh: 0 }, 'o'], [30, { p: 'ready', turn: 2 }]],
-    vel: [[0, 0], [3, 360], [9, 120], [12, 0]],
-    script(M, F, O, f) { if (f >= 2 && f <= 7) chaseTo(F, O, 84, 900); },
-    hits: [{ f: 9, n: 4, seg: LV_LEGB, pad: 30, dmg: 40, stun: 26, bstun: 14, kb: [0, 0], pullTo: 64, stop: 6, h: 'high', fx: 'fire', sfx: 'K' }],
+    name: 'Patada Dupla', s: 9, a: 4, r: 17,
+    anim: [[0, { p: 'ready', turn: 2 }], [4, { p: 'brsPatadaW', turn: 2.5 }, 'i2'], [9, { p: 'brsPatada2', turn: 3, gh: 0.5 }, 'snap'], [13, { p: 'brsPatada2', turn: 3.1, gh: 0.3 }], [20, { p: 'ready', turn: 4, gh: 0 }, 'o'], [30, { p: 'ready', turn: 4 }]],
+    vel: [[0, 0], [2, 700], [7, 200], [9, 0]],
+    hits: [{ f: 9, n: 4, seg: BRS_PERNA_T, pad: 26, dmg: 44, stun: 24, bstun: 15, kb: [0, 0], pullTo: 96, stop: 5, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' }],
   },
-  // ← chute ×3: joelhada, pulo-foguete por cima do oponente, calcanhar pelas costas e o coice que arremessa
+  // bate-estaca: patada de costas; vira, abraça a cintura do rival por trás (as duas pontas da tsuna enrolam nele: fx)
+  // e o arqueia para trás num suplex, cabeça no chão (ele cai do outro lado); levanta-se empurrando o chão com os punhos
   KCB: {
-    name: 'Cometa Reverso', s: 2, a: 30, r: 20, multi: true, noPush: [4, 26],
+    name: 'Bate-Estaca', s: 3, a: 28, r: 26, multi: true,
     anim: [
-      [0, 'ready'], [2, { p: 'knee', gh: 0.5 }, 'snap'], [4, { p: 'lvPunchDown', glow: 1, gh: 0 }, 'o'], [6, { p: 'lvRocket', gh: 0.8 }, 'snap'],
-      [10, { p: 'tuck', glow: 1, gh: 0.6 }, 'o'], [14, { p: 'tuck', glow: 1, gh: 0.3 }], [16, { p: 'lvHeelDrop', gh: 1 }, 'snap'], [19, { p: 'lvHeelDrop', gh: 0.3 }],
-      [23, { p: 'lvHeroLand', gh: 0 }, 'o'], [26, { p: 'knee', turn: 0.5 }, 'i2'], [29, { p: 'lvMuleKick', turn: 1, gh: 0.8 }, 'snap'], [34, { p: 'lvMuleKick', turn: 1.12, gh: 0.3 }],
-      [41, { p: 'ready', turn: 2, gh: 0 }, 'o'], [52, { p: 'ready', turn: 2 }],
+      [0, { p: 'ready', turn: 0 }], [1, { p: 'brsPatadaW', turn: 0.5 }, 'i2'], [3, { p: 'brsPatada', turn: 1, gh: 0.6 }, 'snap'], [8, { p: 'brsCintura', turn: 1.5 }, 'o'], [12, { p: 'brsCintura', turn: 2, gh: 0.4 }, 'snap'],
+      [18, { p: 'brsErgue', turn: 2 }, 'o'], [24, { p: 'brsSuplex', turn: 2 }, 'o'], [27, { p: 'brsSuplex', turn: 2, ln: -70, gh: 0.6, glow: 1 }, 'snap'], [34, { p: 'brsSuplex', turn: 2, ln: -66 }],
+      [42, { p: 'brsLevanta', turn: 2, glow: 0.4 }, 'o'], [57, { p: 'ready', turn: 2 }, 'sine'],
     ],
-    impulse: [[5, -1700]],
-    script(M, F, O, f) {
-      if (f >= 7 && f <= 13) F.vx = clamp((O.x + F.face * 100 - F.x) * 8, -1500, 1500);
-      else if (f >= 5 && f < 7) F.vx = 0;
-      if (f === 14) lvTurnTo(F, O);
-      if (f >= 14 && f <= 16) { F.vx = clamp((O.x - F.face * 66 - F.x) * 6, -600, 600); F.vy = Math.max(F.vy, 200); }
-      if (f === 17) F.vy = 1600;
-      if (f >= 17 && F.y >= -1) F.vx = 0;
-    },
     hits: [
-      { f: 2, n: 3, seg: LV_KNEE, pad: 26, dmg: 28, stun: 34, bstun: 12, kb: [30, 0], stop: 4, h: 'mid', fx: 'hit', sfx: 'K' },
-      { f: 16, n: 4, seg: LV_LEG, pad: 30, dmg: 40, stun: 34, bstun: 14, kb: [60, -640], akb: [60, -660], stop: 6, h: 'high', fx: 'fireBig', sfx: 'K', big: 1 },
-      { f: 29, n: 4, seg: LV_LEGB, pad: 30, dmg: 62, stun: 34, bstun: 16, kb: [900, -300], akb: [900, -340], wb: true, stop: 10, h: 'mid', fx: 'fireHuge', sfx: 'K', big: 2 },
+      { f: 3, n: 3, seg: BRS_PERNA_T, pad: 26, dmg: 34, stun: 32, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'brsPedraHit', sfx: 'brsStep' },
+      { f: 12, n: 3, box: [-60, -160, 170, 150], dmg: 26, stun: 34, bstun: 10, kb: [0, 0], akb: [0, -10], stop: 4, h: 'mid', fx: 'brsAgarra', sfx: 'brsGrab' },
+      { f: 27, n: 4, box: [-200, -160, 230, 170], dmg: 100, stun: 36, bstun: 16, kb: [240, -60], akb: [240, -60], kd: true, stop: 12, h: 'mid', fx: 'brsSuplexHit', sfx: 'brsStomp', big: 2, brsArm: 2, brsRea: ['brsArqueado', 10] },
     ],
-    ev: [[5, 'rocketPop']],
-    cancel: ['X'], cw: [33, 42],
+    noPush: [4, 30],
+    ev: [[3, 'brsVarridaFx'], [12, 'brsTsunaFx'], [27, 'brsSuplexFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !(F.hitMask & 1)) brsChase(F, O, 96, 560);
+      if (!brsCanHold(F, O)) return;
+      F.vx = 0;
+      if (f >= 4 && f <= 11) brsPin(M, F, O, f, 4, 11, 'hitMid');
+      // vira o rival de costas e abraça a cintura dele por trás
+      if (f >= 12 && f <= 17) { O.face = F.face; brsHoldAt(F, O, F.x + F.face * 46, -6, 0.6, 'cineHit'); }
+      // o arco do suplex: o rival passa por cima da cabeça dele e cai atrás (do outro lado), de cabeça no chão; o último
+      // acerto só o deita e o arrasta (kb baixo): ele não sobe de novo e não é desenhado em pé no ar
+      if (f >= 18 && f <= 26) {
+        const a = Math.PI * (f - 17) / 9;
+        O.face = F.face;
+        // no último quadro do arco ele bate de cabeça no chão (sem a sobra da mola): o acerto o pega já no piso
+        if (f === 26) brsHoldAt(F, O, F.x + F.face * (7 + 53 * Math.cos(a)), -2, 1, 'brsArqueado');
+        else brsHoldAt(F, O, F.x + F.face * (7 + 53 * Math.cos(a)), -6 - 120 * Math.sin(a), 0.7, 'brsArqueado');
+      }
+    },
+    cancel: ['X'], cw: [31, 52],
   },
 });

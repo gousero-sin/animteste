@@ -1,438 +1,445 @@
-// Desenho do Monge Exorcista: o tengai (cesto de palha que esconde o rosto, com a fenda dos olhos e o véu de talismã), o
-// hábito roxo com a gola branca, o kesa dourado de retalhos costurados, a faixa da cintura, o rosário grande no pescoço,
-// as mangas largas, as mãos enfaixadas, as perneiras e as sandálias. O manto, a saia, os talismãs da faixa e as mangas
-// compridas são tecido com física (look.cloth); o rosário, as tiras de papel do bastão e o cordão da alma são cordas
-// (PhysRope); as almas presas orbitam a cabeça do shakujō (OrbitSwarm) e acendem as argolas: isso é leitura de jogo.
+// Monge Exorcista (porte 4.5): desenho do corpo, do shakujō, das peças e do HUD.
+// O noviço comprido e fino da Ordem do Templo Nevado. TÚNICA roxo-ameixa cruzada no peito (gola de baixo creme), a KESA
+// de ouro atravessada do ombro ao quadril, a FAIXA de cintura ouro com a fieira de talismãs e as duas pontas soltas,
+// mangas largas presas por faixas brancas no antebraço, perneiras enfaixadas e SANDÁLIAS DE PALHA, o MALA no pulso de trás
+// e o VAJRA de bronze atrás do quadril. A cabeça some inteira dentro do TENGAI, colmeia de palha clara de trama escura
+// com a janela gradeada no escuro (o rosto nunca aparece). Nas costas, a aba curta com o selo 封 em vermelhão.
+// O SHAKUJŌ: haste de madeira escura, ponteira de ferro, colar de bronze com duas tiras de papel e o aro de ferro em ponta
+// de chama com as seis argolas. No Corpo de Luz a túnica clareia com contorno de ouro, o tengai vira lanterna (a luz sai
+// pelas frestas da trama) e a haste fica nua: as argolas giram num halo atrás do cesto.
+// HUD: seis aros em meia-lua (como a cabeça do shakujō), dois papéis de pé ao lado e, com a alma fora, uma veste pequena
+// com o arco do tempo e os pontos de toque.
 'use strict';
 
-const EX_MALA_N = 13, EX_MALA_LEN = 88, EX_MALA_R = 3.9;
-const EX_TAG_N = 5, EX_TAG_LEN = [46, 32];   // tiras de papel presas no bastão (desenhadas atrás do corpo)
-const EX_TAG_AT = 0.84;                      // onde as tiras ficam no bastão (0 ponteira, 1 argolas)
-const EX_CORD_N = 12, EX_CORD_LEN = 280;     // cordão entre o corpo e a alma solta
-const EX_WISP_R = 28;                        // raio da órbita das almas presas
-
-function exFrame(S) {
-  const f = Math.sign(S.face) || 1, fa = Math.abs(S.face);
-  let ux = S.neck[0] - S.hip[0], uy = S.neck[1] - S.hip[1];
-  const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d;
-  return { f, fa, ux, uy, nx: -uy * f, ny: ux * f };
+const xrcL = () => XRC_DEF.look.xrc;
+function xrcFill(ctx, pts, fill, edge, w = 1.6) {
+  poly(ctx, pts); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = w; ctx.stroke(); }
 }
-function exStaffPt(S, u) { return [lerp(S.butt[0], S.tip[0], u), lerp(S.butt[1], S.tip[1], u)]; }
-
-// ---------- aparelho: o que pende do corpo e do bastão ----------
-class ExRig {
-  constructor(view) {
-    this.view = view;
-    this.mala = null;
-    this.F = null; this.rings = 0;
-    this.wisps = new OrbitSwarm(3, { radius: EX_WISP_R, flat: 0.55, speed: 3.6, hz: 4.5, zeta: 0.6 });
-    this.time = 0;
+function xrcSide(a, b, w) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L * w, dx / L * w]; }
+// tubo com contorno de tinta (mangas, pernas, antebraços, a haste)
+function xrcTube(ctx, pts, w, fill, ink = XRC_INK, edge = 3) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = ink; ctx.lineWidth = w + edge; poly(ctx, pts); ctx.stroke();
+  ctx.strokeStyle = fill; ctx.lineWidth = w; poly(ctx, pts); ctx.stroke();
+}
+function xrcQuad(a, b, w0, w1) {
+  const n0 = xrcSide(a, b, w0), n1 = xrcSide(a, b, w1);
+  return [[a[0] + n0[0], a[1] + n0[1]], [b[0] + n1[0], b[1] + n1[1]], [b[0] - n1[0], b[1] - n1[1]], [a[0] - n0[0], a[1] - n0[1]]];
+}
+// a tinta do contorno: no Corpo de Luz vira fio de ouro
+const xrcInkOf = ex => (ex && ex.lightK > 0.5 ? '#8a6a1c' : XRC_INK);
+const xrcRobeOf = (ex, base, hi) => (ex && ex.lightK > 0.02 ? mixHex(base, hi, clamp(ex.lightK, 0, 1) * 0.55) : base);
+const xrcCloth = (view, kind) => (view.cloths || []).find(c => c.cfg.xrc === kind);
+function xrcDrawCloth(ctx, view, cl, fill, edge, folds, hem) {
+  if (!cl || !cl.ready) return null;
+  const sx = view.shakeX || 0, out = catmullPts(cl.outline(sx), 2);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  xrcFill(ctx, out, fill, edge, 1.8);
+  ctx.strokeStyle = folds; ctx.lineWidth = 1.5;
+  for (let c = 1; c < cl.cols - 1; c++) { poly(ctx, catmullPts(cl.column(c, sx), 2).slice(1)); ctx.stroke(); }
+  if (hem) {
+    const bar = [];
+    for (let c = 0; c < cl.cols; c++) bar.push([cl.x[cl.idx(c, cl.rows - 1)] + sx, cl.y[cl.idx(c, cl.rows - 1)] - 2]);
+    ctx.strokeStyle = hem; ctx.lineWidth = 1.6; poly(ctx, catmullPts(bar, 2)); ctx.stroke();
   }
-  build(s) {
-    this.mala = new PhysRope(EX_MALA_N, EX_MALA_LEN * s, { grav: 1800, damp: 0.965, floor: -3 });
-    this.tags = EX_TAG_LEN.map(L => new PhysRope(EX_TAG_N, L * s, { grav: 720, damp: 0.965, floor: -3 }));
-    this.cord = new PhysRope(EX_CORD_N, EX_CORD_LEN * s, { grav: 240, damp: 0.95, floor: -8 });
-  }
-  step(F, T, S, live) {
-    const s = S.R.s;
-    if (!this.mala) this.build(s);
-    this.F = F; this.rings = F.exRing || 0;
-    if (live) this.time += DT;
-    const R = exFrame(S), w = S.R.tw * 0.62;
-    const top = [lerp(S.hip[0], S.neck[0], 1.02), lerp(S.hip[1], S.neck[1], 1.02)];
-    this.mala.step([top[0] + R.nx * w, top[1] + R.ny * w], [top[0] - R.nx * w, top[1] - R.ny * w], live);
-    if (S.tip && S.butt) {
-      const a = exStaffPt(S, EX_TAG_AT);
-      this.tags[0].step(a, null, live);
-      this.tags[1].step(exStaffPt(S, EX_TAG_AT - 0.03), null, live);
-      this.wisps.step(a[0], a[1] - 8, this.time, live);
-    }
-    this.stepCord(F, live);
-  }
-  // o cordão sai do peito de quem perdeu a alma e chega nela
-  stepCord(F, live) {
-    const M = typeof G !== 'undefined' && G.M, P = M && exSpiritOf(M, F);
-    this.spirit = P;
-    if (!P) { this.cord.ready = false; return; }
-    const v = G.views[1 - F.slot];
-    if (!v || !v.S) return;
-    if (!this.cord.ready) this.cord.reset(P.x, P.y);
-    this.cord.step([lerp(v.S.hip[0], v.S.neck[0], 0.6), lerp(v.S.hip[1], v.S.neck[1], 0.6)], [P.x, P.y], live);
-  }
-  // os baques correm pelo rosário e pelas tiras
-  shake(e, power) {
-    const d = e.dir || 1;
-    if (this.mala) this.mala.kick(e.px, e.py, d * power, -power * 0.5, 180);
-    if (this.tags) for (const r of this.tags) r.kick(e.px, e.py, d * power, -power * 0.4, 220);
-    this.wisps.kick(e.px, e.py, power * 0.4);
-  }
-  hit(e, dmg) { this.shake(e, 200 + dmg * 7); }
-  recoil(e) { this.shake(e, 160 + (e.dmg || 30) * 3); }
+  return out;
 }
 
-// ---------- corpo ----------
-// perneiras claras e sandálias de palha
-function drawExLegwear(ctx, S, look) {
-  const s = S.R.s, lw = S.R.lw;
+// ---------- o selo 封 (traço de pincel simplificado: o radical de terra duplo à esquerda e a mão à direita) ----------
+function xrcGlyph(ctx, x, y, r, ang, color, w) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(r / 10, r / 10);
+  ctx.strokeStyle = color; ctx.lineWidth = w * 10 / r; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const L = segs => { ctx.beginPath(); for (const s of segs) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); } ctx.stroke(); };
+  L([[-8, -6, -1, -6], [-4.5, -9, -4.5, -2], [-8.5, -1.5, -0.5, -1.5], [-8, 3, -1, 3], [-4.5, 0, -4.5, 7], [-9, 8, 0, 7.5]]);
+  L([[1, -4, 9, -4], [6, -9, 6, 8], [6, 8, 4, 6.5], [2, 1, 3.2, 3]]);
+  ctx.restore();
+}
+
+// ---------- perna: perneira escura, as faixas brancas da canela e a sandália de palha ----------
+function xrcDrawLeg(ctx, S, knee, foot, s, back, L, ex, bare) {
+  const hip = S.hip, f = Math.sign(S.face) || 1, ink = xrcInkOf(ex);
+  const ank = xrcMix(knee, foot, 0.8);
+  xrcTube(ctx, [hip, knee], 11.5 * s, back ? L.robeDark : xrcRobeOf(ex, L.robe, L.robeHi), ink);
+  xrcTube(ctx, [knee, ank], 8.4 * s, back ? L.bandageDark : L.bandage, ink, 2.6);
+  // as voltas da faixa na canela (diagonais)
+  ctx.strokeStyle = back ? 'rgba(80,72,60,0.8)' : 'rgba(120,110,92,0.9)'; ctx.lineWidth = 1;
+  for (let k = 1; k <= 4; k++) {
+    const p = xrcMix(knee, ank, k / 5), n = xrcSide(knee, ank, 4.2 * s), d = xrcMix(knee, ank, k / 5 + 0.08);
+    poly(ctx, [[p[0] + n[0], p[1] + n[1]], [d[0] - n[0], d[1] - n[1]]]); ctx.stroke();
+  }
+  // o pé enfaixado na sandália: a sola de palha, os cordões cruzados no peito do pé
+  const up = foot[1] < -4 ? Math.atan2(foot[1] - knee[1], foot[0] - knee[0]) - f * Math.PI / 2 : 0;
   ctx.save();
+  ctx.translate(foot[0], Math.min(foot[1], -1)); ctx.rotate(up); ctx.scale(f * s, s);
+  xrcFill(ctx, [[-7, -11], [-8, -3], [-4, 0], [13, 0], [15, -3], [11, -8], [3, -11]], back ? L.bandageDark : L.bandage, ink, 1.5);
+  if (!bare) {
+    xrcFill(ctx, [[-9, -1], [-9, 2.6], [16, 2.6], [17, -1]], back ? '#8a6a3c' : L.straw, ink, 1.3);
+    ctx.strokeStyle = back ? '#5a4220' : L.weave; ctx.lineWidth = 0.8;
+    for (let x = -6; x <= 14; x += 4) { poly(ctx, [[x, -0.6], [x + 1.5, 2.2]]); ctx.stroke(); }
+    ctx.strokeStyle = back ? '#7a3a1a' : L.vermilion; ctx.lineWidth = 1.4;
+    poly(ctx, [[-2, -1], [6, -9], [12, -1]]); ctx.stroke(); poly(ctx, [[2, -1], [-4, -9]]); ctx.stroke();
+  }
+  ctx.restore();
+}
+// as abas da túnica sobre a coxa (a da frente vai por cima da perna da frente)
+function xrcDrawSkirt(ctx, S, knee, s, back, L, ex) {
+  const hem = xrcMix(S.hip, knee, 1.08), q = xrcQuad(xrcMix(S.hip, knee, -0.1), hem, 12 * s, 15 * s);
+  xrcFill(ctx, q, back ? L.robeDark : xrcRobeOf(ex, L.robe, L.robeHi), xrcInkOf(ex), 1.7);
+  ctx.strokeStyle = back ? 'rgba(70,48,95,0.7)' : L.robeHi; ctx.lineWidth = 1.4;
+  poly(ctx, [xrcMix(q[1], q[2], 0.08), xrcMix(q[1], q[2], 0.92)]); ctx.stroke();
+}
+
+// ---------- braço: manga larga, a faixa que a prende, antebraço enfaixado e a mão ----------
+function xrcDrawArm(ctx, sh, el, hand, s, back, L, ex, o) {
+  const ink = xrcInkOf(ex), band = xrcMix(el, hand, 0.25);
+  xrcTube(ctx, [band, hand], 7.2 * s, back ? L.bandageDark : L.bandage, ink, 2.6);
+  // a manga: larga no ombro, presa na faixa logo depois do cotovelo
+  const q = xrcQuad(sh, el, 9.5 * s, 11 * s), q2 = xrcQuad(el, band, 11 * s, 6.5 * s);
+  const robe = back ? L.robeDark : xrcRobeOf(ex, L.robe, L.robeHi);
+  xrcFill(ctx, [q[0], q[1], q2[1], q2[2], q[2], q[3]], robe, ink, 1.7);
+  ctx.strokeStyle = back ? 'rgba(70,48,95,0.8)' : L.robeHi; ctx.lineWidth = 1.2;
+  poly(ctx, [xrcMix(q[0], q[1], 0.2), xrcMix(q[0], q[1], 0.9)]); ctx.stroke();
+  // a faixa branca (tasuki) e o nó
+  const n = xrcSide(el, hand, 7 * s);
   ctx.lineCap = 'round';
-  for (const [k, f] of [['kB', 'fB'], ['kF', 'fF']]) {
-    const K = S[k], A = S[f], a = [lerp(K[0], A[0], 0.42), lerp(K[1], A[1], 0.42)];
-    ctx.strokeStyle = look.tabi; ctx.lineWidth = lw * 0.86;
-    poly(ctx, [a, A]); ctx.stroke();
-    // as voltas da faixa
-    ctx.strokeStyle = 'rgba(70,50,30,0.5)'; ctx.lineWidth = 1.2;
-    const dx = A[0] - a[0], dy = A[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, hw = lw * 0.43;
-    for (let u = 0.14; u < 1; u += 0.22) {
-      const x = lerp(a[0], A[0], u), y = lerp(a[1], A[1], u);
-      poly(ctx, [[x - nx * hw, y - ny * hw], [x + nx * hw + dx / L * 3, y + ny * hw + dy / L * 3]]); ctx.stroke();
+  ctx.strokeStyle = ink; ctx.lineWidth = 5.4 * s; poly(ctx, [[band[0] + n[0], band[1] + n[1]], [band[0] - n[0], band[1] - n[1]]]); ctx.stroke();
+  ctx.strokeStyle = back ? L.bandageDark : '#f6f1e2'; ctx.lineWidth = 3.4 * s; ctx.stroke();
+  // a mão: punho fechado quando segura o bastão, dois dedos esticados quando o golpe é de dedos
+  const dx = hand[0] - el[0], dy = hand[1] - el[1], d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
+  ctx.save(); ctx.translate(hand[0] + dx / d * 2 * s, hand[1] + dy / d * 2 * s); ctx.rotate(ang);
+  ctx.fillStyle = back ? '#a5825f' : L.skin; ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.ellipse(0, 0, (o.grip ? 5.2 : 6.2) * s, (o.grip ? 5 : 4.2) * s, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  if (o.fingers) { ctx.lineWidth = 2.4 * s; ctx.strokeStyle = '#3a2416'; poly(ctx, [[4 * s, -1 * s], [12 * s, -2 * s]]); ctx.stroke(); poly(ctx, [[4 * s, 1.6 * s], [12 * s, 1.4 * s]]); ctx.stroke(); ctx.lineWidth = 1.2 * s; ctx.strokeStyle = L.skin; poly(ctx, [[4 * s, -1 * s], [11.4 * s, -2 * s]]); ctx.stroke(); poly(ctx, [[4 * s, 1.6 * s], [11.4 * s, 1.4 * s]]); ctx.stroke(); }
+  if (o.grip) { ctx.lineWidth = 0.9; poly(ctx, [[-1 * s, -4 * s], [-1 * s, 4 * s]]); ctx.stroke(); poly(ctx, [[2 * s, -3.6 * s], [2 * s, 3.6 * s]]); ctx.stroke(); }
+  ctx.restore();
+}
+// o que a mão de trás leva: um papel entre dois dedos (aux 1) ou o vajra (aux 2)
+function xrcDrawHandItem(ctx, S, s, L) {
+  const aux = Math.round(S.P[PX.aux]), h = S.hB, ang = Math.atan2(h[1] - S.eB[1], h[0] - S.eB[0]);
+  if (aux === 1) {
+    ctx.save(); ctx.translate(h[0], h[1]); ctx.rotate(ang - 0.3);
+    xrcFill(ctx, [[6 * s, -4 * s], [26 * s, -6 * s], [27 * s, 4 * s], [7 * s, 6 * s]], XRC_PAPER, XRC_INK, 1.2);
+    ctx.strokeStyle = XRC_VERMILION; ctx.lineWidth = 1.6 * s; poly(ctx, [[10 * s, 0], [24 * s, -1 * s]]); ctx.stroke();
+    ctx.restore();
+  } else if (aux === 2) xrcDrawVajra(ctx, h[0], h[1], ang + Math.PI / 2, s, L, 1);
+}
+function xrcDrawVajra(ctx, x, y, ang, s, L, glow) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  if (glow) { ctx.fillStyle = `rgba(${XRC_LIGHT_RGB},0.25)`; circle(ctx, 0, 0, 16 * s); ctx.fill(); }
+  ctx.lineCap = 'round';
+  for (const sd of [-1, 1]) {
+    // as pontas: três dentes fechados em gota
+    xrcFill(ctx, [[0, sd * 4 * s], [-4.6 * s, sd * 8 * s], [-3 * s, sd * 12 * s], [0, sd * 13.5 * s], [3 * s, sd * 12 * s], [4.6 * s, sd * 8 * s]], L.bronze, XRC_INK, 1.2);
+    ctx.strokeStyle = L.goldDark; ctx.lineWidth = 0.9; poly(ctx, [[0, sd * 5 * s], [0, sd * 12.5 * s]]); ctx.stroke();
+  }
+  ctx.fillStyle = L.bronzeHi; ctx.strokeStyle = XRC_INK; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 3.6 * s, 4.4 * s, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- tronco: túnica cruzada, a kesa de ouro, a faixa de cintura e a fieira de talismãs ----------
+function xrcDrawTorso(ctx, S, fr, L, ex) {
+  const s = S.R.s, T = fr.T, tw = S.R.tw, at = (a, b) => xrcRigAt(S, fr, a, b * tw), ink = xrcInkOf(ex);
+  const robe = xrcRobeOf(ex, L.robe, L.robeHi);
+  // o corpo da túnica: largo nos ombros (o noviço é fino, mas a túnica do mestre sobra)
+  const body = [at(T * 1.02, -0.5), at(T * 0.9, -1.05), at(T * 0.5, -0.92), at(T * 0.12, -0.9), at(-8 * s, -1.0), at(-8 * s, 0.86), at(T * 0.2, 0.78), at(T * 0.6, 0.8), at(T * 0.9, 0.8), at(T * 1.02, 0.36)];
+  xrcFill(ctx, body, robe, null);
+  // as costas na sombra (o lado de trás do tronco, voltado para a câmera)
+  xrcFill(ctx, [at(T * 1.0, -0.5), at(T * 0.9, -1.05), at(T * 0.5, -0.92), at(T * 0.12, -0.9), at(-8 * s, -1.0), at(-8 * s, -0.4), at(T * 0.9, -0.3)], L.robeDark, null);
+  xrcFill(ctx, body, null, ink, 1.9);
+  // dobras da túnica (fio de luz nas costas)
+  ctx.strokeStyle = L.robeHi; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+  poly(ctx, [at(T * 0.86, -0.82), at(T * 0.3, -0.72), at(-4 * s, -0.8)]); ctx.stroke();
+  // a gola cruzada: a de baixo creme e a de cima roxa, descendo do pescoço ao quadril do lado da frente
+  xrcFill(ctx, [at(T * 1.02, -0.18), at(T * 1.04, 0.3), at(T * 0.5, 0.78), at(T * 0.42, 0.56)], L.paper, ink, 1.3);
+  xrcFill(ctx, [at(T * 1.02, 0.36), at(T * 0.98, -0.1), at(T * 0.62, 0.38), at(T * 0.36, 0.8), at(T * 0.44, 0.84)], robe, ink, 1.4);
+  ctx.strokeStyle = L.robeHi; ctx.lineWidth = 1.1; poly(ctx, [at(T * 0.96, -0.04), at(T * 0.6, 0.42)]); ctx.stroke();
+  // a kesa: faixa de ouro do ombro de trás ao quadril da frente, com as costuras em retalho
+  const kesa = [at(T * 1.0, -0.86), at(T * 0.94, -0.5), at(T * 0.3, 0.88), at(T * 0.14, 0.82), at(T * 0.22, 0.36)];
+  xrcFill(ctx, kesa, L.gold, ink, 1.5);
+  ctx.strokeStyle = L.goldDark; ctx.lineWidth = 1;
+  for (const u of [0.3, 0.55, 0.8]) { const a = xrcMix(kesa[0], kesa[4], u), b = xrcMix(kesa[1], kesa[2], u); poly(ctx, [a, b]); ctx.stroke(); }
+  // a faixa de cintura (ouro) com o nó à frente
+  const sash = [at(T * 0.22, -1.02), at(T * 0.22, 0.9), at(T * 0.04, 0.92), at(T * 0.04, -1.04)];
+  xrcFill(ctx, sash, L.gold, ink, 1.6);
+  ctx.strokeStyle = L.goldHi; ctx.lineWidth = 1.2; poly(ctx, [at(T * 0.18, -0.9), at(T * 0.18, 0.8)]); ctx.stroke();
+  const knot = at(T * 0.13, 0.82);
+  ctx.fillStyle = L.gold; ctx.strokeStyle = ink; ctx.lineWidth = 1.3; circle(ctx, knot[0], knot[1], 4.2 * s); ctx.fill(); ctx.stroke();
+}
+// a fieira: os cinco papéis entre os nós (o que saiu volta em 40 quadros)
+function xrcDrawFieira(ctx, ex, s, L) {
+  const R = ex.fieira;
+  if (!R.ready) return;
+  const P = R.pts;
+  ctx.strokeStyle = XRC_INK; ctx.lineWidth = 2.6 * s; poly(ctx, P); ctx.stroke();
+  ctx.strokeStyle = L.goldDark; ctx.lineWidth = 1.3 * s; poly(ctx, P); ctx.stroke();
+  for (let i = 0; i < XRC_PAPER_N; i++) {
+    const out = ex.paperOut[i] / XRC_PAPER_BACK;
+    if (out > 0.75) continue;
+    const a = P[i + 1], b = P[Math.min(i + 2, P.length - 1)], k = 1 - clamp(out / 0.75, 0, 1);
+    const h = 21 * s * k, sw = Math.sin(ex.t * 0.07 + i) * 2 * s;
+    const quad = [a, xrcMix(a, b, 0.86), [b[0] + sw * 0.3, b[1] + h * 0.98], [a[0] + sw, a[1] + h]];
+    xrcFill(ctx, quad, i % 2 ? XRC_PAPER : L.paperDark, XRC_INK, 1.1);
+    ctx.strokeStyle = XRC_VERMILION; ctx.lineWidth = 1.3 * s;
+    poly(ctx, [xrcMix(quad[0], quad[3], 0.2), xrcMix(quad[0], quad[3], 0.85)].map(p => [p[0] + (quad[1][0] - quad[0][0]) * 0.45, p[1] + (quad[1][1] - quad[0][1]) * 0.45])); ctx.stroke();
+  }
+}
+// o mala: duas voltas no antebraço e a volta solta com a borla
+function xrcDrawMala(ctx, S, ex, s, L, back) {
+  const el = S.eB, hd = S.hB, R = ex.mala;
+  for (const u of [0.78, 0.88]) {
+    const c = xrcMix(el, hd, u), ang = Math.atan2(hd[1] - el[1], hd[0] - el[0]);
+    ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(ang);
+    ctx.strokeStyle = XRC_INK; ctx.lineWidth = 3.6 * s; ctx.beginPath(); ctx.ellipse(0, 0, 2.4 * s, 6.4 * s, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = back ? '#4a1c14' : L.bead; ctx.lineWidth = 2.2 * s; ctx.stroke();
+    ctx.restore();
+  }
+  if (!R.ready || (ex.F && ex.F.st === 'attack' && ex.F.mv === 'SF' && ex.F.mf >= 10 && ex.F.mf <= 28)) return;
+  ctx.fillStyle = back ? '#4a1c14' : L.bead; ctx.strokeStyle = XRC_INK; ctx.lineWidth = 0.9;
+  for (let i = 1; i < R.n - 1; i++) { const p = R.pts[i]; circle(ctx, p[0], p[1], 2.5 * s); ctx.fill(); ctx.stroke(); }
+  const t = R.pts[Math.floor(R.n / 2)];
+  xrcFill(ctx, [[t[0] - 2 * s, t[1]], [t[0] + 2 * s, t[1]], [t[0] + 3.6 * s, t[1] + 10 * s], [t[0] - 3.6 * s, t[1] + 10 * s]], L.tassel, XRC_INK, 1);
+}
+// o vajra atrás do quadril (quando não está na mão)
+function xrcDrawHipVajra(ctx, S, ex, s, L) {
+  if (xrcVajraInHand(S) || !ex.vajra.ready) return;
+  const P = ex.vajra.pts, a = P[P.length - 2], b = P[P.length - 1];
+  ctx.strokeStyle = XRC_INK; ctx.lineWidth = 2.4 * s; poly(ctx, P); ctx.stroke();
+  ctx.strokeStyle = L.bead; ctx.lineWidth = 1.2 * s; poly(ctx, P); ctx.stroke();
+  xrcDrawVajra(ctx, b[0], b[1] + 8 * s, Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2, s, L, 0);
+}
+
+// ---------- o tengai: colmeia de palha clara, trama escura, a janela gradeada no escuro ----------
+function xrcDrawHat(ctx, S, ex, L) {
+  const s = S.R.s, R = XRC_HAT_R * s;
+  if (!ex || !ex.hatC) return;
+  const c = ex.hatC, F = ex.hatF, at = (a, b) => [c[0] + F.ux * a * R + F.nx * b * R, c[1] + F.uy * a * R + F.ny * b * R];
+  const ink = xrcInkOf(ex), lit = clamp(ex.lightK, 0, 1);
+  // a forma: cúpula alta, ombros largos e a boca um pouco aberta, que desce até os ombros dele
+  const shape = [at(1.02, 0.0), at(0.95, 0.42), at(0.72, 0.8), at(0.3, 0.98), at(-0.2, 1.0), at(-0.62, 0.96), at(-0.76, 0.84), at(-0.78, -0.84), at(-0.6, -0.96), at(-0.2, -1.0), at(0.3, -0.98), at(0.72, -0.8), at(0.95, -0.42)];
+  const pts = catmullPts(shape.concat([shape[0]]), 3);
+  xrcFill(ctx, pts, L.straw, null);
+  // sombra do lado de trás e da boca
+  xrcFill(ctx, [at(0.3, -0.98), at(0.72, -0.8), at(0.95, -0.42), at(0.6, -0.5), at(0.0, -0.66), at(-0.6, -0.7), at(-0.78, -0.84), at(-0.6, -0.96), at(-0.2, -1.0)], '#8f6e3a', null);
+  // a trama: anéis horizontais e as varetas
+  ctx.save(); poly(ctx, pts); ctx.closePath(); ctx.clip();
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 7; k++) {
+    const a = 0.9 - k * 0.27;
+    ctx.strokeStyle = lit > 0.05 ? `rgba(${XRC_LIGHT_RGB},${0.35 + lit * 0.65})` : L.weave; ctx.lineWidth = (lit > 0.05 ? 1.6 + lit * 1.6 : 1.3) * s;
+    poly(ctx, catmullPts([at(a, -1.1), at(a + 0.06, -0.5), at(a + 0.08, 0), at(a + 0.06, 0.5), at(a, 1.1)], 2)); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(74,50,22,0.55)'; ctx.lineWidth = 0.9 * s;
+  for (let k = -4; k <= 4; k++) { poly(ctx, [at(1.1, k * 0.12), at(-0.8, k * 0.24)]); ctx.stroke(); }
+  ctx.strokeStyle = L.strawHi; ctx.lineWidth = 1.4 * s; poly(ctx, catmullPts([at(0.86, 0.3), at(0.5, 0.7), at(0.0, 0.86)], 2)); ctx.stroke();
+  ctx.restore();
+  // a janela gradeada (o rosto nunca aparece): escuro, com o gradil de palha; na luz, a luz sai por ela
+  const win = [at(0.28, 0.5), at(0.3, 0.98), at(-0.18, 1.0), at(-0.2, 0.56)];
+  xrcFill(ctx, win, lit > 0.05 ? mixHex('#1a1026', '#fff0b8', lit) : '#160e1c', ink, 1.1);
+  ctx.strokeStyle = L.straw; ctx.lineWidth = 1.2 * s;
+  for (const u of [0.25, 0.5, 0.75]) { poly(ctx, [xrcMix(win[0], win[3], u), xrcMix(win[1], win[2], u)]); ctx.stroke(); }
+  poly(ctx, [xrcMix(win[0], win[1], 0.5), xrcMix(win[3], win[2], 0.5)]); ctx.stroke();
+  xrcFill(ctx, pts, null, ink, 2.1);
+  // a borda de baixo (aro de bambu)
+  ctx.strokeStyle = ink; ctx.lineWidth = 4 * s; poly(ctx, [at(-0.74, -0.86), at(-0.78, 0.0), at(-0.74, 0.86)]); ctx.stroke();
+  ctx.strokeStyle = L.strawHi; ctx.lineWidth = 2 * s; ctx.stroke();
+  if (lit > 0.05) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(c[0], c[1], 2, c[0], c[1], R * 1.45);
+    g.addColorStop(0, `rgba(${XRC_LIGHT_RGB},${0.2 * lit})`); g.addColorStop(1, `rgba(${XRC_LIGHT_RGB},0)`);
+    ctx.fillStyle = g; circle(ctx, c[0], c[1], R * 1.45); ctx.fill(); ctx.restore();
+  }
+  // os cordões de queixo
+  ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 1.3 * s;
+  for (const cd of ex.cords) if (cd.ready) { poly(ctx, catmullPts(cd.pts.map(p => [p[0], p[1]]), 2)); ctx.stroke(); }
+}
+// sem o tengai (combo do Cesto, de costas): só a nuca raspada
+function xrcDrawBareHead(ctx, S, L) {
+  const s = S.R.s, hr = S.R.hr, c = S.head;
+  ctx.fillStyle = L.skin; ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 2; circle(ctx, c[0], c[1], hr); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(58,36,22,0.35)'; ctx.beginPath(); ctx.arc(c[0], c[1], hr * 0.92, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.4 * s; ctx.beginPath(); ctx.arc(c[0], c[1], hr * 0.7, Math.PI * 1.25, Math.PI * 1.5); ctx.stroke();
+}
+
+// ---------- o shakujō ----------
+function xrcDrawRing(ctx, x, y, r, lit, s, spin = 0) {
+  const k = clamp(lit, 0, 1);
+  if (k > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(${XRC_LIGHT_RGB},${0.22 * k})`; circle(ctx, x, y, r * 2.2); ctx.fill(); ctx.restore(); }
+  ctx.strokeStyle = XRC_INK; ctx.lineWidth = 4.6 * s; ctx.beginPath(); ctx.ellipse(x, y, r, r * (1 - Math.abs(Math.sin(spin)) * 0.6), 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = k > 0.5 ? XRC_GOLD : XRC_IRON; ctx.lineWidth = 2.6 * s; ctx.stroke();
+  // apagada: o fio de luz no ferro; acesa: o brilho
+  ctx.strokeStyle = k > 0.5 ? XRC_GOLD_HI : XRC_IRON_HI; ctx.lineWidth = 1 * s;
+  ctx.beginPath(); ctx.ellipse(x, y, r, r * (1 - Math.abs(Math.sin(spin)) * 0.6), 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
+}
+function xrcDrawShakujo(ctx, S, view) {
+  const ex = view.extra, L = xrcL();
+  if (!S.tip || S.P[PX.vis] < 0.3) return;
+  if (ex && ex.behind) return;
+  xrcShakujoShape(ctx, S, ex, L);
+}
+function xrcShakujoShape(ctx, S, ex, L) {
+  const H = xrcStaffHead(S), s = S.R.s, ink = XRC_INK;
+  if (!H) return;
+  const butt = S.butt, ferr = [butt[0] + H.ux * 16 * s, butt[1] + H.uy * 16 * s];
+  // a haste de madeira escura com o fio de luz, a ponteira de ferro e o colar de bronze
+  xrcTube(ctx, [butt, H.collar], 5.2 * s, L.wood, ink, 2.8);
+  ctx.strokeStyle = L.woodHi; ctx.lineWidth = 1.2 * s; poly(ctx, [xrcMix(ferr, H.collar, 0.05), xrcMix(ferr, H.collar, 0.95)].map(p => [p[0] + H.nx * 1.3 * s, p[1] + H.ny * 1.3 * s])); ctx.stroke();
+  xrcTube(ctx, [butt, ferr], 6 * s, L.iron, ink, 2.4);
+  ctx.strokeStyle = L.ironHi; ctx.lineWidth = 1 * s; poly(ctx, [xrcMix(butt, ferr, 0.15), xrcMix(butt, ferr, 0.85)]); ctx.stroke();
+  // as tiras de papel do colar
+  if (ex) for (const st of ex.strips) if (st.ready) { const pts = catmullPts(st.pts.map(p => [p[0], p[1]]), 2); ctx.fillStyle = XRC_INK; taper(ctx, pts, 6.4 * s, 4.4 * s); ctx.fill(); ctx.fillStyle = XRC_PAPER; taper(ctx, pts, 4.4 * s, 2.8 * s); ctx.fill(); }
+  xrcTube(ctx, [H.collar, [H.collar[0] + H.ux * 8 * s, H.collar[1] + H.uy * 8 * s]], 8 * s, L.bronze, ink, 2.4);
+  // o aro de ferro em ponta de chama; aceso, o fio de ouro
+  const at = (a, b) => [H.c[0] + H.ux * a * s + H.nx * b * s, H.c[1] + H.uy * a * s + H.ny * b * s];
+  const loop = catmullPts([at(-22, 0), at(-16, 12), at(-2, 15), at(12, 12), at(22, 4), at(30, 0), at(22, -4), at(12, -12), at(-2, -15), at(-16, -12), at(-22, 0)], 3);
+  ctx.strokeStyle = ink; ctx.lineWidth = 6.2 * s; ctx.lineJoin = 'round'; poly(ctx, loop); ctx.stroke();
+  ctx.strokeStyle = L.iron; ctx.lineWidth = 3.6 * s; poly(ctx, loop); ctx.stroke();
+  const lit = ex ? clamp(ex.lit / XRC_RING_N, 0, 1) : 0.5;
+  ctx.strokeStyle = lit > 0.01 ? L.gold : L.ironHi; ctx.lineWidth = (0.8 + lit * 1.2) * s; poly(ctx, loop); ctx.stroke();
+  // o eixo do aro e a pérola no alto
+  xrcTube(ctx, [at(-12, 0), at(24, 0)], 2.6 * s, L.iron, ink, 2);
+  ctx.fillStyle = L.bronzeHi; ctx.strokeStyle = ink; ctx.lineWidth = 1.2; circle(ctx, at(33, 0)[0], at(33, 0)[1], 3.6 * s); ctx.fill(); ctx.stroke();
+  // as argolas que estão no bastão (as do halo e do chão são desenhadas atrás do corpo)
+  // (nas Seis Voltas elas estão rolando no chão: o efeito do combo as desenha)
+  const rolling = ex && ex.F && ex.F.st === 'attack' && ex.F.mv === 'KCB' && ex.F.mf >= 8 && ex.F.mf < 30;
+  if (ex && ex.haloK < 0.5 && !(ex.darkT > 0) && !rolling) for (const r of ex.rings) xrcDrawRing(ctx, r.x, r.y, XRC_RING_R * s, r.lit, s, 0);
+}
+// o bastão vai atrás do corpo quando a haste está do lado das costas (corrida, freada, a luz nas costas)
+function xrcStaffBehind(S) {
+  if (!S.tip || !S.butt) return false;
+  const f = Math.sign(S.face) || 1, mx = (S.tip[0] + S.butt[0]) / 2;
+  return (mx - S.hip[0]) * f < -20;
+}
+// argolas fora do bastão: no halo (de pé, atrás do cesto) e no chão (Bastão Nu)
+function xrcDrawLooseRings(ctx, ex, s) {
+  if (!ex) return;
+  const halo = ex.haloK >= 0.5, ground = ex.darkT > 0;
+  if (!halo && !ground) return;
+  if (halo) {
+    const c = ex.halo.items.reduce((a, q) => [a[0] + q.x / XRC_RING_N, a[1] + q.y / XRC_RING_N], [0, 0]);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(c[0], c[1], 4, c[0], c[1], 60 * s);
+    g.addColorStop(0, `rgba(${XRC_LIGHT_RGB},${0.4 * ex.haloK})`); g.addColorStop(1, `rgba(${XRC_LIGHT_RGB},0)`);
+    ctx.fillStyle = g; circle(ctx, c[0], c[1], 60 * s); ctx.fill(); ctx.restore();
+  }
+  const next = Math.max(0, ex.lit - 1), blink = ex.luz && (ex.t >> 3) % 2;
+  ex.rings.forEach((r, i) => xrcDrawRing(ctx, r.x, r.y, XRC_RING_R * s, halo && i === next && blink ? r.lit * 0.4 : r.lit, s, r.spin || 0));
+}
+
+Object.assign(XRC_DEF.look, {
+  attach: xrcAttach,
+  drawSpear: xrcDrawShakujo,
+  hudLabel(M, F, O) {
+    if (F.xrcRings === undefined) return null;
+    if (F.xrcDarkT > 0) return { text: 'BASTÃO NU', color: '#b9b2c8' };
+    if (F.xrcLuz && F.xrcHold === 'halo') return { text: 'ALMA NO HALO', color: '#fff0b8' };
+    if (F.xrcLuz) return { text: 'CORPO DE LUZ', color: '#ffe08a' };
+    if (F.xrcHold === 'papel') return { text: 'ALMA NO PAPEL', color: '#efe4c4' };
+    if (F.xrcHold === 'solta') return { text: 'ALMA SOLTA', color: '#d8d0ec' };
+    if (O && O.sealT > 0) return { text: 'SELADO', color: '#ff8a7a' };
+    return { text: 'ARGOLAS ' + F.xrcRings, color: '#e3b341' };
+  },
+  hudDraw(ctx, M, F, B) { if (F.xrcRings !== undefined) xrcHud(ctx, M, F, B); },
+  // atrás do corpo: o halo e as argolas fora do bastão, a aba do selo, a saia de trás, as pontas da faixa, a manga de trás
+  drawBack(ctx, S, view) {
+    const ex = view.extra, L = xrcL(), s = S.R.s, vis = S.P[PX.vis];
+    if (vis < 0.3 || !ex) return;
+    ctx.save(); ctx.globalAlpha = vis;
+    xrcDrawLooseRings(ctx, ex, s);
+    const robe = xrcRobeOf(ex, L.robe, L.robeHi), ink = xrcInkOf(ex);
+    xrcDrawCloth(ctx, view, xrcCloth(view, 'saia'), L.robeDark, ink, 'rgba(70,48,95,0.8)', L.goldDark);
+    const fa = xrcCloth(view, 'faixa');
+    if (fa && fa.ready) xrcDrawCloth(ctx, view, fa, L.gold, ink, 'rgba(138,106,28,0.8)', null);
+    xrcDrawCloth(ctx, view, xrcCloth(view, 'mangaB'), L.robeDark, ink, 'rgba(70,48,95,0.8)', null);
+    const aba = xrcDrawCloth(ctx, view, xrcCloth(view, 'aba'), robe, ink, 'rgba(26,16,38,0.6)', L.gold);
+    // o selo 封 na aba das costas: disco vermelhão e o traço de tinta
+    const cl = xrcCloth(view, 'aba');
+    if (aba && cl && cl.ready) {
+      const p = [(cl.x[cl.idx(1, 2)] + cl.x[cl.idx(2, 2)]) / 2 + (view.shakeX || 0), (cl.y[cl.idx(1, 2)] + cl.y[cl.idx(2, 2)]) / 2];
+      ctx.fillStyle = L.vermilion; ctx.strokeStyle = ink; ctx.lineWidth = 1.4; circle(ctx, p[0], p[1], 10 * s); ctx.fill(); ctx.stroke();
+      xrcGlyph(ctx, p[0], p[1], 7.4 * s, 0, L.paper, 1.8 * s);
     }
-    // sandália: uma tábua de palha sob o pé
-    const dirF = Math.sign(S.face) || 1;
-    ctx.strokeStyle = look.sandal; ctx.lineWidth = 4.2 * s;
-    poly(ctx, [[A[0] - dirF * 7 * s, A[1] + 3 * s], [A[0] + dirF * 12 * s, A[1] + 3 * s]]); ctx.stroke();
-  }
-  ctx.restore();
-}
-
-// calça escura do hábito: coxa e começo da canela (a perneira cobre o resto); o corpo preto do boneco fica só por baixo
-function drawExPants(ctx, S, look) {
-  const C = look.robe2, lw = S.R.lw * 1.04;
-  ctx.save();
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = C.dark;
-  for (const [k, f] of [['kB', 'fB'], ['kF', 'fF']]) {
-    const K = S[k], A = S[f];
-    strokeLine(ctx, [S.hip, K, [lerp(K[0], A[0], 0.46), lerp(K[1], A[1], 0.46)]], lw);
-  }
-  ctx.restore();
-}
-// o antebraço vestido: a manga vai até perto do pulso, por cima do braço preto
-function drawExForearm(ctx, S, e, h, color) {
-  const E = S[e], H = S[h];
-  ctx.save();
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = color;
-  strokeLine(ctx, [S.sh, E, [lerp(E[0], H[0], 0.72), lerp(E[1], H[1], 0.72)]], S.R.lw * 1.06);
-  ctx.restore();
-}
-
-// hábito: tronco roxo, gola branca cruzada, faixa da cintura com as pontas douradas
-function drawExTorso(ctx, S, look) {
-  const R = S.R, s = R.s, F = exFrame(S), hip = S.hip, neck = S.neck, C = look.robe2, w = R.tw * 0.86;
-  const t0 = [hip[0] - F.ux * 4 * s, hip[1] - F.uy * 4 * s], t1 = [lerp(hip[0], neck[0], 1.02), lerp(hip[1], neck[1], 1.02)];
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = C.base;
-  poly(ctx, [[t0[0] - F.nx * w * 1.12, t0[1] - F.ny * w * 1.12], [t1[0] - F.nx * w * 0.96, t1[1] - F.ny * w * 0.96], [t1[0] + F.nx * w * 0.96, t1[1] + F.ny * w * 0.96], [t0[0] + F.nx * w * 1.12, t0[1] + F.ny * w * 1.12]]);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = C.hem; ctx.lineWidth = 1.5; ctx.stroke();
-  // lado das costas na sombra
-  ctx.fillStyle = C.dark;
-  poly(ctx, [[t0[0] - F.nx * w * 1.12, t0[1] - F.ny * w * 1.12], [t1[0] - F.nx * w * 0.96, t1[1] - F.ny * w * 0.96], [t1[0] - F.nx * w * 0.28, t1[1] - F.ny * w * 0.28], [t0[0] - F.nx * w * 0.42, t0[1] - F.ny * w * 0.42]]);
-  ctx.closePath(); ctx.fill();
-  // gola branca em V (o lado da frente por cima)
-  const chest = [lerp(hip[0], neck[0], 0.46), lerp(hip[1], neck[1], 0.46)];
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = C.inner; ctx.lineWidth = 5.4 * s;
-  poly(ctx, [[t1[0] - F.nx * w * 0.62, t1[1] - F.ny * w * 0.62], [chest[0] + F.nx * 3 * s, chest[1] + F.ny * 3 * s]]); ctx.stroke();
-  poly(ctx, [[t1[0] + F.nx * w * 0.72, t1[1] + F.ny * w * 0.72], [chest[0] - F.nx * 2 * s, chest[1] - F.ny * 2 * s]]); ctx.stroke();
-  ctx.restore();
-}
-
-// kesa: faixa larga de retalhos dourados, do ombro da frente até o lado de trás da cintura, com as costuras
-function drawExKesa(ctx, S, look) {
-  const R = S.R, s = R.s, F = exFrame(S), hip = S.hip, neck = S.neck, C = look.robe2, w = R.tw * 0.86;
-  const a = [neck[0] + F.nx * w * 0.5 + F.ux * 3 * s, neck[1] + F.ny * w * 0.5 + F.uy * 3 * s];
-  const b = [hip[0] - F.nx * w * 0.86 + F.ux * 4 * s, hip[1] - F.ny * w * 0.86 + F.uy * 4 * s];
-  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ex = dx / L, ey = dy / L, px = -ey, py = ex, hw = 8.6 * s;
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = C.kesa;
-  poly(ctx, [[a[0] + px * hw, a[1] + py * hw], [b[0] + px * hw, b[1] + py * hw], [b[0] - px * hw, b[1] - py * hw], [a[0] - px * hw, a[1] - py * hw]]);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = C.kesaLo; ctx.lineWidth = 1.5; ctx.stroke();
-  // retalhos alternados e costuras atravessadas
-  const n = 4;
-  for (let i = 0; i < n; i++) {
-    const u0 = i / n, u1 = (i + 1) / n;
-    if (i % 2) {
-      ctx.fillStyle = C.kesaHi;
-      const p0 = [lerp(a[0], b[0], u0), lerp(a[1], b[1], u0)], p1 = [lerp(a[0], b[0], u1), lerp(a[1], b[1], u1)];
-      poly(ctx, [[p0[0] + px * hw * 0.82, p0[1] + py * hw * 0.82], [p1[0] + px * hw * 0.82, p1[1] + py * hw * 0.82], [p1[0] - px * hw * 0.82, p1[1] - py * hw * 0.82], [p0[0] - px * hw * 0.82, p0[1] - py * hw * 0.82]]);
-      ctx.closePath(); ctx.fill();
-    }
-    ctx.strokeStyle = C.stitch; ctx.lineWidth = 1.2;
-    const q = [lerp(a[0], b[0], u1), lerp(a[1], b[1], u1)];
-    poly(ctx, [[q[0] + px * hw, q[1] + py * hw], [q[0] - px * hw, q[1] - py * hw]]); ctx.stroke();
-  }
-  // argola de metal no ombro, que segura o kesa
-  ctx.strokeStyle = '#6b4c10'; ctx.lineWidth = 3.4 * s;
-  ctx.beginPath(); ctx.arc(a[0], a[1], 5.2 * s, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = C.kesaHi; ctx.lineWidth = 1.7 * s;
-  ctx.beginPath(); ctx.arc(a[0], a[1], 5.2 * s, 0, TAU); ctx.stroke();
-  ctx.restore();
-}
-
-// faixa da cintura (por cima da saia e do kesa)
-function drawExBelt(ctx, S, look) {
-  const R = S.R, s = R.s, F = exFrame(S), hip = S.hip, C = look.robe2, hw = R.tw * 0.98;
-  const ox = F.ux * 10 * s, oy = F.uy * 10 * s;
-  ctx.save();
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = C.belt; ctx.lineWidth = 9 * s;
-  poly(ctx, [[hip[0] + ox - F.nx * hw, hip[1] + oy - F.ny * hw], [hip[0] + ox + F.nx * hw, hip[1] + oy + F.ny * hw]]); ctx.stroke();
-  ctx.strokeStyle = C.belt2; ctx.lineWidth = 1.8 * s;
-  poly(ctx, [[hip[0] + ox - F.nx * hw + F.ux * 3 * s, hip[1] + oy - F.ny * hw + F.uy * 3 * s], [hip[0] + ox + F.nx * hw + F.ux * 3 * s, hip[1] + oy + F.ny * hw + F.uy * 3 * s]]); ctx.stroke();
-  ctx.restore();
-}
-
-// rosário: contas escuras com brilho, as maiores em vermelho
-function drawExMala(ctx, ex, look, shift) {
-  if (!ex.mala) return;
-  const M = look.mala, P = ex.mala.pts;
-  for (let i = 1; i < P.length - 1; i++) {
-    const big = i === (P.length >> 1), r = (big ? EX_MALA_R * 1.5 : EX_MALA_R);
-    ctx.fillStyle = big ? M.big : M.bead;
-    ctx.strokeStyle = '#120a04'; ctx.lineWidth = 1;
-    circle(ctx, P[i][0] + shift, P[i][1], r); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = M.hi;
-    circle(ctx, P[i][0] + shift - r * 0.32, P[i][1] - r * 0.32, r * 0.3); ctx.fill();
-  }
-}
-
-// marcas vermelhas nos talismãs da faixa: acompanham o miolo do papel com física
-function drawExPaperMarks(ctx, view) {
-  ctx.save();
-  ctx.lineCap = 'butt';
-  for (const cl of view.cloths) {
-    if (!cl.cfg.paper || !cl.ready) continue;
-    const a = cl.column(0, view.shakeX || 0), b = cl.column(cl.cols - 1, view.shakeX || 0);
-    const mid = a.map((p, i) => [(p[0] + b[i][0]) / 2, (p[1] + b[i][1]) / 2]);
-    ctx.strokeStyle = '#b3202a'; ctx.lineWidth = 1.7;
-    poly(ctx, mid.slice(0, -1)); ctx.stroke();
-    if (mid[1]) {
-      const dx = b[1][0] - a[1][0], dy = b[1][1] - a[1][1];
-      poly(ctx, [[mid[1][0] - dx * 0.3, mid[1][1] - dy * 0.3], [mid[1][0] + dx * 0.3, mid[1][1] + dy * 0.3]]); ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-// tengai: o cesto de palha que cobre a cabeça inteira. Trama em duas direções, aba escura, fenda com os olhos e um
-// talismã pendurado na frente da boca
-function drawExTengai(ctx, S, look, heat, t) {
-  const H = S.head, hr = S.R.hr, T = look.tengai, f = Math.sign(S.face) || 1;
-  let ux = H[0] - S.neck[0], uy = H[1] - S.neck[1];
-  { const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d; }
-  const fa = Math.max(0.42, Math.abs(S.face)), nx = -uy * f, ny = ux * f;
-  const P = (a, b) => [H[0] + nx * a * hr + ux * b * hr, H[1] + ny * a * hr + uy * b * hr];
-  const outline = catmullPts([P(-1.3, -1.12), P(-1.26, -0.2), P(-1.02, 0.66), P(-0.46, 1.2), P(0.46, 1.2), P(1.02, 0.66), P(1.26, -0.2), P(1.3, -1.12)], 3);
-  const closing = [P(0.66, -1.36), P(-0.66, -1.36)];
-  ctx.save();
-  ctx.lineJoin = 'round';
-  // volume
-  ctx.fillStyle = T.straw;
-  poly(ctx, outline.concat(closing)); ctx.closePath(); ctx.fill();
-  ctx.save();
-  ctx.clip();
-  // o lado de trás fica na sombra
-  ctx.fillStyle = 'rgba(70,40,14,0.28)';
-  poly(ctx, [P(-1.6, -1.6), P(-1.6, 1.5), P(-0.28, 1.5), P(-0.4, -1.6)]); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,240,190,0.26)';
-  poly(ctx, [P(0.34, 1.3), P(0.92, 0.8), P(1.1, -0.2), P(0.6, -0.2)]); ctx.closePath(); ctx.fill();
-  // trama: fileiras curvas e nervuras descendo do topo
-  ctx.strokeStyle = T.lo; ctx.lineWidth = 1.1;
-  for (let b = -1.1; b < 1.2; b += 0.24) {
-    const k = Math.sqrt(Math.max(0.02, 1.25 - b * b * 0.72)) * 1.15;
-    poly(ctx, [P(-k, b - 0.05), P(-k * 0.5, b + 0.04), P(0, b + 0.07), P(k * 0.5, b + 0.04), P(k, b - 0.05)]); ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(90,60,24,0.5)'; ctx.lineWidth = 1;
-  for (let a = -1.25; a <= 1.3; a += 0.25) { poly(ctx, [P(a * 0.34, 1.26), P(a, -1.36)]); ctx.stroke(); }
-  // aba escura embaixo
-  ctx.fillStyle = T.rim;
-  poly(ctx, [P(-1.5, -1.5), P(-1.5, -0.98), P(1.5, -0.98), P(1.5, -1.5)]); ctx.closePath(); ctx.fill();
-  // a fenda dos olhos, sempre virada para a frente
-  const e0 = 0.08 * fa, e1 = 1.2;
-  ctx.fillStyle = T.ink;
-  poly(ctx, [P(e0, 0.34), P(e1, 0.3), P(e1, 0.02), P(e0, -0.02)]); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = heat > 0.2 ? '#fff4c8' : T.eye;
-  for (const a of [0.46, 0.92]) {
-    const c = P(a, 0.15);
-    ctx.beginPath(); ctx.ellipse(c[0], c[1], 3.2, 1.7, Math.atan2(ny, nx), 0, TAU); ctx.fill();
-  }
-  ctx.restore();
-  ctx.strokeStyle = T.ink; ctx.lineWidth = 1.9;
-  poly(ctx, outline.concat(closing)); ctx.closePath(); ctx.stroke();
-  // talismã pendurado à frente da boca
-  const a = 0.66, sway = Math.sin(t * 2.4) * 0.05;
-  const pts = [P(a - 0.26, -0.1), P(a + 0.26, -0.1), P(a + 0.3 + sway, -1.14), P(a - 0.22 + sway, -1.14)];
-  ctx.fillStyle = '#f2e8cc'; ctx.strokeStyle = '#8a6a24'; ctx.lineWidth = 1.2;
-  poly(ctx, pts); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#b3202a'; ctx.lineWidth = 2.1; ctx.lineCap = 'butt';
-  poly(ctx, [P(a + sway * 0.3, -0.2), P(a + sway, -1.0)]); ctx.stroke();
-  ctx.lineWidth = 1.5;
-  for (const b of [-0.42, -0.72]) { poly(ctx, [P(a - 0.15, b), P(a + 0.17, b)]); ctx.stroke(); }
-  ctx.restore();
-}
-
-// manga curta por cima do braço (o pano solto da manga é o tecido com física)
-function drawExUpperSleeve(ctx, S, e, color, edge) {
-  const R = S.R, s = R.s, sh = S.sh, el = S[e];
-  const dx = el[0] - sh[0], dy = el[1] - sh[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-  const w0 = R.lw * 0.86, w1 = R.lw * 1.2;
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = color;
-  poly(ctx, [[sh[0] + nx * w0, sh[1] + ny * w0 - 2 * s], [el[0] + nx * w1, el[1] + ny * w1], [el[0] - nx * w1, el[1] - ny * w1], [sh[0] - nx * w0, sh[1] - ny * w0 - 2 * s]]);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.stroke();
-  // o ombro arredondado
-  ctx.beginPath(); ctx.arc(sh[0], sh[1] - 2 * s, w0 * 1.04, 0, TAU); ctx.fill();
-  ctx.restore();
-}
-
-// mão enfaixada, com o fio de contas no pulso
-function drawExHand(ctx, S, h, e, look) {
-  const s = S.R.s, H = S[h], E = S[e];
-  ctx.save();
-  ctx.fillStyle = look.tabi; ctx.strokeStyle = '#3a2a18'; ctx.lineWidth = 1.2;
-  circle(ctx, H[0], H[1], 6.2 * s); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = 'rgba(70,50,30,0.55)'; ctx.lineWidth = 1;
-  poly(ctx, [[H[0] - 5 * s, H[1] - 1.5 * s], [H[0] + 5 * s, H[1] + 1.5 * s]]); ctx.stroke();
-  const dx = E[0] - H[0], dy = E[1] - H[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-  const cx = H[0] + ux * 11 * s, cy = H[1] + uy * 11 * s;
-  ctx.fillStyle = look.mala.bead;
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 4 - 0.5) * 8 * s;
-    circle(ctx, cx - uy * a, cy + ux * a, 2.3 * s); ctx.fill();
-  }
-  ctx.restore();
-}
-
-// ---------- o bastão: tiras, argolas acesas e almas presas ----------
-function drawExTags(ctx, ex, shift) {
-  if (!ex.tags) return;
-  ctx.save();
-  ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
-  ex.tags.forEach((rope, k) => {
-    if (!rope.ready) return;
-    const P = rope.pts.map(p => [p[0] + shift, p[1]]);
-    ctx.strokeStyle = '#6e5420'; ctx.lineWidth = 8.4 - k;
-    poly(ctx, P); ctx.stroke();
-    ctx.strokeStyle = k ? '#e8dcb8' : '#f2e8cc'; ctx.lineWidth = 6.6 - k;
-    poly(ctx, P); ctx.stroke();
-    ctx.strokeStyle = '#b3202a'; ctx.lineWidth = 1.5;
-    poly(ctx, P.slice(1, -1)); ctx.stroke();
-  });
-  ctx.restore();
-}
-
-// uma alma presa: chama violeta com contorno de tinta, para aparecer em cenário claro
-function drawExWisp(ctx, x, y, r, t, seed) {
-  const sway = Math.sin(t * 7 + seed * 2.1) * r * 0.3;
-  ctx.fillStyle = '#6d2bd0'; ctx.strokeStyle = '#1c0838'; ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(x - r, y + r * 0.2);
-  ctx.quadraticCurveTo(x - r * 0.9, y - r * 0.9, x + sway, y - r * 2);
-  ctx.quadraticCurveTo(x + r * 0.9, y - r * 0.9, x + r, y + r * 0.2);
-  ctx.arc(x, y + r * 0.2, r, 0, Math.PI);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#efe0ff';
-  circle(ctx, x - r * 0.32, y, r * 0.2); ctx.fill();
-  circle(ctx, x + r * 0.32, y, r * 0.2); ctx.fill();
-}
-function drawExWisps(ctx, ex, S, front, t) {
-  if (!ex.rings || !S.tip) return;
-  for (const q of ex.wisps.items) {
-    if (q.i >= ex.rings || (q.depth >= 0) !== front) continue;
-    drawExWisp(ctx, q.x + (ex.view.shakeX || 0), q.y, (5.4 + q.depth) * S.R.s, t, q.i);
-  }
-}
-// a cada alma presa, uma argola do bastão fica incandescente
-function drawExLitRings(ctx, ex, S, t) {
-  if (!ex.rings || !S.tip) return;
-  const s = S.R.s, a = exStaffPt(S, 0.94), pulse = 0.7 + 0.3 * Math.sin(t * 6);
-  ctx.save();
-  for (let i = 0; i < ex.rings; i++) {
-    const ang = i * TAU / EX_RING_MAX + t * 0.8, x = a[0] + Math.cos(ang) * 13 * s, y = a[1] + Math.sin(ang) * 13 * s + 6 * s;
-    ctx.strokeStyle = '#3a0d6a'; ctx.lineWidth = 3.6 * s;
-    ctx.beginPath(); ctx.arc(x, y, 5.6 * s, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = `rgba(232,200,255,${pulse})`; ctx.lineWidth = 2 * s;
-    ctx.beginPath(); ctx.arc(x, y, 5.6 * s, 0, TAU); ctx.stroke();
-  }
-  ctx.restore();
-}
-
-// leitura de jogo, ao lado do medidor: a alma solta, o tempo do selo ou as argolas
-function exHudLabel(M, F, O) {
-  if (F.char !== 'exorcist') return null;
-  const P = exSpiritOf(M, F);
-  if (P) return { text: P.t < EX_SPIRIT_ARM ? 'ALMA SAINDO' : 'ALMA SOLTA: PEGUE!', color: '#e2c4ff' };
-  const n = F.exRing || 0;
-  if (O && O.sealT > 0) return { text: `SELADO ${(O.sealT / 60).toFixed(1)}s · ARGOLAS ${n}/${EX_RING_MAX}`, color: '#ffe39a' };
-  return { text: `ARGOLAS ${n}/${EX_RING_MAX}`, color: n ? '#e2c4ff' : '#d8c7a0' };
-}
-// as três argolas, numa fileira logo abaixo do medidor
-function exHudDraw(ctx, M, F, B) {
-  const K = B.K, r = 7 * K, y = B.y + B.h + 13 * K, n = F.exRing || 0;
-  for (let i = 0; i < EX_RING_MAX; i++) {
-    const x = B.side === 0 ? B.x + 8 * K + i * 20 * K : B.x + B.w - 8 * K - i * 20 * K;
-    ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 5 * K;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = i < n ? '#c58cff' : 'rgba(216,199,160,0.5)'; ctx.lineWidth = 2.6 * K;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
-    if (i < n) { ctx.fillStyle = '#6d2bd0'; ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, TAU); ctx.fill(); }
-  }
-}
-
-Object.assign(CHAR_DEFS.exorcist.look, {
-  attach(view) { return new ExRig(view); },
-  hudLabel: exHudLabel,
-  hudDraw: exHudDraw,
-  drawBack(ctx, S, view, env) {
-    const ex = view.extra;
-    if (ex) {
-      drawExWisps(ctx, ex, S, false, env.time);
-      if (S.tip) drawExTags(ctx, ex, view.shakeX || 0);
-    }
-    ctx.save();
-    ctx.globalAlpha = S.P[PX.vis];
-    drawExUpperSleeve(ctx, S, 'eB', this.robe2.dark, this.robe2.hem);
+    ex.behind = xrcStaffBehind(S);
     ctx.restore();
   },
-  // sobre o boneco: calça, perneiras, saia e talismãs (a saia passa por cima das pernas), braço de trás, tronco, kesa, rosário e o cesto
-  drawBody(ctx, S, view, env) {
-    const shift = view.shakeX || 0, heat = clamp(S.P[PX.glow], 0, 1), vis = S.P[PX.vis];
-    ctx.save();
-    ctx.globalAlpha = vis;
-    drawExPants(ctx, S, this);
-    drawExLegwear(ctx, S, this);
-    for (const cl of view.cloths) if (cl.cfg.layer === 'manual') drawCloth(ctx, cl, shift, vis);
-    ctx.globalAlpha = vis;
-    drawExPaperMarks(ctx, view);
-    drawExForearm(ctx, S, 'eB', 'hB', this.robe2.dark);
-    drawExHand(ctx, S, 'hB', 'eB', this);
-    drawExTorso(ctx, S, this);
-    drawExKesa(ctx, S, this);
-    drawExBelt(ctx, S, this);
-    if (view.extra) drawExMala(ctx, view.extra, this, shift);
-    drawExTengai(ctx, S, this, heat, env.time);
+  // o corpo: braço de trás e o mala, pernas, abas da túnica, tronco, a fieira, o vajra, o bastão (quando está atrás) e o
+  // tengai por cima de tudo
+  drawBody(ctx, S, view) {
+    const ex = view.extra, L = xrcL(), s = S.R.s, vis = S.P[PX.vis], fr = xrcRigFrame(S), F = ex ? ex.F : null;
+    if (vis < 0.3) return;
+    ctx.save(); ctx.globalAlpha = vis; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const behind = ex && ex.behind;
+    if (behind) xrcShakujoShape(ctx, S, ex, L);
+    const fingers = F && F.st === 'attack' && /^(L1|JL|LC)$/.test(F.mv || '');
+    xrcDrawArm(ctx, S.sh, S.eB, S.hB, s, true, L, ex, { grip: S.P[PX.sbw] > 0.5, fingers });
+    xrcDrawHandItem(ctx, S, s, L);
+    if (ex) xrcDrawMala(ctx, S, ex, s, L, true);
+    const bare = F && F.st === 'attack' && F.mv === 'KC' && F.mf >= 13 && F.mf < 24;
+    xrcDrawLeg(ctx, S, S.kB, S.fB, s, true, L, ex, bare);
+    xrcDrawSkirt(ctx, S, S.kB, s, true, L, ex);
+    xrcDrawLeg(ctx, S, S.kF, S.fF, s, false, L, ex, bare);
+    xrcDrawSkirt(ctx, S, S.kF, s, false, L, ex);
+    xrcDrawTorso(ctx, S, fr, L, ex);
+    if (ex) { xrcDrawFieira(ctx, ex, s, L); xrcDrawHipVajra(ctx, S, ex, s, L); }
+    if (ex && ex.hatOff > 0.5) xrcDrawBareHead(ctx, S, L);
+    else xrcDrawHat(ctx, S, ex, L);
     ctx.restore();
   },
-  drawFront(ctx, S, view, env) {
-    const ex = view.extra, shift = view.shakeX || 0, vis = S.P[PX.vis];
-    ctx.save();
-    ctx.globalAlpha = vis;
-    drawExForearm(ctx, S, 'eF', 'hF', this.robe2.sleeve);
-    drawExUpperSleeve(ctx, S, 'eF', this.robe2.sleeve, this.robe2.hem);
-    ctx.restore();
-    for (const cl of view.cloths) if (cl.cfg.layer === 'sleeve') drawCloth(ctx, cl, shift, vis);
-    ctx.save();
-    ctx.globalAlpha = vis;
-    drawExHand(ctx, S, 'hF', 'eF', this);
-    if (ex && S.tip) {
-      drawExLitRings(ctx, ex, S, env.time);
-      drawExWisps(ctx, ex, S, true, env.time);
-    }
+  // na frente: a manga solta e o braço da frente, a mão fechada na haste
+  drawFront(ctx, S, view) {
+    const ex = view.extra, L = xrcL(), s = S.R.s, vis = S.P[PX.vis];
+    if (vis < 0.3) return;
+    ctx.save(); ctx.globalAlpha = vis;
+    xrcDrawCloth(ctx, view, xrcCloth(view, 'mangaF'), xrcRobeOf(ex, L.robe, L.robeHi), xrcInkOf(ex), 'rgba(70,48,95,0.8)', null);
+    xrcDrawArm(ctx, S.sh, S.eF, S.hF, s, false, L, ex, { grip: !!S.tip });
     ctx.restore();
   },
 });
+
+// ---------- HUD ----------
+// seis aros em meia-lua (acesos em ouro, apagados em ferro; na luz o da vez esvazia), dois papéis de pé ao lado e, com
+// a alma fora, a veste pequena com o arco do tempo e os pontos de toque
+function xrcHudRing(ctx, x, y, r, k, K) {
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 4.6 * K; circle(ctx, x, y, r); ctx.stroke();
+  ctx.strokeStyle = k > 0.99 ? XRC_GOLD : XRC_IRON; ctx.lineWidth = 2.6 * K; circle(ctx, x, y, r); ctx.stroke();
+  if (k > 0.01 && k < 0.99) { ctx.strokeStyle = XRC_GOLD; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); }
+  if (k > 0.99) { ctx.strokeStyle = XRC_GOLD_HI; ctx.lineWidth = 1 * K; ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke(); }
+}
+function xrcHud(ctx, M, F, B) {
+  const K = B.K, left = B.side === 0, x0 = B.x, w = B.w, y = B.y + B.h + 5 * K, h = 12 * K, t = M.frame;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(x0 - 3 * K, y - 3 * K, w + 6 * K, h + 6 * K);
+  // a meia-lua das argolas, encostada no lado de dentro da barra
+  const cx = left ? x0 + 44 * K : x0 + w - 44 * K, cy = y + h + 1 * K, R = 34 * K;
+  ctx.strokeStyle = XRC_IRON; ctx.lineWidth = 1.6 * K; ctx.beginPath(); ctx.ellipse(cx, cy, R, R * 0.32, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+  const drain = F.xrcLuz ? ((F.xrcLuzT || 0) % XRC_LUZ_DRAIN) / XRC_LUZ_DRAIN : 0;
+  for (let i = 0; i < XRC_RINGS_MAX; i++) {
+    const a = Math.PI * (1.12 + i * 0.152), x = cx + Math.cos(a) * R, yy = cy + Math.sin(a) * R * 0.32;
+    const on = i < F.xrcRings;
+    let k = on ? 1 : 0;
+    if (on && F.xrcLuz && i === F.xrcRings - 1) k = 1 - drain;
+    if (F.xrcDarkT > 0) k = 0;
+    xrcHudRing(ctx, x, yy, 4.2 * K, k, K);
+  }
+  // os papéis no palco: dois papéis de pé, cheios os que estão colados
+  const papers = M.projectiles ? M.projectiles.filter(P => !P.dead && P.type === 'xrcPapel' && P.xrc === F.slot).length : 0;
+  for (let i = 0; i < XRC_PAPER_MAX; i++) {
+    const px = left ? x0 + 90 * K + i * 11 * K : x0 + w - 90 * K - i * 11 * K, on = i < papers;
+    ctx.fillStyle = on ? XRC_PAPER : 'rgba(239,228,196,0.12)'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.6 * K;
+    ctx.fillRect(px - 3.5 * K, y + 1 * K, 7 * K, 11 * K); ctx.strokeRect(px - 3.5 * K, y + 1 * K, 7 * K, 11 * K);
+    if (on) { ctx.fillStyle = XRC_VERMILION; ctx.fillRect(px - 0.8 * K, y + 3 * K, 1.6 * K, 7 * K); }
+  }
+  // a alma fora: uma veste vazia pequena, o arco do tempo e os pontos de toque
+  if (F.xrcHold && F.xrcHold !== 'nada') {
+    const sx = left ? x0 + 128 * K : x0 + w - 128 * K, sy = y + h / 2;
+    const tmax = F.xrcHold === 'solta' ? XRC_FREE_T : XRC_SOUL_T, k = F.xrcHold === 'halo' ? 1 : clamp((F.xrcSoulT || 0) / tmax, 0, 1);
+    ctx.strokeStyle = 'rgba(216,208,236,0.25)'; ctx.lineWidth = 2.4 * K; circle(ctx, sx, sy, 6.5 * K); ctx.stroke();
+    ctx.strokeStyle = F.xrcHold === 'halo' ? XRC_GOLD : '#d8e6ff'; ctx.beginPath(); ctx.arc(sx, sy, 6.5 * K, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+    xrcFill(ctx, [[sx - 2.6 * K, sy - 3.4 * K], [sx + 2.6 * K, sy - 3.4 * K], [sx + 3.6 * K, sy + 3.4 * K], [sx - 3.6 * K, sy + 3.4 * K]], '#e8f0ff', '#000', 1 * K);
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = i < (F.xrcToll || 0) ? XRC_GOLD : 'rgba(255,255,255,0.2)'; circle(ctx, sx + (left ? 1 : -1) * (12 + i * 5.5) * K, sy, 1.9 * K); ctx.fill(); }
+    if (k < 0.3 && (t >> 3) % 2) { ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 1.4 * K; circle(ctx, sx, sy, 8.5 * K); ctx.stroke(); }
+  }
+  ctx.restore();
+}

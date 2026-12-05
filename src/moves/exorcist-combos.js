@@ -1,394 +1,377 @@
-// Monge Exorcista — sequências de leve e de chute por direção (etapa 2 e combo fluido de cada direção).
-// Cada combo fluido tem uma coreografia própria e termina num golpe de expulsar (`expel`): quem já estava selado
-// perde a alma; quem não estava, fica selado. Três combos de leve e um de chute trazem o tapa do talismã no meio, então
-// abrem e fecham o rito sozinhos.
-// Leve (o bastão): → a roda de argolas anda (cada estocada é uma ponta do bastão, sem parar de girar) até a muralha de
-// luz; ↓ varre as canelas, sobe, cola o talismã com a mão e o martelo crava o corpo, deixando a alma lá em cima; ↑ a roda
-// de argolas no ar e o martelo; ← a ponteira, o salto com vara em cima da cabeça dele (talismã na testa) e o giro do
-// outro lado.
-// Chute (o peregrino): parado, a mandala em volta do bastão fincado; → o caminho a pé, batendo o bastão como cajado, até o
-// voo com os dois pés; ↓ rasteira, pá e machado; ↑ tesoura, a pausa em lótus e o chute duplo; ← a roda por cima dele, os
-// pés na cabeça, e o chute em parafuso do outro lado.
+// Monge Exorcista — sequências de leve e de chute (etapa 2 e combo fluido de cada direção). Cada combo fluido usa uma peça
+// que só ele tem, e o último golpe de todos arranca a alma do selado (`xrcExpel`). Papéis de cena (os que caem da fieira na
+// Romaria, os degraus da Escada, o painel) são desenho e não contam como papel no palco. No fim, o kit inteiro é
+// cadastrado em CHAR_DEFS.exorcist.
+// Leve: → Romaria (três passos, uma ponteira por passo, os papéis caem em fila e as argolas varrem a fila para cima dele);
+// ↓ Varal (a fieira esticada rente ao chão: ele tropeça e senta); ↑ Escada de Papel (sobe pisando em três papéis colados
+// no ar e desce as argolas com as duas mãos); ← Reverência (escorrega por baixo do braço, sai atrás e o cesto grande
+// demais bate no rosto dele; ainda curvado, a ponteira sobe de trás).
+// Chute: parado Sandálias (as sandálias de palha chutadas na cara, uma a uma, e calçadas de volta num pulinho); →
+// Painel de Papel (quatro papéis num painel entre os dois e os dois pés atravessando); ↓ Cilindro de Oração (de joelho, o
+// bastão deitado gira rente ao chão, as tiras fazendo roda); ↑ Cesto (tira o tengai, enfia na cabeça dele no ar, chuta o
+// cesto e o cesto volta quicando); ← Seis Voltas (as seis argolas rolam pelo chão entre as pernas dele, voltam e sobem
+// pela haste; a sexta chega com a pancada).
 'use strict';
 
-Object.assign(CHAR_DEFS.exorcist.poses, {
-  // a ponteira de metal na frente: estocada longa com a mão de trás empurrando
-  epFerruleW: { hip: [-10, -72], ln: 2, hd: 2, hF: [12, 10], fF: [34, 0], fB: [-48, 0], spear: 1, sa: 178, sg: 58, sb: 118, sbw: 1 },
-  epFerruleLunge: { hip: [26, -60], ln: 30, hd: -8, hF: [74, -4], fF: [72, 0], fB: [-50, 0], spear: 1, sa: 174, sg: 44, sb: 104, sbw: 1 },
-  // a roda: o bastão gira na frente do corpo numa mão, o corpo acompanha de lado
-  epWheelStep: { hip: [8, -70], ln: 14, hd: -2, hF: [44, -14], hB: [18, -22], fF: [46, 0], fB: [-40, 0], spear: 1, sg: 93, sb: 40, sbw: 0 },
-  // muralha do sutra: o bastão em pé empurrado com as duas mãos, como uma barreira de luz
-  epWallW: { hip: [-12, -78], ln: -8, hd: 2, hF: [16, -18], fF: [36, 0], fB: [-48, 0], spear: 1, sa: -92, sg: 128, sb: 60, sbw: 1, glow: 1 },
-  epWall: { hip: [26, -66], ln: 24, hd: -6, hF: [64, -22], fF: [70, 0], fB: [-54, 0], spear: 1, sa: -86, sg: 122, sb: 56, sbw: 1, glow: 1 },
-  // argolas erguidas para descer nas canelas
-  epChopW: { hip: [-6, -64], ln: 14, hd: 0, hF: [26, -6], fF: [40, 0], fB: [-46, 0], spear: 1, sa: -100, sg: 96, sb: 36, sbw: 1 },
-  // talismã colado de baixo para cima: a mão do selo sobe espalmada, o bastão fica baixo atrás
-  epPalmUpW: { hip: [-6, -60], ln: 18, hd: 4, hF: [20, 30], hB: [18, 18], fF: [40, 0], fB: [-44, 0], spear: 1, sa: 150, sg: 88, sb: 40, sbw: 0, glow: 0.6 },
-  epPalmUp: { hip: [12, -86], ln: -8, hd: -14, hF: [12, 30], hB: [62, -62], fF: [44, -2], fB: [-30, 0], spear: 1, sa: 150, sg: 88, sb: 40, sbw: 0, glow: 1 },
-  // ar: argolas para cima, roda de argolas na frente do peito e o martelo que crava
-  epAirThrustUp: { hip: [0, -88], ln: -4, hd: -12, hF: [46, -36], hB: [20, -20], fF: [24, -40], fB: [-12, -18], spear: 1, sa: -54, sg: 96, sb: 40, sbw: 1 },
-  epAirWheel: { hip: [0, -88], ln: 6, hd: -6, hF: [44, -14], hB: [14, -24], fF: [26, -42], fB: [-14, -24], spear: 1, sg: 93, sb: 40, sbw: 0 },
-  epAirWheelB: { hip: [0, -92], ln: -8, hd: -10, hF: [46, -30], hB: [10, -30], fF: [-8, -30], fB: [30, -52], spear: 1, sg: 93, sb: 40, sbw: 0 },
-  epAirSmash: { hip: [0, -88], ln: 30, hd: 16, hF: [52, 28], fF: [10, -40], fB: [-20, -26], spear: 1, sa: 46, sg: 100, sb: 40, sbw: 1, glow: 0.8 },
-  // fisgar o pescoço com as argolas (por cima) e puxar de volta
-  epHook: { hip: [10, -76], ln: 14, hd: -4, hF: [62, -30], fF: [52, 0], fB: [-44, 0], spear: 1, sg: 84, sb: 28, sbw: 1 },
-  epPullBack: { hip: [-14, -76], ln: -8, hd: 4, hF: [8, 12], fF: [36, 0], fB: [-48, 0], spear: 1, sg: 140, sb: 70, sbw: 1 },
-  // salto com vara: a ponteira apoia à frente e, no alto, na cabeça do oponente; a outra mão cola o talismã
-  epPoleW: { hip: [8, -70], ln: 26, hd: -4, hF: [40, -40], hB: [30, -10], fF: [44, 0], fB: [-40, 0], spear: 1, sa: -120, sg: 140, sb: 100, sbw: 1 },
-  epPoleTop: { hip: [-24, -92], ln: 34, hd: 16, hF: [-10, 44], hB: [40, 46], fF: [-34, -44], fB: [-52, -24], spear: 1, sa: -90, sg: 150, sb: 112, sbw: 0, glow: 1 },
-  // mandala: o bastão fincado e o corpo orbitando em volta dele, pendurado nas mãos
-  epOrbFront: { hip: [-6, -98], ln: -30, hd: 8, hF: [58, -62], hB: [50, -38], fF: [112, -112], fB: [8, -22], spear: 1, sa: -90, sg: 130, sb: 96, sbw: 1 },
-  epOrbSide: { hip: [18, -82], ln: 2, hd: 0, hF: [30, -46], hB: [24, -26], fF: [52, -30], fB: [-18, -14], spear: 1, sa: -90, sg: 118, sb: 84, sbw: 1 },
-  epOrbBack: { hip: [-46, -92], ln: 18, hd: 8, hF: [-24, -38], hB: [-18, -20], fF: [-30, -8], fB: [-126, -94], spear: 1, sa: -90, sg: 124, sb: 90, sbw: 1 },
-  epOrbTop: { hip: [2, -128], ln: -38, hd: 12, hF: [52, -30], hB: [48, -14], fF: [136, -112], fB: [114, -88], spear: 1, sa: -90, sg: 150, sb: 118, sbw: 1, glow: 1 },
-  // chutes com o bastão em pé numa mão (a outra em selo diante do peito)
-  epSwitchKick: { hip: [8, -86], ln: -26, hd: 10, hF: [6, 16], hB: [16, -22], fF: [10, 0], fB: [98, -74], spear: 1, sa: -106, sg: 88, sb: 40, sbw: 0 },
-  // caminho a pé: o cajado bate no chão à frente enquanto a perna empurra
-  epCaneStep: { hip: [10, -82], ln: 6, hd: -2, hF: [46, 10], hB: [20, -22], fF: [30, -4], fB: [-30, 0], spear: 1, sa: -84, sg: 96, sb: 40, sbw: 0 },
-  epCaneKick: { hip: [16, -88], ln: -24, hd: 8, hF: [48, 16], hB: [14, -22], fF: [112, -82], fB: [-14, 0], spear: 1, sa: -82, sg: 96, sb: 40, sbw: 0 },
-  epVaultW: { hip: [6, -70], ln: 24, hd: -4, hF: [44, -6], hB: [36, 4], fF: [36, 0], fB: [-40, -10], spear: 1, sa: -120, sg: 120, sb: 80, sbw: 1 },
-  epVaultKick: { hip: [8, -92], ln: -14, hd: 0, hF: [40, -40], hB: [30, -18], fF: [84, -130], fB: [-20, -6], spear: 1, sa: -96, sg: 140, sb: 100, sbw: 1 },
-  epFlyKick: { hip: [16, -110], ln: -40, hd: 14, hF: [-18, 8], hB: [-26, -12], fF: [112, -96], fB: [86, -82], spear: 1, sa: 164, sg: 90, sb: 40, sbw: 1 },
-  epScoopW: { hip: [-2, -52], ln: 24, hd: 2, hF: [30, 20], hB: [20, -4], fF: [30, 0], fB: [-36, 0], spear: 1, sa: -80, sg: 88, sb: 40, sbw: 0 },
-  epScoopKick: { hip: [6, -60], ln: 20, hd: -12, hF: [34, 24], hB: [22, -8], fF: [82, -58], fB: [-42, 0], spear: 1, sa: -72, sg: 88, sb: 40, sbw: 0 },
-  epAxeUp: { hip: [6, -92], ln: -18, hd: -8, hF: [20, -46], hB: [12, -30], fF: [56, -178], fB: [-10, -30], spear: 1, sa: -90, sg: 140, sb: 100, sbw: 1 },
-  epAxeDown: { hip: [12, -86], ln: 22, hd: 10, hF: [20, -24], hB: [14, -10], fF: [84, -28], fB: [-14, -36], spear: 1, sa: -70, sg: 120, sb: 80, sbw: 1, glow: 0.8 },
-  epAirKickUp: { hip: [0, -88], ln: -28, hd: -14, hF: [10, -30], hB: [16, -40], fF: [54, -156], fB: [-8, -40], spear: 1, sa: -150, sg: 96, sb: 40, sbw: 0 },
-  epScissorA: { hip: [0, -88], ln: -20, hd: -8, hF: [16, -50], hB: [10, -30], fF: [80, -132], fB: [-24, -30], spear: 1, sa: -100, sg: 93, sb: 40, sbw: 0 },
-  epScissorB: { hip: [0, -88], ln: -24, hd: -8, hF: [16, -50], hB: [10, -30], fF: [-10, -40], fB: [76, -140], spear: 1, sa: -100, sg: 93, sb: 40, sbw: 0 },
-  // lótus no ar: pernas cruzadas e mãos juntas por um instante, e o chute duplo que abre a flor
-  epLotus: { hip: [0, -86], ln: 2, hd: 8, hF: [18, 6], hB: [20, 4], fF: [18, -34], fB: [-14, -36], spear: 1, sa: -90, sg: 92, sb: 40, sbw: 0, glow: 1 },
-  epLotusKick: { hip: [0, -84], ln: -40, hd: -16, hF: [24, -34], hB: [-20, -8], fF: [84, -160], fB: [66, -150], spear: 1, sa: -124, sg: 96, sb: 40, sbw: 0, glow: 1 },
-  epHookKick: { hip: [8, -90], ln: 26, hd: 10, hF: [10, 16], hB: [20, -10], fF: [22, 0], fB: [-106, -96], spear: 1, sa: -110, sg: 96, sb: 40, sbw: 0 },
-  // a roda por cima: encolhido, e os dois pés descendo na cabeça dele
-  epStompDown: { hip: [0, -88], ln: 6, hd: 12, hF: [22, -36], hB: [14, -20], fF: [16, 10], fB: [-12, 4], spear: 1, sa: -120, sg: 96, sb: 40, sbw: 0 },
-  epTornadoW: { hip: [-4, -62], ln: 22, hd: 2, hF: [10, 14], hB: [4, 6], fF: [40, 0], fB: [-36, 0], spear: 1, sa: -150, sg: 96, sb: 40, sbw: 0 },
-  epTornadoKick: { hip: [10, -104], ln: -30, hd: 10, hF: [10, -20], hB: [4, -30], fF: [104, -88], fB: [40, -40], spear: 1, sa: -150, sg: 96, sb: 40, sbw: 0, glow: 0.8 },
-});
-
-const EC_FEET = [EX_LEG, ['kB', 'fB']];
-const EC_HEEL = ['kB', 'fB'];
-const EC_FERRULE = ['sh', 'eF', 'hF', 'butt']; // estocada de ponteira que avança: do ombro à ponteira
-const EC_PALM = ['sh', 'eB', 'hB'];            // a mão do selo, com o talismã
-const EC_SEAL = 120;                           // selo do tapa no meio do combo
-
-// arco roteirizado por cima do oponente (quadros f0..f0+n-1, altura h): aterrissa do outro lado, a
-// `gap` dele, e vira para ele; encurralado na parede, volta do mesmo lado
-function pilgrimVault(M, F, O, f, f0, n, h, gap) {
-  if (f === f0) {
-    const side = O.x >= F.x ? 1 : -1, lim = ARENA.half - ARENA.wallPad;
-    let x1 = O.x + side * gap;
-    if (Math.abs(x1) > lim - 4) x1 = O.x - side * gap;
-    F.pilgrimArc = { x0: F.x, x1 };
-  }
-  const V = F.pilgrimArc;
-  if (!V || f < f0 || f >= f0 + n) return;
-  const u = (f - f0 + 1) / n;
-  const g = statsOf(F).gravity * F.grav;
-  F.vx = (lerp(V.x0, V.x1, Ease.sine(u)) - F.x) / DT;
-  F.vy = (-h * 4 * u * (1 - u) - F.y) / DT - g * DT;
-  if (f === f0 + n - 1) { F.face = sgn(O.x - V.x1) || F.face; F.pilgrimArc = null; }
-}
+Object.assign(XRC_DEF.poses, xrcPoses({
+  // ---------- etapas 2 ----------
+  xrcPoke2: { hip: [18, -74], ln: 22, hd: 6, hF: [52, -6], hB: [22, -2], fF: [54, 0], fB: [-26, 0], sa: 182, sg: 66, sb: 120, glow: 0.3 },
+  xrcKnee: { hip: [8, -62], ln: 30, hd: 20, hF: [40, 26], hB: [16, 18], fF: [44, 0], fB: [-34, 0], sa: -156, sg: 100, sb: 150 },
+  xrcChin2: { hip: [0, -90], ln: -4, hd: -8, hF: [40, -10], hB: [4, -20], fF: [20, -36], fB: [-14, -20], sa: -30, sg: 100, glow: 0.6 },
+  xrcGrab: { hip: [10, -78], ln: 12, hd: 6, hF: [24, 8], hB: [56, -16], fF: [34, 0], fB: [-26, 0], sa: -86, sg: 126 },
+  xrcGrabPull: { hip: [-10, -80], ln: -8, hd: 8, hF: [26, 4], hB: [-4, -10], fF: [28, 0], fB: [-30, 0], sa: -92, sg: 126 },
+  xrcKick2: { hip: [-4, -84], ln: -14, hd: 14, hF: [22, 0], hB: [8, -18], fF: [-10, 0], fB: [80, -58], sa: -94, sg: 122 },
+  xrcStep2: { hip: [10, -84], ln: -18, hd: 16, hF: [18, -4], hB: [2, -22], fF: [90, -56], fB: [-10, 0], sa: -104, sg: 116 },
+  xrcLowSweep: { hip: [-2, -40], ln: 24, hd: 16, hF: [30, 32], hB: [-8, 36], fF: [-24, 0], fB: [84, -6], sa: -84, sg: 72 },
+  xrcAirKickHi: { hip: [0, -90], ln: -26, hd: 20, hF: [20, -10], hB: [-6, -26], fF: [48, -96], fB: [-12, -30], sa: -100, sg: 112 },
+  xrcWheel: { hip: [0, -84], ln: -14, hd: 14, hF: [20, 6], hB: [4, -10], fF: [82, -56], fB: [-12, 0], sa: -90, sg: 120 },
+  // ---------- combos ----------
+  // Romaria: o passo medido com a ponteira; a meia volta e as argolas varrendo rente ao chão para cima
+  xrcRomaW: { hip: [-4, -78], ln: 4, hd: 12, hF: [20, 4], hB: [6, -4], fF: [30, -6], fB: [-26, 0], sa: 188, sg: 62, sb: 120 },
+  xrcRoma: { hip: [12, -76], ln: 16, hd: 10, hF: [48, -4], hB: [22, 0], fF: [44, 0], fB: [-26, 0], sa: 184, sg: 64, sb: 120, glow: 0.3 },
+  xrcRomaGiro: { hip: [0, -78], ln: 6, hd: 10, hF: [30, 10], hB: [14, 8], fF: [24, 0], fB: [-28, 0], sa: 90, sg: 60, sb: 30 },
+  xrcRomaVarre: { hip: [12, -68], ln: 22, hd: 10, hF: [52, 8], hB: [32, 10], fF: [44, 0], fB: [-36, 0], sa: -24, sg: 64, sb: 36, glow: 1 },
+  // Varal: de cócoras, a ponteira nos tornozelos; a fieira esticada entre a ponteira e a mão de trás, e ele levanta
+  xrcVaral: { hip: [4, -52], ln: 30, hd: 22, hF: [40, 26], hB: [12, 26], fF: [40, 0], fB: [-34, 0], sa: -152, sg: 96, sb: 150 },
+  xrcVaralEstica: { hip: [-6, -44], ln: 26, hd: 22, hF: [50, 40], hB: [-30, 46], fF: [36, 0], fB: [-40, 0], sa: 10, sg: 30, aux: 4 },
+  xrcVaralSobe: { hip: [6, -84], ln: -10, hd: -4, hF: [52, -20], hB: [-10, -30], fF: [32, 0], fB: [-30, 0], sa: -16, sg: 30, aux: 4, glow: 1 },
+  // Escada de Papel: um degrau (o joelho alto, o pé de trás no papel); lá em cima as duas mãos erguem e descem as argolas
+  xrcDegrau: { hip: [0, -88], ln: 8, hd: 10, hF: [28, -10], hB: [10, -36], fF: [24, -50], fB: [-10, 0], sa: -80, sg: 110 },
+  xrcTopo: { hip: [0, -92], ln: -16, hd: -6, hF: [10, -58], hB: [-8, -52], fF: [18, -30], fB: [-14, -16], sa: -150, sg: 110, sb: 60 },
+  xrcDesce: { hip: [0, -88], ln: 26, hd: 14, hF: [44, 18], hB: [26, 16], fF: [14, -36], fB: [-14, -22], sa: 60, sg: 80, sb: 40, glow: 1 },
+  // Reverência: escorrega rente ao chão; a reverência funda (o cesto vai na cara); a ponteira sobe por cima das costas
+  xrcDesliza: { hip: [8, -36], ln: 48, hd: 22, hF: [30, 34], hB: [-20, 40], fF: [54, 0], fB: [-40, 0], sa: 176, sg: 70 },
+  xrcCurva: { hip: [-6, -70], ln: 68, hd: 30, hF: [-10, 36], hB: [-18, 30], fF: [26, 0], fB: [-20, 0], sa: -94, sg: 90 },
+  xrcCurvaPonteira: { hip: [-6, -70], ln: 64, hd: 28, hF: [-24, 4], hB: [-16, 14], fF: [26, 0], fB: [-20, 0], sa: 158, sg: 150, glow: 1 },
+  // Sandálias: o pé chicoteia e a sandália voa; o pulinho para calçar; a sola no peito
+  xrcFlick: { hip: [-6, -86], ln: -12, hd: 14, hF: [24, -2], hB: [10, -20], fF: [60, -74], fB: [-20, 0], sa: -94, sg: 122 },
+  xrcFlick2: { hip: [-6, -86], ln: -12, hd: 14, hF: [24, -2], hB: [10, -20], fF: [-12, 0], fB: [58, -76], sa: -94, sg: 122 },
+  xrcHop: { hip: [0, -84], ln: 6, hd: 12, hF: [26, 10], hB: [10, -10], fF: [14, -20], fB: [-12, -18], sa: -90, sg: 120 },
+  xrcSole: { hip: [-10, -84], ln: -22, hd: 16, hF: [20, -4], hB: [4, -24], fF: [92, -66], fB: [-22, 0], sa: -98, sg: 120, glow: 1 },
+  // Painel de Papel: as duas mãos espalmam quatro papéis no ar; os dois pés atravessam o painel
+  xrcLeque: { hip: [-6, -82], ln: 0, hd: 6, hF: [40, -30], hB: [56, -6], fF: [26, 0], fB: [-28, 0], sa: -60, sg: 100, aux: 1 },
+  xrcVoa: { hip: [0, -92], ln: -34, hd: 22, hF: [10, -20], hB: [-20, -30], fF: [86, -40], fB: [76, -20], sa: -120, sg: 110, glow: 1 },
+  // Cilindro de Oração: de joelho, o bastão deitado rente ao chão (o giro vem do canal turn)
+  xrcRoda: { hip: [-2, -46], ln: 18, hd: 18, hF: [44, 40], hB: [24, 42], fF: [34, 0], fB: [-44, 0], sa: 2, sg: 88, sb: 64 },
+  // Cesto: o chute que sobe; de costas, a mão de trás tira o tengai; enfia na cabeça do rival; o chute no cesto
+  xrcCestoTira: { hip: [0, -90], ln: 4, hd: 6, hF: [24, -6], hB: [6, -60], fF: [18, -34], fB: [-14, -20], sa: -90, sg: 120, aux: 3 },
+  xrcCestoEnfia: { hip: [0, -90], ln: 12, hd: 4, hF: [22, -4], hB: [58, -44], fF: [18, -34], fB: [-14, -20], sa: -90, sg: 120, aux: 3 },
+  xrcCestoChuta: { hip: [0, -90], ln: -28, hd: 18, hF: [18, -8], hB: [-8, -30], fF: [60, -110], fB: [-14, -26], sa: -100, sg: 112, glow: 1 },
+  // Seis Voltas: o coice de costas; o bastão de pé e as argolas rolando; a cabeça vazia que volta a se encher e bate
+  xrcCoice: { hip: [8, -80], ln: 24, hd: 18, hF: [22, 20], hB: [10, -2], fF: [12, 0], fB: [-86, -42], sa: -96, sg: 116 },
+  xrcAros: { hip: [-4, -84], ln: -2, hd: 18, hF: [28, -16], hB: [16, -6], fF: [24, 0], fB: [-28, 0], sa: -90, sg: 140, glow: 0.5 },
+  xrcArosFecha: { hip: [14, -70], ln: 24, hd: 10, hF: [52, -8], hB: [34, 2], fF: [44, 0], fB: [-34, 0], sa: -10, sg: 90, sb: 50, glow: 1 },
+}));
 
 Object.assign(MOVES.exorcist, {
-  // ---------- leve → : avanço ----------
-  // o bastão vira por cima da cabeça e a ponteira de metal estoca, deslizando atrás do empurrão
+  // ================= leve → =================
   LF2: {
-    name: 'Ponteira do Caminho', s: 6, a: 3, r: 15,
-    anim: [[0, 'epSlide'], [2, { p: 'epFerruleW', gh: 0.3 }, 'o'], [6, { p: 'epFerruleLunge', gh: 0.8 }, 'snap'], [9, { p: 'epFerruleLunge', gh: 0.3 }], [16, { p: 'epFerruleLunge', hip: [14, -68], gh: 0 }, 'o'], [24, 'ready', 'sine']],
-    vel: [[0, 0], [2, 640], [7, 260], [10, 0]],
-    hits: [{ f: 6, n: 3, seg: EC_FERRULE, pad: 16, dmg: 30, stun: 21, bstun: 11, kb: [200, 0], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' }],
-    ev: [[2, 'sutraStep']],
+    name: 'Ponteira Adiante', s: 6, a: 3, r: 15,
+    anim: [[0, 'xrcPoke'], [3, 'xrcPokeW', 'o'], [6, { p: 'xrcPoke2', gh: 0.5 }, 'snap'], [9, 'xrcPoke2'], [16, 'xrcPokeEnd', 'o'], [24, 'ready', 'sine']],
+    vel: [[0, 0], [2, 420], [7, 120], [9, 0]],
+    hits: [{ f: 6, n: 3, seg: XRC_FERRULE_LONG, pad: 18, dmg: 30, stun: 21, bstun: 11, kb: [200, 0], stop: 4, h: 'mid', fx: 'xrcPonteira', sfx: 'xrcTap' }],
+    ev: [[2, 'xrcPassoFx'], [6, 'xrcPonteiraFx']],
   },
-  // procissão: o bastão nunca para de girar, e cada estocada é a ponta que chegou na frente (ponteira, argolas,
-  // ponteira, argolas); na última volta ele para em pé e o monge empurra a muralha de luz
+  // Romaria: três passos medidos, uma ponteira por passo; a cada passo um papel cai da fieira e gruda no chão atrás dele,
+  // em fila; no fim ele gira e as argolas varrem a fila inteira para cima do rival
   LCF: {
-    name: 'Procissão de Argolas', s: 4, a: 27, r: 19, multi: true,
+    name: 'Romaria', s: 3, a: 28, r: 22, multi: true,
     anim: [
-      [0, 'epFerruleLunge'], [2, { p: 'epFerruleW', sa: 186, gh: 0.2 }, 'o'], [4, { p: 'epFerruleLunge', sa: 174, gh: 0.7 }, 'snap'],
-      [6, { p: 'epWheelStep', sa: 80, hip: [10, -64], gh: 0.4 }, 'l'], [8, { p: 'eJab', sa: 0, hip: [16, -66], gh: 0.7 }, 'snap'],
-      [10, { p: 'epWheelStep', sa: -90, gh: 0.4 }, 'l'], [12, { p: 'epFerruleLunge', sa: -186, hip: [18, -64], gh: 0.7 }, 'snap'],
-      [14, { p: 'epWheelStep', sa: -280, gh: 0.4 }, 'l'], [16, { p: 'eJab', sa: -368, hF: [64, -18], gh: 0.8 }, 'snap'],
-      [19, { p: 'epWallW', sa: -452, gh: 0.3 }, 'o'], [23, { p: 'epWallW', sa: -452, hip: [-16, -80] }],
-      [25, { p: 'epWall', sa: -446, gh: 1 }, 'snap'], [31, { p: 'epWall', sa: -446, gh: 0.6 }], [37, { p: 'epWall', sa: -446, hip: [18, -68], gh: 0 }, 'o'], [50, { p: 'ready', sa: -450 }, 'sine'],
+      [0, 'xrcPokeEnd'], [1, 'xrcRomaW', 'o'], [3, { p: 'xrcRoma', gh: 0.4 }, 'snap'], [7, 'xrcRomaW', 'o'], [10, { p: 'xrcRoma', gh: 0.4 }, 'snap'], [14, 'xrcRomaW', 'o'], [17, { p: 'xrcRoma', gh: 0.5 }, 'snap'],
+      [21, { p: 'xrcRomaGiro', turn: 0.6 }, 'o'], [24, { p: 'xrcRomaGiro', turn: 1.4, gh: 0.6 }, 'l'], [27, { p: 'xrcRomaVarre', turn: 2, gh: 1 }, 'snap'], [32, { p: 'xrcRomaVarre', turn: 2 }], [42, { p: 'xrcSlamEnd', turn: 2 }, 'o'], [53, { p: 'ready', turn: 2 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 150], [17, 140], [19, 0], [23, 0], [24, 1100], [29, 700], [32, 100], [34, 0]],
     hits: [
-      { f: 4, n: 2, seg: EC_FERRULE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 8, n: 2, seg: EX_LINE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'L' },
-      { f: 12, n: 2, seg: EC_FERRULE, pad: 16, dmg: 17, stun: 16, bstun: 9, kb: [110, 0], stop: 3, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 16, n: 2, seg: EX_LINE, pad: 16, dmg: 17, stun: 24, bstun: 10, kb: [90, 0], stop: 3, h: 'high', fx: 'holy', sfx: 'L' },
-      { f: 25, n: 6, seg: [['sh', 'eF', 'hF'], EX_STAFF], pad: 20, dmg: 56, stun: 34, bstun: 16, kb: [1050, -220], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'H', big: 2, expel: true },
+      { f: 3, n: 2, seg: XRC_FERRULE, pad: 18, dmg: 18, stun: 30, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'xrcPonteira', sfx: 'xrcTap' },
+      { f: 10, n: 2, seg: XRC_FERRULE, pad: 18, dmg: 18, stun: 30, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'xrcPonteira', sfx: 'xrcTap' },
+      { f: 17, n: 2, seg: XRC_FERRULE, pad: 18, dmg: 20, stun: 30, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'xrcPonteira', sfx: 'xrcTap' },
+      { f: 27, n: 4, seg: XRC_RING, pad: 28, dmg: 54, stun: 36, bstun: 16, kb: [620, -520], akb: [620, -540], stop: 10, h: 'mid', fx: 'xrcRomariaHit', sfx: 'xrcRingBig', big: 1, xrcExpel: true },
     ],
-    ev: [[6, 'holyTrail'], [14, 'holyTrail'], [19, 'exWallRise'], [24, 'sutraStep']],
-    cancel: ['X'], cw: [26, 40],
-  },
-
-  // ---------- leve ↓ : rasteira ----------
-  // as argolas sobem por cima e descem nas canelas
-  LD2: {
-    name: 'Argolas nas Canelas', s: 6, a: 3, r: 15,
-    anim: [[0, { p: 'epLowThrust', sa: 194 }], [3, { p: 'epChopW', sa: 262, gh: 0.3 }, 'o'], [6, { p: 'epLowSweep', sa: 378, gh: 0.8 }, 'snap'], [9, { p: 'epLowSweep', sa: 370, gh: 0.3 }], [16, { p: 'epLowSweep', hip: [0, -52], sa: 372, gh: 0 }, 'o'], [24, { p: 'ready', sa: 270 }, 'sine']],
-    vel: [[0, 0], [2, 260], [7, 0]],
-    hits: [{ f: 6, n: 3, seg: EX_STAFF, pad: 15, dmg: 28, stun: 21, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'holy', sfx: 'slash' }],
-    ev: [[4, 'holyTrail']],
-  },
-  // varre as canelas, o bastão sobe levantando o oponente, a mão cola o talismã no peito dele lá em cima e o martelo
-  // desce: o corpo vai para o chão e a alma fica no ar
-  LCD: {
-    name: 'Selo no Chão', s: 4, a: 26, r: 22, multi: true,
-    anim: [
-      [0, { p: 'epLowSweep', sa: 12 }], [2, { p: 'epChopW', sa: -96, gh: 0.2 }, 'o'], [4, { p: 'epLowSweep', sa: 18, gh: 0.8 }, 'snap'],
-      [7, { p: 'epPalmUpW', sa: 30 }, 'o'], [9, { p: 'epRiseMid', sa: -30, gh: 0.8 }, 'snap'],
-      [12, { p: 'epPalmUpW', sa: -80, hip: [2, -70] }, 'o'], [15, { p: 'epPalmUp', sa: -94, gh: 0.9 }, 'snap'],
-      [19, { p: 'eOverW', hip: [-4, -90], sa: -150, glow: 1, gh: 0.2 }, 'o'], [23, { p: 'eOverW', hip: [0, -96], sa: -156, glow: 1 }],
-      [26, { p: 'eOver', sa: 26, gh: 0.9, glow: 1 }, 'snap'], [34, { p: 'eOver', sa: 30, gh: 0 }], [40, { p: 'eOver', hip: [10, -60], sa: 26 }], [52, { p: 'ready', sa: -90 }, 'sine'],
-    ],
-    vel: [[0, 0], [2, 200], [16, 160], [18, 0], [24, 0], [26, 220], [28, 0]],
-    impulse: [[19, -380]],
-    hits: [
-      { f: 4, n: 2, seg: EX_STAFF, pad: 15, dmg: 20, stun: 18, bstun: 9, kb: [70, 0], stop: 3, h: 'low', fx: 'holy', sfx: 'slash' },
-      { f: 9, n: 3, seg: EX_STAFF, pad: 16, dmg: 22, stun: 24, bstun: 10, kb: [50, -440], akb: [50, -420], stop: 4, h: 'mid', fx: 'holy', sfx: 'slash' },
-      { f: 15, n: 3, seg: EC_PALM, pad: 34, dmg: 20, stun: 26, bstun: 10, kb: [40, -600], akb: [40, -600], stop: 5, h: 'mid', fx: 'holy', sfx: 'paper', seal: EC_SEAL },
-      { f: 26, n: 4, seg: EX_STAFF, pad: 20, dmg: 52, stun: 34, bstun: 16, kb: [120, 950], akb: [120, 950], gb: true, stop: 10, h: 'high', fx: 'holyHuge', sfx: 'H', big: 2, expel: true },
-    ],
-    ev: [[12, 'holyTrail'], [15, 'sealStampUp'], [26, 'earthSeal']],
-    cancel: ['X'], cw: [27, 40],
-  },
-
-  // ---------- leve ↑ : lançador ----------
-  // salta atrás do lançado e estoca para cima com as argolas
-  LU2: {
-    name: 'Salto do Sino', s: 7, a: 4, r: 19, landEnds: true, landLag: 6,
-    anim: [[0, 'epRiseHigh'], [2, { p: 'eCrouch', sa: -70, gh: 0.2 }, 'o'], [4, { p: 'epAirThrustUp', gh: 0.6 }, 'o'], [7, { p: 'epAirThrustUp', hF: [50, -32], sa: -50, gh: 0.8 }, 'snap'], [11, { p: 'epAirThrustUp', gh: 0.3 }], [20, { p: 'eFall', gh: 0 }, 'sine'], [30, 'eFall']],
-    // salto curto atrás do lançado; no ar o monge alcança o oponente (golpe de chão sofre atrito)
+    noPush: [2, 28],
+    ev: [[1, 'xrcPassoFx'], [5, 'xrcRomariaPapel'], [8, 'xrcPassoFx'], [12, 'xrcRomariaPapel'], [15, 'xrcPassoFx'], [19, 'xrcRomariaPapel'], [27, 'xrcRomariaVarre']],
     script(M, F, O, f) {
-      if (f === 3) leapAfter(F, O, -780, 420);
-      if (f >= 3 && f <= 10) chaseTo(F, O, 64, 520);
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 80, 560);
+      if (!xrcCanHold(F)) return;
+      xrcPin(M, F, O, f, 3, 26, 'hitMid');
+      if (f >= 3 && f <= 20) { if (F.xrcHoldQ && F.xrcHoldQ.at === M.frame) F.xrcHoldQ.push = F.face * 3; xrcClose(F, xrcPast(O), 84, 0.35); }
+      if (f >= 21) F.vx = 0;
     },
-    hits: [{ f: 7, n: 4, seg: ['eF', 'hF', 'tip'], pad: 18, dmg: 30, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'mid', fx: 'holy', sfx: 'L' }],
-    ev: [[3, 'sutraStep']],
+    cancel: ['X'], cw: [31, 48],
   },
-  // no ar o bastão vira uma roda de argolas diante do peito e as pernas pedalam (três golpes subindo junto); o corpo dá
-  // uma volta para trás, juntando força, e o martelo crava o oponente (quica)
+
+  // ================= leve ↓ =================
+  LD2: {
+    name: 'Ponteira no Joelho', s: 6, a: 3, r: 15,
+    anim: [[0, 'xrcFoot'], [3, { p: 'xrcFootW', hip: [-6, -66] }, 'o'], [6, { p: 'xrcKnee', gh: 0.5 }, 'snap'], [9, 'xrcKnee'], [16, { p: 'xrcFoot', gh: 0 }, 'o'], [24, 'ready', 'sine']],
+    vel: [[0, 0], [2, 240], [7, 0]],
+    hits: [{ f: 6, n: 3, seg: XRC_FERRULE, pad: 18, dmg: 28, stun: 22, bstun: 11, kb: [140, 0], stop: 4, h: 'low', fx: 'xrcPonteira', sfx: 'xrcTap' }],
+    ev: [[6, 'xrcPonteiraChao']],
+  },
+  // Varal: duas ponteiras nos tornozelos; a fieira de papéis esticada entre a ponteira e a mão, rente ao chão; ele levanta e
+  // o rival tropeça no varal e senta
+  LCD: {
+    name: 'Varal', s: 3, a: 21, r: 24, multi: true,
+    anim: [
+      [0, 'xrcKnee'], [1, { p: 'xrcVaral', hip: [-2, -56] }, 'o'], [3, { p: 'xrcVaral', gh: 0.5 }, 'snap'], [6, { p: 'xrcVaral', hip: [-2, -56] }, 'o'], [8, { p: 'xrcVaral', hF: [44, 30], gh: 0.5 }, 'snap'],
+      [12, { p: 'xrcVaralEstica', gh: 0.2 }, 'o'], [17, 'xrcVaralEstica'], [20, { p: 'xrcVaralSobe', gh: 0.8 }, 'snap'], [26, 'xrcVaralSobe'], [36, { p: 'xrcTapEnd', aux: 0 }, 'o'], [48, 'ready', 'sine'],
+    ],
+    hits: [
+      { f: 3, n: 2, seg: XRC_FERRULE, pad: 18, dmg: 20, stun: 30, bstun: 10, kb: [0, 0], stop: 3, h: 'low', fx: 'xrcPonteira', sfx: 'xrcTap' },
+      { f: 8, n: 2, seg: XRC_FERRULE, pad: 18, dmg: 20, stun: 30, bstun: 10, kb: [0, 0], stop: 3, h: 'low', fx: 'xrcPonteira', sfx: 'xrcTap' },
+      { f: 20, n: 4, box: [0, -80, 190, 84], dmg: 54, stun: 36, bstun: 16, kb: [220, -440], akb: [220, -440], kd: true, stop: 10, h: 'low', fx: 'xrcVaralHit', sfx: 'xrcEstica', big: 1, xrcExpel: true },
+    ],
+    noPush: [2, 22],
+    ev: [[3, 'xrcPonteiraChao'], [8, 'xrcPonteiraChao'], [12, 'xrcVaralFx'], [20, 'xrcVaralSobeFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 90, 560);
+      if (!xrcCanHold(F)) return;
+      xrcPin(M, F, O, f, 3, 19, 'hitLow');
+      if (f >= 3 && f <= 18) xrcClose(F, xrcPast(O), 96, 0.3);
+      if (f >= 19) F.vx = 0;
+    },
+    cancel: ['X'], cw: [24, 44],
+  },
+
+  // ================= leve ↑ =================
+  LU2: {
+    name: 'Argolas Atrás do Queixo', s: 7, a: 4, r: 19, landEnds: true, landLag: 6, xrcRing: true,
+    anim: [[0, 'xrcChin'], [2, { p: 'xrcChinW', gh: 0.2 }, 'o'], [4, { p: 'xrcRise', gh: 0.5 }, 'o'], [7, { p: 'xrcChin2', gh: 0.6 }, 'snap'], [14, { p: 'xrcChin2', gh: 0.3 }], [22, 'xrcFall', 'sine'], [30, 'xrcFall']],
+    script(M, F, O, f) { if (f === 3) leapAfter(F, xrcPast(O), -860, 560); },
+    hits: [{ f: 7, n: 4, seg: XRC_RING, pad: 24, dmg: 30, stun: 30, bstun: 11, kb: [40, -760], akb: [40, -760], stop: 5, h: 'high', fx: 'xrcTinir', sfx: 'xrcRing', jp: 0 }],
+    ev: [[3, 'xrcSobeFx'], [7, 'xrcTinidoFx']],
+  },
+  // Escada de Papel: o toque que lança; três papéis colam no ar, um acima do outro, e ele sobe pisando neles (cada degrau
+  // queima quando o pé sai); lá em cima desce as argolas com as duas mãos
   LCU: {
-    name: 'Ascensão Sagrada', s: 3, a: 24, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Escada de Papel', s: 3, a: 27, r: 22, multi: true, landEnds: true, landLag: 8,
     anim: [
-      [0, 'epAirThrustUp'], [2, { p: 'epAirWheel', sa: -170, gh: 0.4 }, 'o'],
-      [5, { p: 'epAirWheel', sa: -360, gh: 0.6 }, 'l'], [9, { p: 'epAirWheelB', sa: -540, gh: 0.6 }, 'l'], [13, { p: 'epAirWheel', sa: -720, gh: 0.6 }, 'l'], [17, { p: 'epAirWheelB', sa: -900, rot: -30, gh: 0.4 }, 'l'],
-      [19, { p: 'eOverW', sa: -870, hip: [0, -96], glow: 1, rot: -46, gh: 0.2 }, 'o'], [21, { p: 'epAirSmash', sa: -674, gh: 1, rot: 12 }, 'snap'],
-      [27, { p: 'epAirSmash', sa: -674, gh: 0.6, rot: 20 }], [43, { p: 'eFall', sa: -804, rot: 0, gh: 0 }, 'sine'],
+      [0, 'xrcChin2'], [1, { p: 'xrcChinW', gh: 0.2 }, 'o'], [3, { p: 'xrcChin2', gh: 0.6 }, 'snap'], [7, 'xrcDegrau', 'o'], [9, { p: 'xrcDegrau', fF: [10, -20], fB: [-6, -40] }, 'snap'], [13, 'xrcDegrau', 'o'],
+      [15, { p: 'xrcDegrau', fF: [10, -20], fB: [-6, -40] }, 'snap'], [19, 'xrcDegrau', 'o'], [21, { p: 'xrcTopo', gh: 0.4 }, 'o'], [24, 'xrcTopo'], [26, { p: 'xrcDesce', gh: 1 }, 'snap'], [31, 'xrcDesce'], [40, 'xrcFall', 'sine'], [52, 'xrcFall'],
     ],
-    impulse: [[2, -760, 60], [21, 1300, 100]],
     hits: [
-      { f: 5, n: 2, seg: EX_STAFF, pad: 16, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'holy', sfx: 'slash' },
-      { f: 9, n: 2, seg: EX_STAFF, pad: 16, dmg: 20, stun: 26, kb: [30, -420], akb: [30, -460], stop: 3, h: 'mid', fx: 'holy', sfx: 'slash' },
-      { f: 13, n: 2, seg: EX_STAFF, pad: 16, dmg: 20, stun: 28, kb: [30, -420], akb: [30, -420], stop: 3, h: 'mid', fx: 'holy', sfx: 'slash' },
-      { f: 21, n: 6, seg: EX_STAFF, pad: 20, dmg: 58, stun: 34, kb: [140, 1000], akb: [140, 1050], gb: true, stop: 10, h: 'high', fx: 'holyHuge', sfx: 'H', big: 2, expel: true },
+      { f: 3, n: 3, seg: XRC_RING, pad: 24, dmg: 20, stun: 34, bstun: 10, kb: [0, -300], akb: [0, -300], stop: 3, h: 'high', fx: 'xrcTinir', sfx: 'xrcRing' },
+      { f: 12, n: 2, seg: [XRC_LEG, XRC_RING], pad: 22, dmg: 18, stun: 34, bstun: 10, kb: [0, 0], akb: [0, -40], stop: 3, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 18, n: 2, seg: [XRC_LEG, XRC_RING], pad: 22, dmg: 18, stun: 34, bstun: 10, kb: [0, 0], akb: [0, -40], stop: 3, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 26, n: 4, seg: XRC_RING, pad: 28, dmg: 56, stun: 36, bstun: 16, kb: [200, -200], akb: [160, 900], gb: true, stop: 10, h: 'high', fx: 'xrcEscadaHit', sfx: 'xrcRingBig', big: 2, xrcExpel: true },
     ],
-    ev: [[2, 'holyTrail'], [21, 'holyTrail']],
-    onLand(M, F) { emit(M, 'mvfx', F, { name: 'earthSeal', o: {}, mv: 'LCU' }); },
-    cancel: ['X'], cw: [22, 34],
+    noPush: [2, 26],
+    ev: [[3, 'xrcTinidoFx'], [8, 'xrcDegrauFx'], [14, 'xrcDegrauFx'], [20, 'xrcDegrauFx'], [26, 'xrcSeisFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 70, 520);
+      // um degrau a cada 6 quadros: o papel cola sob o pé e ele sobe
+      if (f === 8 || f === 14 || f === 20) { F.vy = -620; F.vx = clamp((xrcPast(O).x - F.face * 70 - F.x) * 4, -420, 420); }
+      if (!xrcCanHold(F)) return;
+      if (f >= 4 && f <= 25) xrcHoldAt(M, F, F.x + F.face * 70, Math.min(-60, F.y - 90), 0.35, 'airHit', f === 25);
+    },
+    cancel: ['X'], cw: [30, 46],
   },
 
-  // ---------- leve ← : contra-giro ----------
-  // gira o corpo e as argolas descem por cima do pescoço do oponente, puxando-o de volta
+  // ================= leve ← =================
   LB2: {
-    name: 'Gancho das Argolas', s: 8, a: 4, r: 17,
-    anim: [[0, 'epHopBack'], [2, { p: 'epTwirl', turn: 0.15, sa: -60 }, 'o'], [5, { p: 'epSpinBack', turn: 0.85, sa: 160, gh: 0.6 }, 'i2'], [8, { p: 'epHook', turn: 2, sa: 384, gh: 0.8 }, 'o'], [11, { p: 'epHook', turn: 2, sa: 388, gh: 0.3 }], [15, { p: 'epPullBack', turn: 2, sa: 362, gh: 0.5 }, 'o'], [29, { p: 'ready', turn: 2, sa: 270, gh: 0 }, 'sine']],
-    vel: [[0, 0], [3, 420], [8, 140], [10, 0]],
-    hits: [{ f: 8, n: 4, seg: EX_LINE, pad: 18, dmg: 30, stun: 26, bstun: 12, kb: [0, 0], pullTo: 84, stop: 4, h: 'mid', fx: 'holy', sfx: 'slash' }],
-    ev: [[3, 'holyTrail']],
+    name: 'Agarra a Manga', s: 8, a: 4, r: 17,
+    anim: [[0, 'xrcSlap'], [4, { p: 'xrcSlapW', aux: 0 }, 'o'], [8, { p: 'xrcGrab', gh: 0.5 }, 'snap'], [12, 'xrcGrab'], [18, 'xrcGrabPull', 'snap'], [29, 'ready', 'sine']],
+    vel: [[0, 0], [4, 220], [9, 0]],
+    hits: [{ f: 8, n: 4, seg: XRC_PALM, pad: 22, dmg: 30, stun: 24, bstun: 12, kb: [0, 0], pull: 140, stop: 5, h: 'mid', fx: 'xrcDedos', sfx: 'xrcPano' }],
+    ev: [[8, 'xrcMangaFx']],
   },
-  // ponteira no estômago, salto com vara apoiado na cabeça dele (a outra mão cola o talismã na testa), pouso do outro
-  // lado e o giro de argolas que arremessa para o lado oposto
+  // Reverência: escorrega por baixo do braço do rival e sai atrás dele; o rival vira e ele faz a reverência funda — o cesto
+  // grande demais bate em cheio no rosto; ainda curvado, a ponteira sobe de trás e fecha
   LCB: {
-    name: 'Passagem do Peregrino', s: 3, a: 31, r: 14, multi: true,
+    name: 'Reverência', s: 3, a: 25, r: 22, multi: true,
     anim: [
-      [0, { p: 'epPullBack', sa: 0 }], [3, { p: 'eButt', sa: -190, gh: 0.8 }, 'snap'],
-      [6, { p: 'epPoleW', sa: -120, gh: 0.3 }, 'o'], [12, { p: 'epPoleTop', sa: -90, gh: 0.8 }, 'o'], [16, { p: 'epPoleTop', sa: -88, gh: 0.4 }],
-      [20, { p: 'eTuck', sa: -70, gh: 0.2 }, 'o'], [22, { p: 'eLand', sa: -76, gh: 0 }, 'o'],
-      [25, { p: 'eSwingW', sa: -160, glow: 1, gh: 0.2 }, 'o'], [28, { p: 'eSwing', sa: 12, gh: 1 }, 'snap'],
-      [34, { p: 'eSwing', sa: 18, gh: 0.5 }], [48, { p: 'ready', sa: -90 }, 'sine'],
+      [0, 'xrcGrab'], [1, { p: 'xrcDesliza', gh: 0.6 }, 'o'], [7, { p: 'xrcDesliza', gh: 0.6 }], [9, { p: 'xrcStand', gh: 0.3 }, 'o'], [12, { p: 'xrcCurva', ln: 50, gh: 0.2 }, 'o'],
+      [14, { p: 'xrcCurva', gh: 0.8 }, 'snap'], [18, 'xrcCurva'], [22, { p: 'xrcCurvaPonteira', sa: 190, sg: 120 }, 'o'], [24, { p: 'xrcCurvaPonteira', gh: 1 }, 'snap'], [30, 'xrcCurvaPonteira'], [38, 'xrcBow', 'o'], [50, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 120], [5, 0], [24, 0], [26, 200], [30, 0]],
-    noPush: [4, 22],
-    script(M, F, O, f) { pilgrimVault(M, F, O, f, 6, 16, 180, 92); },
     hits: [
-      { f: 3, n: 2, seg: EX_BUTT, pad: 18, dmg: 24, stun: 44, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 12, n: 4, seg: [EX_STAFF, EC_PALM], pad: 18, dmg: 28, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -300], stop: 5, h: 'high', fx: 'holyBig', sfx: 'paper', seal: EC_SEAL },
-      { f: 28, n: 4, seg: EX_STAFF, pad: 18, dmg: 62, stun: 34, bstun: 16, kb: [960, -240], akb: [960, -260], wb: true, stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'H', big: 2, expel: true },
+      { f: 3, n: 3, seg: XRC_LEG, pad: 22, dmg: 18, stun: 32, bstun: 10, kb: [0, 0], stop: 3, h: 'low', fx: 'xrcSola', sfx: 'xrcRapa' },
+      { f: 14, n: 3, seg: ['neck', 'head'], pad: 34, dmg: 24, stun: 32, bstun: 10, kb: [0, 0], stop: 6, h: 'high', fx: 'xrcCestada', sfx: 'xrcCesto' },
+      { f: 24, n: 4, seg: XRC_FERRULE, pad: 26, dmg: 52, stun: 36, bstun: 16, kb: [640, -560], akb: [640, -580], stop: 10, h: 'high', fx: 'xrcLacreHit', sfx: 'xrcPonteira', big: 2, xrcExpel: true },
     ],
-    ev: [[6, 'poleVault'], [12, 'sealStampUp'], [26, 'holyTrail']],
-    cancel: ['X'], cw: [29, 42],
+    noPush: [2, 26],
+    ev: [[1, 'xrcDeslizaFx'], [14, 'xrcCestadaFx'], [24, 'xrcPonteiraFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 70, 520);
+      if (!xrcCanHold(F)) return;
+      xrcPin(M, F, O, f, 3, 23, f >= 9 ? 'hitHigh' : 'hitMid');
+      if (f >= 3 && f <= 7) F.vx = F.face * 300;
+      if (f === 8) { crossUp(M, F, xrcPast(O), 56, 'xrcCruza'); O.face = xrcLado(F.x, xrcPast(O).x, O.face); }
+      if (f >= 9 && f <= 23) xrcClose(F, xrcPast(O), 60, 0.4);
+    },
+    cancel: ['X'], cw: [28, 44],
   },
 
-  // ---------- chute parado ----------
-  // troca a perna e solta o chute com a de trás, entrando
+  // ================= chute parado =================
   K2: {
-    name: 'Chute Trocado', s: 7, a: 4, r: 17,
-    anim: [[0, 'eKick'], [3, { p: 'eKickW', fB: [20, -40], fF: [30, 0] }, 'o'], [7, { p: 'epSwitchKick', gh: 0.7 }, 'snap'], [11, { p: 'epSwitchKick', gh: 0.3 }], [18, { p: 'eKickW', gh: 0 }, 'o'], [28, 'ready', 'sine']],
-    vel: [[0, 0], [3, 300], [8, 140], [11, 0]],
-    hits: [{ f: 7, n: 4, seg: EC_HEEL, pad: 20, dmg: 40, stun: 23, bstun: 13, kb: [340, 0], stop: 5, h: 'mid', fx: 'holy', sfx: 'K' }],
+    name: 'Sola Dupla', s: 7, a: 4, r: 17,
+    anim: [[0, 'xrcKick'], [3, { p: 'xrcKickW', fF: [10, 0], fB: [10, -40] }, 'o'], [7, { p: 'xrcKick2', gh: 0.5 }, 'snap'], [11, 'xrcKick2'], [18, 'xrcKickEnd', 'o'], [28, 'ready', 'sine']],
+    vel: [[0, 0], [3, 220], [8, 0]],
+    hits: [{ f: 7, n: 4, seg: XRC_HEEL, pad: 20, dmg: 40, stun: 22, bstun: 12, kb: [200, 0], stop: 5, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' }],
+    ev: [[7, 'xrcChuteFx']],
   },
-  // mandala: o bastão fica fincado e o corpo roda em volta dele, pendurado nas mãos: chute pela frente, passa de lado,
-  // calcanhar por trás, volta, e na última volta sobe pelo bastão e solta os dois pés
+  // Sandálias: dois chutes; as sandálias de palha saem dos pés e são chutadas uma a uma na cara dele; calça as duas de
+  // volta num pulinho e fecha com a sola no peito
   KC: {
-    name: 'Mandala de Chutes', s: 4, a: 28, r: 20, multi: true,
+    name: 'Sandálias', s: 3, a: 29, r: 22, multi: true,
     anim: [
-      [0, 'epSwitchKick'], [3, { p: 'epOrbSide', gh: 0.2 }, 'o'], [6, { p: 'epOrbFront', gh: 0.7 }, 'snap'],
-      [9, { p: 'epOrbSide', turn: 0.5, gh: 0.4 }, 'i2'], [12, { p: 'epOrbBack', turn: 1, gh: 0.8 }, 'snap'],
-      [15, { p: 'epOrbSide', turn: 1.5, gh: 0.4 }, 'i2'], [18, { p: 'epOrbFront', turn: 2, gh: 0.8 }, 'snap'],
-      [22, { p: 'epOrbSide', turn: 2.6, hip: [14, -104], glow: 1, gh: 0.3 }, 'o'], [26, { p: 'epOrbTop', turn: 4, gh: 1 }, 'snap'], [32, { p: 'epOrbTop', turn: 4, gh: 0.4 }],
-      [40, { p: 'eLand', turn: 4, gh: 0 }, 'o'], [52, { p: 'ready', turn: 4 }, 'sine'],
+      [0, 'xrcKick2'], [1, 'xrcKickW', 'o'], [3, { p: 'xrcKick', gh: 0.4 }, 'snap'], [6, { p: 'xrcKickW', fF: [10, 0], fB: [10, -40] }, 'o'], [8, { p: 'xrcKick2', gh: 0.4 }, 'snap'],
+      [11, 'xrcKickW', 'o'], [13, { p: 'xrcFlick', gh: 0.5 }, 'snap'], [16, { p: 'xrcKickW', fF: [10, 0] }, 'o'], [18, { p: 'xrcFlick2', gh: 0.5 }, 'snap'], [22, 'xrcHop', 'o'], [24, { p: 'xrcHop', sq: 0.94 }, 'snap'],
+      [26, 'xrcKickW', 'o'], [28, { p: 'xrcSole', gh: 1 }, 'snap'], [33, 'xrcSole'], [42, 'xrcKickEnd', 'o'], [54, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 220], [8, 120], [20, 80], [22, 0], [25, 260], [30, 0]],
-    impulse: [[22, -520]],
     hits: [
-      { f: 6, n: 3, seg: EX_LEG, pad: 20, dmg: 25, stun: 22, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 12, n: 3, seg: EC_HEEL, pad: 20, dmg: 25, stun: 22, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 18, n: 3, seg: EX_LEG, pad: 20, dmg: 25, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 26, n: 5, seg: EC_FEET, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [900, -560], akb: [900, -560], wb: true, stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'K', big: 2, expel: true },
+      { f: 3, n: 2, seg: XRC_LEG, pad: 20, dmg: 18, stun: 30, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 8, n: 2, seg: XRC_HEEL, pad: 20, dmg: 18, stun: 30, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 13, n: 3, box: [50, -200, 150, 80], dmg: 20, stun: 30, bstun: 9, kb: [0, 0], stop: 4, h: 'high', fx: 'xrcSandaliaHit', sfx: 'xrcSandalia' },
+      { f: 18, n: 3, box: [50, -200, 150, 80], dmg: 20, stun: 30, bstun: 9, kb: [0, 0], stop: 4, h: 'high', fx: 'xrcSandaliaHit', sfx: 'xrcSandalia' },
+      { f: 28, n: 4, seg: XRC_LEG_HIP, pad: 24, dmg: 58, stun: 36, bstun: 16, kb: [860, -260], akb: [860, -280], wb: true, stop: 10, h: 'mid', fx: 'xrcSolaHit', sfx: 'xrcSola', big: 2, xrcExpel: true },
     ],
-    ev: [[3, 'poleVault'], [22, 'holyTrail']],
-    cancel: ['X'], cw: [27, 44],
+    noPush: [2, 28],
+    ev: [[3, 'xrcChuteFx'], [8, 'xrcChuteFx'], [13, 'xrcSandaliaFx'], [18, 'xrcSandaliaFx'], [24, 'xrcCalcaFx'], [28, 'xrcChuteFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 90, 520);
+      if (!xrcCanHold(F)) return;
+      xrcPin(M, F, O, f, 3, 27, f >= 13 && f <= 20 ? 'hitHigh' : 'hitMid');
+      if (f >= 3 && f <= 26) xrcClose(F, xrcPast(O), f >= 11 && f <= 20 ? 130 : 96, 0.3);
+      if (f === 22) F.vy = -260;
+    },
+    cancel: ['X'], cw: [32, 48],
   },
 
-  // ---------- chute → : avanço ----------
-  // finca o bastão, toma impulso nele e voa com os dois pés atrás de quem foi empurrado
+  // ================= chute → =================
   KF2: {
-    name: 'Voo do Bastão', s: 7, a: 5, r: 18,
-    anim: [[0, 'epSideKick'], [3, { p: 'epVaultW', gh: 0.3 }, 'o'], [7, { p: 'epFlyKick', gh: 0.8 }, 'snap'], [12, { p: 'epFlyKick', gh: 0.3 }], [19, { p: 'eLand', gh: 0 }, 'o'], [30, 'ready', 'sine']],
-    vel: [[0, 0], [3, 780], [10, 520], [14, 0]],
-    impulse: [[4, -420]],
-    hits: [{ f: 7, n: 5, seg: EC_FEET, pad: 22, dmg: 42, stun: 22, bstun: 13, kb: [380, 0], akb: [380, -200], stop: 5, h: 'mid', fx: 'holy', sfx: 'K' }],
-    ev: [[3, 'sutraStep']],
+    name: 'Passo Inteiro', s: 7, a: 5, r: 18,
+    anim: [[0, 'xrcSide'], [3, { p: 'xrcSideW', fF: [-6, 0], fB: [20, -30] }, 'o'], [7, { p: 'xrcStep2', gh: 0.6 }, 'snap'], [12, 'xrcStep2'], [19, 'xrcKickEnd', 'o'], [30, 'ready', 'sine']],
+    vel: [[0, 0], [2, 480], [8, 140], [11, 0]],
+    hits: [{ f: 7, n: 5, seg: XRC_LEG_HIP, pad: 22, dmg: 42, stun: 22, bstun: 12, kb: [260, 0], stop: 5, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' }],
+    ev: [[2, 'xrcPassoFx'], [7, 'xrcChuteFx']],
   },
-  // o peregrino anda: o cajado bate no chão a cada passo e o pé entra junto (frente, lado, alto apoiado no cajado), sem
-  // parar de avançar; no último passo o cajado vira alavanca e ele voa com os dois pés
+  // Painel de Papel: dois chutes avançando; ele espalma quatro papéis no ar, que colam lado a lado como um painel entre os
+  // dois, e atravessa o painel com os dois pés: o rival leva o chute sem ver de onde veio, no meio do papel rasgado
   KCF: {
-    name: 'Peregrinação', s: 4, a: 30, r: 18, multi: true,
+    name: 'Painel de Papel', s: 3, a: 23, r: 24, multi: true,
     anim: [
-      [0, 'epFlyKick'], [2, { p: 'epCaneStep', gh: 0.2 }, 'o'], [5, { p: 'epCaneKick', gh: 0.7 }, 'snap'],
-      [8, { p: 'epCaneStep', hip: [12, -78], gh: 0.2 }, 'o'], [11, { p: 'epSideKick', hF: [50, 12], sa: -78, gh: 0.7 }, 'snap'],
-      [14, { p: 'epVaultW', gh: 0.3 }, 'o'], [17, { p: 'epVaultKick', gh: 0.8 }, 'snap'], [20, { p: 'epCaneStep', gh: 0.2 }, 'o'],
-      [23, { p: 'epVaultW', glow: 1 }, 'o'], [27, { p: 'epFlyKick', glow: 1, gh: 1 }, 'snap'],
-      [33, { p: 'epFlyKick', gh: 0.6 }], [40, { p: 'eLand', gh: 0 }, 'o'], [52, 'ready', 'sine'],
+      [0, 'xrcStep2'], [1, 'xrcSideW', 'o'], [3, { p: 'xrcSide', gh: 0.5 }, 'snap'], [6, { p: 'xrcSideW', fF: [-6, 0], fB: [20, -30] }, 'o'], [9, { p: 'xrcStep2', gh: 0.5 }, 'snap'],
+      [12, { p: 'xrcLeque', gh: 0.2 }, 'o'], [15, { p: 'xrcLeque', hB: [60, -30], hF: [44, -40] }, 'snap'], [18, { p: 'xrcCrouch', aux: 0 }, 'o'], [20, { p: 'xrcHop', gh: 0.6 }, 'o'], [22, { p: 'xrcVoa', gh: 1 }, 'snap'], [27, 'xrcVoa'],
+      [36, 'xrcFall', 'sine'], [50, 'ready', 'sine'],
     ],
-    vel: [[0, 0], [2, 200], [20, 170], [22, 0], [25, 0], [26, 1200], [31, 800], [34, 100], [37, 0]],
-    impulse: [[26, -380]],
     hits: [
-      { f: 5, n: 3, seg: EX_LEG, pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 11, n: 3, seg: ['hip', 'kF', 'fF'], pad: 20, dmg: 26, stun: 20, bstun: 10, kb: [130, 0], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 17, n: 3, seg: EX_LEG, pad: 22, dmg: 26, stun: 26, bstun: 10, kb: [110, 0], stop: 4, h: 'high', fx: 'holy', sfx: 'K' },
-      { f: 27, n: 6, seg: EC_FEET, pad: 22, dmg: 60, stun: 34, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'K', big: 2, expel: true },
+      { f: 3, n: 2, seg: XRC_LEG_HIP, pad: 22, dmg: 20, stun: 32, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 9, n: 2, seg: XRC_LEG_HIP, pad: 22, dmg: 20, stun: 32, bstun: 9, kb: [0, 0], stop: 3, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 21, n: 6, seg: [XRC_LEG, XRC_HEEL], pad: 26, dmg: 58, stun: 36, bstun: 16, kb: [980, -260], akb: [980, -280], wb: true, stop: 10, h: 'mid', fx: 'xrcPainelHit', sfx: 'xrcRasga', big: 2, xrcExpel: true },
     ],
-    ev: [[2, 'caneTap'], [8, 'caneTap'], [14, 'caneTap'], [24, 'sutraStep']],
-    cancel: ['X'], cw: [28, 42],
+    noPush: [2, 24],
+    ev: [[1, 'xrcPassoFx'], [6, 'xrcPassoFx'], [12, 'xrcTiraPapel'], [15, 'xrcPainelFx'], [22, 'xrcPainelRasga']],
+    script(M, F, O, f) {
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 100, 560);
+      if (f === 19) { F.vy = -440; F.vx = F.face * 320; }
+      if (!xrcCanHold(F)) return;
+      xrcPin(M, F, O, f, 3, 21, 'hitMid');
+      if (f >= 3 && f <= 10) { if (F.xrcHoldQ && F.xrcHoldQ.at === M.frame) F.xrcHoldQ.push = F.face * 3; xrcClose(F, xrcPast(O), 96, 0.35); }
+      if (f >= 11 && f <= 18) xrcClose(F, xrcPast(O), 112, 0.3);
+    },
+    cancel: ['X'], cw: [26, 44],
   },
 
-  // ---------- chute ↓ : rasteira ----------
-  // agachado, o pé sobe como pá e levanta de novo quem a varredura derrubou
+  // ================= chute ↓ =================
   KD2: {
-    name: 'Pá do Templo', s: 5, a: 4, r: 17,
-    anim: [[0, 'eSweep'], [2, { p: 'epScoopW', gh: 0.2 }, 'o'], [5, { p: 'epScoopKick', gh: 0.8 }, 'snap'], [9, { p: 'epScoopKick', gh: 0.3 }], [16, { p: 'epScoopW', gh: 0 }, 'o'], [26, 'ready', 'sine']],
-    vel: [[0, 0], [2, 340], [6, 60], [8, 0]],
-    hits: [{ f: 5, n: 4, seg: EX_LEG, pad: 22, dmg: 38, stun: 26, bstun: 12, kb: [80, -460], akb: [70, -440], stop: 5, h: 'low', fx: 'holy', sfx: 'K' }],
+    name: 'Palha Rasa', s: 5, a: 4, r: 17,
+    anim: [[0, 'xrcSweep'], [2, { p: 'xrcSweepW', fF: [-10, 0] }, 'o'], [5, { p: 'xrcLowSweep', gh: 0.5 }, 'snap'], [9, 'xrcLowSweep'], [16, 'xrcSweepW', 'o'], [26, 'ready', 'sine']],
+    vel: [[0, 0], [2, 300], [6, 0]],
+    // pega o rival ainda no ar, antes de ele cair da rapa
+    hits: [{ f: 5, n: 4, seg: XRC_HEEL, pad: 24, dmg: 38, stun: 24, bstun: 12, kb: [120, -200], akb: [120, -260], stop: 5, h: 'low', fx: 'xrcSola', sfx: 'xrcRapa' }],
+    ev: [[5, 'xrcRapaFx']],
   },
-  // rasteira rente ao chão, a pá levanta, o calcanhar sobe atrás dele; o salto apoiado no bastão e o machado de
-  // calcanhar que crava (o corpo desce e a perna vem de cima)
+  // Cilindro de Oração: ajoelha e gira o bastão deitado rente ao chão, as tiras de papel fazendo uma roda; três voltas,
+  // três acertos baixos; a terceira senta o rival
   KCD: {
-    name: 'Machado do Monge', s: 4, a: 26, r: 20, multi: true,
+    name: 'Cilindro de Oração', s: 4, a: 20, r: 24, multi: true,
     anim: [
-      [0, 'epScoopKick'], [2, { p: 'epScoopW', gh: 0.2 }, 'o'], [4, { p: 'eSweep', sa: -60, sbw: 0, hB: [20, 4], gh: 0.8 }, 'snap'],
-      [7, { p: 'epScoopW', hip: [2, -48] }, 'o'], [10, { p: 'epScoopKick', fF: [92, -84], gh: 0.8 }, 'snap'],
-      [13, { p: 'epScoopW', hip: [6, -62] }, 'o'], [16, { p: 'epVaultKick', hip: [10, -84], gh: 0.8 }, 'snap'],
-      [19, { p: 'eCrouch', gh: 0 }, 'o'], [22, { p: 'epAxeUp', glow: 1, gh: 0.3 }, 'o'],
-      [27, { p: 'epAxeDown', glow: 1, gh: 1 }, 'snap'], [33, { p: 'epAxeDown', gh: 0.5 }], [40, { p: 'eLand', gh: 0 }, 'o'], [50, 'ready', 'sine'],
+      [0, 'xrcLowSweep'], [2, { p: 'xrcRoda', turn: 0, gh: 0.4 }, 'o'], [4, { p: 'xrcRoda', turn: 0.2, gh: 0.6 }, 'snap'], [8, { p: 'xrcRoda', turn: 1.1 }, 'l'], [12, { p: 'xrcRoda', turn: 2.2, gh: 0.6 }, 'l'],
+      [16, { p: 'xrcRoda', turn: 3.1 }, 'l'], [20, { p: 'xrcRoda', turn: 4.1, gh: 1, glow: 1 }, 'l'], [24, { p: 'xrcRoda', turn: 4.6 }, 'o'], [34, { p: 'xrcSweepW', turn: 6 }, 'o'], [48, { p: 'ready', turn: 6 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 220], [17, 180], [19, 0], [21, 160], [27, 60], [30, 0]],
-    impulse: [[21, -780]],
     hits: [
-      { f: 4, n: 3, seg: EX_LEG, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, 0], stop: 4, h: 'low', fx: 'holy', sfx: 'K' },
-      { f: 10, n: 3, seg: EX_LEG, pad: 22, dmg: 24, stun: 24, bstun: 10, kb: [60, -420], akb: [50, -460], stop: 4, h: 'low', fx: 'holy', sfx: 'K' },
-      { f: 16, n: 3, seg: EX_LEG, pad: 22, dmg: 24, stun: 28, bstun: 10, kb: [50, -520], akb: [40, -620], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 27, n: 6, seg: EX_LEG, pad: 24, dmg: 60, stun: 34, bstun: 16, kb: [120, 1000], akb: [120, 1050], gb: true, stop: 10, h: 'high', fx: 'holyHuge', sfx: 'K', big: 2, expel: true },
+      { f: 4, n: 3, box: [-60, -70, 230, 74], dmg: 20, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -60], stop: 3, h: 'low', fx: 'xrcRodaHit', sfx: 'xrcGiro' },
+      { f: 12, n: 3, box: [-60, -70, 230, 74], dmg: 20, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -60], stop: 3, h: 'low', fx: 'xrcRodaHit', sfx: 'xrcGiro' },
+      { f: 20, n: 4, box: [-60, -80, 240, 84], dmg: 54, stun: 36, bstun: 16, kb: [260, -460], akb: [260, -460], kd: true, stop: 10, h: 'low', fx: 'xrcRodaFim', sfx: 'xrcRingBig', big: 1, xrcExpel: true },
     ],
-    ev: [[21, 'poleVault'], [27, 'earthSeal']],
-    cancel: ['X'], cw: [28, 42],
+    noPush: [2, 22],
+    ev: [[2, 'xrcRodaFx'], [12, 'xrcRodaFx'], [20, 'xrcRodaFim']],
+    script(M, F, O, f) {
+      if (f <= 3 && !F.connected) chaseTo(F, xrcPast(O), 110, 520);
+      if (!xrcCanHold(F)) return;
+      xrcPin(M, F, O, f, 4, 19, 'hitLow');
+      if (f >= 4 && f <= 19) xrcClose(F, xrcPast(O), 112, 0.25);
+    },
+    cancel: ['X'], cw: [24, 44],
   },
 
-  // ---------- chute ↑ : lançador ----------
-  // pisa no ar e sobe atrás do lançado com um chute para cima
+  // ================= chute ↑ =================
   KU2: {
-    name: 'Subida do Monge', s: 6, a: 4, r: 18, landEnds: true, landLag: 8,
-    anim: [[0, 'epCrescent'], [2, { p: 'eTuck', gh: 0.3 }, 'o'], [6, { p: 'epAirKickUp', gh: 0.8 }, 'snap'], [10, { p: 'epAirKickUp', gh: 0.3 }], [18, { p: 'eFall', gh: 0 }, 'o'], [28, 'eFall']],
-    script(M, F, O, f) { if (f === 2) leapAfter(F, O, -1150, 260); },
-    hits: [{ f: 6, n: 4, seg: EX_LEG, pad: 24, dmg: 40, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'mid', fx: 'holy', sfx: 'K' }],
-    ev: [[2, 'sutraStep']],
+    name: 'Pé mais Alto', s: 6, a: 4, r: 18, landEnds: true, landLag: 6,
+    anim: [[0, 'xrcHigh'], [2, { p: 'xrcCrouch', gh: 0.2 }, 'o'], [4, { p: 'xrcRise', gh: 0.4 }, 'o'], [6, { p: 'xrcAirKickHi', gh: 0.6 }, 'snap'], [10, 'xrcAirKickHi'], [20, 'xrcFall', 'sine'], [28, 'xrcFall']],
+    script(M, F, O, f) { if (f === 3) leapAfter(F, xrcPast(O), -880, 560); },
+    hits: [{ f: 6, n: 4, seg: XRC_LEG, pad: 22, dmg: 40, stun: 26, bstun: 12, kb: [40, -520], akb: [40, -560], stop: 5, h: 'high', fx: 'xrcSola', sfx: 'xrcSola', jp: 0 }],
+    ev: [[3, 'xrcSobeFx'], [6, 'xrcChuteFx']],
   },
-  // três chutes em tesoura subindo (o último cola um talismã com o pé), um instante em lótus no ar e o chute duplo que
-  // lança alto e arranca a alma
+  // Cesto (a assinatura): o chute que lança; de costas para a câmera, ele tira o tengai (só a nuca raspada aparece) e o
+  // enfia na cabeça do rival no ar — às cegas por 16 quadros —, chuta o cesto em diagonal e o cesto volta quicando para a
+  // cabeça dele
   KCU: {
-    name: 'Lótus Celeste', s: 3, a: 26, r: 16, multi: true, landEnds: true, landLag: 10,
+    name: 'Cesto', s: 3, a: 27, r: 22, multi: true, landEnds: true, landLag: 8,
     anim: [
-      [0, 'epAirKickUp'], [2, { p: 'eTuck', gh: 0.3 }, 'o'],
-      [4, { p: 'epScissorA', gh: 0.8 }, 'snap'], [7, { p: 'eTuck', sa: -96 }, 'o'],
-      [9, { p: 'epScissorB', gh: 0.8 }, 'snap'], [12, { p: 'eTuck', sa: -96 }, 'o'],
-      [14, { p: 'epScissorA', gh: 0.8 }, 'snap'], [17, { p: 'epLotus', gh: 0.2 }, 'o'], [20, { p: 'epLotus', hd: 12 }],
-      [22, { p: 'epLotusKick', gh: 1, rot: 4 }, 'snap'], [28, { p: 'epLotusKick', gh: 0.5, rot: -24 }],
-      [45, { p: 'eFall', rot: 0, gh: 0 }, 'sine'],
+      [0, 'xrcAirKickHi'], [1, { p: 'xrcHop', gh: 0.2 }, 'o'], [3, { p: 'xrcAirKickHi', gh: 0.6 }, 'snap'], [7, { p: 'xrcCestoTira', turn: 0.6 }, 'o'], [10, { p: 'xrcCestoTira', turn: 1 }, 'o'],
+      [14, { p: 'xrcCestoEnfia', turn: 1, gh: 0.4 }, 'snap'], [18, { p: 'xrcCestoEnfia', turn: 1, aux: 0 }], [24, { p: 'xrcHop', turn: 1.5 }, 'o'], [30, { p: 'xrcCestoChuta', turn: 2, gh: 1 }, 'snap'], [35, { p: 'xrcCestoChuta', turn: 2 }],
+      [44, { p: 'xrcFall', turn: 2 }, 'sine'], [52, { p: 'xrcFall', turn: 2 }],
     ],
-    impulse: [[2, -700, 40], [12, -560, 20]],
     hits: [
-      { f: 4, n: 3, seg: EC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 9, n: 3, seg: EC_FEET, pad: 22, dmg: 24, stun: 26, kb: [30, -480], akb: [30, -500], stop: 3, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 14, n: 3, seg: EC_FEET, pad: 22, dmg: 24, stun: 30, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'holy', sfx: 'paper', seal: EC_SEAL },
-      { f: 22, n: 5, seg: EC_FEET, pad: 24, dmg: 58, stun: 36, kb: [260, -1200], akb: [260, -1200], stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'K', big: 2, expel: true },
+      { f: 3, n: 3, seg: XRC_LEG, pad: 22, dmg: 20, stun: 36, bstun: 10, kb: [0, -260], akb: [0, -260], stop: 3, h: 'high', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 14, n: 3, box: [20, -240, 160, 150], dmg: 22, stun: 36, bstun: 10, kb: [0, 0], akb: [0, -30], stop: 6, h: 'high', fx: 'xrcCestada', sfx: 'xrcCesto' },
+      { f: 30, n: 4, seg: XRC_LEG, pad: 28, dmg: 56, stun: 36, bstun: 16, kb: [720, -640], akb: [720, -660], stop: 10, h: 'high', fx: 'xrcCestoHit', sfx: 'xrcCesto', big: 2, xrcExpel: true },
     ],
-    ev: [[17, 'lotusGlow'], [22, 'holyTrail']],
-    cancel: ['X'], cw: [23, 36],
+    noPush: [2, 30],
+    ev: [[3, 'xrcChuteFx'], [7, 'xrcCestoTiraFx'], [14, 'xrcCestoEnfiaFx'], [30, 'xrcCestoChutaFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 70, 520);
+      if (f === 4) { F.vy = Math.min(F.vy, -520); F.vx = clamp((xrcPast(O).x - F.face * 80 - F.x) * 4, -300, 300); }
+      if (f === 22) F.vy = Math.min(F.vy, -380);
+      if (!xrcCanHold(F)) return;
+      if (f >= 4 && f <= 29) xrcHoldAt(M, F, F.x + F.face * 82, Math.min(-70, F.y - 80), 0.3, f >= 14 ? 'xrcCesto' : 'airHit', f === 29);
+    },
+    cancel: ['X'], cw: [30, 46],
   },
 
-  // ---------- chute ← : contra-giro ----------
-  // dispara girando e fisga o oponente com o calcanhar, trazendo-o de volta
+  // ================= chute ← =================
   KB2: {
-    name: 'Fisgada do Calcanhar', s: 6, a: 4, r: 18,
-    anim: [[0, { p: 'epBackKick', turn: 2 }], [3, { p: 'epChamber', turn: 2.5, gh: 0.4 }, 'i2'], [6, { p: 'epHookKick', turn: 3, gh: 0.9 }, 'snap'], [10, { p: 'epHookKick', turn: 3.15, gh: 0.3 }], [17, { p: 'ready', turn: 4, gh: 0 }, 'o'], [28, { p: 'ready', turn: 4 }, 'sine']],
-    vel: [[0, 0], [2, 960], [7, 360], [10, 0]],
-    hits: [{ f: 6, n: 4, seg: EC_HEEL, pad: 22, dmg: 40, stun: 26, bstun: 13, kb: [0, 0], akb: [0, -300], pullTo: 80, stop: 5, h: 'high', fx: 'holy', sfx: 'K' }],
-    ev: [[2, 'holyTrail']],
+    name: 'Volta Inteira', s: 6, a: 4, r: 18,
+    anim: [[0, { p: 'xrcHeel', turn: 1 }], [3, { p: 'xrcSpinW', turn: 1.5 }, 'o'], [6, { p: 'xrcWheel', turn: 2, gh: 0.6 }, 'snap'], [10, { p: 'xrcWheel', turn: 2 }], [17, { p: 'xrcKickEnd', turn: 2 }, 'o'], [28, { p: 'ready', turn: 2 }, 'sine']],
+    vel: [[0, 0], [3, 180], [7, 0]],
+    hits: [{ f: 6, n: 4, seg: XRC_LEG_HIP, pad: 22, dmg: 40, stun: 22, bstun: 12, kb: [220, 0], stop: 5, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' }],
+    ev: [[3, 'xrcGiroFx'], [6, 'xrcChuteFx']],
   },
-  // a roda: chute que prende, uma volta inteira subindo por cima dele e os dois pés na cabeça no alto; mais uma volta
-  // descendo do outro lado, coice de costas e o chute em parafuso que arremessa para o lado oposto
+  // Seis Voltas: coice de costas; as seis argolas saem do bastão e rolam pelo chão como aros, passam entre as pernas do
+  // rival, voltam e sobem pela haste uma a uma; a sexta chega junto com a pancada que o manda embora
   KCB: {
-    name: 'Roda Sagrada', s: 3, a: 38, r: 14, multi: true,
+    name: 'Seis Voltas', s: 3, a: 31, r: 22, multi: true,
     anim: [
-      [0, 'epHookKick'], [3, { p: 'eKick', gh: 0.7 }, 'snap'], [6, { p: 'eCrouch', gh: 0.2 }, 'o'],
-      [9, { p: 'eTuck', rot: 150, gh: 0.5 }, 'i2'], [13, { p: 'epStompDown', rot: 360, gh: 1 }, 'o'], [16, { p: 'epStompDown', rot: 360, gh: 0.4 }],
-      [19, { p: 'eTuck', rot: 540 }, 'i2'], [21, { p: 'eTuck', rot: 660 }], [23, { p: 'eLand', rot: 720, gh: 0 }, 'o'],
-      [25, { p: 'epChamber', rot: 720, turn: 0.5 }, 'i2'], [27, { p: 'epBackKick', rot: 720, turn: 1, gh: 0.8 }, 'snap'], [30, { p: 'epTornadoW', rot: 720, turn: 1.5 }, 'o'],
-      [33, { p: 'epChamber', rot: 720, turn: 2.2, hip: [0, -96], glow: 1, gh: 0.4 }, 'i2'], [36, { p: 'epTornadoKick', rot: 720, turn: 4, gh: 1 }, 'snap'],
-      [42, { p: 'epTornadoKick', rot: 720, turn: 4, gh: 0.4 }], [55, { p: 'ready', rot: 720, turn: 4 }, 'sine'],
+      [0, { p: 'xrcWheel', turn: 0 }], [1, { p: 'xrcSpinW', turn: 0.5 }, 'o'], [3, { p: 'xrcCoice', turn: 1, gh: 0.6 }, 'snap'], [7, { p: 'xrcCoice', turn: 1 }], [10, { p: 'xrcAros', turn: 1.6 }, 'o'], [14, { p: 'xrcAros', turn: 2 }, 'o'],
+      [22, { p: 'xrcAros', turn: 2, hF: [30, -26] }, 'sine'], [27, { p: 'xrcSlamW', turn: 2, glow: 0.8 }, 'o'], [30, { p: 'xrcArosFecha', turn: 2, gh: 1 }, 'snap'], [35, { p: 'xrcArosFecha', turn: 2 }], [44, { p: 'xrcSlamEnd', turn: 2 }, 'o'], [56, { p: 'ready', turn: 2 }, 'sine'],
     ],
-    vel: [[0, 0], [2, 140], [5, 0], [25, 0], [27, 100], [32, 0], [35, 900], [40, 300], [43, 0]],
-    impulse: [[35, -380]],
-    noPush: [6, 24],
-    script(M, F, O, f) { pilgrimVault(M, F, O, f, 7, 15, 190, 86); },
     hits: [
-      { f: 3, n: 3, seg: EX_LEG, pad: 20, dmg: 24, stun: 46, bstun: 12, kb: [0, 0], akb: [0, -560], stop: 4, h: 'mid', fx: 'holy', sfx: 'K' },
-      { f: 13, n: 4, seg: EC_FEET, pad: 22, dmg: 22, stun: 30, bstun: 10, kb: [0, 0], akb: [0, -320], stop: 4, h: 'high', fx: 'holy', sfx: 'K' },
-      { f: 27, n: 3, seg: EC_HEEL, pad: 22, dmg: 26, stun: 26, bstun: 10, kb: [120, 0], akb: [120, -520], stop: 4, h: 'high', fx: 'holy', sfx: 'K' },
-      { f: 36, n: 5, seg: EC_FEET, pad: 22, dmg: 58, stun: 34, bstun: 16, kb: [1000, -240], akb: [1000, -260], wb: true, stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'K', big: 2, expel: true },
+      { f: 3, n: 3, seg: XRC_HEEL_HIP, pad: 22, dmg: 22, stun: 34, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'xrcSola', sfx: 'xrcSola' },
+      { f: 12, n: 3, box: [50, -54, 170, 56], dmg: 18, stun: 34, bstun: 9, kb: [0, 0], stop: 3, h: 'low', fx: 'xrcAroHit', sfx: 'xrcAro' },
+      { f: 18, n: 3, box: [50, -54, 170, 56], dmg: 18, stun: 34, bstun: 9, kb: [0, 0], stop: 3, h: 'low', fx: 'xrcAroHit', sfx: 'xrcAro' },
+      { f: 30, n: 4, seg: XRC_RING, pad: 28, dmg: 60, stun: 36, bstun: 16, kb: [900, -220], akb: [900, -240], wb: true, stop: 10, h: 'mid', fx: 'xrcSeisHit', sfx: 'xrcRingBig', big: 2, xrcExpel: true },
     ],
-    ev: [[6, 'sutraStep'], [13, 'sutraStep'], [34, 'holyTrail']],
-    cancel: ['X'], cw: [37, 50],
+    noPush: [2, 30],
+    ev: [[3, 'xrcChuteFx'], [8, 'xrcArosSaem'], [20, 'xrcArosVoltam'], [30, 'xrcSeisFx']],
+    script(M, F, O, f) {
+      if (f <= 2 && !F.connected) chaseTo(F, xrcPast(O), 80, 520);
+      if (!xrcCanHold(F)) return;
+      xrcPin(M, F, O, f, 3, 29, f >= 10 && f <= 20 ? 'hitLow' : 'hitMid');
+      if (f >= 3 && f <= 28) xrcClose(F, xrcPast(O), 96, 0.3);
+    },
+    cancel: ['X'], cw: [34, 50],
   },
 });
 
-// todo golpe termina sem brilho e sem rastro (a pose seguinte herda o que a anterior deixou)
-for (const id in MOVES.exorcist) {
-  const mv = MOVES.exorcist[id], last = mv.anim[mv.anim.length - 1];
-  const pose = typeof last[1] === 'string' ? { p: last[1] } : last[1];
-  mv.anim = mv.anim.slice(0, -1).concat([[last[0], Object.assign({}, pose, { glow: 0, gh: 0 }), last[2]]]);
-}
+// ---------- fecho ----------
+// o kit inteiro está pronto: só agora o Monge Exorcista entra no elenco compilado (buildRoster)
+CHAR_DEFS.exorcist = XRC_DEF;

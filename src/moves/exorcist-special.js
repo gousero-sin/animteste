@@ -1,390 +1,339 @@
-// Monge Exorcista — especiais, golpes aéreos e supremo (com cinemática).
-// Especiais: rosário que laça e puxa (selo curto), pilar de sutras anti-aéreo que sela, barreira
-// sagrada que rebate projéteis e segura um golpe (e revida selando) e o círculo de exorcismo que
-// empurra para longe e arranca a alma de quem está selado (ver exorcist-spirit.js). No ar: argolas, chute, roda do bastão, talismã em diagonal, ponteira para
-// baixo, selo cadente com anel de luz, chute mergulhando e chuva de talismãs. Supremo: o Grande
-// Selamento prende o oponente num círculo de talismãs, enrola em tiras de papel, o monge reza,
-// bate com o shakujō, arranca a alma e crava um 封 gigante de luz; as argolas acesas viram dano.
+// Monge Exorcista — especiais (o talismã, o laço do mala, o selo aos pés, o céu de argolas, o estouro), o Corpo de Luz
+// (↓ pesado, com os dois golpes ocultos que ele troca no quadro 1), o Arrancar (← pesado), os dois especiais aéreos, o
+// supremo O Selo dos Seis Caminhos (CINE.xrcSeis) e a IA (AI_PLUS.exorcist + aiHook).
 'use strict';
 
-Object.assign(CHAR_DEFS.exorcist.poses, {
-  // ---- especiais ----
-  // rosário: as contas giram acima da cabeça, voam da mão do selo e são puxadas de volta
-  esLassoW: { hip: [-10, -78], ln: -8, hd: 4, hF: [20, 32], hB: [-30, -50], fF: [36, 0], fB: [-40, 0], spear: 1, sa: -100, sg: 88, sb: 40, sbw: 0, glow: 0.4 },
-  esLasso: { hip: [14, -72], ln: 20, hd: -4, hF: [8, 36], hB: [64, -14], fF: [60, 0], fB: [-44, 0], spear: 1, sa: -78, sg: 84, sb: 40, sbw: 0, glow: 0.8 },
-  esYank: { hip: [-14, -76], ln: -16, hd: 8, hF: [18, 32], hB: [-14, 14], fF: [42, 0], fB: [-40, 0], spear: 1, sa: -98, sg: 88, sb: 40, sbw: 0, glow: 0.6 },
-  // pilar de sutras: finca o bastão e aponta o selo de espada (dois dedos) para o céu
-  esPlantW: { hip: [-6, -84], ln: -6, hd: -6, hF: [26, -14], hB: [26, -30], fF: [30, 0], fB: [-34, 0], spear: 1, sa: -90, sg: 100, sb: 40, sbw: 0, glow: 0.6 },
-  esPlant: { hip: [4, -70], ln: 10, hd: -12, hF: [34, 36], hB: [30, -60], fF: [46, 0], fB: [-42, 0], spear: 1, sa: -90, sg: 86, sb: 40, sbw: 0, glow: 1 },
-  // barreira sagrada: base firme, selo de mão diante do rosto e o bastão em pé; depois empurra a luz
-  esWardW: { hip: [-6, -76], ln: 2, hd: 4, hF: [24, 32], hB: [22, -4], fF: [34, 0], fB: [-38, 0], spear: 1, sa: -90, sg: 88, sb: 40, sbw: 0, glow: 0.6 },
-  esWard: { hip: [-8, -66], ln: 8, hd: 2, hF: [30, 36], hB: [40, -26], fF: [46, 0], fB: [-48, 0], spear: 1, sa: -88, sg: 80, sb: 40, sbw: 0, glow: 1 },
-  esWardPush: { hip: [12, -70], ln: 18, hd: -4, hF: [52, 10], hB: [62, -20], fF: [54, 0], fB: [-46, 0], spear: 1, sa: -64, sg: 92, sb: 40, sbw: 0, glow: 1 },
-  // círculo de exorcismo: o bastão sobe nas duas mãos e desce cravado no chão
-  esCircleW: { hip: [-4, -88], ln: -4, hd: -8, hF: [16, -52], fF: [26, 0], fB: [-30, 0], spear: 1, sa: -90, sg: 116, sb: 70, sbw: 1, glow: 0.8 },
-  esCircle: { hip: [0, -56], ln: 22, hd: 6, hF: [36, 30], fF: [46, 0], fB: [-46, 0], spear: 1, sa: -90, sg: 72, sb: 56, sbw: 1, glow: 1 },
-  // ---- no ar ----
-  esAirJabW: { hip: [0, -90], ln: -6, hd: 2, hF: [6, 8], hB: [22, -16], fF: [24, -30], fB: [-14, -14], spear: 1, sa: -6, sg: 120, sb: 60, sbw: 1 },
-  esAirJab: { hip: [0, -88], ln: 22, hd: 6, hF: [62, 8], hB: [24, -8], fF: [20, -36], fB: [-22, -16], spear: 1, sa: 6, sg: 84, sb: 26, sbw: 1 },
-  esAirKickW: { hip: [0, -88], ln: 10, hd: 2, hF: [18, 10], hB: [24, -20], fF: [26, -46], fB: [-6, -30], spear: 1, sa: -100, sg: 96, sb: 40, sbw: 0 },
-  esAirKick: { hip: [0, -88], ln: -18, hd: 4, hF: [12, 8], hB: [20, -26], fF: [84, -24], fB: [-8, -36], spear: 1, sa: -118, sg: 96, sb: 40, sbw: 0 },
-  esAirWheel: { hip: [0, -90], ln: 10, hd: 2, hF: [46, -10], hB: [22, -20], fF: [20, -36], fB: [-12, -20], spear: 1, sa: -90, sg: 93, sb: 40, sbw: 0, glow: 0.6 },
-  esAirWheelEnd: { hip: [0, -90], ln: 28, hd: 8, hF: [50, 22], hB: [20, -4], fF: [22, -40], fB: [-16, -22], spear: 1, sa: 70, sg: 93, sb: 40, sbw: 0, glow: 0.8 },
-  esAirCastW: { hip: [0, -90], ln: -10, hd: -4, hF: [22, 14], hB: [-22, -30], fF: [22, -30], fB: [-14, -16], spear: 1, sa: -100, sg: 96, sb: 40, sbw: 0, glow: 0.5 },
-  esAirCast: { hip: [0, -88], ln: 18, hd: 8, hF: [18, 20], hB: [62, 20], fF: [22, -36], fB: [-10, -20], spear: 1, sa: -72, sg: 96, sb: 40, sbw: 0, glow: 1 },
-  esAirStabW: { hip: [0, -92], ln: -4, hd: -4, hF: [26, -36], hB: [22, -48], fF: [22, -32], fB: [-12, -18], spear: 1, sa: -90, sg: 64, sb: 30, sbw: 1 },
-  esAirStab: { hip: [0, -88], ln: 14, hd: 12, hF: [30, 16], hB: [24, 20], fF: [18, -38], fB: [-14, -22], spear: 1, sa: -84, sg: 140, sb: 110, sbw: 1 },
-  esPlungeW: { hip: [0, -92], ln: -6, hd: -8, hF: [14, -50], hB: [10, -40], fF: [24, -34], fB: [-16, -28], spear: 1, sa: -90, sg: 110, sb: 70, sbw: 1, glow: 0.6 },
-  esPlunge: { hip: [0, -96], ln: 4, hd: 12, hF: [14, 16], hB: [8, 6], fF: [12, -30], fB: [-12, -26], spear: 1, sa: 90, sg: 40, sb: 76, sbw: 1, glow: 1 },
-  esDiveKick: { hip: [0, -88], ln: -30, hd: 14, hF: [-4, -32], hB: [18, -30], fF: [62, 10], fB: [-20, -40], spear: 1, sa: -150, sg: 100, sb: 40, sbw: 0 },
-  esRainW: { hip: [0, -92], ln: -4, hd: -10, hF: [20, 10], hB: [12, -58], fF: [24, -34], fB: [-16, -28], spear: 1, sa: -100, sg: 96, sb: 40, sbw: 0, glow: 1 },
-  esRain: { hip: [0, -96], ln: 10, hd: 16, hF: [20, 18], hB: [28, 44], fF: [26, -44], fB: [-18, -40], spear: 1, sa: -72, sg: 96, sb: 40, sbw: 0, glow: 1 },
-  // ---- supremo e cinemática ----
-  esChantW: { hip: [-4, -82], ln: 0, hd: -6, hF: [24, 30], hB: [22, -30], fF: [30, 0], fB: [-32, 0], spear: 1, sa: -90, sg: 88, sb: 40, sbw: 0, glow: 1 },
-  esSpin: { hip: [0, -84], ln: -4, hd: -10, hF: [14, -62], hB: [26, -24], fF: [32, 0], fB: [-32, 0], spear: 1, sa: 0, sg: 93, sb: 40, sbw: 0, glow: 1 },
-  esThrow: { hip: [14, -72], ln: 18, hd: -4, hF: [30, 30], hB: [66, -16], fF: [58, 0], fB: [-44, 0], spear: 1, sa: -76, sg: 88, sb: 40, sbw: 0, glow: 1 },
-  esMudra: { hip: [-4, -82], ln: -2, hd: -10, hF: [22, 32], hB: [24, -40], fF: [28, 0], fB: [-32, 0], spear: 1, sa: -90, sg: 88, sb: 40, sbw: 0, glow: 1 },
-  esChant2: { hip: [-6, -70], ln: 6, hd: 8, hF: [26, 34], hB: [30, -16], fF: [40, 0], fB: [-44, 0], spear: 1, sa: -90, sg: 80, sb: 40, sbw: 0, glow: 1 },
-  esRaise: { hip: [-6, -86], ln: -8, hd: -14, hF: [12, -64], hB: [32, -18], fF: [30, 0], fB: [-34, 0], spear: 1, sa: -90, sg: 50, sb: 40, sbw: 0, glow: 1 },
-  esSlamDown: { hip: [12, -66], ln: 24, hd: 0, hF: [60, 4], hB: [30, -6], fF: [56, 0], fB: [-46, 0], spear: 1, sa: 10, sg: 88, sb: 40, sbw: 0, glow: 1 },
-  esFinale: { hip: [-2, -84], ln: 8, hd: 16, hF: [24, 34], hB: [18, -12], fF: [22, 0], fB: [-24, 0], spear: 1, sa: -90, sg: 88, sb: 40, sbw: 0, glow: 0.4 },
-  esBow: { hip: [-4, -80], ln: 22, hd: 18, hF: [26, 36], hB: [14, -6], fF: [24, 0], fB: [-26, 0], spear: 1, sa: -90, sg: 84, sb: 40, sbw: 0, glow: 0.2 },
-});
+const XRC_X_LEN = 300, XRC_X_FINAL = 240, XRC_X_OPEN = 20, XRC_X_RING = 16, XRC_X_PULL = 60, XRC_X_SEAL = 110, XRC_X_PER_RING = 6, XRC_X_AFTER_SEAL = 180;
+const XRC_X_RINGS_AT = [70, 85, 100, 115, 130, 145];
+const XRC_SF_REACH = 300, XRC_SF_REACH_LUZ = 380;
 
-const ES_AIR = 'eFall';
-const ES_ARM_TIP = ['eF', 'hF', 'tip'];
-const ES_SD_BURST = 1;      // bit da onda normal da barreira (hits[0])
-const ES_SD_REVENGE = 2;    // bit da onda que revida quando a barreira segura um golpe (hits[1])
-const ES_RING_REACH = 18;   // quadros de voo do rosário reforçado (o normal voa 11)
-const ES_ROSARY_REACH = 11;
-const ES_X_RING_BONUS = 24; // dano do supremo por argola queimada
+Object.assign(XRC_DEF.poses, xrcPoses({
+  // Talismã: a mão de trás tira um papel da fieira, sobe atrás da orelha e o lança reto
+  xrcDraw: { hip: [-8, -80], ln: 4, hd: 18, hF: [30, 4], hB: [-4, 38], fF: [24, -2], fB: [-26, 0], sa: -90, sg: 128, aux: 1 },
+  xrcThrowW: { hip: [-12, -82], ln: -6, hd: 8, hF: [28, 2], hB: [-20, -30], fF: [26, 0], fB: [-28, 0], sa: -92, sg: 128, aux: 1 },
+  xrcThrow: { hip: [8, -78], ln: 14, hd: 4, hF: [24, 8], hB: [60, -18], fF: [34, 0], fB: [-24, 0], sa: -86, sg: 128, aux: 0 },
+  xrcThrowEnd: { hip: [2, -80], ln: 8, hd: 8, hF: [26, 6], hB: [44, -8], fF: [30, 0], fB: [-24, 0], sa: -88, sg: 128 },
+  // Laço do Mala: o pulso de trás gira o mala e o atira; o bastão fica plantado
+  xrcLassoW: { hip: [-10, -80], ln: -6, hd: 10, hF: [28, 4], hB: [-14, -44], fF: [26, -2], fB: [-26, 0], sa: -90, sg: 126 },
+  xrcLasso: { hip: [10, -78], ln: 14, hd: 6, hF: [26, 8], hB: [62, -12], fF: [36, 0], fB: [-24, 0], sa: -86, sg: 126 },
+  xrcLassoHold: { hip: [4, -80], ln: 6, hd: 8, hF: [28, 6], hB: [56, -6], fF: [32, 0], fB: [-26, 0], sa: -88, sg: 126 },
+  // Selo aos Pés: desce no bastão e a palma cola o papel no chão, à frente
+  xrcFloorW: { hip: [-6, -66], ln: 20, hd: 22, hF: [32, 14], hB: [10, 20], fF: [26, 0], fB: [-30, 0], sa: -86, sg: 104, aux: 1 },
+  xrcFloor: { hip: [-4, -42], ln: 48, hd: 24, hF: [26, 34], hB: [42, 50], fF: [30, 0], fB: [-38, 0], sa: -78, sg: 76, aux: 1 },
+  // Céu de Argolas: o bastão gira inteiro acima da cabeça, as duas mãos no meio dele
+  xrcSkyW: { hip: [-6, -72], ln: 10, hd: 10, hF: [24, -10], hB: [14, -4], fF: [26, 0], fB: [-28, 0], sa: -60, sg: 96, sb: 70 },
+  xrcSky: { hip: [0, -88], ln: -6, hd: -12, hF: [12, -58], hB: [-8, -56], fF: [20, 0], fB: [-22, 0], sa: -90, sg: 88, sb: 68, glow: 0.8 },
+  // Estouro de Talismãs: ergue o vajra e o crava no chão, de joelho
+  xrcVajraW: { hip: [-8, -84], ln: -8, hd: 4, hF: [26, 0], hB: [-10, -50], fF: [26, 0], fB: [-28, 0], sa: -90, sg: 128, aux: 2, glow: 0.4 },
+  xrcVajra: { hip: [-6, -46], ln: 30, hd: 20, hF: [34, 10], hB: [36, 56], fF: [34, 0], fB: [-44, 0], sa: -88, sg: 90, aux: 2, glow: 1 },
+  // Corpo de Luz: ergue o bastão de pé à frente com as duas mãos; no 14 as argolas sobem para o halo
+  xrcAbrirW: { hip: [-8, -80], ln: 0, hd: 14, hF: [28, -8], hB: [22, -4], fF: [24, -2], fB: [-26, 0], sa: -90, sg: 134, sb: 110 },
+  xrcAbrir: { hip: [-6, -88], ln: -8, hd: -16, hF: [26, -46], hB: [22, -40], fF: [20, 0], fB: [-22, 0], sa: -90, sg: 150, sb: 130, glow: 1 },
+  xrcAbrirEnd: { hip: [-6, -82], ln: -2, hd: 6, hF: [-24, 10], hB: [42, -20], fF: [24, 0], fB: [-28, 0], sa: 200, sg: 40, glow: 0.7 },
+  // Bater o Cajado: as duas mãos erguem o bastão de ponta-cabeça e a ponteira bate no chão à frente
+  xrcPilaoW: { hip: [-10, -86], ln: -10, hd: 6, hF: [20, -50], hB: [4, -46], fF: [26, 0], fB: [-28, 0], sa: 100, sg: 50, sb: 30 },
+  xrcPilao: { hip: [8, -60], ln: 34, hd: 18, hF: [50, 14], hB: [30, 10], fF: [40, 0], fB: [-36, 0], sa: 70, sg: 40, sb: 20 },
+  // Recolher a Luz: a haste volta para a frente, as argolas descem do halo
+  xrcRecolhe: { hip: [-8, -82], ln: 2, hd: 10, hF: [28, -8], hB: [18, -8], fF: [24, -2], fB: [-26, 0], sa: -90, sg: 134 },
+  // Arrancar: o braço de trás esticado com a palma no peito, a mão da frente no próprio pulso
+  xrcArrancarW: { hip: [-12, -82], ln: -8, hd: 10, hF: [20, -2], hB: [-16, -6], fF: [26, 0], fB: [-30, 0], sa: -96, sg: 120 },
+  xrcArrancar: { hip: [16, -74], ln: 20, hd: 6, hF: [40, -8], hB: [62, -14], fF: [52, 0], fB: [-34, 0], sa: -100, sg: 96, glow: 0.8 },
+  xrcArrancarPuxa: { hip: [0, -80], ln: -4, hd: 4, hF: [26, -4], hB: [24, -26], fF: [40, 0], fB: [-32, 0], sa: -94, sg: 116 },
+  // no ar: o Talismã Cadente e a Estaca de Vajra
+  xrcAirThrowW: { hip: [0, -90], ln: -10, hd: 6, hF: [22, 14], hB: [-14, -36], fF: [16, -36], fB: [-12, -22], sa: -70, sg: 110, aux: 1 },
+  xrcAirThrow: { hip: [0, -88], ln: 24, hd: 18, hF: [20, 22], hB: [52, 26], fF: [14, -38], fB: [-14, -24], sa: -64, sg: 110 },
+  xrcStake: { hip: [0, -90], ln: 20, hd: 20, hF: [24, 6], hB: [24, 56], fF: [16, -18], fB: [-16, -24], sa: -100, sg: 120, aux: 2, glow: 0.8 },
+  // supremo: a ponteira no peito, os papéis, as argolas que saem do bastão erguido, a mão que puxa e o selo do tamanho de
+  // uma porta
+  xrcXRaise: { hip: [-4, -86], ln: -4, hd: -6, hF: [24, -44], hB: [20, -10], fF: [26, 0], fB: [-28, 0], sa: -90, sg: 156, glow: 0.6 },
+  xrcXFan: { hip: [-6, -82], ln: 0, hd: 4, hF: [26, 2], hB: [58, -28], fF: [26, 0], fB: [-28, 0], sa: -90, sg: 128, aux: 1 },
+  xrcXPull: { hip: [10, -78], ln: 16, hd: 6, hF: [20, 6], hB: [62, -14], fF: [34, 0], fB: [-28, 0], sa: -94, sg: 122, glow: 0.8 },
+  xrcXPullBack: { hip: [-12, -82], ln: -12, hd: -4, hF: [22, 4], hB: [-24, -34], fF: [30, 0], fB: [-30, 0], sa: -90, sg: 126, glow: 1 },
+  xrcXSlap: { hip: [6, -56], ln: 30, hd: 14, hF: [30, 18], hB: [60, -30], fF: [40, 0], fB: [-44, 0], sa: -88, sg: 96, aux: 2, glow: 1 },
+}));
 
-// quantas metades da barreira sagrada ainda estão de pé
-function esBarrierUp(M, F) {
-  let n = 0;
-  for (const P of M.projectiles) if (!P.dead && P.owner === F.slot && P.type === 'sacredBarrier') n++;
-  return n;
+// ---------- roteiros ----------
+// o Selo aos Pés cola o papel à frente dos pés no quadro da palma
+function xrcFloorScript(M, F, O, f) { if (f === 9) xrcStick(M, F, F.x + F.face * 40, 0, 'pes'); }
+// o ↓ pesado: na luz vira Recolher; sem como abrir (menos de duas argolas, Bastão Nu ou sem a própria alma) vira Bater o
+// Cajado; aberto, no 14 a luz acende
+function xrcLuzScript(M, F, O, f) {
+  if (f === 1) {
+    if (F.xrcLuz) { startMove(M, F, 'XRL', 0); return; }
+    if (!xrcCanLight(M, F) || F.y < -1) { startMove(M, F, 'XBC', 0); return; }
+  }
+  if (f === XRC_LUZ_ON && !F.xrcLuz) xrcLuzOn(M, F);
 }
+function xrcRecolheScript(M, F, O, f) { if (f === 6) xrcLuzOff(M, F, 'recolhe'); }
+// a Estaca de Vajra ao pousar: a onda rasteira dos dois lados e o papel onde pousou (fora da luz)
+function xrcStakeLand(M, F, O) {
+  spawnProjectile(M, F, O, 'xrcOnda', {});
+  xrcStick(M, F, F.x, 0, 'estaca');
+  emit(M, 'mvfx', F, { name: 'xrcCravaFx', o: {}, mv: 'JSD' });
+}
+// a onda rasteira da Estaca: vive 8 quadros, larga, rente ao chão, dos dois lados de onde ele pousou
+PROJ.xrcOnda = {
+  life: 8, hits: 1, w: 280, h: 40, noReflect: true, noClash: true,
+  hit: { dmg: 20, stun: 18, bstun: 10, kb: [160, -120], stop: 4, h: 'low', fx: 'xrcPapelada', sfx: 'xrcPilao' },
+  init(M, P, F) { P.x = F.x; P.y = -20; P.vx = 0; P.vy = 0; P.face = F.face; },
+  step() {},
+};
 
 Object.assign(MOVES.exorcist, {
-  // rosário prendedor: as contas voam, enrolam no oponente e o puxam para perto (selo curto)
+  SN: {
+    name: 'Talismã', s: 11, a: 2, r: 18, special: true,
+    desc: 'Papel reto. Acertou, sela; errou, cola onde cair; na alma pregada, ata.',
+    anim: [[0, 'ready'], [4, { p: 'xrcDraw', gh: 0.2 }, 'o'], [8, { p: 'xrcThrowW', gh: 0.3 }, 'o'], [11, { p: 'xrcThrow', gh: 0.7 }, 'snap'], [16, 'xrcThrow'], [23, 'xrcThrowEnd', 'o'], [31, 'ready', 'sine']],
+    vel: [[0, 0], [9, 0], [11, 160], [14, 0]],
+    proj: [[11, 'xrcOfuda']],
+    hits: [],
+    ev: [[4, 'xrcTiraPapel'], [11, 'xrcLancaFx']],
+    cancel: ['X'], cw: [11, 24],
+  },
   SF: {
-    name: 'Rosário Prendedor', s: 12, a: 2, r: 22, special: true,
-    desc: 'As contas laçam, puxam e selam. Pegam a alma solta.',
-    anim: [[0, 'ready'], [6, { p: 'esLassoW', gh: 0.3 }, 'o'], [12, { p: 'esLasso', gh: 0.8 }, 'snap'], [16, 'esLasso'], [22, { p: 'esYank', gh: 0.4 }, 'o'], [36, { p: 'ready', gh: 0 }, 'sine']],
+    name: 'Laço do Mala', s: 12, a: 4, r: 18, special: true,
+    desc: 'As contas do pulso laçam e seguram o rival onde ele está, selado por pouco tempo.',
+    anim: [[0, 'ready'], [6, { p: 'xrcLassoW', gh: 0.2 }, 'o'], [12, { p: 'xrcLasso', gh: 0.7 }, 'snap'], [16, 'xrcLasso'], [24, 'xrcLassoHold', 'o'], [34, 'ready', 'sine']],
     vel: [[0, 0], [10, 0], [12, 120], [15, 0]],
-    proj: [[12, 'rosary']],
-    ev: [[6, 'esLassoSpin'], [12, 'esLasso']],
-  },
-  // pilar de sutras: o bastão finca e uma coluna de papel e luz sobe à frente (anti-aéreo; o 2º acerto sela)
-  SU: {
-    name: 'Pilar de Sutras', s: 8, a: 14, r: 20, special: true, multi: true,
-    desc: 'Coluna para quem vem do alto. O segundo acerto sela e ela pega a alma solta.',
-    exCatch: [8, 21, [24, -420, 120, 420]],
-    script(M, F, O, f) { if (f === 8 && exBoosted(F, 'SU')) spawnProjectile(M, F, O, 'exFarPillar', {}); },
-    anim: [[0, 'ready'], [4, { p: 'esPlantW', gh: 0.3 }, 'o'], [8, { p: 'esPlant', gh: 0.6 }, 'snap'], [15, { p: 'esPlant', hB: [26, -64] }], [22, { p: 'esPlant', hB: [30, -58], glow: 0.6 }], [42, { p: 'ready', glow: 0, gh: 0 }, 'sine']],
-    inv: [1, 7],
+    // o acerto 0 é o de 300 (fora da luz), o 1 o de 380 (na luz); o onStart mascara o outro
     hits: [
-      { f: 8, n: 6, box: [24, -360, 120, 360], dmg: 36, stun: 26, bstun: 12, kb: [40, -1000], akb: [40, -1000], stop: 5, h: 'mid', fx: 'holy', sfx: 'paper', chip: 3, jp: 0 },
-      { f: 15, n: 7, box: [24, -420, 120, 420], dmg: 52, stun: 30, bstun: 14, kb: [180, -760], akb: [180, -760], stop: 8, h: 'mid', fx: 'holyBig', sfx: 'H', chip: 4, big: 1, seal: 150 },
+      { f: 12, n: 4, box: [30, -150, XRC_SF_REACH - 30, 74], dmg: 34, stun: 26, bstun: 14, kb: [0, 0], stop: 6, h: 'mid', fx: 'xrcLaco', sfx: 'xrcContas', seal: XRC_SEAL_SF },
+      { f: 12, n: 4, box: [30, -150, XRC_SF_REACH_LUZ - 30, 74], dmg: 34, stun: 26, bstun: 14, kb: [0, 0], stop: 6, h: 'mid', fx: 'xrcLaco', sfx: 'xrcContas', seal: XRC_SEAL_SF },
     ],
-    ev: [[8, 'esPillar']],
-    cancel: ['X'], cw: [15, 30],
+    ev: [[6, 'xrcMalaGira'], [12, 'xrcLacoFx']],
+    cancel: ['X'], cw: [12, 26],
   },
-  // barreira sagrada: cúpula dourada que rebate projéteis e segura um golpe; se segurar, revida selando
   SD: {
-    name: 'Barreira Sagrada', s: 4, a: 30, r: 16, special: true, multi: true,
-    desc: 'Rebate projéteis e segura um golpe; se segurar, revida selando. Prende a alma.',
-    exCatch: [5, 34, [-120, -260, 240, 270]],
-    anim: [
-      [0, 'ready'], [3, 'esWardW', 'o'], [6, { p: 'esWard', gh: 0.5 }, 'snap'], [18, { p: 'esWard', hd: -2, hB: [42, -30] }, 'sine'],
-      [30, { p: 'esWard', gh: 0 }, 'sine'], [34, { p: 'esWardPush', gh: 0.8 }, 'snap'], [40, 'esWardPush'], [50, { p: 'ready', glow: 0, gh: 0 }, 'sine'],
-    ],
-    reflect: [5, 34], reflectBox: [-70, -260, 280, 270],
-    proj: [[5, 'sacredBarrier', { side: 1 }], [5, 'sacredBarrier', { side: -1 }]],
-    hits: [
-      { f: 34, n: 4, box: [0, -230, 220, 230], dmg: 32, stun: 22, bstun: 14, kb: [760, -140], stop: 6, h: 'mid', fx: 'holyBig', sfx: 'H', chip: 4, big: 1, push: 2 },
-      { f: 34, n: 4, box: [-40, -250, 280, 250], dmg: 48, stun: 30, bstun: 16, kb: [820, -320], stop: 9, h: 'mid', fx: 'holyHuge', sfx: 'sealBell', chip: 6, big: 2, push: 2, seal: 120 },
-    ],
-    ev: [[5, 'esWard'], [34, 'esWardBurst']],
-    // a barreira segurou um golpe: estoura na hora num contra-ataque que sela
-    script(M, F, O, f) {
-      if (f < 6 || f > 33 || F.hitMask & (ES_SD_BURST | ES_SD_REVENGE)) return;
-      if (esBarrierUp(M, F) < 2) {
-        for (const P of M.projectiles) if (!P.dead && P.owner === F.slot && P.type === 'sacredBarrier') killProj(M, P, 'break');
-        F.hitMask |= ES_SD_BURST;
-        F.mf = 33;
-        F.inv = Math.max(F.inv, 9);
-        emit(M, 'mvfx', F, { name: 'esBarrierBreak', o: {}, mv: 'SD' });
-      } else if (f === 33) F.hitMask |= ES_SD_REVENGE;
-    },
+    name: 'Selo aos Pés', s: 9, a: 4, r: 18, special: true,
+    desc: 'Cola um papel no chão onde pisa. A alma arrancada vai para o papel mais perto.',
+    anim: [[0, 'ready'], [4, { p: 'xrcFloorW', gh: 0.2 }, 'o'], [9, { p: 'xrcFloor', gh: 0.5 }, 'snap'], [13, 'xrcFloor'], [21, 'xrcFloorW', 'o'], [31, 'ready', 'sine']],
+    hits: [{ f: 9, n: 4, seg: XRC_PALM, pad: 22, dmg: 30, stun: 20, bstun: 12, kb: [160, 0], stop: 5, h: 'low', fx: 'xrcPapelada', sfx: 'xrcSlap' }],
+    script: xrcFloorScript,
+    ev: [[4, 'xrcTiraPapel'], [9, 'xrcPalmaChao']],
+    cancel: ['X'], cw: [9, 24], whiffCancel: true,
   },
-  // círculo de exorcismo: o bastão crava e um anel de talismãs explode em volta, empurrando para longe
+  SU: {
+    name: 'Céu de Argolas', s: 5, a: 14, r: 18, special: true, xrcRing: true, inv: [1, 5],
+    desc: 'Gira o bastão inteiro por cima da cabeça.',
+    anim: [[0, 'ready'], [3, { p: 'xrcSkyW', gh: 0.3 }, 'o'], [5, { p: 'xrcSky', sa: -90, gh: 0.8 }, 'snap'], [9, { p: 'xrcSky', sa: -180 }, 'l'], [13, { p: 'xrcSky', sa: -270 }, 'l'], [17, { p: 'xrcSky', sa: -360 }, 'l'],
+      [20, { p: 'xrcSky', sa: -430, gh: 0.4 }, 'o'], [28, { p: 'xrcTapEnd', sa: -410 }, 'o'], [37, { p: 'ready', sa: -450 }, 'sine']],
+    hits: [
+      { f: 5, n: 5, box: [-90, -260, 220, 160], dmg: 34, stun: 28, bstun: 12, kb: [60, -520], akb: [60, -540], stop: 5, h: 'high', fx: 'xrcTinir', sfx: 'xrcRing' },
+      { f: 12, n: 6, box: [-100, -280, 240, 170], dmg: 50, stun: 32, bstun: 14, kb: [220, -900], akb: [220, -900], stop: 8, h: 'high', fx: 'xrcTinir', sfx: 'xrcRingBig', big: 1, jp: 0 },
+    ],
+    ev: [[5, 'xrcCeuFx']],
+    cancel: ['X'], cw: [12, 30],
+  },
   SB: {
-    name: 'Círculo de Exorcismo', s: 7, a: 8, r: 22, special: true,
-    desc: 'Empurra em volta, arranca a alma de quem está selado e pega a alma por perto.',
-    exCatch: [7, 14, [-260, -320, 520, 320]],
-    anim: [[0, 'ready'], [4, { p: 'esCircleW', gh: 0.4 }, 'o'], [7, { p: 'esCircle', gh: 0.8 }, 'snap'], [15, 'esCircle'], [24, { p: 'esCircle', glow: 0.3, gh: 0 }, 'o'], [37, { p: 'ready', glow: 0 }, 'sine']],
-    inv: [1, 9],
-    hits: [{ f: 7, n: 6, box: [-160, -240, 320, 240], dmg: 46, stun: 24, bstun: 14, kb: [700, -200], akb: [600, -500], stop: 7, h: 'mid', fx: 'holyBig', sfx: 'H', chip: 5, big: 1, push: 2, expel: true }],
-    ev: [[7, 'esExorcism']],
-    cancel: ['X'], cw: [7, 24],
+    name: 'Estouro de Talismãs', s: 14, a: 4, r: 22, special: true, cd: 90, xrcAtarAt: 14,
+    desc: 'Crava o vajra e os papéis estouram em volta. Arranca a alma do selado e ata a que estiver perto.',
+    anim: [[0, 'ready'], [6, { p: 'xrcVajraW', gh: 0.2 }, 'o'], [11, { p: 'xrcVajraW', hip: [-10, -86] }], [14, { p: 'xrcVajra', gh: 0.8 }, 'snap'], [19, 'xrcVajra'], [28, { p: 'xrcFloorW', aux: 2 }, 'o'], [40, 'ready', 'sine']],
+    hits: [{ f: 14, n: 4, box: [-150, -170, 300, 170], dmg: 46, stun: 26, bstun: 14, kb: [420, -160], stop: 8, h: 'mid', fx: 'xrcEstouro', sfx: 'xrcEstouro', big: 1, xrcExpel: true }],
+    ev: [[6, 'xrcVajraFx'], [14, 'xrcEstouroFx']],
+    cancel: ['X'], cw: [14, 30],
   },
-
+  HD: {
+    name: 'Corpo de Luz', s: 14, a: 4, r: 4,
+    desc: 'Gasta as argolas acesas: sem papel, arranca a alma com qualquer golpe forte e a carrega no halo. Sem duas argolas, bate o cajado; aceso, recolhe a luz.',
+    anim: [[0, 'ready'], [5, { p: 'xrcAbrirW', gh: 0.1 }, 'o'], [12, { p: 'xrcAbrir', glow: 0.6 }, 'sine'], [14, { p: 'xrcAbrir', glow: 1, gh: 0.6 }, 'snap'], [18, 'xrcAbrir'], [22, 'xrcAbrirEnd', 'o']],
+    hits: [{ f: 14, n: 4, box: [-110, -220, 240, 220], dmg: 30, stun: 16, bstun: 10, kb: [460, -60], stop: 5, h: 'mid', fx: 'xrcClarao', sfx: 'xrcClarao' }],
+    script: xrcLuzScript,
+    ev: [[5, 'xrcAbrirFx'], [14, 'xrcAcendeFx']],
+    cancel: ['X'], cw: [18, 22],
+  },
+  // ---------- ocultos (fora da contagem dos 49: só saem trocados pelo ↓ pesado no quadro 1) ----------
+  XBC: {
+    name: 'Bater o Cajado', hidden: true, s: 16, a: 4, r: 22,
+    anim: [[0, 'xrcAbrirW'], [6, { p: 'xrcPilaoW', gh: 0.2 }, 'o'], [13, { p: 'xrcPilaoW', hip: [-12, -88] }], [16, { p: 'xrcPilao', gh: 0.9 }, 'snap'], [20, 'xrcPilao'], [30, { p: 'xrcPilao', hip: [4, -64] }, 'o'], [42, 'ready', 'sine']],
+    vel: [[0, 0], [12, 0], [15, 200], [18, 0]],
+    hits: [{ f: 16, n: 4, box: [30, -90, 170, 92], dmg: 64, stun: 30, bstun: 16, kb: [160, -480], akb: [160, -480], gb: true, stop: 8, h: 'low', fx: 'xrcPonteira', sfx: 'xrcPilao', big: 1 }],
+    ev: [[16, 'xrcPilaoFx']],
+    cancel: ['S', 'X'], cw: [16, 30],
+  },
+  XRL: {
+    name: 'Recolher a Luz', hidden: true, s: 6, a: 4, r: 8,
+    anim: [[0, 'xrcAbrirEnd'], [6, { p: 'xrcAbrir', glow: 0.8 }, 'o'], [10, { p: 'xrcRecolhe', glow: 0.2 }, 'o'], [18, 'ready', 'sine']],
+    hits: [],
+    script: xrcRecolheScript,
+    ev: [[6, 'xrcRecolheFx']],
+  },
+  HB: {
+    name: 'Arrancar', s: 14, a: 4, r: 22,
+    desc: 'A palma entra no peito e sai com a alma de quem está selado. Sem selo, cola um papel.',
+    anim: [[0, 'ready'], [6, { p: 'xrcArrancarW', gh: 0.2 }, 'o'], [12, { p: 'xrcArrancarW', hip: [-14, -82] }], [14, { p: 'xrcArrancar', gh: 0.9 }, 'snap'], [19, 'xrcArrancar'], [27, 'xrcArrancarPuxa', 'snap'], [40, 'ready', 'sine']],
+    vel: [[0, 0], [11, 0], [13, 500], [18, 0]],
+    hits: [{ f: 14, n: 4, seg: XRC_PALM, pad: 24, dmg: 62, stun: 30, bstun: 16, kb: [220, 0], stop: 9, h: 'mid', fx: 'xrcArranco', sfx: 'xrcArranco', big: 1, xrcExpel: true }],
+    ev: [[6, 'xrcArrancarW'], [14, 'xrcArrancarFx']],
+    cancel: ['S', 'X'], cw: [14, 30],
+  },
   // ---------- no ar ----------
-  // estocada aérea com as argolas
-  JL: {
-    name: 'Argolas no Ar', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, ES_AIR], [3, 'esAirJabW', 'o'], [5, { p: 'esAirJab', gh: 0.4 }, 'snap'], [9, 'esAirJab'], [20, ES_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: ES_ARM_TIP, pad: 16, dmg: 36, stun: 18, kb: [200, -180], akb: [180, -360], stop: 4, h: 'high', fx: 'holy', sfx: 'L' }],
-    cancel: ['JK', 'JH', 'JS', 'JLD', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
-  },
-  // chute do peregrino no ar, com o bastão erguido atrás
-  JK: {
-    name: 'Chute do Peregrino no Ar', s: 6, a: 6, r: 12, air: true, landLag: 6,
-    anim: [[0, ES_AIR], [4, 'esAirKickW', 'o'], [6, { p: 'esAirKick', gh: 0.5 }, 'snap'], [12, 'esAirKick'], [24, ES_AIR, 'sine']],
-    hits: [{ f: 6, n: 6, seg: EX_LEG, pad: 20, dmg: 48, stun: 20, kb: [320, -120], akb: [280, -340], stop: 5, h: 'high', fx: 'holy', sfx: 'K' }],
-    cancel: ['JH', 'JS', 'JHD', 'JSD'], cw: [6, 18],
-  },
-  // roda das argolas: uma volta inteira do shakujō numa mão; o segundo acerto crava para baixo
-  JH: {
-    name: 'Roda das Argolas', s: 8, a: 12, r: 14, air: true, multi: true, landLag: 9,
-    anim: [
-      [0, ES_AIR], [5, { p: 'esAirWheel', sa: -150 }, 'o'], [8, { p: 'esAirWheel', sa: -60, gh: 0.8 }, 'snap'], [12, { p: 'esAirWheel', sa: 60, gh: 0.8 }, 'l'],
-      [16, { p: 'esAirWheelEnd', sa: 150, gh: 0.8 }, 'l'], [20, { p: 'esAirWheelEnd', sa: 210, gh: 0.3 }, 'o'], [34, { p: ES_AIR, sa: 276, gh: 0 }, 'sine'],
-    ],
-    hits: [
-      { f: 8, n: 4, seg: EX_STAFF, pad: 16, dmg: 30, stun: 20, kb: [200, -240], akb: [200, -300], stop: 4, h: 'high', fx: 'holy', sfx: 'L' },
-      { f: 14, n: 5, seg: EX_STAFF, pad: 18, dmg: 44, stun: 22, kb: [220, -200], akb: [150, 1000], gb: true, stop: 8, h: 'high', fx: 'holyBig', sfx: 'H', big: 1 },
-    ],
-    ev: [[8, 'esRingSpin']],
-    cancel: ['JS', 'JSD'], cw: [14, 24],
-  },
-  // talismã cadente: sai em diagonal para baixo e sela
   JS: {
-    name: 'Talismã Cadente', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
-    desc: 'No ar: papel em diagonal para baixo que sela.',
-    script(M, F, O, f) { if (f === 8 && exBoosted(F, 'JS')) { spawnProjectile(M, F, O, 'ofudaRain', { k: -1 }); spawnProjectile(M, F, O, 'ofudaRain', { k: 1 }); } },
-    anim: [[0, ES_AIR], [5, { p: 'esAirCastW', gh: 0.3 }, 'o'], [8, { p: 'esAirCast', gh: 0.8 }, 'snap'], [12, 'esAirCast'], [28, ES_AIR, 'sine']],
-    proj: [[8, 'ofudaAir']],
+    name: 'Talismã Cadente', s: 6, a: 2, r: 14, air: true, special: true, landLag: 6,
+    desc: 'Papel em diagonal para baixo: sela, ou cola no chão.',
+    anim: [[0, 'xrcFall'], [3, { p: 'xrcAirThrowW', gh: 0.2 }, 'o'], [6, { p: 'xrcAirThrow', gh: 0.6 }, 'snap'], [10, 'xrcAirThrow'], [22, 'xrcFall', 'sine']],
+    proj: [[6, 'xrcOfudaAr']],
+    hits: [],
+    ev: [[6, 'xrcLancaFx']],
   },
-  // ponteira descendente: a ponta de metal do bastão estoca para baixo
-  JLD: {
-    name: 'Ponteira Descendente', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, ES_AIR], [3, 'esAirStabW', 'o'], [5, { p: 'esAirStab', gh: 0.5 }, 'snap'], [9, 'esAirStab'], [20, ES_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: EX_BUTT, pad: 16, dmg: 36, stun: 18, kb: [150, -100], akb: [150, 320], stop: 4, h: 'high', fx: 'holy', sfx: 'L' }],
-    cancel: ['JK', 'JH', 'JS', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
-  },
-  // selo cadente: o monge desce cravando as argolas; ao pousar, um anel de luz corre para os dois lados
-  JHD: {
-    name: 'Selo Cadente', s: 9, a: 14, r: 12, air: true, landEnds: true, landLag: 12,
-    anim: [[0, ES_AIR], [6, { p: 'esPlungeW', sa: -90, gh: 0.4 }, 'o'], [9, { p: 'esPlunge', sa: 90, gh: 1 }, 'snap'], [23, { p: 'esPlunge', sa: 90, gh: 0.5 }], [35, { p: ES_AIR, sa: 276, gh: 0 }, 'sine']],
-    impulse: [[9, 1650, 120]],
-    hits: [{ f: 9, n: 14, seg: [EX_STAFF, EX_LEG], pad: 22, dmg: 62, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 7, h: 'high', fx: 'holyBig', sfx: 'H', big: 1 }],
-    ev: [[9, 'esPlunge']],
-    onLand(M, F, O) { spawnProjectile(M, F, O, 'holyShock', { side: 1 }); spawnProjectile(M, F, O, 'holyShock', { side: -1 }); },
-  },
-  // chute do peregrino cadente: mergulho em diagonal que quica no alvo e devolve o monge ao ar
-  JKD: {
-    name: 'Mergulho do Peregrino', s: 6, a: 16, r: 10, air: true, landEnds: true, landLag: 8,
-    anim: [[0, ES_AIR], [4, { p: 'eTuck', sa: -70 }, 'o'], [6, { p: 'esDiveKick', gh: 0.7 }, 'snap'], [22, { p: 'esDiveKick', gh: 0.4 }], [32, ES_AIR, 'sine']],
-    impulse: [[6, 1150, 860]],
-    hitBounce: [240, 780],
-    hits: [{ f: 6, n: 16, seg: EX_LEG, pad: 22, dmg: 48, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'holy', sfx: 'K' }],
-  },
-  // chuva de talismãs: três papéis em leque para baixo; o empurrão devolve o monge para cima
   JSD: {
-    name: 'Chuva de Talismãs', s: 8, a: 2, r: 18, air: true, special: true, landLag: 8,
-    desc: 'No ar: três papéis em leque para baixo; o monge volta para cima.',
-    script(M, F, O, f) { if (f === 8 && exBoosted(F, 'JSD')) { spawnProjectile(M, F, O, 'ofudaRain', { k: -2 }); spawnProjectile(M, F, O, 'ofudaRain', { k: 2 }); } },
-    anim: [[0, ES_AIR], [5, { p: 'esRainW', gh: 0.3 }, 'o'], [8, { p: 'esRain', gh: 0.8 }, 'snap'], [14, 'esRain'], [28, ES_AIR, 'sine']],
-    impulse: [[8, -760, 0]],
-    proj: [[8, 'ofudaRain', { k: -1 }], [8, 'ofudaRain', { k: 0 }], [8, 'ofudaRain', { k: 1 }]],
-    ev: [[8, 'esRain']],
+    name: 'Estaca de Vajra', s: 7, a: 30, r: 10, air: true, special: true, landEnds: true, landLag: 10,
+    desc: 'Desce cravando o vajra e deixa um papel onde pousa.',
+    anim: [[0, 'xrcFall'], [4, { p: 'xrcVajraW', gh: 0.3, fF: [16, -30], fB: [-14, -20] }, 'o'], [7, { p: 'xrcStake', gh: 1 }, 'snap'], [37, { p: 'xrcStake', gh: 0.6 }], [47, 'xrcFall', 'sine']],
+    impulse: [[7, 1500, 0]],
+    hits: [{ f: 7, n: 30, seg: [XRC_PALM, XRC_LEG], pad: 26, dmg: 56, stun: 24, bstun: 13, kb: [200, -260], akb: [160, 700], gb: true, stop: 7, h: 'high', fx: 'xrcEstouro', sfx: 'xrcPilao', big: 1 }],
+    ev: [[4, 'xrcVajraFx']],
+    onLand: xrcStakeLand,
   },
-
   // ---------- supremo ----------
-  // o shakujō gira sobre a cabeça com as argolas tilintando; a mão do selo solta uma revoada de talismãs
   X: {
-    name: 'Grande Selamento', super: true, special: true, freeze: 44,
-    desc: 'Amarra em papel, arranca a alma e crava o 封 gigante. Cada argola soma 24 de dano.',
-    s: 46, a: 2, r: 34,
-    anim: [
-      [0, 'ready'], [6, { p: 'esChantW' }, 'o'], [14, { p: 'esSpin', sa: 0 }, 'o'], [22, { p: 'esSpin', sa: 330 }, 'l'],
-      [30, { p: 'esSpin', sa: 660 }, 'l'], [38, { p: 'esSpin', sa: 990 }, 'l'], [43, { p: 'esChantW', sa: 990 }, 'o'],
-      [46, { p: 'esThrow', sa: 1004, gh: 1 }, 'snap'], [60, { p: 'esThrow', sa: 1004, gh: 0.3 }], [82, { p: 'ready', sa: 990, gh: 0 }, 'sine'],
-    ],
-    proj: [[46, 'sealStorm']],
-    ev: [[6, 'esX'], [46, 'esThrowX']],
+    name: 'O Selo dos Seis Caminhos', super: true, special: true, freeze: 20, s: 16, a: 6, r: 26,
+    desc: 'As seis argolas fecham no rival e o 封 lacra a alma dele.',
+    anim: [[0, 'ready'], [6, { p: 'xrcThrustW', gh: 0.4 }, 'o'], [13, { p: 'xrcThrustW', hip: [-16, -82] }], [16, { p: 'xrcThrust', gh: 1, glow: 1 }, 'snap'], [22, 'xrcThrust'], [34, 'xrcThrustEnd', 'o'], [48, 'ready', 'sine']],
+    script(M, F, O, f) {
+      if (f < 10) F.vx = 0;
+      else if (f <= 21) chaseTo(F, xrcPast(O), 120, 1200);
+      else F.vx *= 0.8;
+    },
+    hits: [{ f: 16, n: 6, seg: XRC_FERRULE, pad: 30, dmg: XRC_X_OPEN, stun: 40, bstun: 24, kb: [60, -120], stop: 10, h: 'mid', fx: 'xrcPonteira', sfx: 'xrcXAbre', chip: 20, g: 60, big: 2, cine: 'xrcSeis' }],
+    ev: [[2, 'xrcXCall'], [16, 'xrcPonteiraFx']],
   },
 });
 
-// ---------- projéteis ----------
-// rosário: as contas voam presas à mão; se pegam, enrolam no oponente e ficam presas enquanto ele é puxado
-PROJ.rosary = {
-  life: 24, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 34, stun: 34, bstun: 12, kb: [0, 0], pullTo: 92, stop: 6, h: 'mid', fx: 'holy', sfx: 'jingle', chip: 3, g: 10, seal: 90 },
-  init(M, P, F) {
-    P.x = F.x + F.face * 70; P.y = F.y - 126; P.vx = F.face * 1500;
-    P.reach = ES_ROSARY_REACH;
-    if (exBoosted(F, 'SF')) {
-      P.reach = ES_RING_REACH; P.life = PROJ.rosary.life + ES_RING_REACH - ES_ROSARY_REACH;
-      P.hitOverride = Object.assign({}, projHit(P), { dmg: 44, seal: EX_BOOST_SEAL });
-    }
-  },
-  step(M, P) {
-    if (P.latch !== undefined) {
-      const D = M.fighters[P.latch];
-      P.x = D.x; P.y = D.y - 110; P.vx = 0;
-      return;
-    }
-    if (P.t <= P.reach) { P.x += P.vx * DT; return; }
-    // errou: as contas voltam para a mão
-    const F = M.fighters[P.owner];
-    P.vx = 0;
-    P.x += (F.x + F.face * 40 - P.x) * 0.35;
-    P.y += (F.y - 120 - P.y) * 0.35;
-  },
-  active(P) { return P.latch === undefined && P.t <= P.reach; },
-  box(P) { return [P.x - 30, P.y - 44, 60, 88]; },
-  onContact(M, P, r, A, D) {
-    if (r !== 'hit') return;
-    P.latch = D.slot; P.hits = 1; P.hitCD = 999; P.life = P.t + 18;
-  },
-};
-// talismã aéreo: desce em diagonal, some no chão e sela quem acertar
-PROJ.ofudaAir = {
-  life: 50, hits: 1, limit: 2,
-  hit: { dmg: 30, stun: 20, bstun: 11, kb: [200, 0], akb: [180, 520], stop: 5, h: 'high', fx: 'holy', sfx: 'paper', chip: 4, g: 10, seal: 150 },
-  init(M, P, F) { P.x = F.x + F.face * 60; P.y = F.y - 96; P.vx = F.face * 720; P.vy = 720; },
-  step(M, P) { P.x += P.vx * DT; P.y += P.vy * DT; if (P.y >= -6) killProj(M, P, 'ground'); },
-  box(P) { return [P.x - 26, P.y - 30, 52, 60]; },
-};
-// chuva de talismãs: três papéis em leque (k = -1, 0, 1), cada um com um selo curto
-PROJ.ofudaRain = {
-  life: 40, hits: 1,
-  hit: { dmg: 22, stun: 16, bstun: 10, kb: [120, 0], akb: [100, 600], stop: 4, h: 'high', fx: 'holy', sfx: 'paper', chip: 3, g: 8, seal: 90 },
-  init(M, P, F, O, o) {
-    const k = o.k || 0;
-    P.x = F.x + F.face * (20 + k * 18); P.y = F.y - 60;
-    P.vx = F.face * (120 + k * 300); P.vy = 980 - Math.abs(k) * 120;
-  },
-  step(M, P) { P.x += P.vx * DT; P.y += P.vy * DT; if (P.y >= -6) killProj(M, P, 'ground'); },
-  box(P) { return [P.x - 22, P.y - 28, 44, 56]; },
-};
-// anel de luz no chão quando o selo cadente crava (um para cada lado)
-PROJ.holyShock = {
-  life: 16, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 26, stun: 18, bstun: 10, kb: [320, -420], stop: 4, h: 'low', fx: 'holy', sfx: 'sealBell', chip: 3 },
-  init(M, P, F, O, o) { P.face = o.side || 1; P.x = F.x; P.y = 0; },
-  box(P) { const r = 50 + P.t * 13; return P.face > 0 ? [P.x, -80, r, 80] : [P.x - r, -80, r, 80]; },
-};
-// barreira sagrada: duas metades sólidas (frente e costas) presas ao monge enquanto ele mantém o selo.
-// Absorvem um golpe ou projétil do oponente (wallHp 1); com o oponente já dentro, a metade se abre.
-PROJ.sacredBarrier = {
-  life: 30, hits: 1, solid: true, wallHp: 1, noReflect: true, noClash: true,
-  hit: { dmg: 0, stun: 0, bstun: 0, kb: [0, 0], stop: 0 },
-  init(M, P, F, O, o) { P.side = o.side || 1; PROJ.sacredBarrier.step(M, P); },
-  step(M, P) {
-    const F = M.fighters[P.owner], O = M.fighters[1 - P.owner];
-    if (F.st !== 'attack' || F.mv !== 'SD') { killProj(M, P, 'end'); return; }
-    const dir = F.face * P.side, rel = (O.x - F.x) * dir;
-    P.dir = dir;
-    P.open = rel > 0 && rel < 56 && O.y > -250;
-    P.x = F.x + dir * 56; P.y = F.y;
-  },
-  // da borda do corpo do monge até 56 px dele: o oponente encostado sempre é empurrado para fora
-  box(P) { return P.open ? [P.x, P.y - 1, 0, 0] : [P.x - (P.dir > 0 ? 28 : 0), P.y - 250, 28, 250]; },
-};
-// revoada do Grande Selamento: talismãs voando à frente; quem for pego entra na cinemática
-PROJ.sealStorm = {
-  life: 50, hits: 1, noReflect: true, noClash: true,
-  hit: { dmg: 40, stun: 40, bstun: 26, kb: [100, -200], stop: 10, h: 'mid', fx: 'holyHuge', sfx: 'paper', chip: 30, g: 60, big: 2, cine: 'grandSeal' },
-  init(M, P, F) { P.x = F.x + F.face * 90; P.y = 0; P.vx = F.face * 900; },
-  box(P) { return [P.x - 75, -250, 150, 250]; },
-};
-
-// ---------- cinemática do supremo ----------
-// preso pelas tiras de papel: braços colados ao corpo, pernas juntas, lutando para se soltar
-const ES_BOUND = { p: 'stand', hip: [0, -90], ln: -6, hd: -12, hF: [10, 56], hB: [-8, 56], fF: [5, 0], fB: [-5, 0] };
-const ES_BOUND2 = { p: 'stand', hip: [2, -91], ln: -1, hd: -5, hF: [12, 55], hB: [-6, 57], fF: [7, -2], fB: [-4, 0] };
-Object.assign(GENERIC_ANIMS, {
-  cineBound: {
-    k: [[0, { p: 'hit', ln: -18, hd: -14 }], [8, ES_BOUND, 'o'], [22, ES_BOUND2, 'sine'], [36, ES_BOUND, 'sine'], [50, ES_BOUND2, 'sine'],
-      [64, ES_BOUND, 'sine'], [78, ES_BOUND2, 'sine'], [92, ES_BOUND, 'sine'], [106, ES_BOUND2, 'sine'], [120, ES_BOUND, 'sine']],
-    blend: 3,
-  },
-  // cada pancada do shakujō sacode o corpo preso, que volta à posição amarrada
-  cineBoundJolt: {
-    k: [[0, Object.assign({}, ES_BOUND, { hip: [-8, -88], ln: -30, hd: -28 })], [3, Object.assign({}, ES_BOUND, { hip: [-10, -88], ln: -36, hd: -30 })], [12, ES_BOUND, 'sine']],
-    blend: 1,
-  },
-});
-
-CHAR_DEFS.exorcist.anims['cine.grandSeal'] = {
+// ---------- cinemática do supremo: O Selo dos Seis Caminhos ----------
+XRC_DEF.anims['cine.xrcSeis'] = {
   k: [
-    [0, { p: 'esThrow', glow: 1 }], [10, { p: 'esMudra', glow: 1 }, 'o'], [34, { p: 'esMudra', glow: 1, hd: -14 }, 'sine'],
-    [40, { p: 'esChant2', glow: 1 }, 'o'], [60, { p: 'esChant2', glow: 1, hd: 12 }, 'sine'],
-    [66, { p: 'eDash', glow: 1, gh: 1 }, 'o'], [71, { p: 'eJabW', glow: 1, gh: 0.6 }, 'o'],
-    [74, { p: 'eJab', glow: 1, gh: 1 }, 'snap'], [79, { p: 'eButtW', glow: 1 }, 'o'],
-    [82, { p: 'eButt', glow: 1, gh: 1 }, 'snap'], [87, { p: 'eSwingW', glow: 1 }, 'o'],
-    [90, { p: 'eSwing', glow: 1, gh: 1 }, 'snap'], [95, { p: 'eOverW', glow: 1 }, 'o'],
-    [100, { p: 'eOver', glow: 1, gh: 1 }, 'snap'], [106, { p: 'eHop', glow: 1, gh: 0.6 }, 'o'],
-    [114, { p: 'esRaise', glow: 1, gh: 0 }, 'o'], [124, { p: 'esRaise', glow: 1, hd: -18 }, 'sine'],
-    [128, { p: 'esSlamDown', glow: 1, gh: 1 }, 'snap'], [142, { p: 'esSlamDown', glow: 0.6, gh: 0.2 }],
-    [158, { p: 'esFinale', glow: 0.3, gh: 0 }, 'sine'], [172, { p: 'esFinale', glow: 0.2 }],
+    [0, { p: 'xrcThrust', glow: 1 }], [16, 'xrcThrustEnd', 'o'],
+    // quatro papéis saem da fieira para os pulsos e tornozelos dele
+    [18, 'xrcXFan', 'o'], [22, { p: 'xrcXFan', hB: [62, -40] }, 'snap'], [28, { p: 'xrcXFan', hB: [60, -6] }, 'snap'], [34, { p: 'xrcXFan', hB: [62, -40] }, 'snap'], [40, { p: 'xrcXFan', hB: [58, 4] }, 'snap'],
+    // as seis argolas saem do bastão erguido, uma a cada 15
+    [56, 'xrcXRaise', 'o'], [68, { p: 'xrcXRaise', hF: [22, -48] }], [70, { p: 'xrcXRaise', hF: [26, -40] }, 'snap'], [85, { p: 'xrcXRaise', hF: [26, -40] }, 'snap'], [100, { p: 'xrcXRaise', hF: [26, -40] }, 'snap'],
+    [115, { p: 'xrcXRaise', hF: [26, -40] }, 'snap'], [130, { p: 'xrcXRaise', hF: [26, -40] }, 'snap'], [145, { p: 'xrcXRaise', hF: [28, -36], glow: 1 }, 'snap'],
+    // o cesto acende; a mão entra no peito e puxa a alma
+    [160, { p: 'xrcAbrir', glow: 1 }, 'o'], [176, { p: 'xrcAbrir', glow: 1, hd: -24 }, 'sine'], [184, 'xrcXPull', 'o'], [190, { p: 'xrcXPull', gh: 0.8 }, 'snap'], [198, 'xrcXPullBack', 'o'],
+    // crava o vajra e bate o selo do tamanho de uma porta
+    [222, { p: 'xrcVajraW', glow: 1 }, 'o'], [232, { p: 'xrcXSlap', gh: 0.6 }, 'snap'], [XRC_X_FINAL, { p: 'xrcXSlap', hB: [62, -24] }, 'snap'], [262, { p: 'xrcXSlap', glow: 0.6 }], [282, 'xrcBow', 'o'], [XRC_X_LEN, 'ready', 'sine'],
   ],
   blend: 2,
 };
 
-CINE.grandSeal = {
-  len: 172, aAnim: 'cine.grandSeal',
-  vAnim: [[0, 'cineHit'], [8, 'cineBound'], [74, 'cineBoundJolt'], [82, 'cineBoundJolt'], [90, 'cineBoundJolt'], [100, 'cineBoundJolt']],
+CINE.xrcSeis = {
+  len: XRC_X_LEN, aAnim: 'cine.xrcSeis',
+  vAnim: [[0, 'cineHit'], [20, 'xrcBound'], [186, 'xrcOco'], [204, 'xrcBound']],
   setup(M, A, D) {
-    exBurnRings(M, A, D, ES_X_RING_BONUS);
-    const f = A.face, lim = ARENA.half - ARENA.wallPad - 70;
-    const vx = clamp(D.x + f * 16, -lim, lim);
-    const bx = vx - f * 96, cx = vx - f * 210;
+    xrcInit(M, A);
+    A.xrcXRings = A.xrcRings;
+    const f = A.face, lim = xrcLim() - 40;
+    const vx = clamp(D.x, -lim + 200, lim - 200), mx = clamp(vx - f * 160, -lim, lim);
+    emit(M, 'xrcXSetup', A, { target: D.slot, vx, mx, side: f, rings: A.xrcRings });
     return {
-      // o oponente é erguido pelo círculo de talismãs e fica preso no ar; cada pancada o empurra um pouco
-      v: [[0, D.x, D.y], [10, vx, -34, 'o'], [64, vx, -54, 'sine'], [74, vx, -54], [77, vx + f * 14, -56, 'o'], [82, vx + f * 6, -54],
-        [85, vx + f * 18, -56, 'o'], [90, vx + f * 10, -54], [93, vx + f * 24, -58, 'o'], [100, vx + f * 14, -56],
-        [104, vx + f * 34, -62, 'o'], [126, vx + f * 30, -64, 'sine'], [172, vx + f * 30, -64]],
-      // o monge reza onde está, corre até o oponente, bate quatro vezes, salta para trás e crava o selo
-      a: [[0, A.x, 0], [64, A.x, 0], [71, bx, 0, 'o'], [74, bx + f * 8, 0], [82, bx + f * 4, 0], [90, bx + f * 12, 0], [100, bx + f * 18, 0],
-        [106, lerp(bx, cx, 0.5), -46, 'o'], [112, cx, 0, 'i2'], [128, cx + f * 14, 0, 'o'], [172, cx + f * 14, 0]],
+      a: [[0, A.x, 0], [20, mx, 0, 'o'], [XRC_X_LEN, mx, 0]],
+      v: [[0, D.x, D.y], [20, vx, 0, 'o'], [60, vx, -18, 'o'], [180, vx, -24], [196, vx - f * 26, -30, 'o'], [XRC_X_FINAL - 1, vx, -20]],
     };
   },
   events: [
-    [4, 'esCircle'], [12, 'esWrap'],
-    [14, 'dmg', { dmg: 12, fx: 'holy', sfx: 'paper' }], [22, 'dmg', { dmg: 12, fx: 'holy', sfx: 'paper' }], [30, 'dmg', { dmg: 12, fx: 'holy', sfx: 'paper' }],
-    [38, 'esChant'], [56, 'dmg', { dmg: 16, fx: 'holyBig', sfx: 'sealBell', big: 1 }], [64, 'esDash'],
-    [74, 'dmg', { dmg: 18, fx: 'holy', sfx: 'L' }], [82, 'dmg', { dmg: 18, fx: 'holy', sfx: 'K' }],
-    [90, 'dmg', { dmg: 22, fx: 'holyBig', sfx: 'L' }], [100, 'dmg', { dmg: 30, fx: 'holyBig', sfx: 'H', big: 1 }], [100, 'exCineRip'],
-    [112, 'esGlyph'], [128, 'esSealBurst'],
+    [2, 'xrcXFolha'], [20, 'xrcXPapel'],
+    ...XRC_X_RINGS_AT.map((fr, i) => [fr - 4, 'xrcXArgola', { i }]),
+    ...XRC_X_RINGS_AT.map(fr => [fr, 'dmg', { dmg: XRC_X_RING, fx: 'xrcTinir', sfx: 'xrcRing', big: 1 }]),
+    [170, 'xrcXLuz'], [186, 'xrcXPuxar'], [190, 'dmg', { dmg: XRC_X_PULL, fx: 'xrcArranco', sfx: 'xrcArranco', big: 2 }], [204, 'xrcXEmbrulha'],
+    [226, 'xrcXCrava'], [232, 'xrcXSelo'], [280, 'xrcXFim'],
   ],
-  final: { f: 128, hit: { dmg: 120, stun: 44, kb: [700, -620], stop: 18, h: 'mid', fx: 'holyHuge', sfx: 'sealBell', big: 2, seal: 300 } },
-  cam: [[0, 'victim', 1.05], [12, 'victim', 1.3], [36, 'attacker', 1.3], [58, 'attacker', 1.2], [66, 'mid', 1.1], [102, 'mid', 1.05],
-    [112, 'victim', 0.7], [124, 'victim', 0.85], [128, 'victim', 1.25], [140, 'mid', 1.0]],
+  // o +6 por argola acesa (lidas na abertura) e o "depois": argolas em 1, luz fechada, papéis e alma zerados e o rival
+  // selado se viver. Papéis e alma são entidades sem corpo (sólidas): o startCine não as apaga, quem apaga é este roteiro
+  step(M, A, D, f) {
+    if (f === 1) {
+      for (const P of M.projectiles) if (!P.dead && (P.type === 'xrcPapel' || P.type === 'xrcAlma') && P.xrc === A.slot) killProj(M, P, 'cine');
+      A.xrcHold = 'nada'; A.xrcToll = 0;
+      if (A.xrcLuz) xrcLuzOff(M, A, 'cine');
+    }
+    if (f === XRC_X_FINAL - 1 && A.xrcXRings > 0 && D.hp > 1) {
+      const b = Math.min(A.xrcXRings * XRC_X_PER_RING, D.hp - 1);
+      D.hp -= b; D.comboDmg += b;
+      emit(M, 'xrcXBonus', A, { target: D.slot, dmg: b, rings: A.xrcXRings, px: D.x, py: D.y - 120 });
+    }
+    if (f === XRC_X_LEN - 2) {
+      A.xrcRings = XRC_RINGS_START; A.xrcXRings = 0; A.xrcLuz = 0; A.xrcDarkT = 0; A.xrcHold = 'nada'; A.xrcToll = 0;
+      if (D.hp > 0) D.sealT = Math.max(D.sealT, XRC_X_AFTER_SEAL);
+    }
+  },
+  final: { f: XRC_X_FINAL, hit: { dmg: XRC_X_SEAL, stun: 44, kb: [700, -420], akb: [700, -460], wb: true, stop: 18, h: 'mid', fx: 'xrcXSeloHit', sfx: 'xrcXSelo', big: 2 } },
+  cam: [[0, 'mid', 1.05], [20, 'mid', 0.95], [56, 'victim', 1.2], [70, 'victim', 1.3], [150, 'mid', 1.0], [168, 'attacker', 1.4], [186, 'mid', 1.15], [210, 'victim', 1.2], [226, 'mid', 1.0], [XRC_X_FINAL, 'victim', 1.35], [262, 'mid', 0.9], [XRC_X_LEN, 'mid', 1.0]],
 };
 
-// ---------- entrada e vitória ----------
-CHAR_DEFS.exorcist.anims.intro = {
-  k: [
-    [0, { p: 'esBow', hd: 26 }], [28, { p: 'esBow', hd: 20 }, 'sine'], [44, { p: 'esMudra', glow: 0.6 }, 'o'], [62, { p: 'esPlantW', glow: 0.6 }, 'o'],
-    [68, { p: 'esPlant', glow: 1 }, 'snap'], [90, { p: 'esPlant', glow: 0.4 }], [110, { p: 'ready', glow: 0 }, 'sine'],
-  ],
-  blend: 2,
-};
-CHAR_DEFS.exorcist.anims.victory = {
-  k: [[0, 'ready'], [10, 'esPlantW', 'o'], [16, { p: 'esPlant', glow: 0.8 }, 'snap'], [36, { p: 'esFinale', glow: 0.4 }, 'sine'], [62, { p: 'esBow', glow: 0.2 }, 'sine'], [100, { p: 'esBow', hd: 24, glow: 0 }]],
-  blend: 3,
-};
+// ---------- IA ----------
+// O plano comum (aiNeutral) joga o neutro com a tabela de golpes; este gancho decide antes dele o que é do rito:
+//  1. barra cheia: o supremo (o mesmo critério do plano comum);
+//  2. o rival atacando ao alcance: cala e deixa a defesa do plano comum agir;
+//  3. Corpo de Luz: recolhe com uma argola e sem alma; com a alma no halo, bate perto (cada acerto a toca);
+//  4. alma pregada: atrás dele, guarda a passagem e ata com o Estouro quando o rival chega perto dela (ou com dois toques,
+//     ou com o relógio no fim); à frente, ata com o Talismã se ela estiver mais perto que o rival, ou a toca com as argolas;
+//  5. sem alma: rival selado e perto, Arrancar ou um combo fluido (o último golpe arranca); prepara o chão (Selo aos Pés)
+//     com menos de dois papéis e o rival longe; sela de meia distância; três argolas e o rival selado ou caído: a luz.
+// (o rito tem de aparecer em mais da metade das partidas dos níveis 4 e 8: out/porte45/exorcist/equilibrio.mjs)
+const XRC_AI_P = { prep: 0.05, seal: 0.06, expel: 0.4, luz: 0.06, atar: 0.5, guard: 0.3 };
+const XRC_AI_FIN = [['L1', 'L2', 'LC'], ['LF', 'LF2', 'LCF'], ['LD', 'LD2', 'LCD'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['KD', 'KD2', 'KCD'], ['KB', 'KB2', 'KCB']];
+const XRC_AI_RING = [['L1', 'L2', 'H'], ['L1', 'L2', 'HU'], ['LU', 'LU2']];
+function xrcAiSuper(AI, F, O, dist) {
+  if (F.meter < 100) return false;
+  const C = charOf(F), cfg = AI.cfg;
+  if (cfg.iq) return aiSmartSuper(AI, F, O, C, dist, AI.seen[Math.max(0, AI.seen.length - 1 - Math.max(0, cfg.react))] || O);
+  const good = oppRecovering(O) || (dist < moveReach(C, 'X') * 0.8 && aiRand(AI) < 0.05);
+  return good && aiRand(AI) < cfg.superUse * 0.5;
+}
+function xrcAiLuz(AI, M, F, O, dist, S, R, route) {
+  if (F.xrcRings <= 1 && !S && R() < 0.1) return aiPress(AI, F, 'HD');
+  if (dist < 150 && R() < 0.35) return route(S ? XRC_AI_RING.concat(XRC_AI_FIN) : [['L1', 'L2', 'H'], ['K', 'HF'], ['HB']]);
+  if (dist >= 150 && dist < 300 && R() < 0.06) return aiPress(AI, F, 'SF');
+  return undefined;
+}
+function xrcAiSoul(AI, M, F, O, dist, S, R, walk, route) {
+  const behind = (F.x - S.px) * (O.x - F.x) > 0, dS = Math.abs(F.x - S.px), oS = Math.abs(O.x - S.px);
+  const toSoul = S.px > F.x ? IN.RIGHT : IN.LEFT;
+  // o Estouro ata de qualquer lado, a até 260: o prêmio vale mais que esperar os toques
+  if (dS <= XRC_SB_REACH - 30 && !(F.cd.SB > 0) && (F.xrcToll >= 1 || oS < 260 || F.xrcSoulT < 200 || R() < 0.35)) return aiPress(AI, F, 'SB');
+  // à frente e mais perto que o rival: o Talismã chega nela antes dele
+  if (!behind && dS < dist - 40 && dS < 360 && R() < XRC_AI_P.atar) return aiPress(AI, F, 'SN');
+  if (!behind && dS < 150 && F.xrcToll < XRC_TOUCH_MAX && R() < 0.3) return aiPress(AI, F, R() < 0.5 ? 'H' : 'L2');
+  // atrás dele: guarda a passagem; o rival chegando perto, recua para a alma (o Estouro alcança)
+  if (behind && dist < 150 && oS > 200 && R() < XRC_AI_P.guard) return route(R() < 0.5 ? [['L1', 'L2', 'H']] : [['K', 'K2', 'KC']]);
+  if (dS > XRC_SB_REACH - 60 && R() < 0.4) return walk(toSoul, 8);
+  return undefined;
+}
+function xrcAiPrep(AI, M, F, O, dist, R, route) {
+  const sealed = O.sealT > 0, list = xrcPapers(M, F), papers = list.length;
+  // há papel onde a alma pode ficar pregada (a até 700 u do rival)?
+  const pinable = list.some(Q => Math.abs(Q.px - O.x) <= XRC_SOUL_REACH);
+  if (sealed && F.xrcCd <= 0) {
+    // rival selado: arranca de perto, com menos pressa se não há papel onde pregar a alma (metade dos arrancos vai ao papel;
+    // parar para colar papel com o rival já selado custava mais do que valia)
+    if (dist < 120 && R() < (pinable ? XRC_AI_P.expel : XRC_AI_P.expel * 0.7)) return R() < 0.45 ? aiPress(AI, F, 'HB') : route(XRC_AI_FIN);
+    if (dist < 160 && !(F.cd.SB > 0) && R() < (pinable ? 0.12 : 0.04)) return aiPress(AI, F, 'SB');
+  }
+  if (F.xrcRings >= 3 && (sealed || O.st === 'down' || O.st === 'getup') && dist > 150 && dist < 350 && xrcCanLight(M, F) && R() < XRC_AI_P.luz) return aiPress(AI, F, 'HD');
+  if (papers === 0 && dist > 320 && R() < XRC_AI_P.prep * 1.5) return aiPress(AI, F, 'SD');
+  if (papers < XRC_PAPER_MAX && dist > 320 && R() < XRC_AI_P.prep) return aiPress(AI, F, 'SD');
+  if (!sealed && dist > 250 && dist < 420 && R() < XRC_AI_P.seal) return aiPress(AI, F, 'SN');
+  if (!sealed && dist > 180 && dist < 300 && R() < XRC_AI_P.seal * 0.5) return aiPress(AI, F, 'SF');
+  return undefined;
+}
+function xrcAiHook(AI, M, F, O, dist) {
+  if (F.xrcRound !== M.round || !aiFree(F)) return undefined;
+  if (xrcAiSuper(AI, F, O, dist)) return IN.SUPER;
+  if (O.st === 'attack' && O.mv && dist < moveReach(charOf(O), O.mv) + 60) return undefined;
+  const R = () => aiRand(AI), S = xrcSoulOf(M, F);
+  const walk = (bits, n) => { AI.plan = [{ bits, n }]; return bits; };
+  const route = list => aiStartCombo(AI, M, F, O, list[Math.floor(R() * list.length) % list.length]);
+  if (F.xrcLuz) return xrcAiLuz(AI, M, F, O, dist, S, R, route);
+  if (S && S.mode !== 'voo' && S.where === 'papel') return xrcAiSoul(AI, M, F, O, dist, S, R, walk, route);
+  if (S) return dist < 140 && R() < 0.2 ? route(XRC_AI_RING) : undefined;
+  return xrcAiPrep(AI, M, F, O, dist, R, route);
+}
 
-// a IA usa a barreira contra projéteis, o pilar como anti-aéreo, o círculo para sair de pressão
-// e o rosário para puxar de média distância
-Object.assign(AI_DATA.exorcist, {
-  far: ['SN'], mid: ['SN', 'HF', 'SF'], antiAir: ['SU', 'HU', 'LU'], reflect: 'SD', counter: 'SB',
-  combos: AI_DATA.exorcist.combos.concat([['L1', 'L2', 'SU'], ['K', 'SB']]),
-  punish: AI_DATA.exorcist.punish.concat([['L1', 'L2', 'SU']]),
-});
+AI_PLUS.exorcist = {
+  plan: 'poke', range: 150, keep: 300,
+  poke: ['L1', 'LF', 'LD', 'K', 'KD', 'LB'], far: ['SN'], mid: ['SN', 'SF', 'HF'], approach: ['HF', 'KF', 'LF'],
+  antiAir: ['SU', 'HU', 'LU', 'KU'],
+  combos: [['L1', 'L2', 'LC'], ['LF', 'LF2', 'LCF'], ['LD', 'LD2', 'LCD'], ['LU', 'LU2', 'LCU'], ['LB', 'LB2', 'LCB'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['KD', 'KD2', 'KCD'], ['KU', 'KU2', 'KCU'], ['KB', 'KB2', 'KCB'],
+    ['L1', 'L2', 'H'], ['L1', 'L2', 'HF'], ['K', 'HF'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH'], ['LB', 'HB']],
+  punish: [['L1', 'L2', 'LC'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['L1', 'L2', 'H'], ['HF']],
+  aiHook: xrcAiHook,
+};

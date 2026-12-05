@@ -56,6 +56,33 @@ export default {
     [A, B] = reset(240); GAME.run(1, IN.UP | IN.RIGHT); GAME.run(13); GAME.run(1, IN.SPECIAL); GAME.run(10); shot('no ar: ' + C.JS.name);
     [A, B] = reset(240); GAME.run(1, IN.UP | IN.RIGHT); GAME.run(13); GAME.run(1, IN.SPECIAL | IN.DOWN); GAME.run(10); shot('no ar ↓: ' + C.JSD.name); GAME.run(12); shot('areia no pouso');
   `,
+  // os mesmos pesados, chutes e aéreos no Lado Vermelho (o sangue tem peso: gotas, fios e brilho úmido)
+  destinyRubro: base + `
+    let A, B;
+    const golpe = (bits, n, nome, dist = 220) => { [A, B] = reset(dist); redNow(A); GAME.run(1, bits); GAME.run(n); shot('sangue: ' + nome); };
+    golpe(IN.LIGHT, 5, 'leve: ' + C.L1.name, 180);
+    golpe(IN.HEAVY, 15, 'pesado: ' + C.H.name);
+    golpe(IN.HEAVY | IN.RIGHT, 16, '→ pesado: ' + C.HF.name, 320);
+    golpe(IN.HEAVY | IN.UP, 11, '↑ pesado: ' + C.HU.name, 170);
+    golpe(IN.HEAVY | IN.DOWN, 16, '↓ pesado: ' + C.HD.name, 300);
+    golpe(IN.HEAVY | IN.LEFT, 18, '← pesado: ' + C.HB.name, 260);
+    golpe(IN.KICK, 8, 'chute: ' + C.K.name, 120);
+    golpe(IN.KICK | IN.UP, 9, '↑ chute: ' + C.KU.name, 130);
+    golpe(IN.LIGHT | IN.DOWN, 7, '↓ leve: ' + C.LD.name, 170);
+    [A, B] = reset(240); redNow(A); GAME.run(1, IN.UP | IN.RIGHT); GAME.run(13); GAME.run(1, IN.SPECIAL); GAME.run(10); shot('sangue no ar: ' + C.JS.name);
+    [A, B] = reset(240); redNow(A); GAME.run(1, IN.UP | IN.RIGHT); GAME.run(13); GAME.run(1, IN.SPECIAL | IN.DOWN); GAME.run(10); shot('sangue no ar ↓: ' + C.JSD.name); GAME.run(12); shot('sangue: areia no pouso');
+  `,
+  // a seleção (o boneco, sem simulação) e o grimório: os dois desenham o Destiny sem luta em volta
+  destinySelecao: `
+    GAME.screen('select', { mode: 'cpu' }); GAME.frames(30);
+    SelectScreen.setTab('mergies'); SelectScreen.cursor[0] = ROSTER_ORDER.indexOf('destiny'); GAME.frames(150); shot('seleção: Destiny');
+    GAME.frames(90); shot('seleção: Destiny, depois');
+    GAME.screen('moves', { char: 'destiny' }); GAME.frames(40); shot('grimório');
+    for (let i = 0; i < 6; i++) MoveListScreen.move(1);
+    GAME.frames(60); shot('grimório: rolado');
+    for (let i = 0; i < 14; i++) MoveListScreen.move(1);
+    GAME.frames(60); shot('grimório: mais');
+  `,
   // combos fluidos: três momentos de cada
   destiny3: base + `
     const TRIES = [['L1', IN.LIGHT, 0], ['LF', IN.LIGHT, IN.RIGHT], ['LD', IN.LIGHT, IN.DOWN], ['LU', IN.LIGHT, IN.UP], ['LB', IN.LIGHT, IN.LEFT], ['K', IN.KICK, 0], ['KF', IN.KICK, IN.RIGHT], ['KD', IN.KICK, IN.DOWN], ['KU', IN.KICK, IN.UP], ['KB', IN.KICK, IN.LEFT]];

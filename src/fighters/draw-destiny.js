@@ -279,11 +279,17 @@ function drawDtnMask(ctx, H, pal, t, heat, crack) {
   drawDtnAnkh(ctx, v[0], v[1], sz * 0.8, rot, pal.eye, pal.eye);
   ctx.globalAlpha = pulse * 0.9;
   drawDtnAnkh(ctx, v[0], v[1], sz * 0.42, rot, pal.eyeHot, pal.eyeHot);
-  ctx.globalCompositeOperation = 'lighter';
-  const R = hr * (0.9 + heat * 0.5), gl = ctx.createRadialGradient(v[0], v[1], 0, v[0], v[1], R);
-  gl.addColorStop(0, `rgba(${pal.rgb},${0.34 + heat * 0.3})`); gl.addColorStop(1, `rgba(${pal.rgb},0)`);
-  ctx.fillStyle = gl; circle(ctx, v[0], v[1], R); ctx.fill();
   ctx.restore();
+  // o brilho do visor (sprites em cache): halo, miolo e, quando ele aquece, o risco horizontal de lente
+  const R = hr * (0.9 + heat * 0.5), red = pal.u > 0.5;
+  dtnGlow(ctx, v[0], v[1], R, red, 0.34 + heat * 0.3, 'halo');
+  dtnGlow(ctx, v[0], v[1], R * 0.4, red, (0.3 + heat * 0.5) * pulse, 'core');
+  if (heat > 0.3) {
+    const L = dtnLitOf(red), a = (heat - 0.3) * 0.9 * pulse, op = ctx.globalCompositeOperation, ga = ctx.globalAlpha;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * a;
+    ctx.drawImage(SpriteCache.soft(L.core[0], L.core[1], L.core[2]), v[0] - R * 2.6, v[1] - R * 0.12, R * 5.2, R * 0.24);
+    ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
+  }
   // a cobra da testa
   const u0 = p(0.82, 0.62), u1 = p(0.98, 0.98), u2 = p(1.14, 1.02);
   ctx.lineCap = 'round'; ctx.strokeStyle = pal.line; ctx.lineWidth = hr * 0.22; poly(ctx, catmullPts([u0, u1, u2], 3)); ctx.stroke();
@@ -383,14 +389,16 @@ function drawDtnCape(ctx, ex, S, shift, alpha) {
 }
 
 // ---------- ankhs em órbita ----------
-// só as que ele já ganhou (ouro) ou os stacks (sangue). Atrás do corpo com depth < 0; na frente com depth > 0
+// só as que ele já ganhou (ouro) ou os stacks (sangue). Atrás do corpo com depth < 0; na frente com depth > 0. Metal de
+// verdade (o reflexo corre quando giram), mais brilho na frente, e a centelha na que acabou de chegar
 function drawDtnOrbit(ctx, ex, pal, front) {
-  const { swarm, halo, lit, litPop } = ex;
+  const { swarm, halo, lit, litPop } = ex, red = pal.u > 0.5;
   for (let i = 0; i < lit && i < DTN_ORBIT_N; i++) {
     const q = swarm.items[i];
     if ((q.depth > 0) !== front) continue;
-    const k = 0.78 + 0.28 * q.depth, pop = i === lit - 1 ? 1 + litPop * 0.9 : 1;
-    drawDtnAnkhPal(ctx, q.x, q.y, 14 * k * pop, q.a * 0.4 + Math.sin(ex.t * 0.04 + i) * 0.3, pal);
+    const k = 0.78 + 0.28 * q.depth, pop = i === lit - 1 ? 1 + litPop * 0.9 : 1, rot = q.a * 0.4 + Math.sin(ex.t * 0.04 + i) * 0.3;
+    drawDtnAnkhLit(ctx, q.x, q.y, 14 * k * pop, rot, pal, front ? 0.35 + 0.2 * q.depth : 0.12, Math.sin(ex.t * 0.05 + i * 1.3) * 0.8);
+    if (pop > 1.05) dtnGlint(ctx, q.x, q.y - 6, 30 * litPop, red, litPop, ex.t * 0.1);
   }
   for (const q of halo.items) {
     if ((q.depth > 0) !== front) continue;

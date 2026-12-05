@@ -48,10 +48,17 @@ FXD.dtnFurySky = {
       for (let i = 0; i <= 12; i++) ctx.lineTo(x0 + w * i / 12, -(q ? 16 : 40) - Math.sin(i * 1.3 + q * 2) * (q ? 10 : 18) - Math.sin(i * 3.1) * 6);
       ctx.lineTo(x1, 0); ctx.closePath(); ctx.fill();
     }
-    // os sinais que correm pelo céu
-    ctx.globalAlpha = inn * out * 0.5;
-    const col = red > 0.5 ? '#ff7a6a' : '#ffe39a';
-    for (let i = 0; i < 16; i++) dtnGlyph(ctx, i, x0 + ((i * 183 + env.time * 40) % w), top * (0.8 + (i % 3) * 0.08), 16, col);
+    // os raios que nascem do horizonte (a noite dourada tem luz por trás)
+    ctx.globalAlpha = inn * out;
+    dtnRaysAt(ctx, V.x(0.5), 20, -top * 1.4, env.time * 0.05, red > 0.5, 0.17);
+    dtnGlow(ctx, V.x(0.5), 0, -top * 0.8, red > 0.5, 0.28, 'deep');
+    // os sinais que correm pelo céu: cada um se escreve, acende e apaga, em sequência
+    const pal = dtnPal(red);
+    for (let i = 0; i < 16; i++) {
+      const ph = (env.time * 0.45 + i * 0.137) % 1, u = clamp(ph * 3, 0, 1), lit = Math.sin(clamp(ph * 1.6, 0, 1) * Math.PI);
+      ctx.globalAlpha = inn * out * (0.35 + lit * 0.45);
+      dtnGlyphLit(ctx, i, x0 + ((i * 183 + env.time * 40) % w), top * (0.8 + (i % 3) * 0.08), 16, pal, u, lit);
+    }
     ctx.globalAlpha = 1;
   },
 };
@@ -75,17 +82,25 @@ FXD.dtnFuryColumn = {
     const V = dtnView(ctx), up = Ease.o(clamp((age - e.delay) / 0.6, 0, 1)), fade = e.gone === undefined ? 1 : clamp(1 - (Effects.time - e.gone) / 0.4, 0, 1), red = Supreme.dtnSky && Supreme.dtnSky.red || 0, pal = dtnPal(red), H = -V.top * e.hk * up, x = V.x(e.u), W = 26, Wt = 20;
     if (H < 8) return;
     ctx.globalAlpha = fade;
-    const g = ctx.createLinearGradient(x - W, 0, x + W, 0);
-    g.addColorStop(0, pal.metalLo); g.addColorStop(0.35, pal.metal); g.addColorStop(0.6, pal.metalHi); g.addColorStop(1, pal.metalLo);
-    ctx.fillStyle = g; ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x - W, 0); ctx.lineTo(x - Wt, -H); ctx.lineTo(x + Wt, -H); ctx.lineTo(x + W, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    dtnPool(ctx, x, 90, red > 0.5, 0.6);
+    ctx.save();
+    ctx.translate(x, 0); ctx.scale(W, 1);
+    ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(-Wt / W, -H); ctx.lineTo(Wt / W, -H); ctx.lineTo(1, 0); ctx.closePath();
+    ctx.fillStyle = dtnColumnGrad(ctx, pal); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 3; ctx.stroke();
     ctx.fillStyle = pal.stripe;
     ctx.fillRect(x - Wt - 4, -H, Wt * 2 + 8, 14); ctx.fillRect(x - W, -14, W * 2, 14);
     ctx.save();
     ctx.beginPath(); ctx.rect(x - W, -H, W * 2, H); ctx.clip();
-    for (let i = 0; i < 9; i++) dtnGlyph(ctx, i + Math.round(e.u * 10), x, -30 - i * 38, 11, pal.ankhInk);
+    // os sinais acendem de baixo para cima conforme a coluna sobe, e uma onda de luz sobe por eles de tempos em tempos
+    for (let i = 0; i < 9; i++) {
+      const yy = -30 - i * 38, on = clamp((H + yy) / 40, 0, 1), wave = Math.max(0, Math.sin(env.time * 3 - i * 0.6 + e.u * 6)) ** 4;
+      dtnGlyphLit(ctx, i + Math.round(e.u * 10), x, yy, 11, pal, on, on * (0.35 + wave * 0.65));
+    }
     ctx.restore();
-    drawDtnAnkhPal(ctx, x, -H - 24 + Math.sin(env.time * 2 + e.u * 9) * 4, 20, 0, pal);
+    const ay = -H - 24 + Math.sin(env.time * 2 + e.u * 9) * 4;
+    drawDtnAnkhLit(ctx, x, ay, 20, 0, pal, 0.8, Math.sin(env.time * 1.5 + e.u * 5) * 0.8);
   },
 };
 
@@ -156,8 +171,12 @@ function drawDtnGod(ctx, kind, x, H, f, up, strike, a, pal, red, t) {
   const g = ctx.createLinearGradient(0, -1, 0, 0);
   g.addColorStop(0, fillTop); g.addColorStop(1, fillBot);
   ctx.fillStyle = g; ctx.strokeStyle = rim; ctx.lineWidth = 4.5 / H;
-  dtnGodBody(ctx); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); DTN_GOD_HEADS[kind](ctx); ctx.fill(); ctx.stroke();
+  dtnGodBody(ctx); DTN_GOD_HEADS[kind](ctx); ctx.fill(); ctx.stroke();
+  // a luz de contorno: o halo do ouro em volta da silhueta, largo e fraco, e um fio quase branco por cima
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `rgba(${dtnLitOf(red > 0.5).halo},0.22)`; ctx.lineWidth = 16 / H; ctx.stroke();
+  ctx.strokeStyle = `rgba(${dtnLitOf(red > 0.5).core},0.55)`; ctx.lineWidth = 1.6 / H; ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
   // o colar largo e a saia listrada: é o que faz o corpo não ser só uma mancha
   ctx.lineWidth = 7 / H; ctx.strokeStyle = rim; ctx.beginPath(); ctx.arc(0, -0.61, 0.09, 0.2, Math.PI - 0.2); ctx.stroke();
   ctx.lineWidth = 3 / H; ctx.strokeStyle = hi; ctx.beginPath(); ctx.arc(0, -0.61, 0.065, 0.3, Math.PI - 0.3); ctx.stroke();
@@ -170,11 +189,11 @@ function drawDtnGod(ctx, kind, x, H, f, up, strike, a, pal, red, t) {
   // os braços: o de trás parado, o da frente golpeia
   dtnGodArm(ctx, H, dtnP(-0.15, -0.54), lerp(-2.6, -2.4, strike), 0.22, 0.03, fillBot, rim, hi, null, strike, pal);
   dtnGodArm(ctx, H, dtnP(0.15, -0.54), lerp(P.from, P.to, Ease.i2(strike)), P.L, 0.032, fillTop, rim, hi, DTN_GOD_ITEMS[kind], strike, pal);
-  // o brilho nos olhos
-  ctx.globalCompositeOperation = 'lighter';
-  const ex = E[0] * H, ey = E[1] * H, R = H * 0.05, gl = ctx.createRadialGradient(ex, ey, 0, ex, ey, R);
-  gl.addColorStop(0, `rgba(${pal.rgb},0.9)`); gl.addColorStop(1, `rgba(${pal.rgb},0)`);
-  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(ex, ey, R, 0, TAU); ctx.fill();
+  // o brilho nos olhos (sprites em cache) e o risco de lente quando o deus golpeia
+  const ex = E[0] * H, ey = E[1] * H, R = H * 0.05;
+  dtnGlow(ctx, ex, ey, R * 1.3, red > 0.5, 0.9, 'halo');
+  dtnGlow(ctx, ex, ey, R * 0.45, red > 0.5, 1, 'core');
+  if (strike > 0.3) dtnGlint(ctx, ex, ey, R * 2.6 * strike, red > 0.5, strike, 0);
   ctx.restore();
 }
 FXD.dtnGodFx = {
@@ -232,16 +251,20 @@ FXD.dtnSlashBig = {
     ctx.translate(e.x, e.y); ctx.rotate(e.a);
     ctx.globalAlpha = Math.min(1, (1 - k) * 3);
     const blade = (q, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-L / 2, 0); ctx.quadraticCurveTo(0, -W * q, L / 2, 0); ctx.quadraticCurveTo(0, W * q * 0.5, -L / 2, 0); ctx.closePath(); ctx.fill(); };
-    blade(1.3, pal.ankhInk); blade(1, pal.ankh); blade(0.5, '#ffffff');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.scale(1, 2.6); blade(1, `rgba(${DTN_LIT.gold.halo},0.3)`); ctx.restore();
+    blade(1.3, pal.ankhInk); blade(1, pal.ankh);
+    ctx.globalCompositeOperation = 'lighter'; blade(0.5, DTN_LIT.gold.hot);
+    ctx.globalCompositeOperation = 'source-over';
+    dtnGlint(ctx, L * (k - 0.5), 0, W * 3, false, 1 - k, 0);
   },
 };
+// os sinais de Thoth explodem em luz: cada um se escreve enquanto voa para fora, aceso
 FXD.dtnGlyphHit = {
   life: 0.55, layer: 'front',
   draw(ctx, e, age) {
     const k = age / e.life, R = 40 + Ease.o(k) * 180, pal = dtnPal(0), x = e.x + Math.cos(e.a) * R, y = e.y + Math.sin(e.a) * R;
     ctx.globalAlpha = Math.min(1, (1 - k) * 2.6);
-    dtnGlyph(ctx, e.i, x, y, 24 * (1 - k * 0.4), pal.ankhInk);
-    dtnGlyph(ctx, e.i, x, y, 20 * (1 - k * 0.4), pal.ankhHi);
+    dtnGlyphLit(ctx, e.i, x, y, 22 * (1 - k * 0.4), pal, clamp(k * 4, 0, 1), 1 - k * 0.5);
   },
 };
 // a chuva: ankhs 3D de verdade, que vêm do alto para cima da câmera e quicam no chão
@@ -258,14 +281,16 @@ FXD.dtnSunFalling = {
   layer: 'back', life: DTN_FALL_F / 60 + 0.2,
   draw(ctx, e, age, env) {
     const u = clamp(age / (DTN_FALL_F / 60), 0, 1), y = lerp(DTN_SUN_START_Y, -160, Ease.i2(u)), R = DTN_SUN_R * (1 + u * 0.8), red = (Supreme.dtnSky && Supreme.dtnSky.red) || 0, pal = dtnPal(red), x = e.x;
+    // a luz que ele joga no chão cresce enquanto ele desce, e o ar treme de calor embaixo dele
+    dtnPool(ctx, x, R * (1.2 + u * 1.6), red > 0.5, 0.4 + u * 0.6);
+    dtnHeat(ctx, x, -10, R * 1.6, Math.max(60, -y - R), env.time, 0.6 + u * 0.4, red > 0.5);
     drawDtnSunDisc(ctx, x, y, R, env.time * 3, pal);
-    // o anel de sinais em volta, girando cada vez mais depressa
+    // o anel de sinais em volta, girando cada vez mais depressa, acesos
     ctx.save();
     ctx.translate(x, y);
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * TAU + env.time * (0.6 + u * 3), q = R * 1.62;
-      dtnGlyph(ctx, i, Math.cos(a) * q, Math.sin(a) * q, R * 0.09, pal.ankhInk);
-      dtnGlyph(ctx, i, Math.cos(a) * q, Math.sin(a) * q, R * 0.07, pal.ankhHi);
+      dtnGlyphLit(ctx, i, Math.cos(a) * q, Math.sin(a) * q, R * 0.08, pal, 1, 0.6 + u * 0.4);
     }
     ctx.restore();
     // o ar queimando embaixo
@@ -309,6 +334,7 @@ Supreme.extra.dtnFuryImpact = (e, G, A, D, av) => {
   Kairos.debris('tile', x, -10, 14, { spread: 170, speed: 1000, size: 18, colors: [0xb08a50, 0x8a6a3a], life: 1.6, vz: 400 });
   Kairos.debris('drop', x, -40, 16, { spread: 240, speed: 980, size: 9, color: DTN_BLOOD_HEX, life: 1.2 });
   Kairos.gust(x, 2000, 1400);
+  Effects.spawn('dtnSunDome', { x });
   Effects.spawn('dtnRing', { x, y: -3, r0: 80, r1: 1200, w: 24, squash: 0.2, red: true, life: 0.7 });
   Effects.spawn('dtnRing', { x, y: -160, r0: 60, r1: 800, w: 18, red: true, life: 0.55 });
   Effects.spawn('dtnStar', { x, y: -100, r: 340, red: true, n: 18, life: 0.34 });
@@ -359,8 +385,12 @@ FXD.dtnRiteSky = {
     ctx.fillStyle = g; ctx.fillRect(x0, DTN_SKY_TOP * 2, x1 - x0, -DTN_SKY_TOP * 2);
     // a lua de sangue, grande e opaca: é contra ela que os corpos vermelhos aparecem
     const mx = (x0 + x1) / 2, my = V.top * 0.56, mR = -V.top * 0.46 * inn, mg = ctx.createRadialGradient(mx - 40, my - 40, 40, mx, my, mR);
+    dtnGlow(ctx, mx, my, mR * 1.7, true, 0.5, 'deep');
+    dtnGlow(ctx, mx, my, mR * 1.25, true, 0.35, 'halo');
     mg.addColorStop(0, '#e8a07e'); mg.addColorStop(0.7, '#b5503c'); mg.addColorStop(1, '#6c1c1c');
     ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mR, 0, TAU); ctx.fill();
+    // a borda da lua acesa, de um lado só
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,200,180,0.35)'; ctx.lineWidth = Math.max(2, mR * 0.03); ctx.beginPath(); ctx.arc(mx, my, mR * 0.985, -2.9, -0.7); ctx.stroke(); ctx.restore();
     const rr = rng(9);
     ctx.fillStyle = '#0c0204';
     for (let i = 0; i < 14; i++) { const x = x0 + rr() * (x1 - x0), w = 60 + rr() * 120, h = 40 + rr() * 120; ctx.beginPath(); ctx.moveTo(x - w, 0); ctx.quadraticCurveTo(x, -h, x + w, 0); ctx.closePath(); ctx.fill(); }
@@ -383,7 +413,12 @@ FXD.dtnStakeFly = {
     const fly = 0.12, u = clamp(age / fly, 0, 1), tx = S.hip[0] + e.ox, ty = lerp(S.hip[1], S.neck[1], e.oy), x = lerp(tx + e.dx, tx, Ease.i2(u)), y = lerp(ty + e.dy, ty, Ease.i2(u)), rot = Math.atan2(ty - (ty + e.dy), tx - (tx + e.dx)) - Math.PI / 2, pal = dtnPal(1), out = clamp((e.life - age) / 0.2, 0, 1), gone = !(G.M.cine && G.M.cine.id === 'dtnBloodRite');
     if (gone) { e.life = Math.min(e.life, age); return; }
     ctx.globalAlpha = out;
-    drawDtnAnkhPal(ctx, x, y, 34, rot, pal);
+    if (u < 1) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(238,36,54,0.55)'; ctx.lineWidth = 14; poly(ctx, [[lerp(tx + e.dx, x, 0.4), lerp(ty + e.dy, y, 0.4)], [x, y]]); ctx.stroke();
+      ctx.restore();
+    } else if (age < fly + 0.12) dtnGlint(ctx, tx, ty, 60, true, 1 - (age - fly) / 0.12, rot);
+    drawDtnAnkhLit(ctx, x, y, 34, rot, pal, u < 1 ? 0.9 : 0.45 + Math.sin(age * 6) * 0.15, Math.sin(age * 3) * 0.7);
   },
 };
 const DTN_STAKES = [[-22, 0.8, -420, -320], [24, 0.5, 440, -280], [-16, 0.2, -440, 180], [18, 0.7, 380, -420]];
@@ -402,16 +437,15 @@ FXD.dtnRiteHeartFx = {
     const S = e.view && e.view.S, pal = dtnPal(1);
     if (!S || !(G.M.cine && G.M.cine.id === 'dtnBloodRite')) return;
     const u = Ease.o(clamp(age / 0.4, 0, 1)), from = dtnMid(S.hip, S.neck, 0.6), to = e.to(), x = lerp(from[0], to[0], u), y = lerp(from[1], to[1], u), beat = 1 + Math.pow(Math.max(0, Math.sin(age * 9)), 8) * 0.28;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 90);
-    g.addColorStop(0, 'rgba(255,50,50,0.5)'); g.addColorStop(1, 'rgba(255,50,50,0)');
-    ctx.fillStyle = g; circle(ctx, x, y, 90); ctx.fill();
-    ctx.restore();
-    // o fio de sangue que liga o peito ao coração
+    // a luz do coração (sprites em cache) pulsa com a batida
+    dtnGlow(ctx, x, y, 90 * beat, true, 0.6, 'deep');
+    dtnGlow(ctx, x, y, 60 * beat, true, 0.55, 'halo');
+    // o fio de sangue que liga o peito ao coração, com o brilho úmido
     ctx.strokeStyle = '#2a0408'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.quadraticCurveTo((from[0] + x) / 2, y + 30, x, y); ctx.stroke();
-    ctx.strokeStyle = '#d8152c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.quadraticCurveTo((from[0] + x) / 2, y + 30, x, y); ctx.stroke();
+    ctx.strokeStyle = '#d8152c'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,180,170,0.8)'; ctx.lineWidth = 1; ctx.save(); ctx.translate(-0.8, -1); ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.quadraticCurveTo((from[0] + x) / 2, y + 30, x, y); ctx.stroke(); ctx.restore();
     drawDtnHeart(ctx, x, y, 44, pal, beat);
+    dtnGlint(ctx, x - 14, y - 18, 30, true, 0.5 + (beat - 1) * 2, 0.3);
   },
 };
 Supreme.extra.dtnRiteHeart = (e, G, A, D, av, dv) => {

@@ -1,7 +1,8 @@
 // Efeitos de Destiny: a linguagem dos impactos é sempre a mesma peça em duas cores. Ankhs de ouro e sol na forma dourada; ankhs
-// vermelhas e gotas opacas no Lado Vermelho. Tudo opaco, com contorno de tinta, para ler em palco claro; os brilhos só por cima.
-// Aqui ficam os golpes (`mvfx`), os impactos e os eventos das mecânicas. Feitiços maiores em destiny-spells.js; as duas
-// cinemáticas em destiny-cine.js.
+// vermelhas e gotas com peso no Lado Vermelho. Em camadas (5/12/2026): tinta fina por fora para ler em palco claro, metal com
+// reflexo que corre pela peça e a luz por cima (miolo quase branco, halo, poça no chão), em sprites e gradientes de cache
+// (destiny-extra.js). O tempo é antecipação, contato e dissipação. Aqui ficam os golpes (`mvfx`), os impactos e os eventos
+// das mecânicas. Feitiços maiores em destiny-spells.js; as duas cinemáticas em destiny-cine.js.
 'use strict';
 
 const DTN_GOLD_HEX = 0xffc93a, DTN_GOLD2_HEX = 0xfff0b0, DTN_BLOOD_HEX = 0xd8152c, DTN_BLOOD2_HEX = 0x4a0509, DTN_SAND_HEX = 0xd9b064;
@@ -25,120 +26,173 @@ const dtnPalOf = F => dtnPal(F && F.dtnRedT > 0 ? 1 : 0);
 const dtnHexOf = red => (red ? [DTN_BLOOD_HEX, DTN_BLOOD_HEX, DTN_BLOOD2_HEX] : [DTN_GOLD_HEX, DTN_GOLD_HEX, DTN_GOLD2_HEX]);
 const dtnRgbOf = red => (red ? [235, 40, 55] : [255, 205, 80]);
 
-// faíscas e grãos: ouro que flutua, sangue que cai
+// faíscas e grãos: ouro que flutua (riscos claros e brasas de luz que sobem devagar), sangue que cai pesado
 function dtnMotes(x, y, n, dir, red, sp = 420, spread = 170) {
-  if (red) Particles.burst(PT.BLOOD, x, y, n, { dir, spread, speed: sp, size: 5, life: 0.6, drag: 0.8, grav: 1400, rgb: [200, 18, 40] });
-  else Particles.burst(PT.SPARK, x, y, n, { dir, spread, speed: sp, size: 2.6, life: 0.65, drag: 2, grav: 200, rgb: [255, 214, 110] });
+  if (red) {
+    Particles.burst(PT.BLOOD, x, y, n, { dir, spread, speed: sp, size: 5, life: 0.6, drag: 0.8, grav: 1400, rgb: [200, 18, 40] });
+    Particles.burst(PT.GLOW, x, y, Math.ceil(n / 3), { dir, spread, speed: sp * 0.3, size: 7, life: 0.4, drag: 3, alpha: 0.5, rgb: [220, 24, 44] });
+    return;
+  }
+  Particles.burst(PT.STREAK, x, y, n, { dir, spread, speed: sp * 1.1, size: 2.2, life: 0.42, drag: 2.6, grav: 260, rgb: [255, 228, 150] });
+  Particles.burst(PT.GLOW, x, y, Math.ceil(n / 2), { dir, spread, speed: sp * 0.4, size: 6, life: 0.7, drag: 2.4, grav: -70, alpha: 0.8, rgb: [255, 196, 70] });
 }
+// areia com volume: nuvem larga atrás, poeira miúda e rápida na frente e grãos que voam esticados pela velocidade
 function dtnSand(x, y, n, dir, sp = 300, spread = 150, red = false) {
-  Particles.burst(PT.DUST, x, y, n, { dir, spread, speed: sp, size: 15, life: 0.55, alpha: 0.5, grow: 1.5, drag: 3.2, rgb: red ? [120, 24, 30] : [214, 172, 96] });
-  Particles.burst(PT.DEBRIS, x, y, Math.ceil(n / 2), { dir, spread, speed: sp * 1.4, size: 3, life: 0.8, drag: 0.8, grav: 1200, spin: 8, rgb: red ? [90, 12, 18] : [176, 132, 62] });
+  Particles.burst(PT.DUST, x, y, Math.ceil(n * 0.6), { dir, spread, speed: sp * 0.7, size: 20, life: 0.7, alpha: 0.34, grow: 1.7, drag: 3, rgb: red ? [96, 16, 22] : [196, 150, 82] });
+  Particles.burst(PT.DUST, x, y, Math.ceil(n * 0.6), { dir, spread, speed: sp * 1.2, size: 9, life: 0.45, alpha: 0.5, grow: 1.2, drag: 3.6, rgb: red ? [140, 28, 36] : [232, 196, 120] });
+  Particles.burst(PT.STREAK, x, y, n, { dir, spread, speed: sp * 1.6, size: 1.8, life: 0.55, drag: 1.4, grav: 1100, rgb: red ? [176, 24, 40] : [246, 214, 142] });
+  Particles.burst(PT.DEBRIS, x, y, Math.ceil(n / 3), { dir, spread, speed: sp * 1.4, size: 3, life: 0.8, drag: 0.8, grav: 1200, spin: 8, rgb: red ? [90, 12, 18] : [176, 132, 62] });
 }
 
 // ---------- formas ----------
-// estrela de impacto opaca: tinta por baixo, cor, miolo claro; é a mesma peça nas duas formas
+const DTN_NEEDLE_A = new Float32Array(24), DTN_NEEDLE_L = new Float32Array(24);   // rascunho das agulhas (sem alocar por quadro)
+// o clarão do impacto, em três tempos: o contato acende (miolo quase branco e halo), as agulhas finas marcam o ponto e se
+// soltam para fora, e o brilho de quatro pontas gira e some. A tinta fina das agulhas segura a leitura em palco claro
 FXD.dtnStar = {
   life: 0.2, layer: 'front',
   draw(ctx, e, age) {
-    const k = age / e.life, grow = Ease.o(Math.min(1, age / 0.05)), rr = rng(e.seed), n = e.n || 11, R = e.r * grow * (1 + k * 0.2), a0 = e.rot !== undefined ? e.rot : rr() * TAU, pal = dtnPal(e.red ? 1 : 0);
+    const k = age / e.life, rr = rng(e.seed), n = e.n || 11, red = !!e.red, pal = dtnPal(red ? 1 : 0), a0 = e.rot !== undefined ? e.rot : rr() * TAU;
+    const pop = Ease.o(Math.min(1, age / 0.04)), R = e.r * pop, fade = Math.min(1, (1 - k) * 2.2);
+    ctx.globalAlpha = fade;
+    // clarão grande demais vira uma mancha no quadro de impacto: a luz cresce menos que a estrela
+    dtnLight(ctx, e.x, e.y, R * 1.3 * (1 + k * 0.5), red, (0.85 - k * 0.5) * Math.min(1, 55 / Math.max(1, e.r)));
     ctx.translate(e.x, e.y);
-    const lens = Array.from({ length: n }, () => 0.62 + rr() * 0.8);
-    const star = (q, inner) => {
+    // agulhas: as maiores alternam com as menores, e elas se afastam do centro enquanto apagam
+    const m = Math.min(n, DTN_NEEDLE_A.length);
+    for (let i = 0; i < m; i++) { DTN_NEEDLE_A[i] = a0 + i / m * TAU + (rr() - 0.5) * 0.25; DTN_NEEDLE_L[i] = (i % 2 ? 0.72 : 1.15) * (0.8 + rr() * 0.45); }
+    const needles = (grow, w) => {
       ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const a = a0 + i / n * TAU, b = a + Math.PI / n, r = R * lens[i] * q;
-        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.lineTo(Math.cos(b) * R * inner * q, Math.sin(b) * R * inner * q);
+      for (let i = 0; i < m; i++) {
+        const a = DTN_NEEDLE_A[i], len = R * DTN_NEEDLE_L[i] * (1 + k * 0.3) * grow;
+        const r0 = R * (0.12 + k * 0.55), ww = R * w * (i % 2 ? 0.7 : 1) * (1 - k * 0.6), c = Math.cos(a), s = Math.sin(a);
+        ctx.moveTo(c * r0 - s * ww, s * r0 + c * ww); ctx.lineTo(c * len, s * len); ctx.lineTo(c * r0 + s * ww, s * r0 - c * ww); ctx.closePath();
       }
-      ctx.closePath(); ctx.fill();
     };
-    ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
-    ctx.fillStyle = pal.ankhInk; star(1.14, 0.4);
-    ctx.fillStyle = pal.ankh; star(1, 0.36);
-    ctx.fillStyle = pal.ankhHi; star(0.62 * (1 - k * 0.4), 0.42);
-    ctx.fillStyle = '#ffffff'; star(0.3 * (1 - k * 0.6), 0.5);
+    ctx.lineJoin = 'round';
+    needles(1, 0.07);
+    ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = pal.ankh; ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    needles(0.86, 0.03);
+    ctx.fillStyle = dtnLitOf(red).hot; ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    dtnGlint(ctx, 0, 0, R * 1.3 * (1 - k * 0.5), red, 1 - k, a0 + k * 0.7);
   },
 };
-// anel opaco com contorno, deitável no chão
+// anel de choque de luz: banda larga e fraca (aditiva), fio de ouro e tinta fina por fora; deitável no chão
 FXD.dtnRing = {
   life: 0.3, layer: 'front',
   draw(ctx, e, age) {
-    const k = age / e.life, r = lerp(e.r0, e.r1, Ease.o(k)), pal = dtnPal(e.red ? 1 : 0), w = (e.w || 6) * (1 - k * 0.7);
+    const k = age / e.life, r = lerp(e.r0, e.r1, Ease.o(k)), red = !!e.red, pal = dtnPal(red ? 1 : 0), L = dtnLitOf(red), w = (e.w || 6) * (1 - k * 0.75);
     ctx.translate(e.x, e.y); ctx.scale(1, e.squash || 1);
-    ctx.globalAlpha = Math.min(1, (1 - k) * 2);
-    for (const [lw, col] of [[w * 1.8, pal.ankhInk], [w, pal.ankh], [w * 0.34, pal.ankhHi]]) { ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
+    const fade = Math.pow(1 - k, 1.3);
+    ctx.globalAlpha = fade * 0.55;
+    ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = Math.max(1, w * 0.3); ctx.beginPath(); ctx.arc(0, 0, r + w * 0.6, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = pal.ankh; ctx.lineWidth = w * 0.55; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(${L.halo},${0.32 * Math.min(1, 6 / Math.max(1, e.w || 6))})`; ctx.lineWidth = w * 3.4; ctx.stroke();
+    ctx.strokeStyle = L.hot; ctx.lineWidth = Math.max(0.8, w * 0.22); ctx.stroke();
   },
 };
-// ankhs soltas que saem do ponto do impacto: movimento calculado pela idade, cada uma com sua rotação
+// ankhs soltas que saem do ponto do impacto: metal que gira (o reflexo corre por ele) e um risco de luz atrás de cada uma
 FXD.dtnBits = {
   life: 0.7, layer: 'front',
   draw(ctx, e, age) {
-    const rr = rng(e.seed), k = age / e.life, dir = (e.dir !== undefined ? e.dir : -90) * DEG, spread = (e.spread !== undefined ? e.spread : 360) * DEG, sp = e.speed || 420, grav = e.grav !== undefined ? e.grav : 700, pal = dtnPal(e.red ? 1 : 0);
+    const rr = rng(e.seed), k = age / e.life, dir = (e.dir !== undefined ? e.dir : -90) * DEG, spread = (e.spread !== undefined ? e.spread : 360) * DEG, sp = e.speed || 420, grav = e.grav !== undefined ? e.grav : 700, red = !!e.red, pal = dtnPal(red ? 1 : 0), L = dtnLitOf(red);
+    const fade = Math.min(1, (1 - k) * 2.4);
+    ctx.lineCap = 'round';
     for (let i = 0; i < e.n; i++) {
       const a = dir + (rr() - 0.5) * spread, v = sp * (0.45 + rr() * 0.75), drag = 2.4 + rr(), spin = (rr() - 0.5) * 12, s = (e.size || 9) * (0.7 + rr() * 0.6);
-      const q = (1 - Math.exp(-drag * age)) / drag, x = e.x + Math.cos(a) * v * q, y = e.y + Math.sin(a) * v * q + grav * age * age * 0.5;
-      ctx.globalAlpha = Math.min(1, (1 - k) * 2.4);
-      drawDtnAnkhPal(ctx, x, y, s * (1 - k * 0.3), spin * age, pal);
+      const at = t => { const q = (1 - Math.exp(-drag * t)) / drag; return [e.x + Math.cos(a) * v * q, e.y + Math.sin(a) * v * q + grav * t * t * 0.5]; };
+      const p = at(age), b = at(Math.max(0, age - 0.05));
+      ctx.globalAlpha = fade;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(${L.halo},0.5)`; ctx.lineWidth = s * 0.5; poly(ctx, [b, p]); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+      drawDtnAnkhLit(ctx, p[0], p[1], s * (1 - k * 0.3), spin * age, pal, 0.5 * (1 - k));
     }
   },
 };
-// gotas opacas (magia de sangue): caem pesadas
+// gotas de sangue com peso: esticam com a velocidade (lágrima com brilho úmido), batem no chão e viram mancha que se espalha
 FXD.dtnDrops = {
   life: 0.7, layer: 'front',
   draw(ctx, e, age) {
-    const rr = rng(e.seed), k = age / e.life, dir = (e.dir !== undefined ? e.dir : -90) * DEG, spread = (e.spread !== undefined ? e.spread : 200) * DEG, sp = e.speed || 520;
+    const rr = rng(e.seed), k = age / e.life, dir = (e.dir !== undefined ? e.dir : -90) * DEG, spread = (e.spread !== undefined ? e.spread : 200) * DEG, sp = e.speed || 520, G2 = 750;
+    const fade = Math.min(1, (1 - k) * 3);
     for (let i = 0; i < e.n; i++) {
-      const a = dir + (rr() - 0.5) * spread, v = sp * (0.4 + rr() * 0.8), s = (e.size || 6) * (0.6 + rr() * 0.8), vx = Math.cos(a) * v, vy = Math.sin(a) * v + 1500 * age;
-      const x = e.x + Math.cos(a) * v * age, y = Math.min(-2, e.y + Math.sin(a) * v * age + 750 * age * age), rot = Math.atan2(vy, vx);
-      ctx.globalAlpha = Math.min(1, (1 - k) * 3);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-      ctx.fillStyle = '#2a0408'; ctx.beginPath(); ctx.ellipse(0, 0, s * 1.7, s * 0.95, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#d8152c'; ctx.beginPath(); ctx.ellipse(0, 0, s * 1.4, s * 0.66, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ff8a7a'; ctx.beginPath(); ctx.ellipse(s * 0.4, -s * 0.2, s * 0.4, s * 0.16, 0, 0, TAU); ctx.fill();
-      ctx.restore();
+      const a = dir + (rr() - 0.5) * spread, v = sp * (0.4 + rr() * 0.8), s = (e.size || 6) * (0.6 + rr() * 0.8), vx = Math.cos(a) * v, vy0 = Math.sin(a) * v;
+      // quando bate no chão (y = -2): raiz de G2 t² + vy0 t + (y0 + 2) = 0
+      const c0 = e.y + 2, disc = vy0 * vy0 - 4 * G2 * c0, tL = c0 < 0 && disc > 0 ? (-vy0 + Math.sqrt(disc)) / (2 * G2) : 0;
+      ctx.globalAlpha = fade;
+      if (age < tL) {
+        const x = e.x + vx * age, y = e.y + vy0 * age + G2 * age * age, vy = vy0 + 2 * G2 * age, spd = Math.hypot(vx, vy), st = clamp(spd / 520, 1, 2.6);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(vy, vx));
+        const drop = (q) => { ctx.beginPath(); ctx.arc(0, 0, s * q, -Math.PI / 2, Math.PI / 2); ctx.quadraticCurveTo(-s * q * 0.7, s * q, -s * q * st * 1.6, 0); ctx.quadraticCurveTo(-s * q * 0.7, -s * q, 0, -s * q); ctx.closePath(); };
+        ctx.fillStyle = '#240306'; drop(1.22); ctx.fill();
+        ctx.fillStyle = '#c4122a'; drop(1); ctx.fill();
+        ctx.fillStyle = '#7a0816'; ctx.beginPath(); ctx.ellipse(-s * 0.2, s * 0.42, s * 0.8, s * 0.32, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffd6cc'; ctx.beginPath(); ctx.ellipse(s * 0.3, -s * 0.36, s * 0.34, s * 0.16, -0.3, 0, TAU); ctx.fill();
+        ctx.restore();
+      } else if (tL > 0) {
+        // a mancha: abre rápido, fica e escurece
+        const q = Math.min(1, (age - tL) * 9), x = e.x + vx * tL, w = s * (1.4 + q * 1.6);
+        ctx.fillStyle = '#3c040c'; ctx.beginPath(); ctx.ellipse(x, -1.5, w * 1.15, s * 0.42, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#a80e24'; ctx.beginPath(); ctx.ellipse(x, -1.8, w, s * 0.3, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,190,180,0.7)'; ctx.beginPath(); ctx.ellipse(x - w * 0.3, -2.2, w * 0.25, s * 0.08, 0, 0, TAU); ctx.fill();
+        if (q < 1) { ctx.fillStyle = '#c4122a'; for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(x + d * w * (0.6 + q * 0.6), -2 - Math.sin(q * Math.PI) * s * 1.6, s * 0.3, 0, TAU); ctx.fill(); } }
+      }
     }
   },
 };
-// a ankh gravada no chão: acende e some devagar
+// a ankh gravada no chão: o contorno se escreve em luz, a peça acende com a poça de luz embaixo e afunda devagar no chão
 FXD.dtnFloorAnkh = {
   life: 1.3, layer: 'back',
   draw(ctx, e, age) {
-    const k = age / e.life, inn = Ease.back(Math.min(1, age / 0.14)), a = Math.min(1, (1 - k) * 2.2), pal = dtnPal(e.red ? 1 : 0), s = (e.size || 26) * inn;
+    const k = age / e.life, inn = Ease.back(Math.min(1, age / 0.14)), a = Math.min(1, (1 - k) * 2.2), red = !!e.red, pal = dtnPal(red ? 1 : 0), s = (e.size || 26) * inn, u = clamp(age / 0.16, 0, 1);
+    dtnPool(ctx, e.x, s * 2.4, red, a * (0.4 + 0.6 * (1 - k)));
     ctx.translate(e.x, -3); ctx.scale(1, 0.3);
     ctx.globalAlpha = a;
+    ctx.save();
+    ctx.rotate(Math.PI / 2 * (e.flip || 1));
+    ctx.beginPath(); dtnAnkhPath(ctx, s, 0.15);
+    ctx.lineJoin = 'round';
+    if (u < 1) ctx.setLineDash([s * 7.5 * u, s * 7.5]);
+    else { ctx.fillStyle = pal.ankh; ctx.globalAlpha = a * (1 - k * 0.6); ctx.fill(); ctx.globalAlpha = a; }
+    ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = Math.max(2, s * 0.14); ctx.stroke();
     ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 2);
-    g.addColorStop(0, `rgba(${pal.rgb},0.5)`); g.addColorStop(1, `rgba(${pal.rgb},0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, s * 2, 0, TAU); ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-    drawDtnAnkhPal(ctx, 0, 0, s, Math.PI / 2 * (e.flip || 1), pal);
+    ctx.strokeStyle = dtnLitOf(red).hot; ctx.lineWidth = Math.max(1, s * 0.06); ctx.stroke();
+    ctx.restore();
   },
 };
-// penas de ouro: planam
+// penas de ouro: planam girando, com o reflexo do metal na pena e um ponto de luz na ponta
 FXD.dtnPlumes = {
   life: 1, layer: 'front',
   draw(ctx, e, age) {
-    const rr = rng(e.seed), k = age / e.life, pal = dtnPal(e.red ? 1 : 0);
+    const rr = rng(e.seed), k = age / e.life, red = !!e.red, pal = dtnPal(red ? 1 : 0);
     for (let i = 0; i < e.n; i++) {
       const a = (e.dir !== undefined ? e.dir : -90) * DEG + (rr() - 0.5) * 2.2, v = (e.speed || 320) * (0.4 + rr() * 0.8), drag = 3 + rr(), ph = rr() * TAU, q = (1 - Math.exp(-drag * age)) / drag;
-      const x = e.x + Math.cos(a) * v * q + Math.sin(age * 4 + ph) * 12 * k, y = e.y + Math.sin(a) * v * q + 110 * age * age;
+      const x = e.x + Math.cos(a) * v * q + Math.sin(age * 4 + ph) * 12 * k, y = e.y + Math.sin(a) * v * q + 110 * age * age, r = (e.size || 10) * (0.8 + rr() * 0.5), turn = Math.sin(age * 3 + ph);
       ctx.globalAlpha = Math.min(1, (1 - k) * 2.2);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ph + Math.sin(age * 3 + ph) * 0.8);
-      drawDtnFeather(ctx, 0, 0, (e.size || 10) * (0.8 + rr() * 0.5), pal);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ph + turn * 0.8);
+      drawDtnFeather(ctx, 0, 0, r, pal);
       ctx.restore();
+      if (turn > 0.7) dtnGlint(ctx, x, y - r * 0.6, r * 1.4, red, (turn - 0.7) * 3 * (1 - k), ph);
     }
   },
 };
 
 // ---------- impactos ----------
 function dtnHitAnkh(red, x, y, dir, big, scale) {
-  Effects.spawn('dtnStar', { x, y, r: 46 * scale, red, n: 9 + Math.round(scale * 3), rot: dir > 0 ? 0.2 : 2.9 });
-  Effects.spawn('dtnRing', { x, y, r0: 10 * scale, r1: 82 * scale, w: 5 + scale * 2, red, life: 0.28 });
-  Effects.spawn('dtnBits', { x, y, n: Math.round(3 + scale * 4), dir: dir > 0 ? -35 : 215, spread: 170, speed: 320 + scale * 160, size: 8 + scale * 3, red });
-  dtnMotes(x, y, Math.round(6 + scale * 8), dir > 0 ? -30 : 210, red, 500 * scale);
+  Effects.spawn('dtnStar', { x, y, r: 40 * scale, red, n: 8 + Math.round(scale * 2), rot: dir > 0 ? 0.2 : 2.9 });
+  Effects.spawn('dtnRing', { x, y, r0: 8 * scale, r1: 62 * scale, w: 4 + scale * 1.6, red, life: 0.24 });
+  Effects.spawn('dtnBits', { x, y, n: Math.round(2 + scale * 3), dir: dir > 0 ? -35 : 215, spread: 170, speed: 320 + scale * 160, size: 8 + scale * 3, red });
+  dtnMotes(x, y, Math.round(6 + scale * 6), dir > 0 ? -30 : 210, red, 500 * scale);
   if (red) {
-    Effects.spawn('dtnDrops', { x, y, n: Math.round(6 + scale * 8), dir: dir > 0 ? -35 : 215, spread: 150, speed: 420 + scale * 200, size: 4 + scale * 2 });
+    Effects.spawn('dtnDrops', { x, y, n: Math.round(5 + scale * 6), dir: dir > 0 ? -35 : 215, spread: 150, speed: 420 + scale * 200, size: 4 + scale * 2 });
     bloodSpray(x, y, Math.round(6 + scale * 8), dir, 620);
+    // a magia de sangue bebe: o fio volta do acerto para o peito dele
+    dtnSiphonFrom(x, y, dir, scale > 2 ? 4 : scale > 1.2 ? 3 : 2);
   } else bloodSpray(x, y, Math.round(2 + scale * 2), dir, 460);
 }
 const dtnHitFamily = (red) => ({
@@ -149,7 +203,9 @@ const dtnHitFamily = (red) => ({
   },
   huge(x, y, dir, big) {
     dtnHitAnkh(red, x, y, dir, big, 2.3);
-    Effects.spawn('dtnRing', { x, y, r0: 26, r1: 300, w: 11, red, life: 0.42 });
+    // o fim do combo: o quadro de impacto sai nas cores dele (ouro ou sangue), e a luz cai no chão
+    Kairos.impactFrame(2, red ? { ink: DTN_INK_RED, paper: DTN_PAPER_RED } : { ink: DTN_INK_GOLD, paper: DTN_PAPER_GOLD });
+    Effects.spawn('dtnRing', { x, y, r0: 26, r1: 260, w: 9, red, life: 0.38 });
     Kairos.debris('ankh', x, y, 16, { spread: 300, speed: 900, size: 17, colors: dtnHexOf(red), life: 1.8, vz: 620 });
     if (red) Kairos.debris('drop', x, y, 10, { spread: 280, speed: 760, size: 8, color: DTN_BLOOD_HEX, life: 1 });
     Kairos.light(x, y, red ? [255, 40, 50] : [255, 210, 110], 460, 0.45, 0.8);
@@ -159,33 +215,51 @@ const dtnHitFamily = (red) => ({
 const dtnFamG = dtnHitFamily(false), dtnFamR = dtnHitFamily(true);
 function dtnSandImpact(red, x, y, dir, big) {
   dtnSand(x, y, 12 + big * 6, dir > 0 ? -30 : 210, 420, 170, red);
-  Effects.spawn('dtnStar', { x, y, r: 40 + big * 10, red, n: 8 });
-  Effects.spawn('dtnBits', { x, y, n: 3, dir: -90, spread: 200, speed: 300, size: 8, red });
+  Effects.spawn('dtnStar', { x, y, r: 34 + big * 10, red, n: 8 });
+  Effects.spawn('dtnBits', { x, y, n: 2, dir: -90, spread: 200, speed: 300, size: 8, red });
   Kairos.debris('rock', x, y, 5 + big * 3, { speed: 460, size: 7, color: red ? 0x6a1218 : DTN_SAND_HEX, life: 1.1 });
   bloodSpray(x, y, red ? 8 : 2, dir, 460);
+  if (red) dtnSiphonFrom(x, y, dir, 2);
 }
+// o chute: o arco da sandália risca o ar no sentido do golpe e a centelha marca o contato
 function dtnBootImpact(red, x, y, dir, big) {
-  Effects.spawn('dtnStar', { x, y, r: 42 + big * 10, red, n: 7, rot: dir > 0 ? 0 : Math.PI });
-  Effects.spawn('dtnRing', { x, y, r0: 8, r1: 66, w: 5, red, squash: 0.6, life: 0.22 });
+  Effects.spawn('dtnStar', { x, y, r: 36 + big * 10, red, n: 7, rot: dir > 0 ? 0 : Math.PI });
+  Effects.spawn('dtnArc', { x, y, f: dir > 0 ? 1 : -1, r: 58 + big * 14, red, life: 0.16 });
   dtnMotes(x, y, 8, dir > 0 ? -20 : 200, red, 480);
   bloodSpray(x, y, red ? 8 : 3, dir, 520);
 }
 function dtnScarabImpact(red, x, y, dir) {
-  Effects.spawn('dtnStar', { x, y, r: 30, red, n: 6 });
+  Effects.spawn('dtnStar', { x, y, r: 28, red, n: 6 });
+  Effects.spawn('dtnFlash', { x, y, r: 26, red, life: 0.12 });
   Kairos.debris('dtnScarab', x, y, 5, { spread: 240, speed: 520, size: 8, color: red ? 0x7a0a18 : 0x1e5cb8, life: 1 });
   bloodSpray(x, y, red ? 6 : 2, dir, 420);
 }
 function dtnEyeImpact(red, x, y, dir, big) {
   Effects.spawn('dtnEyeFlash', { x, y, r: 62, red });
-  Effects.spawn('dtnRing', { x, y, r0: 16, r1: 130, w: 6, red, life: 0.34 });
+  Effects.spawn('dtnRing', { x, y, r0: 16, r1: 120, w: 5, red, life: 0.3 });
   bloodSpray(x, y, red ? 6 : 2, dir, 420);
+  if (red) dtnSiphonFrom(x, y, dir, 3);
   void big;
 }
 function dtnSunImpact(red, x, y, dir, big) {
   dtnHitAnkh(red, x, y, dir, big, 1.4);
   Kairos.light(x, y, red ? [255, 50, 50] : [255, 225, 130], 340, 0.3, 0.7);
+  Kairos.wave(x, y, { amp: 7, r: 180, life: 0.26 });   // o calor do sol no contato
   Effects.spawn('dtnRays', { x, y, r: 120, red, life: 0.24 });
 }
+// o arco do chute: crescente de luz que se abre e afina, com tinta fina na borda de fora
+FXD.dtnArc = {
+  life: 0.16, layer: 'front',
+  draw(ctx, e, age) {
+    const k = age / e.life, red = !!e.red, pal = dtnPal(red ? 1 : 0), R = e.r * (0.7 + Ease.o(k) * 0.45), a0 = -1.25, a1 = 1.05, th = R * 0.22 * (1 - k);
+    ctx.translate(e.x - e.f * R * 0.85, e.y); ctx.scale(e.f, 1);
+    ctx.globalAlpha = 1 - k * k;
+    const moon = (q) => { ctx.beginPath(); ctx.arc(0, 0, R, a0, a1); ctx.arc(th * q * 0.6, 0, R - th * q, a1, a0, true); ctx.closePath(); };
+    ctx.fillStyle = pal.ankhInk; moon(1.25); ctx.fill();
+    ctx.fillStyle = pal.ankh; moon(1); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = dtnLitOf(red).hot; moon(0.4); ctx.fill();
+  },
+};
 Object.assign(FXP.hitTypes, {
   dtnAnkhFx: dtnFamG.fx, dtnAnkhBig: dtnFamG.big, dtnAnkhHuge: dtnFamG.huge,
   dtnBloodFx: dtnFamR.fx, dtnBloodBig: dtnFamR.big, dtnBloodHuge: dtnFamR.huge,
@@ -201,13 +275,16 @@ const dtnEx = (view, key, v) => { if (view.extra) view.extra[key] = Math.max(vie
 const dtnRed = F => F.dtnRedT > 0;
 FXP.moves.dtnSwish = (F, view) => { dtnEx(view, 'snap', 0.3); };
 FXP.moves.dtnCapeSnap = (F, view) => { dtnEx(view, 'snap', 1); };
+// antecipação: os sinais convergem em espiral para a mão e se escrevem no caminho
 FXP.moves.dtnGather = (F, view) => {
-  Effects.spawn('charge', { follow: () => view.S.hF, life: 0.3, r: 90, n: 16, color: dtnPalOf(F).rgb });
+  Effects.spawn('charge', { follow: () => view.S.hF, life: 0.3, r: 90, n: 12, color: dtnPalOf(F).rgb });
+  Effects.spawn('dtnGatherGlyphs', { follow: () => view.S.hF, red: dtnRed(F), n: 4, r: 96, life: 0.3 });
   dtnEx(view, 'flare', 0.25);
 };
 FXP.moves.dtnCastFx = (F, view) => {
   const S = view.S;
-  Effects.spawn('dtnRing', { x: S.hF[0], y: S.hF[1], r0: 8, r1: 54, w: 4, red: dtnRed(F), life: 0.2 });
+  Effects.spawn('dtnRing', { x: S.hF[0], y: S.hF[1], r0: 8, r1: 50, w: 4, red: dtnRed(F), life: 0.2 });
+  Effects.spawn('dtnFlash', { x: S.hF[0], y: S.hF[1], r: 40, red: dtnRed(F) });
   dtnMotes(S.hF[0], S.hF[1], 7, F.face > 0 ? 0 : 180, dtnRed(F), 360, 60);
   if (view.extra) view.extra.swarm.kick(S.hF[0], S.hF[1], 240);
 };
@@ -217,12 +294,16 @@ FXP.moves.dtnMonSlam = (F, view) => {
   Kairos.gust(F.x, 500, 400);
   const x = F.x + F.face * 90;
   Particles.burst(PT.DUST, x, -4, 8, { dir: -90, spread: 170, speed: 220, size: 15, life: 0.5, alpha: 0.4, grow: 1.5, drag: 3.2, rgb: DUST_RGB });
+  Particles.burst(PT.STREAK, x, -4, 8, { dir: -90, spread: 140, speed: 520, size: 1.8, life: 0.5, drag: 1.4, grav: 1100, rgb: dtnRed(F) ? [176, 24, 40] : [246, 214, 142] });
+  Effects.spawn('dtnFloorAnkh', { x, red: dtnRed(F), size: 26, life: 0.7 });
 };
 FXP.moves.dtnSunLance = (F, view) => {
   dtnEx(view, 'snap', 1);
   const S = view.S;
   Kairos.light(S.hF[0] + F.face * 120, S.hF[1], dtnRgbOf(dtnRed(F)), 320, 0.3, 0.6);
-  Effects.spawn('dtnBits', { x: S.hF[0], y: S.hF[1], n: 5, dir: F.face > 0 ? 0 : 180, spread: 60, speed: 620, size: 9, red: dtnRed(F), grav: 300 });
+  Kairos.wave(S.hF[0] + F.face * 110, S.hF[1], { amp: 6, r: 200, life: 0.3 });   // o ar ferve ao longo da lança
+  Effects.spawn('dtnFlash', { x: S.hF[0], y: S.hF[1], r: 52, red: dtnRed(F) });
+  Effects.spawn('dtnBits', { x: S.hF[0], y: S.hF[1], n: 4, dir: F.face > 0 ? 0 : 180, spread: 60, speed: 620, size: 9, red: dtnRed(F), grav: 300 });
 };
 FXP.moves.dtnWingBeat = (F, view) => {
   dtnEx(view, 'flare', 0.8);
@@ -252,9 +333,11 @@ FXP.moves.dtnDiscFx = (F, view) => {
   dtnEx(view, 'flare', 0.6);
   const S = view.S;
   Effects.spawn('dtnRays', { x: S.hF[0], y: S.hF[1] - 40, r: 110, red: dtnRed(F), life: 0.26 });
+  Effects.spawn('dtnFlash', { x: S.hF[0], y: S.hF[1] - 40, r: 56, red: dtnRed(F) });
 };
 FXP.moves.dtnChant = (F, view) => {
-  Effects.spawn('charge', { follow: () => view.S.neck, life: 0.26, r: 110, n: 14, color: dtnPalOf(F).rgb });
+  Effects.spawn('charge', { follow: () => view.S.neck, life: 0.26, r: 110, n: 10, color: dtnPalOf(F).rgb });
+  Effects.spawn('dtnGatherGlyphs', { follow: () => view.S.neck, red: dtnRed(F), n: 5, r: 120, size: 9, life: 0.26 });
 };
 FXP.moves.dtnEyeOpen = (F, view) => {
   const S = view.S, x = S.sigil ? S.sigil[0] : S.hF[0], y = S.sigil ? S.sigil[1] : S.hF[1];
@@ -273,6 +356,7 @@ FXP.events.dtnAnkhGain = (e, G) => {
   if (ex) ex.litPop = 1;
   const c = v.S.neck;
   Effects.spawn('dtnBits', { x: c[0], y: c[1], n: 2, speed: 140, size: 8, grav: 0, life: 0.4 });
+  Effects.spawn('dtnFlash', { x: c[0], y: c[1], r: e.full ? 70 : 34, life: e.full ? 0.24 : 0.14 });
   Sound.sfx('dtnBell', e.full ? 0.8 : 0.28);
   if (e.full) Effects.spawn('popText', { p: [c[0], c[1] - 120], text: 'SEIS ANKHS', color: '255,226,120', size: 30, life: 0.9 });
 };
@@ -285,7 +369,9 @@ FXP.events.dtnAnkhLost = (e, G) => {
 FXP.events.dtnStack = (e, G) => {
   const v = G.views[e.slot], ex = v && v.extra, c = v.S.neck;
   if (ex) ex.litPop = 1;
+  // o stack é um batimento: o anel úmido abre do peito e respinga
   Effects.spawn('dtnRing', { x: c[0], y: c[1], r0: 8, r1: 56, w: 4, red: true, life: 0.22 });
+  Effects.spawn('dtnDrops', { x: c[0], y: c[1], n: 3, spread: 160, speed: 260, size: 3.2, life: 0.5 });
   Sound.sfx('dtnHeartS', e.full ? 1 : 0.36);
   if (e.full) {
     Effects.spawn('popText', { p: [c[0], c[1] - 120], text: 'FÚRIA PRONTA', color: '255,190,120', size: 34, life: 1.2 });
@@ -297,6 +383,7 @@ FXP.events.dtnStack = (e, G) => {
 FXP.events.dtnBleed = (e, G) => {
   const v = G.views[e.slot], h = v.S.hF;
   Effects.spawn('dtnDrops', { x: h[0], y: h[1], n: 4, dir: 90, spread: 80, speed: 140, size: 3.4 });
+  Effects.spawn('dtnFlash', { x: h[0], y: h[1], r: 26, red: true, life: 0.12 });
   Sound.sfx('dtnBloodS', 0.22);
 };
 FXP.events.dtnEyeOn = (e, G) => {

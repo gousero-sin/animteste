@@ -97,12 +97,7 @@ function drawDtnTorso(ctx, S, pal, heat, t) {
   poly(ctx, pts); ctx.closePath(); ctx.fill(); ctx.stroke();
   // a ankh do peito, que acende com o feitiço
   const c = dtnMid(low, up, 0.44), rot = Math.atan2(F.uy, F.ux) + Math.PI / 2, shine = 0.6 + heat * 0.4;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const gl = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], 30 * s);
-  gl.addColorStop(0, `rgba(${pal.rgb},${0.18 + heat * 0.3})`); gl.addColorStop(1, `rgba(${pal.rgb},0)`);
-  ctx.fillStyle = gl; circle(ctx, c[0], c[1], 30 * s); ctx.fill();
-  ctx.restore();
+  dtnGlow(ctx, c[0], c[1], 30 * s, pal.u > 0.5, 0.18 + heat * 0.3, 'halo');   // a aura da ankh do peito (sprite em cache)
   ctx.globalAlpha = 0.75 + shine * 0.25;
   drawDtnAnkhPal(ctx, c[0] + F.nx * 2 * s, c[1] + F.ny * 2 * s, 14 * s, rot, pal);
   ctx.globalAlpha = 1;
@@ -165,83 +160,134 @@ function drawDtnArm(ctx, sh, e, h, s, pal, heat, back) {
 }
 
 // ---------- as formas do feitiço ----------
+// (a luz delas — dtnGlow, dtnLight, drawDtnAnkhLit, os gradientes de cache — está em src/fx/destiny-extra.js)
+// a ankh na palma: metal com o reflexo correndo, luz em camadas e a centelha de quatro pontas que pisca quando ele aquece
 function dtnDrawPalm(ctx, b, s, t, heat, pal) {
-  const size = (11 + heat * 7) * s, y = b[1] + Math.sin(t * 2.4) * 2.4 * s;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(b[0], y, 0, b[0], y, size * 2.6);
-  g.addColorStop(0, `rgba(${pal.rgb},${0.34 + heat * 0.36})`); g.addColorStop(1, `rgba(${pal.rgb},0)`);
-  ctx.fillStyle = g; circle(ctx, b[0], y, size * 2.6); ctx.fill();
-  ctx.restore();
-  drawDtnAnkhPal(ctx, b[0], y, size, Math.sin(t * 1.3) * 0.2, pal);
+  const size = (11 + heat * 7) * s, y = b[1] + Math.sin(t * 2.4) * 2.4 * s, red = pal.u > 0.5;
+  dtnLight(ctx, b[0], y, size * (2.4 + heat * 1.2), red, 0.5 + heat * 0.45);
+  drawDtnAnkhLit(ctx, b[0], y, size, Math.sin(t * 1.3) * 0.2, pal, 0.25 + heat * 0.6, Math.sin(t * 1.6) * 0.7);
+  if (heat > 0.2) dtnGlint(ctx, b[0] + size * 0.12, y - size * 0.52, size * (1.1 + heat * 0.9), red, (heat - 0.2) * (0.7 + 0.3 * Math.sin(t * 6)), t * 0.7);
 }
-// a ankh monumental: a própria clava dele. A haste vai da mão ao ponto do feitiço e a alça fica na ponta
+// a ankh monumental: a própria clava dele. A haste vai da mão ao ponto do feitiço e a alça fica na ponta. Metal de verdade
+// (o reflexo passa pela peça), e os sinais gravados na haste acendem da mão para a ponta conforme ele aquece
 function dtnDrawMonument(ctx, a, b, s, t, heat, pal) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
   if (L < 18) { dtnDrawPalm(ctx, b, s, t, heat, pal); return; }
-  const rot = Math.atan2(dy, dx) + Math.PI / 2, half = L * 0.62, c = [lerp(a[0], b[0], 0.56), lerp(a[1], b[1], 0.56)];
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const R = half * 1.5, g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], R);
-  g.addColorStop(0, `rgba(${pal.rgb},${0.18 + heat * 0.3})`); g.addColorStop(1, `rgba(${pal.rgb},0)`);
-  ctx.fillStyle = g; circle(ctx, c[0], c[1], R); ctx.fill();
-  ctx.restore();
-  drawDtnAnkh(ctx, c[0], c[1], half, rot, pal.ankh, pal.ankhInk, pal.ankhHi);
-  // os hieróglifos gravados na haste
-  ctx.fillStyle = pal.ankhInk;
-  for (let i = 0; i < 5; i++) {
-    const u = 0.08 + i * 0.09, q = [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
-    ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(rot); ctx.fillRect(-half * 0.08, -1, half * 0.16, 2); ctx.restore();
+  const rot = Math.atan2(dy, dx) + Math.PI / 2, half = L * 0.62, c = [lerp(a[0], b[0], 0.56), lerp(a[1], b[1], 0.56)], red = pal.u > 0.5;
+  dtnGlow(ctx, c[0], c[1], half * 1.2, red, 0.12 + heat * 0.22, 'deep');
+  dtnGlow(ctx, lerp(a[0], b[0], 0.86), lerp(a[1], b[1], 0.86), half * 0.5, red, heat * 0.4, 'halo');
+  drawDtnAnkhLit(ctx, c[0], c[1], half, rot, pal, heat * 0.75, ((t * 0.8) % 2.6) - 1.3);
+  // os sinais gravados na haste
+  const gs = Math.max(2.2, half * 0.075);
+  for (let i = 0; i < 4; i++) {
+    const u = 0.12 + i * 0.1, q = [lerp(a[0], b[0], u), lerp(a[1], b[1], u)], lit = clamp(heat * 4.5 - i, 0, 1);
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(rot);
+    if (lit > 0.05) dtnGlyphLit(ctx, i + 2, 0, 0, gs, pal, 1, lit);
+    else dtnGlyphW(ctx, i + 2, 0, 0, gs, pal.ankhInk, Math.max(1, gs * 0.24));
+    ctx.restore();
   }
 }
-// a serpente de areia: corpo ondulado, escamas e o capelo na ponta
+// a serpente de areia (de sangue, no vermelho): corpo que afina da cabeça para a mão, escamas em faixas, a barriga mais
+// escura, o brilho correndo no dorso e os grãos que se soltam do corpo (gotas, no sangue). O capelo aberto na ponta
+const DTN_SERP_L = new Float32Array(160), DTN_SERP_R = new Float32Array(160);   // rascunho das bordas (sem alocar por quadro)
 function dtnDrawSerpent(ctx, a, b, s, t, heat, pal) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, n = Math.max(10, Math.round(L / 9)), pts = [];
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, n = Math.min(70, Math.max(10, Math.round(L / 9))), pts = [], red = pal.u > 0.5;
   for (let i = 0; i <= n; i++) {
     const u = i / n, wv = Math.sin(u * 8 - t * 9) * (6 + 12 * Math.sin(u * Math.PI)) * s;
     pts.push([lerp(a[0], b[0], u) + nx * wv, lerp(a[1], b[1], u) + ny * wv]);
   }
+  // as bordas do corpo: largura cresce da mão para a cabeça
+  for (let i = 0; i <= n; i++) {
+    const p = pts[Math.max(0, i - 1)], q = pts[Math.min(n, i + 1)], tx = q[0] - p[0], ty = q[1] - p[1], tl = Math.hypot(tx, ty) || 1, w = (2.6 + 5.4 * Math.pow(i / n, 0.7)) * s;
+    DTN_SERP_L[i * 2] = pts[i][0] - ty / tl * w; DTN_SERP_L[i * 2 + 1] = pts[i][1] + tx / tl * w;
+    DTN_SERP_R[i * 2] = pts[i][0] + ty / tl * w; DTN_SERP_R[i * 2 + 1] = pts[i][1] - tx / tl * w;
+  }
+  const body = () => { ctx.beginPath(); ctx.moveTo(DTN_SERP_L[0], DTN_SERP_L[1]); for (let i = 1; i <= n; i++) ctx.lineTo(DTN_SERP_L[i * 2], DTN_SERP_L[i * 2 + 1]); for (let i = n; i >= 0; i--) ctx.lineTo(DTN_SERP_R[i * 2], DTN_SERP_R[i * 2 + 1]); ctx.closePath(); };
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const [w, col] of [[15, pal.ankhInk], [11, pal.ankhLo], [6, pal.ankh], [1.6, pal.ankhHi]]) { ctx.strokeStyle = col; ctx.lineWidth = w * s; poly(ctx, pts); ctx.stroke(); }
-  ctx.fillStyle = pal.ankhInk;
-  for (let i = 1; i < n; i += 2) { const q = pts[i]; ctx.beginPath(); ctx.arc(q[0], q[1], 1.4 * s, 0, TAU); ctx.fill(); }
+  if (heat > 0.1) for (let i = 2; i < n; i += 4) dtnGlow(ctx, pts[i][0], pts[i][1], 16 * s, red, heat * 0.28, 'halo');
+  body(); ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 3.2 * s; ctx.stroke();
+  ctx.fillStyle = red ? '#7d0a18' : pal.ankhLo; ctx.fill();
+  // o dorso claro e a barriga escura
+  ctx.strokeStyle = pal.ankh; ctx.lineWidth = 3.6 * s; poly(ctx, pts); ctx.stroke();
+  ctx.strokeStyle = red ? '#ffb3a6' : pal.ankhHi; ctx.lineWidth = 1.3 * s;
+  ctx.save(); ctx.translate(-nx * 2 * s, -ny * 2 * s); poly(ctx, pts); ctx.stroke(); ctx.restore();
+  // as escamas: faixas curtas de tinta atravessando o corpo
+  ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 1.2 * s;
+  ctx.beginPath();
+  for (let i = 2; i < n - 1; i += 2) { ctx.moveTo(DTN_SERP_L[i * 2], DTN_SERP_L[i * 2 + 1]); ctx.lineTo(lerp(DTN_SERP_L[i * 2], DTN_SERP_R[i * 2], 0.42), lerp(DTN_SERP_L[i * 2 + 1], DTN_SERP_R[i * 2 + 1], 0.42)); }
+  ctx.stroke();
+  // grãos que se soltam do corpo e caem para trás (no sangue, gotas que pingam)
+  ctx.fillStyle = red ? '#c4122a' : '#f0cf88';
+  for (let i = 0; i < 12; i++) {
+    const ph = (t * (red ? 1.3 : 1.9) + i * 0.618) % 1, idx = Math.min(n, Math.floor((i * 0.31 % 1) * n)), p = pts[idx], fall = red ? ph * ph * 34 : ph * 16;
+    ctx.globalAlpha = (1 - ph) * 0.9;
+    ctx.beginPath(); ctx.arc(p[0] - dx / L * ph * 10, p[1] + fall + (red ? 4 : 0) * s, (red ? 1.8 : 1.3) * s * (1 - ph * 0.4), 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   // capelo aberto da cobra
   const e = pts[n], d = pts[n - 2], ang = Math.atan2(e[1] - d[1], e[0] - d[0]);
   ctx.translate(e[0], e[1]); ctx.rotate(ang);
   ctx.fillStyle = pal.ankh; ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(-16 * s, -5 * s); ctx.quadraticCurveTo(-6 * s, -20 * s, 8 * s, -7 * s); ctx.lineTo(18 * s, 0); ctx.lineTo(8 * s, 7 * s); ctx.quadraticCurveTo(-6 * s, 20 * s, -16 * s, 5 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = red ? '#ffb3a6' : pal.ankhHi; ctx.lineWidth = 1.2 * s; ctx.beginPath(); ctx.moveTo(-12 * s, -6 * s); ctx.quadraticCurveTo(-5 * s, -15 * s, 6 * s, -7 * s); ctx.stroke();
   ctx.fillStyle = pal.eye; ctx.beginPath(); ctx.arc(8 * s, -2.6 * s, 2 * s, 0, TAU); ctx.fill();
+  dtnGlow(ctx, 8 * s, -2.6 * s, 9 * s, red, 0.6 + heat * 0.3, 'core');
   ctx.restore();
-  void heat;
 }
+// o disco solar: coroa de raios em cache girando em dois sentidos, a luz em camadas, o disco com o miolo quase branco
+// fora do centro e a borda âmbar, raios finos de tinta (a leitura do sol egípcio) e a ankh em relevo no meio
 function drawDtnSunDisc(ctx, x, y, R, t, pal, ring = true) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const h = ctx.createRadialGradient(x, y, R * 0.5, x, y, R * 2);
-  h.addColorStop(0, `rgba(${pal.rgb},0.5)`); h.addColorStop(1, `rgba(${pal.rgb},0)`);
-  ctx.fillStyle = h; circle(ctx, x, y, R * 2); ctx.fill();
-  ctx.restore();
-  const g = ctx.createRadialGradient(x - R * 0.25, y - R * 0.3, R * 0.1, x, y, R);
-  g.addColorStop(0, pal.ankhHi); g.addColorStop(0.55, pal.ankh); g.addColorStop(1, pal.ankhLo);
-  ctx.fillStyle = g; ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = Math.max(2, R * 0.06);
-  circle(ctx, x, y, R); ctx.fill(); ctx.stroke();
-  if (!ring) return;
-  // raios que giram e a ankh no meio
-  ctx.fillStyle = pal.ankhHi; ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 1.4;
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * TAU + t * 0.6, r0 = R * 1.06, r1 = R * (i % 2 ? 1.28 : 1.42), w = 0.1;
-    ctx.beginPath(); ctx.moveTo(x + Math.cos(a - w) * r0, y + Math.sin(a - w) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.lineTo(x + Math.cos(a + w) * r0, y + Math.sin(a + w) * r0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const red = pal.u > 0.5;
+  if (ring) {
+    dtnRaysAt(ctx, x, y, R * 2.7, t * 0.22, red, 0.75);
+    dtnRaysAt(ctx, x, y, R * 2.05, -t * 0.37 + 0.17, red, 0.5);
   }
-  drawDtnAnkh(ctx, x, y, R * 0.62, 0, pal.ankhInk, pal.ankhInk);
+  dtnGlow(ctx, x, y, R * 2.1, red, 0.55, 'deep');
+  dtnGlow(ctx, x, y, R * 1.45, red, 0.6, 'halo');
+  if (ring) {
+    ctx.fillStyle = pal.ankhHi; ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = Math.max(1, R * 0.025); ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * TAU + t * 0.6, r0 = R * 1.02, r1 = R * (i % 2 ? 1.24 : 1.42), w = 0.055;
+      ctx.moveTo(x + Math.cos(a - w) * r0, y + Math.sin(a - w) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.lineTo(x + Math.cos(a + w) * r0, y + Math.sin(a + w) * r0); ctx.closePath();
+    }
+    ctx.stroke(); ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(R, R);
+  ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU);
+  ctx.fillStyle = dtnSunGrad(ctx, pal); ctx.fill();
+  ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = Math.max(1.6, R * 0.045) / R; ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = red ? 'rgba(255,170,150,0.75)' : 'rgba(255,250,214,0.85)'; ctx.lineWidth = Math.max(1, R * 0.05) / R;
+  ctx.beginPath(); ctx.arc(0, 0, 0.9, -2.75, -0.95); ctx.stroke();
+  ctx.restore();
+  if (!ring) return;
+  drawDtnAnkh(ctx, x, y, R * 0.6, 0, pal.ankhLo, pal.ankhInk, pal.ankhHi);
 }
-// a lança de sol: faixa cônica em camadas, com a ankh na ponta
+// a lança de sol: um feixe de luz (gradiente de cache, aditivo), o corpo de ouro com tinta fina, o miolo branco, pulsos de
+// luz correndo da mão para a ponta e o sol na ponta. Nada passa do ponto do feitiço, que é onde o golpe alcança
 function dtnDrawLance(ctx, a, b, s, t, heat, pal) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
   if (L < 40) { dtnDrawPalm(ctx, b, s, t, heat, pal); return; }
-  const nx = -dy / L, ny = dx / L, w0 = 7 * s, w1 = (15 + Math.sin(t * 24) * 2) * s;
-  const strip = (k, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(a[0] + nx * w0 * k, a[1] + ny * w0 * k); ctx.lineTo(b[0] + nx * w1 * k, b[1] + ny * w1 * k); ctx.lineTo(b[0] - nx * w1 * k, b[1] - ny * w1 * k); ctx.lineTo(a[0] - nx * w0 * k, a[1] - ny * w0 * k); ctx.closePath(); ctx.fill(); };
-  strip(1.25, pal.ankhInk); strip(1, pal.ankhLo); strip(0.68, pal.ankh); strip(0.3, pal.ankhHi);
+  const red = pal.u > 0.5, w0 = 7 * s, w1 = (15 + Math.sin(t * 24) * 2) * s, W = w1 * 2.4;
+  ctx.save();
+  ctx.translate(a[0], a[1]); ctx.rotate(Math.atan2(dy, dx));
+  const taper = (k0, k1) => { ctx.beginPath(); ctx.moveTo(0, -k0); ctx.lineTo(L, -k1); ctx.lineTo(L, k1); ctx.lineTo(0, k0); ctx.closePath(); };
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.scale(1, W); taper(w0 * 2.4 / W, 1);
+  ctx.fillStyle = dtnBeamGrad(ctx, red); ctx.fill();
+  ctx.restore();
+  taper(w0 * 0.7, w1 * 0.7);
+  ctx.strokeStyle = pal.ankhInk; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = pal.ankh; ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  taper(w0 * 0.24, w1 * 0.28); ctx.fillStyle = dtnLitOf(red).hot; ctx.fill();
+  for (let i = 0; i < 3; i++) { const u = (t * 2.2 + i / 3) % 1; dtnGlow(ctx, u * L, 0, lerp(w0, w1, u) * 1.8, red, 0.7 * Math.sin(u * Math.PI), 'core'); }
+  ctx.restore();
+  dtnHeat(ctx, lerp(a[0], b[0], 0.6), Math.min(a[1], b[1]) - w1, L * 0.5, 50, t, heat, red);
   drawDtnSunDisc(ctx, b[0], b[1], 18 * s, t, pal);
 }
 function drawDtnSigil(ctx, S, ex, env) {
@@ -271,18 +317,32 @@ function drawDtnTassels(ctx, ex, pal) {
   }
   ctx.restore();
 }
+// os fios de sangue das mãos: grossos na mão e afinando, com o brilho úmido por cima, e a gota da ponta que incha e pesa
 function drawDtnBlood(ctx, ex, pal) {
   if (ex.redK < 0.5) return;
   ctx.save();
   ctx.globalAlpha = (ex.redK - 0.5) * 2;
   ctx.lineCap = 'round';
-  for (const R of ex.blood) {
-    if (!R.ready) continue;
-    ctx.strokeStyle = '#3a0408'; ctx.lineWidth = 4; poly(ctx, R.pts); ctx.stroke();
-    ctx.strokeStyle = pal.ankh; ctx.lineWidth = 2.2; poly(ctx, R.pts); ctx.stroke();
-    const e = R.pts[R.n - 1];
-    ctx.fillStyle = pal.ankh; ctx.beginPath(); ctx.ellipse(e[0], e[1] + 3, 2.8, 4.4, 0, 0, TAU); ctx.fill();
-  }
+  const t = ex.t / 60;
+  ex.blood.forEach((R, k) => {
+    if (!R.ready) return;
+    const P = R.pts, n = R.n;
+    for (let i = 0; i < n - 1; i++) {
+      const w = lerp(4.4, 1.8, i / (n - 2));
+      ctx.strokeStyle = '#2a0306'; ctx.lineWidth = w + 1.8; poly(ctx, [P[i], P[i + 1]]); ctx.stroke();
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const w = lerp(4.4, 1.8, i / (n - 2));
+      ctx.strokeStyle = pal.ankh; ctx.lineWidth = w; poly(ctx, [P[i], P[i + 1]]); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,190,178,0.8)'; ctx.lineWidth = 0.9;
+    ctx.save(); ctx.translate(-0.8, -0.6); poly(ctx, P.slice(0, n - 1)); ctx.stroke(); ctx.restore();
+    // a gota: incha devagar e, quando pesa, alonga (a queda é a partícula do frame.destiny)
+    const e = P[n - 1], ph = (t * 1.25 + k * 0.45) % 1, r = 2.2 + ph * 2.2, st = 1.2 + ph * ph * 0.9;
+    ctx.fillStyle = '#2a0306'; ctx.beginPath(); ctx.ellipse(e[0], e[1] + r * st * 0.8, r + 0.9, r * st + 0.9, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = pal.ankh; ctx.beginPath(); ctx.ellipse(e[0], e[1] + r * st * 0.8, r, r * st, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd6cc'; ctx.beginPath(); ctx.arc(e[0] - r * 0.35, e[1] + r * st * 0.45, r * 0.3, 0, TAU); ctx.fill();
+  });
   ctx.restore();
 }
 
@@ -310,10 +370,18 @@ function drawDtnScale(ctx, ex, S, t) {
     if (kind) drawDtnHeart(ctx, p[0], py - 8 * k, 13 * k, pal); else drawDtnFeather(ctx, p[0], py - 12 * k, 18 * k, pal);
   };
   pan(L, 52, 0); pan(R, 52, 1);
-  // o escudo de energia à frente
-  ctx.globalAlpha = 0.24 + ex.scaleHit * 0.4;
-  ctx.strokeStyle = pal.ankh; ctx.lineWidth = 3 + ex.scaleHit * 4;
-  ctx.beginPath(); ctx.ellipse(S.hip[0], S.hip[1] - 20, 110 * k, 130 * k, 0, 0, TAU); ctx.stroke();
+  // o escudo de energia à frente: banda de luz suave e um fio claro, que acendem quando a balança pesa um golpe
+  const red = pal.u > 0.5, lit = dtnLitOf(red);
+  ctx.globalAlpha = Math.min(1, ex.scale * 1.6);
+  dtnPool(ctx, x, 70 * k, red, 0.5 + ex.scaleHit * 0.5);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.beginPath(); ctx.ellipse(S.hip[0], S.hip[1] - 20, 110 * k, 130 * k, 0, 0, TAU);
+  ctx.strokeStyle = `rgba(${lit.halo},${0.16 + ex.scaleHit * 0.3})`; ctx.lineWidth = 12 + ex.scaleHit * 14; ctx.stroke();
+  ctx.strokeStyle = `rgba(${lit.core},${0.3 + ex.scaleHit * 0.6})`; ctx.lineWidth = 1.6 + ex.scaleHit * 2; ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 0.2 + ex.scaleHit * 0.4;
+  ctx.strokeStyle = pal.ankh; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(S.hip[0], S.hip[1] - 20, 110 * k + 3, 130 * k + 3, 0, 0, TAU); ctx.stroke();
   ctx.restore();
 }
 function drawDtnHeart(ctx, x, y, r, pal, beat = 1) {

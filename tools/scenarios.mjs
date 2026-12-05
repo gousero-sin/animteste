@@ -58,6 +58,7 @@ import pirraScn from './scenarios-pirra.mjs';
 import vitraScn from './scenarios-vitra.mjs';
 import mercScn from './scenarios-merc.mjs';
 import kaneScn from './scenarios-kane.mjs';
+import sanctumScn from './scenarios-sanctum.mjs';
 import pavioScn from './scenarios-pavio.mjs';
 import menusCrisolScn from './scenarios-menus-crisol.mjs';
 import crucibleScn from './scenarios-crucible.mjs';
@@ -287,6 +288,7 @@ export default {
   ...vitraScn,
   ...mercScn,
   ...kaneScn,
+  ...sanctumScn,
   ...pavioScn,
   ...menusCrisolScn,
   ...crucibleScn,

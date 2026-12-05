@@ -36,67 +36,17 @@ function sncFrame(S) {
   return { f, fa, ux, uy, nx: -uy * f, ny: ux * f, T: d };
 }
 
+// brilho aditivo: o disco de luz guardado em cache (src/fx/sanctum-extra.js), sem gradiente novo a cada chamada
 function sncGlow(ctx, x, y, r, rgb, a) {
   if (a < 0.02 || r <= 0.5) return;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-  g.addColorStop(0, `rgba(${rgb},${clamp(a, 0, 1)})`);
-  g.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g;
-  circle(ctx, x, y, r);
-  ctx.fill();
-  ctx.restore();
+  sncLight(ctx, x, y, r * 1.15, rgb, Math.min(1, a * 1.15));
 }
 
 // ---------- Geometria arcana: mandala mística (dourada ou carmesim-violeta no Darkhold) ----------
-function drawSncMandala(ctx, x, y, R, rot, pal, alpha = 1, darkK = 0) {
-  if (R < 2 || alpha < 0.02) return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.globalAlpha = alpha;
-  sncGlow(ctx, 0, 0, R * 1.45, pal.rgb, 0.36 * alpha);
-  if (darkK > 0.2) sncGlow(ctx, 0, 0, R * 1.25, pal.rgb2, 0.24 * darkK * alpha);
-
-  // Anel externo pontilhado de faíscas + contorno de tinta
-  ctx.strokeStyle = pal.ink;
-  ctx.lineWidth = Math.max(2.2, R * 0.12);
-  circle(ctx, 0, 0, R); ctx.stroke();
-  ctx.strokeStyle = pal.main;
-  ctx.lineWidth = Math.max(1.4, R * 0.075);
-  circle(ctx, 0, 0, R); ctx.stroke();
-
-  ctx.strokeStyle = pal.hi;
-  ctx.lineWidth = Math.max(0.9, R * 0.036);
-  circle(ctx, 0, 0, R * 0.78); ctx.stroke();
-
-  // Dois quadrados entrelaçados (estrela octogonal arcana) girando em sentidos opostos
-  for (let q = 0; q < 2; q++) {
-    ctx.save();
-    ctx.rotate(rot * (q === 0 ? 1 : -1) + q * Math.PI / 4);
-    const sz = R * 0.76;
-    ctx.strokeStyle = q === 0 ? pal.main : pal.hi;
-    ctx.lineWidth = Math.max(1.1, R * 0.052);
-    ctx.strokeRect(-sz * 0.707, -sz * 0.707, sz * 1.414, sz * 1.414);
-    ctx.restore();
-  }
-
-  // Runas radiais entre os anéis
-  ctx.strokeStyle = pal.hi;
-  ctx.lineWidth = Math.max(0.9, R * 0.04);
-  for (let i = 0; i < 8; i++) {
-    const a = rot * 0.6 + i * TAU / 8;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8);
-    ctx.lineTo(Math.cos(a) * R * 0.98, Math.sin(a) * R * 0.98);
-    ctx.stroke();
-  }
-
-  // Núcleo luminoso (ou fenda do Olho no Darkhold)
-  ctx.fillStyle = pal.hi;
-  circle(ctx, 0, 0, R * 0.18);
-  ctx.fill();
-  ctx.restore();
+// A peça de verdade é sncMandalaArt (luz em camadas, traçada aos poucos com prog): aqui fica o nome antigo.
+function drawSncMandala(ctx, x, y, R, rot, pal, alpha = 1, darkK = 0, prog = 1) {
+  sncMandalaArt(ctx, x, y, R, rot, darkK, alpha, prog);
+  void pal;
 }
 
 // ---------- Manto Vivo da Levitação (sobre o pano físico look.cloth[0]) ----------
@@ -182,6 +132,12 @@ function drawSncCloak(ctx, ex, S, shift, alpha, t) {
     ctx.stroke();
   }
   ctx.restore();
+  // a barra acende quando o Manto estala ou se abre (luz em camadas sobre o bordado)
+  const flare = Math.max(ex.cloakFlare || 0, ex.cloakSnap || 0);
+  if (flare > 0.08) {
+    poly(ctx, hemA);
+    sncLightStroke(ctx, 1.5, ex.darkK > 0.5 ? sncMagic(ex.darkK) : SNC_MAGIC_CLOAK, Math.min(1, flare) * 0.9, { ink: 0, lite: true, core: '#fff0c8' });
+  }
   ctx.restore();
 }
 
@@ -198,9 +154,10 @@ function drawSncDarkhold(ctx, ex, S, t, alpha) {
   ctx.scale(k * s, k * s);
   ctx.globalAlpha = alpha * clamp(ex.bookOpen * 1.4, 0, 1);
 
-  // Aura carmesim-violeta corrompida atrás do grimório
-  sncGlow(ctx, 0, 0, 44, '230,28,70', 0.55);
-  sncGlow(ctx, 0, -4, 34, '168,52,255', 0.35);
+  // Aura corrompida atrás do grimório: fumaça escura densa, brasa carmesim e um fundo violeta
+  const mk = sncMagic(1);
+  sncLight(ctx, 0, 2, 58, mk.smoke, 0.75, 1, 'source-over');
+  sncLight(ctx, 0, -2, 46, mk.rgb, 0.55);
 
   // Capa traseira negra rachada e lombada com garras metálicas
   sncFill(ctx, [[-24, -14], [-2, -10], [2, -10], [24, -14], [22, 16], [2, 12], [-2, 12], [-22, 16]], '#160710', '#090308', 2.2);
@@ -216,17 +173,21 @@ function drawSncDarkhold(ctx, ex, S, t, alpha) {
     poly(ctx, [[-16, yy], [-5, yy + 1]]); ctx.stroke();
     poly(ctx, [[5, yy + 1], [16, yy]]); ctx.stroke();
   }
-  // Selo sombrio e páginas espectrais flutuando acima do livro
-  ctx.strokeStyle = '#c45cff';
-  ctx.lineWidth = 1.2;
-  circle(ctx, 0, -2, 6 + Math.sin(t * 6) * 1.2); ctx.stroke();
-  ctx.fillStyle = '#ff6b8a';
-  for (let i = 0; i < 4; i++) {
-    const u = ((t * 0.9 + i * 0.25) % 1);
-    const rx = Math.sin(t * 3 + i * 1.9) * 12, ry = -12 - u * 24;
-    ctx.globalAlpha = alpha * (1 - u) * 0.85;
-    circle(ctx, rx, ry, 2.2 * (1 - u * 0.5)); ctx.fill();
+  // Selo sombrio que pulsa sobre as páginas, fumaça que escapa e brasas que sobem esfriando
+  ctx.beginPath();
+  circle(ctx, 0, -2, 6 + Math.sin(t * 6) * 1.2);
+  sncLightStroke(ctx, 1.1, SNC_MAGIC_VIOLET, 1, { ink: 0, lite: true });
+  const ga = ctx.globalAlpha;
+  for (let i = 0; i < 2; i++) {
+    const u = ((t * 0.7 + i / 2) % 1);
+    sncLight(ctx, Math.sin(t * 2 + i * 1.7) * 10, -10 - u * 34, 9 + u * 12, mk.smoke, (1 - u) * 0.55, 1, 'source-over');
   }
+  for (let i = 0; i < 3; i++) {
+    const u = ((t * 0.9 + i / 3) % 1);
+    const rx = Math.sin(t * 3 + i * 1.9) * 12, ry = -12 - u * 28;
+    sncLight(ctx, rx, ry, 4.5 * (1 - u * 0.4), u < 0.4 ? mk.hot : u < 0.7 ? mk.rgb : mk.deepRgb, (1 - u) * 0.95);
+  }
+  ctx.globalAlpha = ga;
   ctx.restore();
 }
 
@@ -261,7 +222,7 @@ function drawSncLeg(ctx, hip, knee, foot, s, f, R, pal, back) {
 }
 
 // ---------- Tronco: túnica azul-meia-noite com faixas cruzadas, cinto e Olho Arcano ----------
-function drawSncTorso(ctx, S, fr, pal, darkK, t) {
+function drawSncTorso(ctx, S, fr, pal, darkK, t, heat = 0) {
   const s = S.R.s, T = fr.T, tw = S.R.tw * 1.05, ka = fr.fa;
   const at = (a, b) => [S.hip[0] + fr.ux * a + fr.nx * b * ka, S.hip[1] + fr.uy * a + fr.ny * b * ka];
 
@@ -308,6 +269,17 @@ function drawSncTorso(ctx, S, fr, pal, darkK, t) {
   circle(ctx, 0, 0, 1.8 * s * pulse); ctx.fill();
   ctx.restore();
   sncGlow(ctx, eyeP[0], eyeP[1], 16 * s, darkK > 0.4 ? '255,40,70' : '60,242,166', 0.38 * pulse);
+  // o Olho acende quando ele conjura: estrela de quatro pontas e luz que cai no peito
+  const fl = clamp((heat - 0.6) / 0.4, 0, 1);
+  if (fl > 0.02) {
+    const em = darkK > 0.4 ? sncMagic(1) : SNC_MAGIC_EYE;
+    const L = (10 + fl * 9) * s * (0.85 + 0.15 * Math.sin(t * 9));
+    ctx.beginPath();
+    ctx.moveTo(eyeP[0] - L, eyeP[1]); ctx.lineTo(eyeP[0] + L, eyeP[1]);
+    ctx.moveTo(eyeP[0], eyeP[1] - L * 0.6); ctx.lineTo(eyeP[0], eyeP[1] + L * 0.6);
+    sncLightStroke(ctx, 0.9 * s, em, fl, { ink: 0, lite: true });
+    sncGlow(ctx, eyeP[0], eyeP[1], 30 * s, darkK > 0.4 ? '255,40,70' : '80,242,170', 0.3 * fl);
+  }
 
   // Gola alta icônica do Manto Vivo da Levitação com bordado dourado!
   const colPts = [
@@ -409,78 +381,49 @@ function drawSncHead(ctx, S, ex, pal) {
 }
 
 // ---------- Arma `sigil`: mandala na palma, chicote arcano, lâmina, escudo ou vórtice ----------
+// As formas (aux): 0 mandala na palma · 1 chicote · 2 leque de três lâminas · 3 escudo · 4 feixe/vórtice.
+// Peças de luz em src/fx/sanctum-extra.js; a mandala se traça enquanto o sigilo acende (sAlpha).
 function drawSncSigil(ctx, S, ex, env) {
   if (!S.sigil || ex.sAlpha < 0.03) return;
-  const pal = sncPal(ex.darkK), t = (env && env.time) || (ex.t / 60);
+  const t = (env && env.time) || (ex.t / 60), dk = ex.darkK;
   const s = S.R.s, heat = ex.glowW, a = S.hF, b = S.sigil, vis = ex.sAlpha * S.P[PX.vis];
+  const prog = clamp(ex.sAlpha * 1.3, 0, 1);
 
   ctx.save();
   ctx.globalAlpha = vis;
-  if (ex.aux === 1) {
-    // Chicote arcano de energia (fio sinuoso de faíscas da mão até S.sigil)
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-    const nx = -dy / L, ny = dx / L, pts = [];
-    for (let i = 0; i <= 12; i++) {
-      const u = i / 12, wave = Math.sin(u * Math.PI * 2.5 - t * 18) * (10 + heat * 12) * Math.sin(u * Math.PI) * s;
-      pts.push([lerp(a[0], b[0], u) + nx * wave, lerp(a[1], b[1], u) + ny * wave]);
-    }
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = pal.ink; ctx.lineWidth = 10 * s; poly(ctx, pts); ctx.stroke();
-    ctx.strokeStyle = pal.main; ctx.lineWidth = 6 * s; poly(ctx, pts); ctx.stroke();
-    ctx.strokeStyle = pal.hi; ctx.lineWidth = 2.4 * s; poly(ctx, pts); ctx.stroke();
-    drawSncMandala(ctx, a[0], a[1], 14 * s, t * 4, pal, vis, ex.darkK);
-    drawSncMandala(ctx, b[0], b[1], (16 + heat * 10) * s, -t * 5, pal, vis, ex.darkK);
-  } else if (ex.aux === 2) {
-    // Lâmina-leque arcana conjurada a partir da mão
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.max(36 * s, Math.hypot(dx, dy));
-    const ang = Math.atan2(dy, dx);
-    ctx.save();
-    ctx.translate(a[0], a[1]);
-    ctx.rotate(ang);
-    sncFill(ctx, [[0, -6 * s], [L * 0.45, -18 * s], [L, 0], [L * 0.45, 18 * s], [0, 6 * s]], pal.main, pal.ink, 2.2);
-    sncFill(ctx, [[8 * s, -3 * s], [L * 0.48, -9 * s], [L * 0.9, 0], [L * 0.48, 9 * s], [8 * s, 3 * s]], pal.hi, null);
-    ctx.restore();
-    drawSncMandala(ctx, a[0], a[1], 16 * s, t * 3.5, pal, vis, ex.darkK);
-  } else if (ex.aux === 3) {
-    // Grande escudo geométrico arcano
-    drawSncMandala(ctx, b[0], b[1], (34 + heat * 16) * s, t * 2.2, pal, vis, ex.darkK);
-  } else if (ex.aux === 4) {
-    // Feixe/vórtice do Darkhold + dupla mandala
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-    const nx = -dy / L, ny = dx / L, w0 = 8 * s, w1 = (18 + Math.sin(t * 22) * 3) * s;
-    const beam = (k, col) => sncFill(ctx, [
-      [a[0] + nx * w0 * k, a[1] + ny * w0 * k], [b[0] + nx * w1 * k, b[1] + ny * w1 * k],
-      [b[0] - nx * w1 * k, b[1] - ny * w1 * k], [a[0] - nx * w0 * k, a[1] - ny * w0 * k],
-    ], col, null);
-    beam(1.3, pal.ink); beam(1, pal.main); beam(0.45, pal.hi);
-    drawSncMandala(ctx, b[0], b[1], (26 + heat * 12) * s, -t * 4.5, pal, vis, ex.darkK);
-  } else {
-    // Mandala padrão na palma
-    drawSncMandala(ctx, b[0], b[1], (17 + heat * 12) * s, t * 2.6, pal, vis, ex.darkK);
-  }
+  if (ex.aux === 1) sncWhipArt(ctx, a, b, t, s, heat, dk);
+  else if (ex.aux === 2) sncFanArt(ctx, a, b, t, s, heat, dk);
+  else if (ex.aux === 3) sncMandalaArt(ctx, b[0], b[1], (34 + heat * 16) * s, t * 2.2, dk, 1, prog, SNC_SHIELD_OPT);
+  else if (ex.aux === 4) sncBeamArt(ctx, a, b, t, s, heat, dk);
+  else sncMandalaArt(ctx, b[0], b[1], (17 + heat * 12) * s, t * 2.6, dk, 1, prog);
+  // a luz da magia cai na mão
+  sncLight(ctx, a[0], a[1], (16 + heat * 14) * s, sncMagic(dk).rgb, 0.3 + heat * 0.3);
   ctx.restore();
 }
+const SNC_SHIELD_OPT = { shield: 1 };
+// runas: com a Ruptura pronta (marca de 65%) o fio delas fica branco
+const SNC_RUNE_IDLE = { ink: 0.35, lite: true }, SNC_RUNE_READY = { ink: 0.35, lite: true, core: '#ffffff' };
 
+// Runas em órbita: glifos pequenos de luz (um traço só para todas), a da vez acesa
 function drawSncRunes(ctx, ex, front, s, vis, t) {
   if (!ex || !ex.runes) return;
-  const pal = sncPal(ex.darkK);
+  const m = sncMagic(ex.darkK), items = ex.runes.items, n = items.length;
   const active = 0.4 + ex.darkK * 0.45 + ex.readyK * 0.15 + ex.glowW * 0.2;
+  const lit = Math.floor(t * 4) % n;
   ctx.save();
-  for (let i = 0; i < ex.runes.items.length; i++) {
-    const q = ex.runes.items[i];
+  ctx.globalAlpha = vis * Math.min(1, active) * (front ? 0.95 : 0.55);
+  ctx.beginPath();
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const q = items[i];
     if ((q.depth >= 0) !== front) continue;
-    const r = (4.2 + ex.darkK * 1.4) * q.sz * s;
-    ctx.save();
-    ctx.translate(q.x, q.y);
-    ctx.rotate(t * (i % 2 ? 2.2 : -2.2) + i);
-    ctx.globalAlpha = vis * active * (front ? 0.92 : 0.58);
-    ctx.strokeStyle = pal.ink; ctx.lineWidth = 2.6;
-    ctx.strokeRect(-r, -r, r * 2, r * 2);
-    ctx.strokeStyle = ex.readyK > 0.4 && i % 2 ? '#ffffff' : pal.main;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-r, -r, r * 2, r * 2);
-    ctx.restore();
+    const r = (3.6 + ex.darkK * 1.2) * q.sz * s;
+    sncGlyphPath(ctx, q.x, q.y, r, t * (i % 2 ? 2.2 : -2.2) + i, i);
+    any = true;
   }
+  if (any) sncLightStroke(ctx, 1.05 * s, m, 1, ex.readyK > 0.4 ? SNC_RUNE_READY : SNC_RUNE_IDLE);
+  const q = items[lit];
+  if (q && (q.depth >= 0) === front) sncLight(ctx, q.x, q.y, 16 * s * q.sz, m.hot, 0.75);
   ctx.restore();
 }
 
@@ -576,6 +519,7 @@ Object.assign(CHAR_DEFS.sanctum.look, {
     const ex = view.extra, vis = S.P[PX.vis], s = S.R.s;
     const t = (env && env.time) || (ex ? ex.t / 60 : 0);
     if (!ex) return;
+    sncDarkAuraArt(ctx, ex, S, t, vis);
     drawSncCloak(ctx, ex, S, view.shakeX || 0, vis, t);
     drawSncRunes(ctx, ex, false, s, vis, t);
     drawSncDarkhold(ctx, ex, S, t, vis);
@@ -591,7 +535,7 @@ Object.assign(CHAR_DEFS.sanctum.look, {
     ctx.globalAlpha = vis;
     drawSncArm(ctx, S.sh, S.eB, S.hB, s, f, R, pal, true, heat * 0.75);
     drawSncLeg(ctx, S.hip, S.kB, S.fB, s, f, R, pal, true);
-    drawSncTorso(ctx, S, fr, pal, dk, t);
+    drawSncTorso(ctx, S, fr, pal, dk, t, heat);
     drawSncLeg(ctx, S.hip, S.kF, S.fF, s, f, R, pal, false);
     drawSncHead(ctx, S, ex, pal);
     ctx.restore();

@@ -968,6 +968,38 @@ Mago-sacerdote dourado do motor 4.0 (`engine: 4`), com identidade própria dentr
 
 Combos fluidos, cada um com uma peça própria. Leve: `LC` Oferenda de Ouro (três ankhs cravam em volta dele), `LCF` Procissão do Sol (ankhs acesas no chão, lança de sol), `LCD` Sepultamento (areia que engole, tampa de sarcófago), `LCU` Barca de Rá (barca solar sob o oponente), `LCB` Travessia dos Mortos (rio de areia, troca de lado). Chute: `KC` Dança do Escaravelho (escaravelho de asas abertas a cada chute), `KCF` Galope de Sekhmet (garra da leoa), `KCD` Pilão de Ptah (machado que quica), `KCU` Voo de Hórus (asas enormes), `KCB` Balança Virada (a balança aparece no salto).
 
+**Efeitos (5/12/2026).** Só apresentação; kit, tempos, caixas e sons iguais. A linguagem continua a mesma peça em duas cores
+(ouro limpo e sangue com peso), agora em camadas: tinta fina por fora para ler em palco claro, metal com o reflexo preso ao
+mundo (quando a ankh gira, a faixa clara corre por ela) e a luz por cima — miolo quase branco, halo dourado ou carmesim, poça
+de luz no chão. A caixa de ferramentas fica em `fx/destiny-extra.js`: `dtnGlow`/`dtnLight` (sprites suaves do
+`SpriteCache`), `dtnPool` (a luz no chão), `dtnGlint` (brilho de quatro pontas) e `dtnRaysAt` (coroa do sol), em canvas
+pintados uma vez; `dtnMetal`, `dtnColumnGrad`, `dtnSunGrad` e `dtnBeamGrad` são gradientes criados uma vez no espaço da
+unidade e reaproveitados com `translate/scale` (nada de gradiente novo por quadro, nada de `shadowBlur`);
+`drawDtnAnkhLit` é a ankh da magia (a `drawDtnAnkhPal` continua sendo a do figurino); `dtnGlyphW`/`dtnGlyphLit` escrevem e
+acendem os sinais (`setLineDash` para o traço que se escreve); `dtnHeat` é o ar tremendo de calor.
+- Tempo de todo impacto: antecipação (os sinais convergem em espiral para a mão, `dtnGatherGlyphs`; a centelha
+  `dtnFlash` no lançamento), contato (`dtnStar`: clarão em camadas, agulhas finas com tinta que se soltam para fora e o
+  brilho de quatro pontas) e dissipação (anel de luz fino, ankhs de metal com risco de luz, brasas `PT.GLOW` que sobem e
+  riscos `PT.STREAK`). O chute ganhou o arco da sandália (`dtnArc`). O fim dos combos fluidos (`dtnAnkhHuge`/`dtnBloodHuge`)
+  pede o quadro de impacto nas cores dele (`DTN_INK_GOLD`/`DTN_PAPER_GOLD`, ou as do sangue).
+- Areia com volume: nuvem larga atrás, poeira miúda na frente e grãos esticados pela velocidade (`dtnSand`); a Travessia
+  é um rio de grãos em três profundidades; a onda do pouso tem crista clara e grãos voando; o Sepultamento, montes com a
+  borda clara.
+- Sol: coroa de raios girando em dois sentidos, disco com miolo quase branco fora do centro e borda âmbar, raios finos de
+  tinta e a ankh em relevo; calor (`dtnHeat` e `Kairos.wave` pequeno no contato do sol e na Lança de Rá).
+- Sinais que se escrevem e acendem em sequência: a ankh do chão (`dtnFloorAnkh`), o aviso e a Coluna de Hieróglifos (de
+  baixo para cima), os anéis de quem fica preso, o Olho Sagrado (a sobrancelha, a gota e a voluta se escrevem e a íris
+  acende), o céu e as colunas da Fúria, os sinais de Thoth.
+- Lado Vermelho: gotas em lágrima esticadas pela velocidade que batem no chão e viram mancha (`dtnDrops`); os fios das mãos
+  afinam e a gota da ponta incha; a serpente de sangue tem corpo que afina, dorso úmido e gotas pingando; todo acerto de
+  sangue manda o fio que cura de volta ao peito dela (`dtnSiphon`, achado por `dtnFindRed`, que no espelho escolhe a do lado
+  de onde veio o golpe). A transformação racha o ouro em linhas de luz que ficam vermelhas e inundam em volta
+  (`dtnTurnBurst`); a Fúria termina com a cúpula de luz no chão (`dtnSunDome`).
+- O que nunca muda: o efeito não passa de onde o golpe alcança (a lança e a serpente terminam no ponto do feitiço; os grãos
+  e rastros vão só para trás; a coluna fica nos ±62 e nos 400 de altura da caixa).
+Capturas: além das de antes, `destinyRubro` (pesados, chutes e aéreos no sangue) e `destinySelecao` (o boneco da seleção e o
+grimório).
+
 Arquivos: `fighters/destiny.js`, `fighters/draw-destiny.js`, `fighters/draw-destinybody.js`, `moves/destiny*.js`, `fx/destiny.js` (impactos e gestos), `fx/destiny-spells.js` (feitiços, peças dos combos, transformação), `fx/destiny-cine.js` (o panteão e o rito), `audio/sfx-destiny.js`. Os deuses e o céu se ajustam ao enquadramento (`dtnView`), senão a cabeça deles sai da tela. Gancho novo: `final.impact: { ink, paper }` no `CINE` escolhe as cores do quadro de impacto final (`src/v4/kairos.js`). Capturas: `node tools/shot.mjs destinyForma` (as duas formas lado a lado), também `destiny`, `destiny2`, `destiny3`, `destinyX`, `destinyFuria`, `destinyLutas`, `destinyCena` e `destinyFilme:<golpe>:<passo>:<distância>:<zoom>:<1 = sangue>`.
 
 
@@ -2671,3 +2703,49 @@ Lutador novo da versão final, prefixo `nvo`. Monge que virou o ciclo da água (
 - Total de 270 a 295. Depois: calor 50, Água, trilha e chuva zeradas. Sem relâmpago.
 
 Arquivos: `src/fighters/{nevoa,draw-nevoa,draw-nevoa-rig,draw-nevoa-motion,draw-nevoa-extra}.js`, `src/moves/nevoa{,-special,-plus,-combos,-extra}.js`, `src/fx/nevoa{,-combo,-cine}.js`, `src/audio/sfx-nevoa.js`. Testes: `tests/nevoa.test.mjs`. Capturas: `tools/scenarios-nevoa.mjs` (`nevoa`, `nevoa2`, `nevoaVapor`, `nevoaX`, `nevoaFluido:<combo>`, `nevoaPerto`, `nevoaVitrine`).
+
+
+## 67. Sanctum, o Mago Supremo dos Portais (`sanctum`, motor 4.5, aba MERGIES)
+
+Arquivos: definição, poses e pano em `fighters/sanctum.js`; desenho do corpo em `fighters/draw-sanctum.js` (túnica, Manto
+Vivo, Olho, grimório, HUD), aparelho físico em `fighters/draw-sanctum-rig.js` (pano, livro em mola, runas em órbita) e
+perfil de movimento em `fighters/draw-sanctum-motion.js`; golpes em `moves/sanctum.js` (mecânica e base),
+`sanctum-special.js` (especiais, aéreos, os dois supremos, `CINE.sncRealUlt`, IA), `sanctum-plus.js` (direções e `LC`) e
+`sanctum-combos.js`; efeitos em `fx/sanctum.js` (impactos, projéteis, eventos), `fx/sanctum-combo.js` (as dez peças dos
+combos fluidos), `fx/sanctum-cine.js` (Ruptura do Darkhold) e `fx/sanctum-extra.js` (a biblioteca de luz e geometria);
+sons em `audio/sfx-sanctum.js`.
+
+**Mecânica** (simulação, determinística): Portais Místicos em par (`F.sncPortals`, até 2, 600 quadros; golpes e
+centelhas que entram num saem pelo outro, gancho `hitPortal`), Manto Vivo (`SB` rebate projéteis na janela 5–19 e ergue
+uma guarda que absorve, `absorbHit`), O Darkhold (`X`, 780 quadros: +18% em feitiços, recargas 1,5×, barra extra) e a
+Ruptura do Darkhold (`XF`, com a barra em 65% durante o Darkhold; cinemática em três atos, 330 de dano).
+
+**Linguagem visual (refeita em 5/12/2026, só aparência)** — peças em `fx/sanctum-extra.js`:
+- *Luz em camadas* (`sncLightStroke`): tinta fina por baixo (leitura no cenário claro), halo aditivo largo, corpo na cor e
+  fio quase branco. `sncLight` é um disco de luz guardado em cache (um sprite por cor) usado para brilho, poça de luz no
+  chão e, em modo normal com cor escura, fumaça. Nenhum gradiente novo por quadro.
+- *Geometria que se desenha* (`sncMandalaArt(ctx, x, y, R, rot, darkK, alpha, prog)`): anel duplo traçado a partir do
+  topo, marcas externas que surgem em sequência e giram ao contrário, dois quadrados entrelaçados em sentidos opostos,
+  anel de contas interno mais rápido (paralaxe), oito runas com uma acesa por vez e o núcleo. `prog` 0→1 desenha a peça
+  traço a traço (a mandala da palma se traça quando o sigilo acende; as dos combos se traçam no quadro de cada golpe).
+- *Ouro × Darkhold*: o ouro é traço limpo e preciso; no Darkhold (`darkK`) o raio treme, o anel quebra, há fumaça densa
+  por baixo, o halo vira sombra (não neon) e o núcleo vira a fenda do olho. Paleta da magia em `sncMagic(k)` (21 degraus
+  guardados); as cores do corpo continuam em `SNC_PAL_*`.
+- *Portais* (`sncPortalArt`, também pelo nome antigo `sncDrawPortalRing`): vazio escuro com profundidade (sprite), dois
+  anéis de túnel em paralaxe, faixa de 34 riscos de faísca girando em três temperaturas e 13 faíscas que se soltam pela
+  tangente e caem esfriando; poça de luz no chão. Abrem traçando o aro (`open`), fecham num ponto e balançam o pós do
+  Kairos (`wave` pequeno) ao abrir, fechar e atravessar.
+- *Faíscas* (`FXD.sncSparks`, `sncSparkSeg`): forma fechada com arrasto e gravidade (sementes fixas), estiradas pela
+  velocidade e desenhadas em lote por temperatura (quente → cor → brasa), no máximo 26 por peça.
+- *Impacto* (`FXD.sncImpact`): clarão de três quadros, estrela de quatro pontas no eixo do golpe, onda fina, um selo que
+  se traça e se parte em arcos; no Darkhold, fumaça; no Manto, a fita carmesim. Golpes `big` ≥ 1 acendem
+  `Kairos.light`; o quadro de impacto e a onda dos fins de combo vêm do próprio Kairos (`onHit`), sem repetir.
+- *Manto*: o rebate do `SB` é do motor (evento `reflect`); `FXD.sncCloakGuard` (peça sem desenho, com `step`) vê o evento
+  e põe o pano carmesim (`FXD.sncWard`) virado para quem atacou. A barra do Manto acende quando ele estala ou se abre.
+- *Alcance honesto*: nenhum efeito de golpe passa da caixa de acerto (lança do portal até +58 com caixa de 96; colunas do
+  Selo do Abismo até 80 de altura com caixa de 94; pilar do `LCD` até 210 com caixa de 210).
+
+Capturas: `sncVitrine`, `sncPerto`, `sncPerto2`, `sncFilme:<golpe>:<quadros a-b-c>:<dist>:<zoom>:<darkhold>`,
+`sncPortais[:1]`, `sncManto`, `sncFluido:<combo>:<quadros>:<darkhold>`, `sncX`, `sncXF`, `sncSelecao`, `sncLuta`
+(`tools/scenarios-sanctum.mjs`). Prova de simulação igual: `out/refeitos/sanctum/hash-sim.mjs`; custo de desenho antes ×
+depois: `out/refeitos/sanctum/perf-snc.mjs`.

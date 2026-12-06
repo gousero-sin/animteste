@@ -1,704 +1,370 @@
-// Efeitos do Constantino. Linguagem própria: tudo opaco, com contorno de tinta, porque os cenários são claros. Impactos de
-// briga (estrela de nanquim com miolo cor de papel), a garrafa que estoura em cacos 3D, o sinal carimbado no ar, sigilos que
-// se riscam no chão em traço de nanquim, mãos de sombra, rostos que gritam, a tela que escurece um instante. O sangue dele
-// é físico: gotas 3D que caem e mancham o chão. O supremo fica em constantino-demon.js.
+// Constantino (motor 4.5) — efeitos: o giz-ouro riscado pela brasa (o sigilo em 9 quadros, a cinza some em 90), a
+// palavra que cai, a marca no peito do rival, a fumaça de tabaco, impactos, tiros e ganchos de locomoção. Só apresentação.
 'use strict';
 
-const CTN_INK = '#0c0709', CTN_RED = '#b3122a', CTN_PAPER = '#ece1c8', CTN_RIM = '#7c0d1b';
-const CTN_INK_RGB = [22, 3, 9], CTN_PAPER_RGB = [236, 222, 192];
-const CTN_GLASS_COLORS = [0x34502c, 0x4d7240, 0xb08a3e, 0xe4d9bb];
-const CTN_BLOOD_COLORS = [0x8f0f1e, 0xb3122a, 0x6e0a16];
+const trqK4 = () => typeof Kairos !== 'undefined';
+const TRQFX_SALT_RGB = [244, 241, 234], TRQFX_SMOKE_RGB = [163, 154, 136], TRQFX_WATER_RGB = '207,232,242', TRQFX_FIRE_RGB = '255,138,42';
+if (trqK4()) Kairos.defineKind('trqCristal', T => new T.OctahedronGeometry(0.55, 0));
 
-Kairos.defineKind('ctnButt', T => { const g = new T.CylinderGeometry(0.18, 0.18, 1.6, 6); g.rotateZ(Math.PI / 2); return g; });
-Kairos.defineKind('ctnCard', T => new T.BoxGeometry(1.4, 0.95, 0.05));
-Kairos.defineKind('ctnBone', T => {
-  const s = new T.Shape();
-  s.moveTo(-1, -0.14); s.lineTo(0.92, -0.2); s.lineTo(1.08, -0.42); s.lineTo(1.24, -0.1); s.lineTo(1.2, 0.26); s.lineTo(0.9, 0.2); s.lineTo(-1, 0.14); s.lineTo(-1.24, 0.34); s.lineTo(-1.3, -0.3); s.closePath();
-  return new T.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: false });
-});
-
-Object.assign(PROJ_SFX, { ctnCard: 'ctnCard', ctnCellar: 'ctnClaim', ctnRiser: 'ctnClaim', ctnTremor: 'ctnClaim' });
 Object.assign(MVFX_SFX, {
-  ctnBottleOut: ['ctnBottleOut', 1], ctnSwing: ['whoosh', 0.9], ctnSignCast: ['ctnScratch', 0.6], ctnAirSign: ['ctnInk', 0.5], ctnUpInk: ['ctnInk', 0.5],
-  ctnFlickFx: ['ctnFlick', 0.9], ctnDash: ['dash', 0.9], ctnSealFx: ['whoosh', 0.8], ctnScratch: ['ctnScratch', 0.9], ctnScuff: ['dash', 0.4], ctnCoatSnap: ['whoosh', 0.6],
-  ctnFloorCrack: ['stomp', 0.9], ctnFloorHands: ['ctnClaim', 0.6], ctnAshFx: ['ctnBurn', 0.5], ctnSignBreak: ['shatter', 0.5], ctnNapeFx: ['ctnGrab', 0.7], ctnCollarFx: ['ctnGrab', 0.6],
-  ctnNooseFx: ['ctnWhisper', 0.8], ctnShadowIn: ['ctnWhisper', 0.8], ctnShadowOut: ['ctnClaim', 0.5], ctnStepHand: ['ctnClaim', 0.6], ctnSlideFx: ['skid', 0.8], ctnStompFx: ['ctnStomp', 0.7],
-  ctnPalmOffer: ['ctnCut', 0.5], ctnCardFx: ['ctnCard', 0.6],
-  ctnXBlade: ['ctnCut', 1], ctnXDrip: ['ctnDrip', 1], ctnXPressFx: ['ctnPay', 1],
+  trqBolsoFx: ['trqPano', 0.3], trqCinzaFx: ['trqCinza', 0.3], trqArmaFx: ['trqPano', 0.4], trqTampaFx: ['trqTampa', 0.7], trqPassoFx: ['trqPasso', 0.4], trqOmbroFx: ['trqPano', 0.5],
+  trqSobeFx: ['trqPano', 0.4], trqChuteFx: ['trqPasso', 0.3], trqRasteiraFx: ['trqRasteira', 0.4], trqGiroFx: ['trqPano', 0.5], trqPuxaFx: ['trqPano', 0.6], trqPoeiraFx: ['trqPasso', 0.6],
+  trqIgnisFx: ['trqChama', 0.8], trqRiscaFx: ['trqGiz', 0.6], trqVadeFx: ['trqGiz', 0.8], trqSurgeFx: ['trqGiz', 0.6], trqBracoFx: ['trqBraco', 0.9], trqRetroFx: ['trqGiz', 0.8], trqSalFx: ['trqSalPitada', 0.8],
+  trqSoproFx: ['trqAnel', 0.7], trqFrascoTira: ['trqVidro', 0.3], trqFrascoFx: ['trqVidro', 0.9], trqBitucaFx: ['trqBituca', 0.6], trqPederneira: ['trqPedra', 0.7], trqAcendeFx: ['trqAcende', 0.9],
+  trqChamaMortos: ['trqFantasma', 0.6], trqFantasmasFx: ['trqFantasma', 0.8], trqApalpaFx: ['trqPano', 0.6], trqDeOmbrosFx: ['trqTosse', 0.5], trqXCall: ['trqTampa', 1], trqApertoFx: ['trqAperto', 0.8],
 });
-Object.assign(ELEMENT_SFX, { ctnGlass: 'ctnGlass', ctnHuge: 'ctnPunchBig' });
+Object.assign(ELEMENT_SFX, { trqChama: 'trqChamaLambe', trqGiz: 'trqGiz', trqSal: 'trqSalGraos', trqFumo: 'trqAnel', trqBento: 'trqChiado', trqVolta: 'trqGiz', trqGarra: 'trqBraco', trqFantasma: 'trqFantasma' });
+Object.assign(PROJ_SFX, { trqSigilo: 'trqGiz', trqAnelAr: 'trqAnel', trqBituca: 'trqBituca' });
 
-// ---------- peças de desenho ----------
-// traço de nanquim: a largura respira ao longo do caminho, como pena apoiada
-function ctnInkPath(ctx, pts, w, col, rr) {
-  ctx.strokeStyle = col; ctx.lineCap = 'round';
-  for (let i = 1; i < pts.length; i++) {
-    ctx.lineWidth = w * (0.55 + rr() * 0.9);
-    poly(ctx, [pts[i - 1], pts[i]]); ctx.stroke();
-  }
+// ---------- o giz-ouro: os sete sigilos (em unidades de raio) ----------
+const trqCirc = (r, n = 14, a0 = 0, a1 = TAU) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [Math.cos(a) * r, Math.sin(a) * r]; });
+const TRQ_SIGILS = {
+  IGNIS: [[[0, -1], [0.87, 0.5], [-0.87, 0.5], [0, -1]], [[0, 0.32], [-0.24, 0.02], [0, -0.5], [0.22, -0.04], [0, 0.32]]],                    // triângulo com chama
+  SAL: [trqCirc(0.9), [[0, -0.66], [0, 0.66]], [[-0.66, 0], [0.66, 0]]],                                                                       // círculo com cruz
+  FUMUS: [trqCirc(0.9), trqCirc(0.42, 10)],                                                                                                    // anel
+  AQUA: [[[-0.9, -0.4], [-0.45, -0.7], [0, -0.4], [0.45, -0.7], [0.9, -0.4]], [[-0.9, 0.1], [-0.45, -0.2], [0, 0.1], [0.45, -0.2], [0.9, 0.1]], [[-0.9, 0.6], [-0.45, 0.3], [0, 0.6], [0.45, 0.3], [0.9, 0.6]]], // três ondas
+  VADE: [trqCirc(0.9), [[-0.55, 0], [0.62, 0]], [[0.3, -0.3], [0.62, 0], [0.3, 0.3]]],                                                         // aro com seta
+  SURGE: [[[-0.6, -0.2], [0, -0.75], [0.6, -0.2]], [[-0.6, 0.25], [0, -0.3], [0.6, 0.25]], [[-0.6, 0.7], [0, 0.15], [0.6, 0.7]]],              // três divisas
+  RETRO: [trqCirc(0.62, 12, 0.1, Math.PI * 1.6).map(p => [p[0] + 0.1, p[1]]), [[-0.62, -0.2], [-0.5, 0.25], [-0.15, 0.05]]],                   // seta em gancho ↶
+};
+// desenha as primeiras `u` (0..1) dos traços: o giz quente (com brilho) ou a cinza
+function trqSigilDraw(ctx, word, x, y, r, f, u, hot, alpha) {
+  const paths = TRQ_SIGILS[word];
+  if (!paths || alpha <= 0.01) return null;
+  let total = 0;
+  for (const p of paths) for (let i = 1; i < p.length; i++) total += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  let left = total * clamp(u, 0, 1), tip = null;
+  const W = (q) => [x + q[0] * r * f, y + q[1] * r];
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha *= alpha;
+  const pass = (style, w) => {
+    let rem = left;
+    ctx.strokeStyle = style; ctx.lineWidth = w;
+    for (const p of paths) {
+      if (rem <= 0) break;
+      ctx.beginPath(); let a = W(p[0]); ctx.moveTo(a[0], a[1]);
+      for (let i = 1; i < p.length && rem > 0; i++) {
+        const seg = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), k = Math.min(1, rem / (seg || 1));
+        const b = W([lerp(p[i - 1][0], p[i][0], k), lerp(p[i - 1][1], p[i][1], k)]);
+        ctx.lineTo(b[0], b[1]); rem -= seg; tip = b;
+      }
+      ctx.stroke();
+    }
+  };
+  if (hot > 0.02) { ctx.globalCompositeOperation = 'lighter'; pass(`rgba(${TRQ_CHALK_RGB},${0.32 * hot})`, r * 0.46); ctx.globalCompositeOperation = 'source-over'; }
+  pass(hot > 0.02 ? TRQ_INK : 'rgba(21,17,12,0.5)', r * 0.25);
+  pass(hot > 0.02 ? mixHex(TRQ_ASH, TRQ_CHALK, hot) : TRQ_ASH, r * 0.15);
+  if (hot > 0.3) pass(TRQ_CHALK_CORE, r * 0.06);
+  ctx.restore();
+  return tip;
 }
-// rosto de sombra: alongado, olhos vazios, boca aberta num grito com dentes finos. x, y = centro; f = para onde olha
-function ctnShadowFace(ctx, x, y, r, open, t, f = 1, alpha = 1) {
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.translate(x, y); ctx.scale(f, 1);
-  const w = Math.sin(t * 9) * 0.03;
-  // fiapos de sombra atrás da cabeça
-  ctx.fillStyle = CTN_INK;
-  for (let i = 0; i < 5; i++) {
-    const a = Math.PI * (0.72 + i * 0.14), L = r * (1.5 + Math.sin(t * 7 + i * 1.7) * 0.3);
-    ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.2) * r * 0.7, Math.sin(a - 0.2) * r * 0.8); ctx.quadraticCurveTo(Math.cos(a) * L * 0.8, Math.sin(a) * L * 0.8 + Math.sin(t * 8 + i) * r * 0.2, Math.cos(a) * L * 1.5, Math.sin(a) * L * 1.1); ctx.lineTo(Math.cos(a + 0.2) * r * 0.7, Math.sin(a + 0.2) * r * 0.8); ctx.closePath(); ctx.fill();
-  }
-  // máscara cor de osso sujo, com o queixo caído: quanto mais abre, mais comprida
-  const j = r * (0.9 + open * 0.85);
-  const skull = [[-r * 0.66, -r * 0.52], [-r * 0.3, -r * 1.02], [r * 0.34, -r * 1.04], [r * (0.72 + w), -r * 0.44], [r * 0.62, r * 0.1], [r * 0.46, j], [-r * 0.02, j + r * 0.14], [-r * 0.42, j * 0.76], [-r * 0.64, r * 0.1]];
-  ctnFill(ctx, skull, '#a89e8c', CTN_INK, 3.2);
-  ctnFill(ctx, [[-r * 0.64, r * 0.1], [-r * 0.66, -r * 0.52], [-r * 0.3, -r * 1.02], [-r * 0.1, -r * 0.5], [-r * 0.16, r * 0.1], [-r * 0.16, j * 0.8], [-r * 0.42, j * 0.76]], '#6f6657', null);
-  // órbitas vazias, fundas, com um ponto vermelho lá dentro
-  ctx.fillStyle = CTN_INK;
-  ctx.beginPath(); ctx.ellipse(-r * 0.16, -r * 0.3, r * 0.2, r * 0.32, 0.25, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(r * 0.32, -r * 0.3, r * 0.17, r * 0.3, -0.25, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#e0261c';
-  circle(ctx, -r * 0.13, -r * 0.26, r * 0.045); ctx.fill();
-  circle(ctx, r * 0.34, -r * 0.26, r * 0.045); ctx.fill();
-  // nariz de caveira e rachadura
-  ctnFill(ctx, [[r * 0.1, -r * 0.1], [r * 0.2, r * 0.06], [r * 0.02, r * 0.06]], CTN_INK, null);
-  ctx.strokeStyle = 'rgba(12,7,9,0.8)'; ctx.lineWidth = 1.6;
-  poly(ctx, [[r * 0.06, -r * 1.02], [r * 0.14, -r * 0.72], [r * 0.02, -r * 0.56]]); ctx.stroke();
-  // a boca: um buraco preto com dentes finos, do tamanho do grito
-  const my = r * 0.2, mh = r * (0.2 + open * 0.68), mw = r * (0.32 + open * 0.08);
-  ctx.fillStyle = CTN_INK;
-  ctx.beginPath(); ctx.ellipse(r * 0.08, my + mh * 0.5, mw, mh, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#7c0d1b';
-  ctx.beginPath(); ctx.ellipse(r * 0.08, my + mh * 0.72, mw * 0.56, mh * 0.34, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#e4dbc6';
-  for (let i = -2; i <= 2; i++) {
-    const tx = r * 0.08 + i * mw * 0.34;
-    poly(ctx, [[tx - mw * 0.13, my - mh * 0.12], [tx, my + mh * 0.26], [tx + mw * 0.13, my - mh * 0.12]]); ctx.closePath(); ctx.fill();
-    poly(ctx, [[tx - mw * 0.13, my + mh * 1.1], [tx, my + mh * 0.76], [tx + mw * 0.13, my + mh * 1.1]]); ctx.closePath(); ctx.fill();
-  }
+// o sigilo riscado no ar: 9 quadros riscando (a brasa na ponta), quente por 0,4 s, cinza até 90 quadros
+FXD.trqSigilo = {
+  layer: 'front', life: 1.65,
+  draw(ctx, e, age) {
+    const u = clamp(age / 0.15, 0, 1), hot = 1 - clamp((age - 0.25) / 0.4, 0, 1), a = 1 - clamp((age - 0.6) / 1.05, 0, 1);
+    const tip = trqSigilDraw(ctx, e.word, e.x, e.y - (age > 0.6 ? (age - 0.6) * 10 : 0), e.r || 26, e.f || 1, u, hot, a);
+    if (tip && u < 1) { ctx.fillStyle = TRQ_EMBER_HI; circle(ctx, tip[0], tip[1], 2 + (e.r || 26) * 0.08); ctx.fill(); }
+  },
+};
+const trqSigilAt = (x, y, word, f, r = 26, life) => Effects.spawn('trqSigilo', { x, y, word, f, r, life: life || 1.65 });
+// a frase fecha: as duas palavras correm uma para a outra e viram um selo só, grande (o instante de impacto: luz, onda,
+// tremor e o nome da frase); depois o selo esfria em cinza. O nome fica acima do selo, mas nunca na faixa do HUD de cima
+// (17% da tela); de perto (e no VADE RETRO) o selo vai para cima e para trás, a 0,7×, para não cobrir a ação
+FXD.trqFunde = {
+  layer: 'front', life: 0.8,
+  draw(ctx, e, age) {
+    const k = e.k || 1, u = Ease.io(clamp(age / 0.16, 0, 1)), x = e.x, f = e.f, d = 64 * k * (1 - u), fade = Math.min(0.3, e.life - 0.16);
+    const hot = 1 - clamp((age - 0.3) / 0.3, 0, 1), a = 1 - clamp((age - (e.life - fade)) / fade, 0, 1), r = (40 + 16 * u) * k;
+    // a faixa do HUD de cima (17% da tela), em u do mundo: nem o selo nem o nome entram nela
+    const m = ctx.getTransform ? ctx.getTransform() : null, top = m && m.d ? (ctx.canvas.height * 0.17 - m.f) / m.d : -1e9, y = Math.max(e.y, top + r * 1.6);
+    if (age >= 0.16 && !e.boom) {
+      e.boom = 1; trqChalk(x, y, 18, 520); Camera.shake(5, 0.2);
+      Effects.spawn('ring', { p: [x, y], r0: 30 * k, r1: 190 * k, w: 8, color: TRQ_CHALK_RGB, life: Math.min(0.4, e.life - 0.16) });
+      if (trqK4()) { Kairos.light(x, y, [243, 210, 123], 420, 0.6, 0.5); Kairos.wave(x, y, { amp: 16, r: 320, life: 0.35 }); }
+    }
+    if (u >= 1) {
+      ctx.save(); ctx.globalAlpha = a; ctx.lineWidth = 12 * k; ctx.strokeStyle = TRQ_INK; circle(ctx, x, y, r * 1.35); ctx.stroke();
+      ctx.lineWidth = 6 * k; ctx.strokeStyle = mixHex(TRQ_ASH, TRQ_CHALK, hot); ctx.stroke();
+      ctx.setLineDash([3, 7]); ctx.lineWidth = 3; ctx.strokeStyle = TRQ_CHALK; circle(ctx, x, y, r * 1.55); ctx.stroke(); ctx.setLineDash([]);
+      // o nome da frase: em cima do selo; sem lugar embaixo da faixa do HUD, ao lado dele, atrás do Constantino
+      const t = e.a + ' ' + e.b;
+      ctx.font = `${Math.round(34 * Math.min(1, k + 0.15))}px ${typeof FONT_DISPLAY !== 'undefined' ? FONT_DISPLAY : 'sans-serif'}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      const w = ctx.measureText(t).width, up = y - r * 1.55 - 26 >= top + 20;
+      ctx.globalAlpha = a * clamp((age - 0.16) / 0.06, 0, 1);
+      let tx = x - f * (r * 1.6 + 12 + w / 2);
+      // ao lado: se sair da tela, vai para o outro lado do selo
+      if (m && m.a && !up) { const sx = tx * m.a + m.e; if (sx - w * m.a / 2 < 0 || sx + w * m.a / 2 > ctx.canvas.width) tx = x + f * (r * 1.6 + 12 + w / 2); }
+      ctx.translate(up ? x : tx, up ? y - r * 1.55 - 26 : y); ctx.rotate(-0.05);
+      ctx.lineWidth = 8; ctx.strokeStyle = TRQ_INK; ctx.strokeText(t, 0, 0); ctx.fillStyle = TRQ_CHALK; ctx.fillText(t, 0, 0);
+      ctx.restore();
+    }
+    trqSigilDraw(ctx, e.a, x - f * d, y, r, f, 1, hot, a);
+    trqSigilDraw(ctx, e.b, x + f * d, y, r * (u >= 1 ? 0.7 : 1), f, 1, hot, a);
+  },
+};
+// a brasa da vista (o cigarro na boca ou nos dedos); sem vista, a mão
+const trqBrasa = view => (view && view.extra && view.extra.cig ? view.extra.cig.b.slice() : view && view.S ? view.S.hF.slice() : [0, -140]);
+const trqHandF = view => (view && view.S ? view.S.hF.slice() : [0, -120]);
+const trqHandB = view => (view && view.S ? view.S.hB.slice() : [0, -120]);
+
+// ---------- partículas da assinatura ----------
+function trqAsh(x, y, n = 4) { Particles.burst(PT.DUST, x, y, n, { dir: -90, spread: 120, speed: 60, size: 3, life: 0.9, drag: 1.4, grav: 140, alpha: 0.7, rgb: [107, 93, 74] }); }
+function trqEmbers(x, y, n = 5, speed = 260) { Particles.burst(PT.EMBER, x, y, n, { spread: 360, speed, size: 2.2, life: 0.45, drag: 2, grav: 400, alpha: 1, rgb: [255, 150, 60] }); }
+function trqChalk(x, y, n = 6, speed = 300) { Particles.burst(PT.SPARK, x, y, n, { spread: 360, speed, size: 2, life: 0.35, drag: 2.4, alpha: 1, rgb: [243, 210, 123] }); }
+function trqPuff(x, y, n = 3, size = 18, dir = -90) { Particles.burst(PT.SMOKE, x, y, n, { dir, spread: 60, speed: 60, size, life: 1.1, alpha: 0.32, grow: 2, drag: 1.6, grav: -60, rgb: TRQFX_SMOKE_RGB }); }
+function trqSalt(x, y, n = 8, dir = -90, spread = 160, speed = 320) { Particles.burst(PT.DEBRIS, x, y, n, { dir, spread, speed, size: 2.2, life: 0.6, drag: 0.8, grav: 1300, alpha: 1, rgb: TRQFX_SALT_RGB }); }
+function trqDrops(x, y, n = 8, dir = -90, spread = 140, speed = 380) { Particles.burst(PT.DEBRIS, x, y, n, { dir, spread, speed, size: 2.6, life: 0.6, drag: 0.6, grav: 1400, alpha: 0.9, rgb: [180, 220, 240] }); }
+function trqSteam(x, y, n = 4) { Particles.burst(PT.SMOKE, x, y, n, { dir: -90, spread: 50, speed: 120, size: 16, life: 0.8, alpha: 0.35, grow: 1.8, drag: 2, grav: -180, rgb: [236, 244, 248] }); }
+// fogo: base opaca de fora para dentro (tinta, laranja, miolo) e o brilho somado por cima, a 0,35
+const TRQ_LINGUA = ['#ff6a1a', TRQ_EMBER, TRQ_EMBER_HI];
+function trqLingua(ctx, L) {
+  ctx.save(); ctx.lineJoin = 'round';
+  L.forEach((p, i) => { poly(ctx, p); ctx.closePath(); ctx.fillStyle = TRQ_LINGUA[i] || TRQ_EMBER_HI; ctx.fill(); if (!i) { ctx.strokeStyle = TRQ_INK; ctx.lineWidth = 2; ctx.stroke(); } });
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.35; ctx.fillStyle = TRQ_EMBER; poly(ctx, L[0]); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
-// respingo de nanquim: mancha irregular com pingos em volta
-function ctnBlot(ctx, x, y, r, rr, col) {
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  const n = 11;
-  for (let i = 0; i <= n; i++) {
-    const a = i / n * TAU, q = r * (0.72 + rr() * 0.52), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q;
-    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-  }
-  ctx.closePath(); ctx.fill();
-  for (let i = 0; i < 6; i++) { const a = rr() * TAU, d = r * (1.2 + rr() * 1.1); circle(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.06 + rr() * 0.14)); ctx.fill(); }
-}
+function trqTongues(x, y, n = 3, dir = -90) { Particles.burst(PT.EMBER, x, y, n * 3, { dir, spread: 50, speed: 260, size: 4, life: 0.4, drag: 2.4, grav: -300, alpha: 1, rgb: [255, 160, 60] }); }
+// o anel de fumaça de tabaco (o truque de quem fuma): um toro que cresce e se desfaz
+FXD.trqAnelFx = {
+  layer: 'front', life: 0.7,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, p = e.follow ? e.follow(env) : e.p, R = lerp(e.r0 || 8, e.r1 || 40, Ease.o(k));
+    ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(e.rot || 0);
+    ctx.beginPath(); ctx.ellipse(0, 0, R, R * (e.squash || 0.55), 0, 0, TAU);
+    ctx.strokeStyle = `rgba(21,17,12,${0.4 * (1 - k)})`; ctx.lineWidth = (e.w || 7) * (1 - k * 0.5) + 3; ctx.stroke();
+    ctx.strokeStyle = `rgba(${TRQFX_SMOKE_RGB.join(',')},${0.75 * (1 - k)})`; ctx.lineWidth -= 3; ctx.stroke();
+    ctx.strokeStyle = `rgba(207,198,180,${0.5 * (1 - k)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, -1, R, R * (e.squash || 0.55), 0, Math.PI * 1.1, Math.PI * 1.8); ctx.stroke();
+    ctx.restore();
+  },
+};
+const trqRing = (p, o = {}) => Effects.spawn('trqAnelFx', Object.assign({ p }, o));
 
-// ---------- efeitos com forma ----------
-// estrela de briga: dente de serra opaco em tinta, papel e miolo vermelho
-FXD.ctnStar = {
-  life: 0.18,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env), rr = rng(e.seed);
-    const R = e.size * (0.65 + 0.5 * Ease.o(Math.min(1, k * 3))) * (k > 0.65 ? 1 - (k - 0.65) * 1.6 : 1);
-    const n = e.spikes || 9, rot = rr() * TAU;
-    const shape = (rad, inn) => {
-      const q = [];
-      for (let i = 0; i < n * 2; i++) {
-        const a = rot + i / (n * 2) * TAU, d = i % 2 ? rad * inn : rad * (0.75 + rr() * 0.5);
-        q.push([x + Math.cos(a) * d, y + Math.sin(a) * d]);
-      }
-      return q;
-    };
-    ctnFill(ctx, shape(R, 0.44), CTN_INK, null);
-    ctnFill(ctx, shape(R * 0.72, 0.5), e.color || CTN_PAPER, null);
-    if (e.core !== null) ctnFill(ctx, shape(R * 0.34, 0.6), e.core || CTN_RED, null);
-  },
-};
-// carimbo do sinal: anel com o triângulo, batido em nanquim e sumindo; gira um pouco no nascimento
-function ctnSignGeom(ctx, r, heat) {
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = CTN_INK; ctx.lineWidth = r * 0.2;
-  circle(ctx, 0, 0, r); ctx.stroke();
-  ctx.strokeStyle = heat; ctx.lineWidth = r * 0.09;
-  circle(ctx, 0, 0, r); ctx.stroke();
-  ctx.strokeStyle = CTN_INK; ctx.lineWidth = r * 0.14;
-  for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * TAU / 3, b = a + TAU / 3; poly(ctx, [[Math.cos(a) * r, Math.sin(a) * r], [Math.cos(b) * r, Math.sin(b) * r]]); ctx.stroke(); }
-  ctx.strokeStyle = CTN_PAPER; ctx.lineWidth = r * 0.05;
-  for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * TAU / 3, b = a + TAU / 3; poly(ctx, [[Math.cos(a) * r, Math.sin(a) * r], [Math.cos(b) * r, Math.sin(b) * r]]); ctx.stroke(); }
-  ctx.fillStyle = heat;
-  circle(ctx, 0, 0, r * 0.14); ctx.fill();
-}
-FXD.ctnAirGlyph = {
-  life: 0.5,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env);
-    const r = (e.r || 38) * (1 + Ease.o(Math.min(1, k * 4)) * 0.14);
-    ctx.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
-    ctx.translate(x, y); ctx.rotate(e.a0 + k * 1.2);
-    ctnSignGeom(ctx, r, e.heat || '#c1182c');
-  },
-};
-// mãos que sobem do chão num ponto: quem viu, viu. follow opcional
-FXD.ctnHandsUp = {
-  life: 0.7,
-  draw(ctx, e, age, env) {
-    const x = e.follow ? e.follow(env) : e.x, n = e.n || 3, H = e.H || 170;
-    ctx.save();
-    for (let i = 0; i < n; i++) {
-      const u = n > 1 ? i / (n - 1) - 0.5 : 0, t = Math.max(0, age - i * 0.03);
-      const up = t < 0.14 ? Ease.back(t / 0.14) : t > e.life - 0.2 ? (e.life - t) / 0.2 : 1;
-      const close = clamp((t - 0.08) / 0.2, 0, 1);
-      ctnShadowHand(ctx, x + u * (e.spread || 120), 2, H * (1 - Math.abs(u) * 0.3), e.w || 15, Math.max(0, up), close, e.seed + i * 7, u * 0.7);
-    }
-    ctx.restore();
-  },
-};
-// mãos segurando os tornozelos de quem pisou no sigilo
-FXD.ctnAnkleHands = {
-  life: 1,
-  draw(ctx, e, age, env) {
-    const D = env.M.fighters[e.target];
-    if (D.st !== 'hitstun' && age > 0.2) { e.life = Math.min(e.life, age + 0.15); }
-    const up = Math.min(1, age / 0.1), t = env.time;
-    ctnShadowHand(ctx, D.x - 16, 2, 86, 12, up, 0.85, 3, 0.18 + Math.sin(t * 9) * 0.05);
-    ctnShadowHand(ctx, D.x + 16, 2, 92, 12, up, 0.85, 11, -0.2 + Math.sin(t * 8) * 0.05);
-    ctnShadowHand(ctx, D.x + 2, 2, 62, 10, up, 0.9, 23, Math.sin(t * 7) * 0.06);
-  },
-};
-// sigilo no chão: risca-se aos poucos em nanquim, em perspectiva de piso; armado, a linha acesa pulsa
-FXD.ctnFloorSigil = {
-  layer: 'back', life: 20,
-  step(e, age, env) {
-    if (e.cine) {
-      const c = env.M.cine;
-      if (c && c.f < e.until) { e.t = c.f - e.f0; return; }
-    } else {
-      const P = env.M.projectiles.find(q => q.id === e.pid);
-      if (P) { e.t = P.t; e.gone = false; return; }
-    }
-    if (!e.gone) { e.gone = true; e.life = age + 0.35; e.end = age; }
-  },
-  draw(ctx, e, age, env) {
-    const rr = rng(e.seed), r = e.r * 1.42, armT = e.arm, t = e.t === undefined ? 0 : e.t;
-    const k = clamp(t / armT, 0, 1), fade = e.gone ? clamp(1 - (age - e.end) / 0.35, 0, 1) : 1, armed = t >= armT;
-    ctx.globalAlpha = fade;
-    ctx.translate(e.x, 2); ctx.scale(1, 0.2);
-    const col = armed ? (e.paid ? '#c1182c' : '#120809') : '#120809', w = 5 + (e.paid ? 2 : 0);
-    const arc = (R, a0, a1, q) => { const N = Math.max(2, Math.round(26 * q)), out = []; for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * q * (i / N); out.push([Math.cos(a) * R, Math.sin(a) * R]); } return out; };
-    // sombra de tinta embaixo de tudo, para ler em chão claro
-    if (armed) { ctx.fillStyle = `rgba(30,6,10,${0.32 + Math.sin(env.time * 7) * 0.05})`; circle(ctx, 0, 0, r * 1.04); ctx.fill(); }
-    const stroke = (pts, wd, c) => ctnInkPath(ctx, pts, wd, c, rr);
-    stroke(arc(r, -1.2, -1.2 + TAU, clamp(k * 1.5, 0, 1)), w * 1.5, CTN_INK);
-    stroke(arc(r, -1.2, -1.2 + TAU, clamp(k * 1.5, 0, 1)), w * 0.55, armed ? '#d41f34' : '#3a0b13');
-    if (k > 0.2) {
-      stroke(arc(r * 0.72, 2.2, 2.2 - TAU, clamp((k - 0.2) * 1.8, 0, 1)), w * 1, col);
-      // triângulo e riscos do sinal
-      const q = clamp((k - 0.4) * 2.2, 0, 1), N = Math.floor(q * 3 + 0.001);
-      for (let i = 0; i < 3; i++) {
-        const a = -Math.PI / 2 + i * TAU / 3 + 0.3, b = a + TAU / 3;
-        const A = [Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72], B = [Math.cos(b) * r * 0.72, Math.sin(b) * r * 0.72];
-        if (i > N) continue;
-        const u = i < N ? 1 : (q * 3) % 1;
-        stroke([A, [lerp(A[0], B[0], u), lerp(A[1], B[1], u)]], w * 0.9, col);
-      }
-    }
-    // marcas em volta, como letras de um alfabeto ruim
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * TAU, v = rr(), v2 = rr();
-      if (k < i / 12) continue;
-      const R0 = r * 0.8, R1 = r * (0.92 + v * 0.04);
-      stroke([[Math.cos(a) * R0, Math.sin(a) * R0], [Math.cos(a + (v2 - 0.5) * 0.14) * R1, Math.sin(a + (v2 - 0.5) * 0.14) * R1]], 3.4, CTN_INK);
-    }
-  },
-};
-// a roda da cobrança: nasce sob os pés, com o aviso, dedos saindo da borda e um vermelho que fecha
-FXD.ctnDemandRing = {
-  layer: 'back', life: 2.2,
-  step(e, age, env) {
-    const P = env.M.projectiles.find(q => q.type === 'ctnDemand' && q.id === e.pid);
-    if (P) { e.x = P.x; e.t = P.t; }
-    else if (!e.gone) { e.gone = true; e.life = age + 0.18; }
-  },
-  draw(ctx, e, age, env) {
-    if (e.x === undefined) return;
-    const t = e.t || 0, k = clamp(t / CTN_DEMAND_WARN, 0, 1), R = CTN_DEMAND_R;
-    const pulse = 0.5 + 0.5 * Math.sin(env.time * (8 + k * 16));
-    const fadeOut = e.gone ? 0.5 : 1;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, age / 0.1) * fadeOut;
-    ctx.translate(e.x, 2); ctx.scale(1, 0.2);
-    ctx.fillStyle = `rgba(16,4,8,${0.55 + k * 0.3})`;
-    circle(ctx, 0, 0, R); ctx.fill();
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = CTN_INK; ctx.lineWidth = 12; circle(ctx, 0, 0, R); ctx.stroke();
-    ctx.strokeStyle = `rgb(${(150 + pulse * 90) | 0},16,${(30 + pulse * 20) | 0})`; ctx.lineWidth = 5;
-    circle(ctx, 0, 0, R); ctx.stroke();
-    // o anel de dentro aperta até encostar na borda quando as mãos saem
-    ctx.strokeStyle = '#ede0c6'; ctx.lineWidth = 4;
-    circle(ctx, 0, 0, R * (1 - k)); ctx.stroke();
-    ctx.restore();
-    // dedos saindo da borda, mais altos conforme chega a hora
-    const h = 8 + k * k * 40;
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * TAU + 0.4, x = e.x + Math.cos(a) * R * 0.92, y = 2 + Math.sin(a) * R * 0.18;
-      ctnShadowHand(ctx, x, y, h, 5.4, 1, 0.1, 40 + i * 3, Math.cos(a) * 0.28 + Math.sin(env.time * 9 + i) * 0.08);
-    }
-  },
-};
-// a tela escurece um instante: todo o fundo fica preto e rostos abrem nas bordas (atrás dos lutadores)
-FXD.ctnDread = {
-  layer: 'back', life: 0.7,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, a = (e.a || 0.6) * (k < 0.14 ? k / 0.14 : Math.pow(1 - (k - 0.14) / 0.86, 1.3));
-    const V = env.V, c = env.cam;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = `rgba(4,2,4,${a})`;
-    ctx.fillRect(V.x, V.y, V.w, V.h);
-    ctx.restore();
-    const n = e.faces || 0;
-    if (!n) return;
-    const rr = rng(e.seed), halfW = V.w / 2 / c.s, halfH = V.h / 2 / c.s;
-    for (let i = 0; i < n; i++) {
-      const side = i % 2 ? 1 : -1, x = c.x + side * halfW * (0.62 + rr() * 0.3), y = c.y - halfH * 0.7 + rr() * halfH * 1.2, r = (28 + rr() * 34);
-      const on = clamp((k - 0.04 - i * 0.03) * 7, 0, 1) * clamp((1 - k) * 2.2, 0, 1);
-      ctnShadowFace(ctx, x, y, r, 0.4 + Math.sin(env.time * 11 + i) * 0.3 + 0.3, env.time + i, -side, on);
-    }
-  },
-};
-// a poça da própria sombra, de onde ele afunda ou sai
-FXD.ctnShadowPool = {
-  layer: 'back', life: 0.6,
+// ---------- a palavra que cai da boca (golpe levado, defesa) e a marca de volta no peito do rival ----------
+FXD.trqPalavraCai = {
+  layer: 'front', life: 0.9,
   draw(ctx, e, age) {
-    const k = age / e.life, up = k < 0.25 ? k / 0.25 : (1 - k) / 0.75, rr = rng(e.seed);
-    ctx.translate(e.x, 2); ctx.scale(1, 0.2);
-    ctx.fillStyle = CTN_INK;
-    ctx.beginPath();
-    for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU, q = 92 * up * (0.78 + rr() * 0.4); if (i) ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); else ctx.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = CTN_RIM; ctx.lineWidth = 4; ctx.stroke();
+    const k = age / e.life;
+    ctx.save(); ctx.translate(e.x, e.y + age * age * 500); ctx.rotate((e.f || 1) * age * 2.2);
+    ctx.font = `${22}px ${typeof FONT_DISPLAY !== 'undefined' ? FONT_DISPLAY : 'sans-serif'}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.globalAlpha = 1 - k; ctx.lineWidth = 4; ctx.strokeStyle = TRQ_INK; ctx.strokeText(e.word, 0, 0); ctx.fillStyle = TRQ_ASH; ctx.fillText(e.word, 0, 0);
+    ctx.restore();
   },
 };
-// fita de fumaça que aperta o pescoço de quem foi laçado
-FXD.ctnNoose = {
-  life: 0.5,
+FXD.trqMarcaFx = {
+  layer: 'front', life: 3,
   draw(ctx, e, age, env) {
-    const D = env.M.fighters[e.target], A = G_ctnView(env, e.slot), V = G_ctnView(env, e.target);
-    if (!A || !V || !A.S || !V.S) return;
-    const S = A.S, a = S.sigil || S.hF, b = V.S.neck, k = age / e.life, rr = rng(e.seed + Math.floor(age * 30));
-    ctx.lineCap = 'round';
-    const pts = catmullPts([a, [lerp(a[0], b[0], 0.5) + (rr() - 0.5) * 18, lerp(a[1], b[1], 0.5) - 8 + (rr() - 0.5) * 18], b], 4);
-    ctx.globalAlpha = 1 - k * 0.5;
-    ctx.fillStyle = '#3d3d46'; taper(ctx, pts, 5, 9); ctx.fill();
-    ctx.fillStyle = '#9b9ba6'; taper(ctx, pts, 2, 4); ctx.fill();
-    ctx.strokeStyle = '#2c2c34'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.ellipse(b[0], b[1], 16, 6, 0.2, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = '#a8a8b2'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(b[0], b[1], 16, 6, 0.2, 0, TAU); ctx.stroke();
-    void D;
-  },
-};
-function G_ctnView(env, slot) { return typeof G !== 'undefined' && G.views ? G.views[slot] : null; }
-// mão de sombra que sobe embaixo do pé dele: a escada
-FXD.ctnStepArm = {
-  life: 0.55,
-  draw(ctx, e, age, env) {
-    const F = env.M.fighters[e.slot], k = age / e.life;
-    const yTop = F.y + 2, up = k < 0.2 ? Ease.back(k / 0.2) : k > 0.75 ? (1 - k) / 0.25 : 1;
-    ctnShadowHand(ctx, e.x, 2, Math.max(40, -yTop + 22), 18, up, 0.18, e.seed, (F.x - e.x) * 0.0012);
-  },
-};
-// número flutuante da dívida: o preço pago (vermelho) ou o abatido (papel)
-FXD.ctnTag = {
-  life: 0.9,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env);
-    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    ctx.font = `700 ${e.size || 22}px "Bebas Neue", Impact, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 5; ctx.strokeStyle = CTN_INK; ctx.lineJoin = 'round';
-    ctx.strokeText(e.text, x, y - k * 34);
-    ctx.fillStyle = e.color || '#e8e0cc';
-    ctx.fillText(e.text, x, y - k * 34);
+    const M = env.M, D = M && M.fighters ? M.fighters[e.target] : null, v = typeof G !== 'undefined' && G && G.views ? G.views[e.target] : null;
+    if (!D || !(D.trqVoltaT > 0 || age < 0.1) || !v || !v.S) { e.life = Math.min(e.life, age); return; }
+    const S = v.S, c = [lerp(S.hip[0], S.neck[0], 0.62), lerp(S.hip[1], S.neck[1], 0.62)], pulse = 0.6 + 0.4 * Math.sin(age * 9);
+    trqSigilDraw(ctx, 'RETRO', c[0], c[1], 18, -(Math.sign(S.face) || 1), 1, pulse, 0.85);
   },
 };
 
 // ---------- impactos ----------
-function ctnBloodBurst(x, y, n, dir, speed = 560, spread = 90) {
-  bloodSpray(x, y, Math.max(1, Math.round(n * 0.7)), dir, speed, spread);
-  if (typeof Kairos === 'undefined' || !Kairos.gl) return;
-  Kairos.debris('drop', x, y, n, {
-    dir: dir > 0 ? -28 : 208, spread: spread + 30, speed, size: 7, life: 2.1, colors: CTN_BLOOD_COLORS, z: 40, vz: 120,
-    onLand: lx => Decals.blood(lx, 2.6 + Math.random() * 3.2, dir * 180, 480, 155),
-  });
+function trqHitCore(x, y, dir, dmg, s, big) {
+  Effects.spawn('impact', { p: [x, y], size: (34 + dmg * 0.5) * s, spikes: 8, life: 0.18 + big * 0.04, color: '255,230,190' });
+  Particles.burst(PT.DUST, x, y, 3 + big * 2, { dir: dir > 0 ? 0 : 180, spread: 70, speed: 240, size: 9, life: 0.35, alpha: 0.3, grow: 1.6, drag: 3.4, rgb: [210, 196, 170] });
 }
 Object.assign(FXP.hitTypes, {
-  ctnPunch: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 32 + big * 10, spikes: 8 });
-    sparks(x, y, 4, [240, 228, 200], dir, 460);
-    ctnBloodBurst(x, y, Math.max(1, Math.round(dmg / 16)), dir, 440);
+  trqSoco: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 0.8, big); },
+  trqSapato: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 0.9, big); Particles.burst(PT.DEBRIS, x, y, 3, { dir: dir > 0 ? -20 : 200, spread: 60, speed: 260, size: 2.4, life: 0.4, drag: 1, grav: 1300, rgb: [90, 70, 50] }); },
+  trqIsqueiro: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 1, big); sparks(x, y, 6, [255, 210, 120], dir, 520, 70); trqTongues(x, y, 2, dir > 0 ? -30 : -150); },
+  trqChama: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 0.7, big); trqTongues(x, y, 3); trqEmbers(x, y, 4); if (trqK4()) Kairos.light(x, y, [255, 150, 60], 200, 0.25, 0.6); },
+  trqGiz: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 0.8, big); trqChalk(x, y, 8, 360); trqAsh(x, y, 3); },
+  trqSal: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 0.6, big); trqSalt(x, y, 10, dir > 0 ? -40 : 220, 120, 340); if (trqK4()) Kairos.debris('trqCristal', x, y, 3, { speed: 260, size: 4, spread: 200, color: 0xf4f1ea, life: 0.8 }); },
+  trqFumo: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 0.6, big); trqRing([x, y], { r0: 10, r1: 60, w: 8 }); trqPuff(x, y, 3, 20); },
+  trqBento: (x, y, dir, big, dmg) => { trqHitCore(x, y, dir, dmg, 0.7, big); trqDrops(x, y, 10); trqSteam(x, y - 10, 3); if (trqK4()) Kairos.debris('drop', x, y, 4, { speed: 300, size: 4, spread: 200, color: 0xcfe8f2, life: 0.7 }); },
+  trqBrasa: (x, y, dir, big, dmg) => { trqEmbers(x, y, 10, 320); trqAsh(x, y, 4); },
+  trqGarra: (x, y, dir, big, dmg) => {
+    trqHitCore(x, y, dir, dmg, 1, big); trqEmbers(x, y, 8, 360);
+    Effects.spawn('trqGarras', { x, y, dir, life: 0.22 });
   },
-  ctnPunchBig: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 52 + big * 12, spikes: 10 });
-    Particles.burst(PT.DUST, x, y, 5, { spread: 360, speed: 180, size: 12, life: 0.4, alpha: 0.3, grow: 1.4, drag: 4, rgb: [90, 80, 70] });
-    ctnBloodBurst(x, y, Math.round(2 + dmg / 12), dir, 540);
-  },
-  ctnKick: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 36 + big * 12, spikes: 7, color: '#dcd2bc', core: '#3a2c20' });
-    Particles.burst(PT.DUST, x, y, 5, { dir: dir > 0 ? 0 : 180, spread: 70, speed: 240, size: 12, life: 0.42, alpha: 0.32, grow: 1.5, drag: 4, rgb: DUST_RGB });
-    ctnBloodBurst(x, y, Math.max(1, Math.round(dmg / 20)), dir, 420);
-  },
-  // a garrafa estoura: cacos 3D, uísque e sangue
-  ctnGlass: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 74, spikes: 12, color: '#f2e6c2', core: '#7a9a56' });
-    Kairos.debris('shard', x, y, 16, { spread: 300, speed: 760, size: 13, colors: CTN_GLASS_COLORS, life: 1.2, z: 60, vz: 460 });
-    Particles.burst(PT.SPARK, x, y, 14, { dir: dir > 0 ? -30 : 210, spread: 110, speed: 620, size: 3.2, life: 0.55, drag: 2, grav: 1400, rgb: [192, 146, 60] });
-    ctnBloodBurst(x, y, Math.round(3 + dmg / 14), dir, 600);
-    Kairos.chroma(0.4, 0.2);
-    Camera.shake(9, 0.3);
-    void big;
-  },
-  // brasa e cinza
-  ctnBurn: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 40 + big * 14, spikes: 9, color: '#ffc066', core: '#d13a10' });
-    Particles.burst(PT.EMBER, x, y, 12, { dir: -60, spread: 170, speed: 320, size: 3.4, life: 0.8, drag: 2, grav: 300, alpha: 1, rgb: [255, 150, 50] });
-    Particles.burst(PT.SMOKE, x, y, 5, { dir: -90, spread: 90, speed: 90, size: 15, life: 0.8, alpha: 0.36, grow: 1.8, drag: 2, grav: -40, rgb: [64, 60, 60] });
-    bloodSpray(x, y, Math.max(1, Math.round(dmg / 18)), dir, 400);
-  },
-  // sinal carimbado: o oponente leva um círculo de nanquim na cara
-  ctnInk: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 42 + big * 12, spikes: 9, color: '#1a0c10', core: '#c1182c' });
-    Effects.spawn('ctnAirGlyph', { p: [x, y], r: 30 + big * 12, a0: Math.random() * TAU, life: 0.36 });
-    ctnBloodBurst(x, y, Math.max(1, Math.round(dmg / 15)), dir, 480);
-  },
-  // mãos do chão
-  ctnHands: (x, y, dir, big) => {
-    Effects.spawn('ctnHandsUp', { x, n: big >= 2 ? 5 : 3, H: big >= 2 ? 230 : 180, spread: big >= 2 ? 170 : 110, w: big >= 2 ? 18 : 15, life: 0.7 });
-    Effects.spawn('ctnStar', { p: [x, Math.min(y, -30)], size: 44 + big * 16, spikes: 9, color: '#2a0c12', core: '#c1182c' });
-    Decals.crack(x, 44 + big * 16, 6, 2);
-    Kairos.debris('rock', x, -4, 7 + big * 3, { speed: 520, size: 10, color: 0x2b2024, spread: 120, z: 40 });
-    Kairos.wave(x, -10, { amp: 10 + big * 6, r: 220, life: 0.3 });
-    ctnBloodBurst(x, Math.min(y, -40), 3 + big * 2, dir, 420);
-  },
-  ctnBlood: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 58 + big * 16, spikes: 11, color: '#c1182c', core: '#5e0813' });
-    ctnBloodBurst(x, y, Math.round(5 + dmg / 8), dir, 660, 160);
-  },
-  ctnCut: (x, y, dir, big, dmg) => {
-    Effects.spawn('slash', { p: [x, y], r: 70, face: dir, a0: -80, a1: 50, color: '236,222,192', life: 0.16 });
-    Effects.spawn('ctnStar', { p: [x, y], size: 26, spikes: 6 });
-    ctnBloodBurst(x, y, Math.max(2, Math.round(dmg / 12)), dir, 520);
-  },
-  ctnFaceHit: (x, y, dir, big, dmg) => {
-    Effects.spawn('ctnStar', { p: [x, y], size: 70, spikes: 12, color: '#2a0c12', core: '#c1182c' });
-    Effects.spawn('ctnFaceFlash', { p: [x, y], f: dir, life: 0.34 });
-    ctnBloodBurst(x, y, Math.round(3 + dmg / 12), dir, 480);
-  },
-  // o fim do combo: quadro de impacto em tinta e papel, sangue e o chão sentindo
-  ctnHuge: (x, y, dir, big, dmg) => {
-    Kairos.impactFrame(3, { ink: CTN_INK_RGB, paper: CTN_PAPER_RGB });
-    Kairos.grade('blood', 0.55, 0.7);
-    Effects.spawn('ctnStar', { p: [x, y], size: 110, spikes: 14, color: CTN_PAPER, core: CTN_RED });
-    Effects.spawn('ctnAirGlyph', { p: [x, y], r: 34, a0: Math.random() * TAU, life: 0.24 });
-    Effects.spawn('ring', { p: [x, y], r0: 16, r1: 200, w: 7, color: '140,18,30', life: 0.32 });
-    ctnBloodBurst(x, y, Math.round(8 + dmg / 8), dir, 760, 120);
-    Camera.shake(12, 0.34);
+  trqFantasma: (x, y, dir, big, dmg) => { Effects.spawn('ring', { p: [x, y], r0: 10, r1: 80, w: 4, color: TRQ_GHOST_RGB, life: 0.35, alpha: 0.7 }); trqPuff(x, y, 2, 24); },
+  trqVolta: (x, y, dir, big, dmg) => {
+    trqHitCore(x, y, dir, dmg, 1.2, 2); trqChalk(x, y, 14, 480);
+    Effects.spawn('ring', { p: [x, y], r0: 12, r1: 120, w: 6, color: TRQ_CHALK_RGB, life: 0.35 });
+    Effects.spawn('trqSigilo', { x, y: y - 10, word: 'RETRO', f: -dir, r: 40, life: 0.8 });
   },
 });
-FXD.ctnFaceFlash = {
-  life: 0.34,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env);
-    ctnShadowFace(ctx, x + e.f * k * 30, y - 10, (e.r || 46) * (1 + k * 0.3), 1, env.time, e.f, 1 - k * k);
-  },
-};
 
-// ---------- golpes ----------
-const ctnPalmOf = S => (Math.round(S.P[PX.aux]) === 3 ? S.hF : S.hB);
+// ---------- os tiros das palavras ----------
+PROJ.trqSigilo.draw = (ctx, P, x, y, G) => {
+  const t = (P.t || 0) + (G ? G.frame % 60 : 0) * 0;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.18 * Math.sign(P.vx || 1));
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(${TRQ_CHALK_RGB},0.18)`; circle(ctx, 0, 0, 38); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+  trqSigilDraw(ctx, 'VADE', 0, 0, 26, Math.sign(P.vx || 1), 1, 1, 1);
+  ctx.restore();
+  // o rastro de cinza
+  ctx.strokeStyle = 'rgba(107,93,74,0.5)'; ctx.lineWidth = 3; poly(ctx, [[x - Math.sign(P.vx) * 30, y], [x - Math.sign(P.vx) * 80, y + 4]]); ctx.stroke();
+};
+PROJ.trqAnelAr.draw = (ctx, P, x, y) => {
+  const k = clamp((P.t || 0) / 30, 0, 1), R = lerp(14, 26, k);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(P.vy, P.vx));
+  ctx.beginPath(); ctx.ellipse(0, 0, R * 0.6, R * 1.2, 0, 0, TAU); ctx.strokeStyle = 'rgba(21,17,12,0.5)'; ctx.lineWidth = 12; ctx.stroke();
+  ctx.strokeStyle = 'rgba(163,154,136,0.95)'; ctx.lineWidth = 8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(207,198,180,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.6, R * 1.2, 0, Math.PI * 0.9, Math.PI * 1.6); ctx.stroke();
+  ctx.restore();
+};
+PROJ.trqBituca.draw = (ctx, P, x, y) => {
+  ctx.save(); ctx.translate(x, y); ctx.rotate((P.t || 0) * 0.6);
+  ctx.fillStyle = '#efe8d4'; ctx.strokeStyle = TRQ_INK; ctx.lineWidth = 1.2; ctx.fillRect(-6, -2, 12, 4); ctx.strokeRect(-6, -2, 12, 4);
+  ctx.fillStyle = '#c9a46a'; ctx.fillRect(-6, -2, 4, 4);
+  if (!P.apagada) { ctx.fillStyle = TRQ_EMBER; circle(ctx, 6, 0, 2.6); ctx.fill(); }
+  ctx.restore();
+  if (!P.apagada && (P.t || 0) % 3 === 0) trqEmbers(x, y, 1, 60);
+};
+PROJ.trqFrasco.draw = () => {};
+
+// ---------- golpes de base e as palavras (mvfx) ----------
 Object.assign(FXP.moves, {
-  // a cada quadro: sons da entrada e da vitória; o sinal aceso solta um fiapo de brasa; pagando, a mão pinga
+  trqBolsoFx(F, view) { const p = trqHandB(view); Particles.burst(PT.DUST, p[0], p[1], 2, { spread: 120, speed: 80, size: 5, life: 0.3, alpha: 0.3, drag: 3, rgb: [210, 196, 170] }); },
+  trqCinzaFx(F, view) { const p = trqBrasa(view); trqAsh(p[0], p[1], 3); },
+  trqArmaFx(F, view) { if (view.extra) for (const cl of view.cloths || []) if (cl.ready) clothGust(cl, -F.face * 300, -100); },
+  trqTampaFx(F, view) { const p = trqHandF(view); sparks(p[0], p[1], 4, [255, 210, 120], F.face, 300, 90); if (view.extra) view.extra.lid.kick(0, 12); },
+  trqPassoFx(F) { Particles.burst(PT.DUST, F.x - F.face * 10, -3, 3, { dir: F.face > 0 ? 180 : 0, spread: 40, speed: 140, size: 8, flat: 0.3, life: 0.35, alpha: 0.25, grow: 1.3, drag: 4, rgb: [190, 176, 150] }); },
+  trqOmbroFx(F) { Effects.spawn('speedlines', { dir: F.face, life: 0.14, n: 5, alpha: 0.2 }); },
+  trqSobeFx(F, view) { const p = trqHandF(view); Particles.burst(PT.STREAK, p[0], p[1], 3, { dir: -90, spread: 20, speed: 420, size: 2, life: 0.15, drag: 2, alpha: 0.8, rgb: [255, 255, 255] }); },
+  trqChuteFx(F, view) { const p = view.S.fF; Particles.burst(PT.DEBRIS, p[0], p[1], 2, { spread: 120, speed: 200, size: 2.2, life: 0.4, drag: 1, grav: 1200, rgb: [120, 100, 80] }); },
+  trqRasteiraFx(F) { Particles.burst(PT.DUST, F.x + F.face * 70, -4, 6, { dir: F.face > 0 ? 0 : 180, spread: 40, speed: 260, size: 10, flat: 0.3, life: 0.4, alpha: 0.3, grow: 1.4, drag: 3.6, rgb: [190, 176, 150] }); },
+  trqGiroFx(F, view) { for (const cl of view.cloths || []) if (cl.ready) clothGust(cl, -F.face * 700, -260); },
+  trqPuxaFx(F, view) { if (view.extra && view.S) view.extra.tie.kick(view.S.neck[0], view.S.neck[1], -F.face * 500, 0, 120); },
+  trqPoeiraFx(F) { Particles.burst(PT.DUST, F.x, -4, 10, { dir: -90, spread: 170, speed: 260, size: 12, flat: 0.3, life: 0.5, alpha: 0.32, grow: 1.6, drag: 3.6, rgb: [190, 176, 150] }); Decals.crack(F.x, 40, 4, 1); },
+  trqIgnisFx(F, view) { const p = trqHandF(view), q = [p[0] + F.face * 60, p[1] - 8]; trqTongues(q[0], q[1], 4, F.face > 0 ? -10 : -170); if (trqK4()) Kairos.light(q[0], q[1], [255, 150, 60], 260, 0.4, 0.7); },
+  trqRiscaFx(F, view) { const p = trqBrasa(view); trqChalk(p[0], p[1], 3, 120); },
+  trqVadeFx(F, view) { const p = trqHandF(view); Effects.spawn('ring', { p, r0: 6, r1: 50, w: 3, color: TRQ_CHALK_RGB, life: 0.2 }); },
+  trqSurgeFx(F) { trqSigilAt(F.x + F.face * 56, -6, 'SURGE', F.face, 34); },
+  trqBracoFx(F) { Effects.spawn('trqBraco', { x: F.x + F.face * 56, f: F.face, life: 0.7 }); Decals.crack(F.x + F.face * 56, 50, 5, 2); Camera.shake(6, 0.2); },
+  trqRetroFx(F, view) { const p = trqHandF(view); trqChalk(p[0], p[1], 5, 220); },
+  trqSalFx(F, view) { const p = trqHandB(view); trqSalt(p[0], p[1], 14, F.face > 0 ? -15 : 195, 40, 520); },
+  trqSoproFx(F, view) { const S = view.S, p = [S.head[0] + F.face * 20, S.head[1] + 6]; trqRing(p, { r0: 4, r1: 18, w: 4, life: 0.4 }); },
+  trqFrascoTira(F, view) { const p = trqHandF(view); Effects.spawn('ring', { p, r0: 4, r1: 22, w: 2, color: TRQFX_WATER_RGB, life: 0.2 }); },
+  trqFrascoFx(F) { trqDrops(F.x, -10, 18, -90, 170, 520); trqSteam(F.x - 60, -20, 3); trqSteam(F.x + 60, -20, 3); Effects.spawn('ring', { p: [F.x, -4], r0: 10, r1: 140, squash: 0.2, w: 5, color: TRQFX_WATER_RGB, life: 0.35 }); },
+  trqBitucaFx(F, view) { const p = trqHandF(view); trqEmbers(p[0], p[1], 3, 120); },
+  trqPederneira(F, view) { const p = trqHandF(view); sparks(p[0], p[1], 6, [255, 220, 140], F.face, 260, 120); },
+  trqAcendeFx(F, view) { const p = trqBrasa(view); trqEmbers(p[0], p[1], 6, 140); trqPuff(p[0], p[1] - 6, 2, 14); if (view.extra) view.extra.drag(); if (trqK4()) Kairos.light(p[0], p[1], [255, 170, 80], 220, 0.5, 0.6); },
+  trqChamaMortos(F, view) { if (view.extra) view.extra.ghostA = Math.max(view.extra.ghostA, 0.6); },
+  trqFantasmasFx(F) { Particles.burst(PT.SMOKE, F.x + F.face * 120, -90, 6, { dir: F.face > 0 ? 0 : 180, spread: 40, speed: 300, size: 26, life: 0.7, alpha: 0.25, grow: 1.6, drag: 2, rgb: [200, 214, 226] }); },
+  trqApalpaFx(F, view) { const p = trqHandF(view); Particles.burst(PT.DUST, p[0], p[1], 2, { spread: 160, speed: 60, size: 4, life: 0.3, alpha: 0.4, drag: 3, rgb: [210, 196, 170] }); },
+  trqDeOmbrosFx(F, view) { const S = view.S; Effects.spawn('popText', { p: [S.head[0], S.head[1] - 40], text: 'CADÊ O FOGO?', color: '230,223,204', size: 22, life: 0.8, tilt: -4 }); },
+  trqXCall(F, view) { const p = trqHandF(view); trqChalk(p[0], p[1], 10, 260); if (trqK4()) Kairos.light(p[0], p[1], [243, 210, 123], 300, 0.5, 0.7); },
+  trqApertoFx(F, view) { const p = trqHandF(view); Effects.spawn('ring', { p, r0: 6, r1: 60, w: 3, color: TRQ_CHALK_RGB, life: 0.3 }); },
+  // a cada quadro: a tossezinha, as faíscas da entrada e da vitória, o cigarro que cai no nocaute
   'frame.constantino'(F, view) {
-    if (!view.S) return;
+    const ex = view && view.extra;
+    if (!ex || !view.S) return;
     if (F.anim === 'intro') {
-      if (F.af === 40) Sound.sfx('ctnLighter', 0.9);
-      if (F.af === 72) Sound.sfx('ctnDrag', 0.8);
+      if (F.af === 1) trqPuff(F.x, -60, 8, 40, -90);
+      if (F.af === 56) { Sound.sfx('trqTampa', 0.8); Sound.sfx('trqAcende', 0.7); const p = trqHandF(view); sparks(p[0], p[1], 6, [255, 220, 140], F.face, 220, 90); }
+      if (F.af === 100) { const p = trqBrasa(view); trqPuff(p[0], p[1], 6, 26, -60); ex.ghostA = 0; }
     }
     if (F.anim === 'victory') {
-      if (F.af === 40) Sound.sfx('ctnDrag', 0.8);
-      if (F.af === 110) Sound.sfx('ctnFlick', 0.8);
+      if (F.af === 22 || F.af === 34) Sound.sfx('trqCaneta', 0.5);
+      if (F.af === 70) { Sound.sfx('trqAcende', 0.6); ex.drag(); }
     }
-    if (F.st === 'attack' && F.chargeT === 1 && !F.chargeDone) {
-      const p = ctnPalmOf(view.S);
-      Sound.sfx('ctnCut', 0.9);
-      ctnBloodBurst(p[0], p[1], 4, F.face, 180, 120);
-    }
+    if (F.anim === 'fid.trqTosse' && F.af === 6) Sound.sfx('trqTosse', 0.4);
+    // nocaute: o cigarro voa e fica fumegando no chão
+    if ((F.st === 'ko' || F.st === 'koDown') && !ex.koCig) { ex.koCig = 1; Effects.spawn('trqCigChao', { x: F.x - F.face * 40, life: 4, lit: ex.lit }); }
+    if (F.st !== 'ko' && F.st !== 'koDown') ex.koCig = 0;
   },
-  'land.constantino'(F) { Particles.burst(PT.DUST, F.x, -3, 4, { dir: -90, spread: 170, speed: 100, size: 11, flat: 0.3, life: 0.4, alpha: 0.26, grow: 1.5, drag: 3, rgb: DUST_RGB }); },
-  'jump.constantino'(F, view, e) { if (e.n > 1) Particles.burst(PT.SMOKE, F.x, F.y - 10, 5, { dir: 90, spread: 90, speed: 120, size: 12, life: 0.45, alpha: 0.3, grow: 1.6, drag: 3, rgb: [90, 88, 92] }); },
-  'dash.constantino'(F, view) { const S = view.S; if (S) Particles.burst(PT.SMOKE, S.head[0], S.head[1], 3, { dir: F.face > 0 ? 180 : 0, spread: 40, speed: 160, size: 9, life: 0.5, alpha: 0.26, grow: 1.8, drag: 2.5, rgb: [110, 110, 116] }); },
-
-  // só corta a palma se o botão continua apertado: quem tocou leva o feitiço de graça
-  ctnPalmCut(F, view) {
-    if (!held(F, IN.SPECIAL)) return;
-    const p = ctnPalmOf(view.S);
-    Effects.spawn('ctnStar', { p: p.slice(), size: 16, spikes: 5, color: '#c1182c', core: '#5e0813', life: 0.12 });
-  },
-  ctnPalmOffer(F, view) {
-    const p = view.S.hF;
-    Effects.spawn('ctnStar', { p: p.slice(), size: 18, spikes: 5, color: '#c1182c', core: '#5e0813', life: 0.14 });
-    ctnDropBlood(p[0], p[1], F.vx * 0.2);
-  },
-  ctnBottleOut(F, view) { Particles.burst(PT.DUST, view.S.hF[0], view.S.hF[1], 3, { spread: 360, speed: 60, size: 6, life: 0.25, alpha: 0.2, drag: 3, rgb: [160, 140, 100] }); },
-  ctnSwing(F, view) { Effects.spawn('slash', { p: view.S.sh.slice(), r: 90, face: F.face, a0: -130, a1: 30, color: '176,138,62', life: 0.14 }); },
-  ctnSignCast(F, view) { const p = view.S.hF; Effects.spawn('ctnAirGlyph', { follow: () => view.S.hF, r: 14, a0: 0, life: 0.3 }); ctnDropBlood(p[0], p[1]); },
-  ctnAirSign(F, view) {
-    const S = view.S, p = (S.sigil || S.hF).slice();
-    Effects.spawn('ctnAirGlyph', { follow: () => view.S.sigil || view.S.hF, r: 26, a0: Math.random() * TAU, life: 0.3 });
-    Kairos.wave(p[0], p[1], { amp: 7, r: 130, life: 0.22 });
-  },
-  ctnUpInk(F, view) { Effects.spawn('ctnAirGlyph', { follow: () => view.S.hF, r: 22, a0: 0, life: 0.3 }); },
-  ctnSignBreak(F, view) {
-    const p = (view.S.hF).slice();
-    Kairos.debris('shard', p[0], p[1], 12, { spread: 360, speed: 620, size: 12, colors: [0x0c0709, 0xc1182c, 0xece1c8], life: 0.9, z: 50, vz: 300 });
-    Kairos.wave(p[0], p[1], { amp: 18, r: 300, life: 0.35 });
-    Effects.spawn('speedlines', { dir: F.face, life: 0.22, n: 14, alpha: 0.45 });
-  },
-  // o peteleco: a bituca sai voando, o cigarro apaga e volta aceso depois
-  ctnFlickFx(F, view) {
-    if (view.extra) view.extra.cigOff = 44;
-    const p = view.S.hF;
-    Particles.burst(PT.EMBER, p[0], p[1], 6, { dir: F.face > 0 ? -10 : 190, spread: 40, speed: 280, size: 2.6, life: 0.4, drag: 3, grav: 400, alpha: 1, rgb: [255, 150, 50] });
-    if (F.chargeLv === 2) { Sound.sfx('ctnFaceFly', 1); Kairos.light(p[0], p[1], [200, 20, 30], 260, 0.3, 0.5); }
-  },
-  ctnDash(F) {
-    Effects.spawn('speedlines', { dir: F.face, life: 0.24, alpha: 0.45 });
-    Particles.burst(PT.DUST, F.x - F.face * 20, -2, 8, { dir: F.face > 0 ? 180 : 0, spread: 30, speed: 340, size: 13, flat: 0.25, rise: 14, life: 0.5, alpha: 0.3, grow: 1.6, drag: 3.5, rgb: DUST_RGB });
-    Kairos.gust(F.x, 500, 200);
-  },
-  // o soco selado: pago, o braço do demônio vem por cima do dele
-  ctnSealFx(F, view) {
-    if (F.chargeLv === 2) {
-      Effects.spawn('ctnDemonArm', { slot: F.slot, life: 0.42 });
-      Kairos.grade('blood', 0.4, 0.8);
-      Sound.sfx('ctnScream', 0.5);
-    } else Effects.spawn('ctnAirGlyph', { follow: () => view.S.hF, r: 20, a0: 0, life: 0.22 });
-  },
-  ctnScratch(F, view) {
-    const p = view.S.hF;
-    Particles.burst(PT.DUST, p[0], -2, 5, { dir: -90, spread: 120, speed: 90, size: 7, life: 0.3, alpha: 0.26, drag: 3, rgb: [30, 26, 30] });
-  },
-  ctnScuff(F, view) {
-    const S = view.S, x = (S.fF[0] + S.fB[0]) / 2;
-    Particles.burst(PT.DUST, x, -2, 5, { dir: F.face > 0 ? 180 : 0, spread: 40, speed: 240, size: 10, flat: 0.25, rise: 10, life: 0.42, alpha: 0.28, grow: 1.5, drag: 3.5, rgb: DUST_RGB });
-  },
-  ctnCoatSnap(F, view) { for (const cl of view.cloths) clothGust(cl, -F.face * 900, -360); },
-  ctnFloorCrack(F, view) {
-    const S = view.S, x = (S.hF[1] > -40 ? S.hF[0] : F.x + F.face * 40);
-    Decals.crack(x, 62, 7, 3);
-    Effects.spawn('ring', { p: [x, -4], r0: 10, r1: 170, squash: 0.2, w: 6, color: '40,12,16', life: 0.3 });
-    Kairos.debris('rock', x, -4, 10, { speed: 560, size: 11, color: 0x2b2024, spread: 110, z: 40 });
-    Particles.burst(PT.DUST, x, -4, 8, { dir: -90, spread: 170, speed: 280, size: 13, life: 0.5, alpha: 0.3, grow: 1.6, drag: 3, rgb: DUST_RGB });
-    Camera.shake(8, 0.26);
-    Kairos.wave(x, -6, { amp: 12, r: 240, life: 0.3 });
-  },
-  ctnFloorHands(F) {
-    const x = F.x + F.face * 96;
-    Effects.spawn('ctnHandsUp', { x, n: 3, H: 150, spread: 90, w: 13, life: 0.62 });
-    Decals.crack(x, 40, 5, 1);
-  },
-  ctnAshFx(F, view) {
-    const S = view.S, p = S.hF;
-    Particles.burst(PT.EMBER, p[0], p[1], 12, { dir: F.face > 0 ? -5 : 185, spread: 60, speed: 500, size: 3, life: 0.5, drag: 3, grav: 300, alpha: 1, rgb: [255, 140, 44] });
-    Particles.burst(PT.SMOKE, p[0], p[1], 5, { dir: F.face > 0 ? 0 : 180, spread: 60, speed: 220, size: 12, life: 0.55, alpha: 0.34, grow: 1.8, drag: 3, rgb: [84, 80, 80] });
-  },
-  ctnNapeFx(F, view) { const p = view.S.hF; Effects.spawn('ctnStar', { p: p.slice(), size: 22, spikes: 6, life: 0.14 }); },
-  ctnCollarFx(F, view) { const p = view.S.hF; Effects.spawn('ctnStar', { p: p.slice(), size: 24, spikes: 6, life: 0.14 }); },
-  ctnNooseFx(F) { Effects.spawn('ctnNoose', { slot: F.slot, target: 1 - F.slot, life: 0.5 }); },
-  ctnShadowIn(F) { Effects.spawn('ctnShadowPool', { x: F.x, life: 0.5 }); Kairos.grade('void', 0.3, 0.6); },
-  ctnShadowOut(F) { Effects.spawn('ctnShadowPool', { x: F.x, life: 0.5 }); Effects.spawn('ctnHandsUp', { x: F.x, n: 2, H: 100, spread: 70, w: 10, life: 0.4 }); },
-  ctnStepHand(F) { Effects.spawn('ctnStepArm', { slot: F.slot, x: F.x, life: 0.5 }); Decals.crack(F.x, 28, 4, 0); },
-  ctnSlideFx(F) {
-    Particles.burst(PT.DUST, F.x, -2, 12, { dir: F.face > 0 ? 180 : 0, spread: 30, speed: 300, size: 12, flat: 0.25, rise: 8, life: 0.55, alpha: 0.3, grow: 1.6, drag: 3.5, rgb: DUST_RGB });
-    Decals.skid(F.x, 90, F.face);
-  },
-  ctnStompFx(F, view) { Decals.crack(view.S.fF[0], 26, 4, 1); },
-  ctnCardFx(F) { Sound.sfx('ctnCard', F.chargeLv === 2 ? 1 : 0.5); },
+  'land.constantino'(F, view, e) { if (view && view.extra && view.extra.land) view.extra.land(e && e.v ? e.v : 600); },
+  // segundo pulo: chuta o ar e a fumaça vira um anel sob o sapato
+  'jump.constantino'(F, view, e) { if (!e || e.n < 2 || !view || !view.S) return; trqRing([view.S.fB[0], view.S.fB[1] + 4], { r0: 6, r1: 34, w: 6, squash: 0.3, life: 0.5 }); Sound.sfx('trqAnel', 0.5); },
+  'dash.constantino'(F, view) { for (const cl of (view && view.cloths) || []) if (cl.ready) clothGust(cl, -F.face * 500, -60); },
 });
-// o braço do demônio sobre o braço dele: garra enorme que avança junto com o soco
-FXD.ctnDemonArm = {
-  life: 0.42,
-  draw(ctx, e, age, env) {
-    const v = G_ctnView(env, e.slot), S = v && v.S;
-    if (!S) return;
-    const k = age / e.life, fade = k > 0.55 ? (1 - k) / 0.45 : 1, f = Math.sign(S.face) || 1;
-    const h = S.hF, sh = S.sh, reach = 40 + Ease.o(Math.min(1, k * 3)) * 70;
-    const tip = [h[0] + f * reach, h[1] - 6], back = [sh[0] - f * 40, sh[1] - 60];
-    ctx.globalAlpha = fade;
-    const arm = catmullPts([back, [lerp(back[0], tip[0], 0.45), back[1] - 18], tip], 5);
-    ctx.fillStyle = CTN_RIM; taper(ctx, arm, 34, 22); ctx.fill();
-    ctx.fillStyle = CTN_INK; taper(ctx, arm, 30, 18); ctx.fill();
-    ctx.lineCap = 'round';
+// o braço do demônio que sobe do anel de giz (SURGE sozinho): antebraço escuro rachado de brasa e a mão de quatro garras,
+// aberta na subida e fechada no segundo acerto (desenhado virado para a frente: scale(f, 1))
+FXD.trqBraco = {
+  layer: 'front', life: 0.7,
+  draw(ctx, e, age) {
+    const k = age / e.life, up = Ease.o(clamp(age / 0.12, 0, 1)) * (1 - clamp((k - 0.6) / 0.4, 0, 1)), H = 240 * up;
+    if (H < 4) return;
+    const c = Ease.io(clamp((age - 0.05) / 0.1, 0, 1)), wy = -H * 0.7;
+    ctx.save(); ctx.translate(e.x, 0); ctx.scale(e.f, 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    trqFill(ctx, [[-20, 2], [-26, -H * 0.36], [-16, wy], [16, wy], [24, -H * 0.36], [18, 2]], '#1d1418', TRQ_INK, 3);
+    // as rachaduras de brasa no antebraço
+    ctx.strokeStyle = TRQ_EMBER; ctx.lineWidth = 3;
+    for (const q of [[[-8, -H * 0.12], [4, -H * 0.3], [-6, -H * 0.5]], [[10, -H * 0.42], [2, -H * 0.6]]]) { poly(ctx, q); ctx.stroke(); }
+    // a palma e os quatro dedos (falange, falange, garra de osso)
+    trqFill(ctx, [[-20, wy + 4], [-26, wy - 26], [-8, wy - 42], [22, wy - 38], [28, wy - 14], [18, wy + 4]], '#1d1418', TRQ_INK, 3);
     for (let i = 0; i < 4; i++) {
-      const a = (f > 0 ? 0 : Math.PI) + (i - 1.5) * 0.3, L = 46 + (i === 1 ? 10 : 0);
-      const ex = tip[0] + Math.cos(a) * L, ey = tip[1] + Math.sin(a) * L;
-      ctx.strokeStyle = CTN_RIM; ctx.lineWidth = 11; poly(ctx, [tip, [ex, ey]]); ctx.stroke();
-      ctx.strokeStyle = CTN_INK; ctx.lineWidth = 8.5; poly(ctx, [tip, [ex, ey]]); ctx.stroke();
-      ctx.strokeStyle = CTN_PAPER; ctx.lineWidth = 3.4; poly(ctx, [[ex, ey], [ex + Math.cos(a) * 12, ey + Math.sin(a) * 12]]); ctx.stroke();
+      const bx = -18 + i * 13, by = wy - 38 + Math.abs(i - 1.5) * 4, a0 = -Math.PI / 2 + (i - 1.5) * 0.28 + c * 1.1, a1 = a0 + 0.3 + c * 1.3, L = 30 - Math.abs(i - 1.5) * 4;
+      const p1 = [bx + Math.cos(a0) * L, by + Math.sin(a0) * L], p2 = [p1[0] + Math.cos(a1) * L * 0.8, p1[1] + Math.sin(a1) * L * 0.8], a2 = a1 + 0.5 + c * 0.6;
+      ctx.strokeStyle = TRQ_INK; ctx.lineWidth = 13; poly(ctx, [[bx, by], p1, p2]); ctx.stroke();
+      ctx.strokeStyle = '#1d1418'; ctx.lineWidth = 8; ctx.stroke();
+      trqFill(ctx, [[p2[0] + Math.cos(a2 - 1.5) * 4, p2[1] + Math.sin(a2 - 1.5) * 4], [p2[0] + Math.cos(a2) * 16, p2[1] + Math.sin(a2) * 16], [p2[0] + Math.cos(a2 + 1.5) * 4, p2[1] + Math.sin(a2 + 1.5) * 4]], '#e8dcc0', TRQ_INK, 1.6);
     }
+    ctx.restore();
   },
 };
-
-// ---------- projéteis ----------
-PROJ.ctnEmber.draw = (ctx, P, x, y, G) => {
-  if (P.o.paid) {
-    const f = sgn(P.vx) || 1;
-    // rastro de sombra e o rosto: o grito abre mais conforme voa
-    ctx.save();
-    for (let i = 4; i >= 1; i--) ctnShadowFace(ctx, x - f * i * 26, y + Math.sin(G.frame * 0.3 + i) * 3, 48 - i * 5, 0.4, G.time + i, f, 0.22 - i * 0.03);
-    ctnShadowFace(ctx, x, y, 56, 0.5 + 0.5 * Math.sin(P.t * 0.28), G.time, f);
+// o cigarro do nocaute, fumegando no chão
+FXD.trqCigChao = {
+  layer: 'front', life: 4,
+  draw(ctx, e, age) {
+    const fall = clamp(age / 0.4, 0, 1), y = lerp(-90, -3, Ease.i2(fall)), x = e.x + (1 - fall) * 20;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(fall * 3);
+    ctx.fillStyle = '#efe8d4'; ctx.strokeStyle = TRQ_INK; ctx.lineWidth = 1; ctx.fillRect(-7, -2, 14, 4); ctx.strokeRect(-7, -2, 14, 4);
+    if (e.lit) { ctx.fillStyle = (Math.floor(age * 6) % 2) ? TRQ_EMBER : TRQ_EMBER_HI; circle(ctx, 7, 0, 2.2); ctx.fill(); }
     ctx.restore();
-    return;
-  }
-  const a = Math.atan2(P.vy, P.vx);
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(a);
-  // brasa com cauda de faíscas, opaca
-  const pts = [];
-  for (let i = 0; i < 6; i++) pts.push([-i * 9, Math.sin(P.t * 0.6 + i) * i * 0.7]);
-  ctx.fillStyle = CTN_INK; taper(ctx, pts, 9, 2); ctx.fill();
-  ctx.fillStyle = '#ff8a2a'; taper(ctx, pts, 5.5, 1); ctx.fill();
-  ctx.lineCap = 'butt'; ctx.strokeStyle = '#0e0a06'; ctx.lineWidth = 6; poly(ctx, [[-8, 0], [8, 0]]); ctx.stroke();
-  ctx.strokeStyle = '#efe9da'; ctx.lineWidth = 4; poly(ctx, [[-8, 0], [4, 0]]); ctx.stroke();
-  ctx.fillStyle = '#ffb23c'; ctx.strokeStyle = '#3a1604'; ctx.lineWidth = 1.5;
-  circle(ctx, 7, 0, 5.2); ctx.fill(); ctx.stroke();
-  ctx.restore();
-  if (G.frame % 2 === 0) Particles.burst(PT.EMBER, x, y, 1, { spread: 360, speed: 60, size: 2.4, life: 0.35, drag: 2, grav: 300, alpha: 1, rgb: [255, 150, 50] });
-};
-PROJ.ctnSigil.draw = () => {};
-PROJ.ctnDemand.draw = () => {};
-PROJ.ctnRiser.draw = (ctx, P, x, y, G) => {
-  const k = clamp(P.t / 7, 0, 1), end = clamp((P.life - P.t) / 7, 0, 1), rise = Ease.back(k) * end;
-  const M = G.M, D = M.fighters[1 - P.owner];
-  const close = P.o.held ? 1 : clamp((P.t - 6) / 8, 0, 1);
-  let H = Math.min(CTN_RISER_TOP + 40, 90 + P.t * 26);
-  if (P.o.held) H = Math.max(120, -D.y + 90);
-  if (P.t > 24 && !P.o.paid) H *= clamp(1 - (P.t - 24) / 8, 0.2, 1);
-  ctnShadowHand(ctx, x, 2, H, P.o.paid ? 28 : 22, rise, close, P.id * 7 + 3, Math.sin(G.frame * 0.1) * 0.05);
-};
-PROJ.ctnCellar.draw = (ctx, P, x, y, G) => {
-  const up = P.t < 5 ? Ease.back(P.t / 5) : clamp((P.life - P.t) / 5, 0, 1);
-  ctnShadowHand(ctx, x, 2, 176, 17, up, clamp((P.t - 3) / 8, 0, 1), P.id * 5 + 1, Math.sin(G.frame * 0.13) * 0.06);
-};
-PROJ.ctnCard.draw = (ctx, P, x, y, G) => {
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(G.frame * 0.55 + P.id);
-  ctx.scale(1, 0.45 + Math.abs(Math.sin(G.frame * 0.3)) * 0.55);
-  ctx.fillStyle = '#efe9da'; ctx.strokeStyle = '#120a06'; ctx.lineWidth = 2;
-  ctx.fillRect(-20, -13, 40, 26); ctx.strokeRect(-20, -13, 40, 26);
-  ctx.strokeStyle = '#8f1020'; ctx.lineWidth = 1.6; ctx.strokeRect(-16, -9.5, 32, 19);
-  ctx.fillStyle = '#8f1020'; poly(ctx, [[0, -7], [6, 0], [0, 7], [-6, 0]]); ctx.closePath(); ctx.fill();
-  ctx.restore();
-};
-PROJ.ctnTremor.draw = (ctx, P, x, y, G) => {
-  const r = 50 + P.t * 15, x1 = x + P.face * r, a = 1 - P.t / P.life, rr = rng(P.id * 13);
-  ctx.save();
-  ctx.lineCap = 'round';
-  const pts = [];
-  for (let i = 0; i <= 8; i++) pts.push([lerp(x, x1, i / 8), -2 - rr() * 6]);
-  ctx.strokeStyle = `rgba(14,6,8,${a})`; ctx.lineWidth = 6; poly(ctx, pts); ctx.stroke();
-  ctx.strokeStyle = `rgba(178,20,36,${a})`; ctx.lineWidth = 2; poly(ctx, pts); ctx.stroke();
-  ctnShadowHand(ctx, x1, 2, 66, 8, a, 0.4, P.id + 3, P.face * 0.3);
-  ctx.restore();
-  void G;
+    if (e.lit && fall >= 1 && Math.floor(age * 60) % 12 === 0) Particles.burst(PT.SMOKE, x + 6, y - 4, 1, { dir: -90, spread: 20, speed: 40, size: 8, life: 1.4, alpha: 0.3, grow: 2.2, drag: 1, grav: -40, rgb: TRQFX_SMOKE_RGB });
+  },
 };
 
 // ---------- eventos da mecânica ----------
 Object.assign(FXP.events, {
-  // pagou: a palma espirra, o grave responde, a tela escurece um instante
-  ctnPay(e, G) {
-    const F = G.M.fighters[e.slot], S = G.views[e.slot].S, p = S ? ctnPalmOf(S) : [F.x, F.y - 100];
-    ctnBloodBurst(p[0], p[1], 12, F.face, 340, 140);
-    Effects.spawn('ctnTag', { p: [F.x, F.y - 220], text: `-${e.price}`, color: '#ff5a50', size: 30 });
-    Effects.spawn('ctnDread', { a: 0.34, life: 0.42 });
-    Kairos.grade('blood', 0.5, 0.75);
-    Kairos.light(p[0], p[1], [210, 20, 34], 240, 0.35, 0.5);
-    Camera.shake(6, 0.2);
-    Sound.sfx('ctnPay', 1);
+  // a palavra dita: a brasa risca o sigilo no ar e a voz sussurra a palavra
+  trqPalavra(e, G) {
+    const v = G.views[e.slot], p = trqBrasa(v), f = e.face || 1;
+    trqSigilAt(p[0] + f * 50, p[1] - 30, e.word, f, 46);
+    Sound.sfx('trqVoz', 0.9, { word: e.word }); Sound.sfx('trqGiz', 0.4);
+    if (v && v.extra) v.extra.ember.kick(0, 8);
   },
-  // a dívida subiu de faixa: alguma coisa percebeu
-  ctnTier(e, G) {
-    Effects.spawn('ctnDread', { a: 0.72, faces: 2 + e.tier * 2, life: 0.95 });
-    Kairos.grade('void', 0.9, 0.9);
-    Sound.sfx('ctnDread', 0.9);
-    const F = G.M.fighters[e.slot];
-    Effects.spawn('ctnTag', { p: [F.x, F.y - 250], text: e.tier >= 3 ? 'DÍVIDA CHEIA' : e.tier === 2 ? 'ESTÃO OLHANDO' : 'ANOTARAM', color: '#ff6a54', size: 28 });
+  trqFrase(e, G) {
+    const v = G.views[e.slot], p = trqBrasa(v), f = e.face || 1, Fs = G.M.fighters, vr = e.id === 'SVR', perto = vr || Math.abs(Fs[0].x - Fs[1].x) < 260;
+    // de perto (menos de 260 u): acima e atrás, a 0,7×; no VADE RETRO some antes do quadro 18 (a palma na testa)
+    const hd = v && v.S ? v.S.head : p;
+    Effects.spawn('trqFunde', Object.assign(perto ? { x: hd[0] - f * 70, y: hd[1] - 110, k: 0.7 } : { x: p[0] + f * 104, y: p[1] - 66 }, { a: e.a, b: e.b, f, life: vr ? 0.28 : 0.8 }));
+    Sound.sfx('trqVoz', 1, { word: e.a, echo: 1 }); Sound.sfx('trqVozB', 1, { word: e.b, echo: 1, delay: 0.16 });
   },
-  // o círculo nasce embaixo do devedor
-  ctnDemandWarn(e, G) {
-    const P = G.M.projectiles.find(q => q.type === 'ctnDemand' && q.o.who === e.who && q.owner === e.slot);
-    if (P) Effects.spawn('ctnDemandRing', { pid: P.id, x: P.x });
-    Effects.spawn('ctnDread', { a: 0.5, faces: 2, life: 0.7 });
-    Effects.spawn('ctnTag', { p: [G.M.fighters[e.who].x, -190], text: 'COBRANÇA', color: '#ff5a50', size: 30 });
-    Sound.sfx('ctnDemand', 1);
+  trqCai(e, G) { const v = G.views[e.slot]; if (v && v.S) Effects.spawn('trqPalavraCai', { x: v.S.head[0], y: v.S.head[1] - 60, word: e.word, f: e.face, life: 0.9 }); Sound.sfx('trqCinza', 0.5); },
+  trqCinza(e, G) { const v = G.views[e.slot]; if (v && v.S) trqAsh(v.S.head[0], v.S.head[1] - 60, 4); },
+  trqQueima(e, G) { const p = trqBrasa(G.views[e.slot]); trqEmbers(p[0], p[1], 2, 80); },
+  trqTraga(e, G) { const v = G.views[e.slot], p = trqBrasa(v); if (v && v.extra) v.extra.drag(); trqPuff(p[0], p[1], 2, 12); Sound.sfx('trqTraga', 0.5); },
+  trqApaga(e, G) { const p = trqBrasa(G.views[e.slot]); trqPuff(p[0], p[1], 3, 16); if (e.why === 'fim') Sound.sfx('trqTosse', 0.6); },
+  trqAcende(e, G) { const p = trqBrasa(G.views[e.slot]); trqEmbers(p[0], p[1], 4, 100); },
+  trqSemFogo(e) { Sound.sfx('trqBolsos', 0.8); void e; },
+  trqMarca(e, G) { Effects.spawn('trqMarcaFx', { target: e.target, life: 3 }); trqChalk(e.px, e.py, 8, 260); Sound.sfx('trqMarca', 0.9); },
+  trqMarcaFim(e) { void e; },
+  trqVolta(e, G) {
+    Effects.spawn('popText', { p: [e.px, e.py - 60], text: 'QUEM BATE, LEVA!', color: TRQ_CHALK_RGB, size: 30, life: 0.9 });
+    Sound.sfx('trqVolta', 1); if (trqK4()) { Kairos.wave(e.px, e.py, { amp: 14, r: 260, life: 0.35 }); Kairos.shot('bump', { dir: e.face }); }
+    void G;
   },
-  // as mãos saem: pegaram ou fecharam no vazio
-  ctnDemandEnd(e) {
-    Effects.spawn('ctnHandsUp', { x: e.px, n: 6, H: 200, spread: CTN_DEMAND_R * 1.9, w: 16, life: 0.62 });
-    Kairos.wave(e.px, -10, { amp: 14, r: 260, life: 0.32 });
-    Kairos.debris('rock', e.px, -4, 8, { speed: 520, size: 10, color: 0x2b2024, spread: 130, z: 30 });
-    Decals.crack(e.px, 70, 7, 2);
-    Camera.shake(e.hit ? 10 : 6, 0.3);
-    if (!e.hit) { Sound.sfx('ctnMiss', 1); Effects.spawn('ctnTag', { p: [e.px, -220], text: 'ESCAPOU, POR ORA', color: '#e8e0cc', size: 24 }); }
-  },
-  // aperto de mão: o sangue atravessa de uma mão para a outra, e as vozes mudam de lado
-  ctnTransfer(e, G) {
-    const D = G.M.fighters[e.target], A = G.M.fighters[e.slot];
-    Effects.spawn('ctnDread', { a: 0.66, faces: 4, life: 0.8 });
-    Effects.spawn('ctnAirGlyph', { p: [(A.x + D.x) / 2, D.y - 92], r: 30, a0: 0, life: 0.5 });
-    Effects.spawn('ctnTag', { p: [D.x, D.y - 250], text: e.n > 0 ? `DEVE ${e.owed}` : 'NADA A PASSAR', color: e.n > 0 ? '#ffd27a' : '#c8bfa8', size: 34 });
-    Kairos.grade('blood', 0.7, 0.9);
-    ctnBloodBurst((A.x + D.x) / 2, D.y - 120, 12, A.face, 500, 200);
-    Sound.sfx('ctnPact', 1);
-    if (e.n > 0) Sound.sfx('ctnTransfer', 0.9);
-  },
-  // sangue alheio abateu a dívida
-  ctnPayDown(e, G) {
-    const F = G.M.fighters[e.slot];
-    Effects.spawn('ctnTag', { p: [F.x, F.y - 220], text: `DÍVIDA -${e.n}`, color: '#e8e0cc', size: 24 });
-    Sound.sfx('ctnCoin', 0.8);
-  },
-  // o medo: um rosto passa na frente de quem apanhou
-  ctnFear(e, G) {
-    const D = G.M.fighters[e.target];
-    Effects.spawn('ctnFaceFlash', { p: [D.x, D.y - 150], f: -D.face, life: 0.4 });
-    Effects.spawn('ctnTag', { p: [D.x, D.y - 260], text: 'MEDO', color: '#c9a0ff', size: 26 });
-    Sound.sfx('ctnWhisper', 0.8);
-  },
-  ctnSigilNew(e) {
-    Effects.spawn('ctnFloorSigil', { pid: e.id, x: e.px, r: e.r, arm: e.arm, paid: e.paid, life: 20 });
-    if (e.paid) Kairos.grade('blood', 0.4, 0.6);
-    Sound.sfx('ctnScratch', 1);
-  },
-  ctnGrasp(e) {
-    Effects.spawn('ctnAnkleHands', { target: e.target, life: e.t / 60 + 0.1, layer: 'mid' + e.target });
-    Decals.crack(e.px, 44, 6, 1);
-  },
-  ctnRiserNew(e) {
-    Decals.crack(e.px, e.small ? 34 : 48, 6, 2);
-    Kairos.debris('rock', e.px, -4, e.small ? 5 : 9, { speed: 500, size: 10, color: 0x2b2024, spread: 80, z: 30 });
-    Particles.burst(PT.DUST, e.px, -4, 6, { dir: -90, spread: 120, speed: 240, size: 12, life: 0.4, alpha: 0.3, grow: 1.5, drag: 3, rgb: DUST_RGB });
-    if (e.paid) { Effects.spawn('ctnDread', { a: 0.3, life: 0.3 }); }
-  },
-  ctnRiserSlam(e, G) {
-    const D = G.M.fighters[e.target];
-    Kairos.shot('slam');
-    Kairos.wave(D.x, D.y - 60, { amp: 18, r: 300, life: 0.35 });
-    Kairos.impactFrame(2, { ink: CTN_INK_RGB, paper: CTN_PAPER_RGB });
-    Sound.sfx('ctnClaim', 1);
-    Camera.shake(12, 0.32);
-  },
-  ctnEmberOut(e) {
-    Effects.spawn('ctnStar', { p: [e.px, -6], size: 24, spikes: 7, color: '#ffc066', core: '#d13a10', life: 0.14 });
-    Particles.burst(PT.EMBER, e.px, -6, 8, { dir: -90, spread: 140, speed: 240, size: 2.6, life: 0.5, drag: 2.4, grav: 500, alpha: 1, rgb: [255, 150, 50] });
-    Decals.scorch(e.px, 26, '30,18,14', 0.7);
-  },
+  trqRecibo(e, G) { const v = G.views[e.slot]; if (v && v.S) { Effects.spawn('trqRecibo', { x: v.S.hB[0], y: v.S.hB[1], f: e.face, text: e.name, life: 0.9 }); } Sound.sfx('trqCaneta', 0.7); },
+  trqFantasmas(e) { Sound.sfx('trqFantasma', 0.7); void e; },
+  trqCruza(e) { Particles.burst(PT.DUST, e.x1, -4, 6, { dir: -90, spread: 160, speed: 200, size: 10, flat: 0.3, life: 0.4, alpha: 0.3, grow: 1.4, drag: 3.6, rgb: [190, 176, 150] }); },
 });
+// o recibo: um papelzinho que sai do caderninho com a frase
+FXD.trqRecibo = {
+  layer: 'front', life: 0.9,
+  draw(ctx, e, age) {
+    const k = age / e.life, x = e.x - e.f * age * 40, y = e.y - age * 90;
+    ctx.save(); ctx.globalAlpha = 1 - clamp((k - 0.6) / 0.4, 0, 1); ctx.translate(x, y); ctx.rotate(Math.sin(age * 8) * 0.2);
+    trqFill(ctx, [[-30, -9], [30, -9], [30, 9], [-30, 9]], '#efe8d4', TRQ_INK, 1.2);
+    ctx.fillStyle = '#5c4b30'; ctx.font = `10px ${typeof FONT_DISPLAY !== 'undefined' ? FONT_DISPLAY : 'sans-serif'}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(e.text, 0, 0, 56);
+    ctx.restore();
+  },
+};
+// as três garras escuras do braço do demônio
+FXD.trqGarras = {
+  layer: 'front', life: 0.22,
+  draw(ctx, e, age) {
+    const k = age / e.life;
+    ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = 1 - k;
+    for (let i = -1; i <= 1; i++) {
+      ctx.strokeStyle = TRQ_INK; ctx.lineWidth = 7; poly(ctx, [[e.x - e.dir * 30, e.y - 40 + i * 14], [e.x + e.dir * 34, e.y + 30 + i * 14]]); ctx.stroke();
+      ctx.strokeStyle = TRQ_EMBER; ctx.lineWidth = 2.4; ctx.stroke();
+    }
+    ctx.restore();
+  },
+};

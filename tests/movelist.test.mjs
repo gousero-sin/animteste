@@ -29,7 +29,7 @@ for (const id of Object.keys(S.CHARS)) {
     assert.equal(rows.length, visible.length);
     assert.equal(new Set(rows.map(r => r.id)).size, rows.length, 'golpe repetido na lista');
     for (const r of rows) {
-      assert.ok(S.moveCommand(r.id, S.KEY_LABELS).length > 0, r.id);
+      assert.ok(S.moveCommand(r.id, S.KEY_LABELS, r.mv).length > 0, r.id);
       assert.ok((S.moveTip(id, r.id) || S.moveExplain(r.mv)).length > 5, r.id);
     }
   });
@@ -42,6 +42,14 @@ test('comandos saem na notação certa e com os botões do aparelho', () => {
   assert.equal(S.moveCommand('SN', S.PAD_LABELS.ps), '○');
   assert.equal(S.moveCommand('JHD', S.PAD_LABELS.xbox), 'no ar: ↓ Y');
   assert.equal(S.moveCommand('X', S.PAD_LABELS.xbox), 'RT');
+});
+
+test('golpe com comando próprio (frase) troca só os botões e entra no grupo FRASES', () => {
+  assert.equal(S.moveCommand('SIV', S.PAD_LABELS.ps, { cmd: 'S › → S' }), '○ › → ○');
+  assert.equal(S.moveCommand('SAR', S.PAD_LABELS.xbox, { cmd: 'no ar: ↓ S › ← S' }), 'no ar: ↓ B › ← B');
+  const rows = S.moveListRows(S.CHARS.constantino).filter(r => !r.header && r.mv.frase);
+  assert.equal(rows.length, 13, 'as 13 frases do Constantino aparecem');
+  for (const r of rows) assert.equal(r.group, 'FRASES', r.id);
 });
 
 function pad(index, id, mapping, pressed = [], axes = [0, 0, 0, 0]) {

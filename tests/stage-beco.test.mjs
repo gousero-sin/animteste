@@ -215,6 +215,22 @@ test('o final do supremo também abre a fenda; final sem nocaute conta igual', (
   assert.ok(st.debug().open > 0.5);
 });
 
+test('supremo com final.semFenda não abre a fenda, a não ser que nocauteie', () => {
+  const { st, ctx } = load();
+  ctx.CINE = { recibo: { final: { f: 200, semFenda: true } }, comum: { final: { f: 200 } } };
+  const G = fakeG();
+  G.M.cine = { id: 'recibo', a: 0, f: 200 };
+  st.reset();
+  st.onEvent({ type: 'cineFinal', px: 0, py: -110, ko: false, slot: 0 }, G);
+  assert.ok(st.debug().open < 0.5, `fenda fechada no supremo marcado (${st.debug().open})`);
+  st.onEvent({ type: 'cineFinal', px: 0, py: -110, ko: true, slot: 0 }, G);
+  assert.ok(st.debug().open > 0.5, 'no KO a fenda abre como em qualquer luta');
+  st.reset();
+  G.M.cine = { id: 'comum', a: 0, f: 200 };
+  st.onEvent({ type: 'cineFinal', px: 0, py: -110, ko: false, slot: 0 }, G);
+  assert.ok(st.debug().open > 0.5, 'supremo sem a marca abre a fenda');
+});
+
 test('neblina abre em volta do lutador e os papéis voam com o impacto', () => {
   const { st } = load();
   const G = fakeG();

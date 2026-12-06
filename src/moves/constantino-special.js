@@ -1,403 +1,369 @@
-// Constantino — feitiços, golpes aéreos e supremo. Todo feitiço tem duas versões: toque no especial e sai a de graça;
-// segure durante o preparo e sai a paga com sangue (mais forte, gera dívida).
-// Especiais: Bituca Maldita (a brasa em arco; paga, um rosto de sombra que atravessa e assusta), Soco Selado (a investida;
-// pago, o braço do demônio vem por cima do dele e quebra a guarda), Sigilo de Nanquim (a armadilha no chão; pago, nasce sob
-// o oponente), Mão que Sobe (anti-aéreo; paga, agarra no ar e crava) e Pacto de Sangue (o aperto de mão que passa a dívida).
-// Supremo: O Credor. Ele corta a mão, risca o círculo e a coisa que cobra todas as dívidas sobe do chão.
+// Constantino — as sete palavras (IGNIS, SAL, FUMUS e AQUA; VADE, SURGE e RETRO), Cadê o Fogo? (os dois ocultos), Outro
+// Cigarro (↓ pesado), Os Que Ficaram (← pesado), os tiros das palavras, o supremo Recibo Trocado (CINE.trqRecibo) e a IA
+// (AI_PLUS.constantino + trqAiHook).
 'use strict';
 
-Object.assign(CHAR_DEFS.constantino.poses, ctnPoses({
-  // bituca: leva a mão à boca e dá um peteleco com o polegar
-  ctnFlickHold: { hip: [-4, -82], ln: 6, hd: -2, hF: [18, -30], hB: [-16, 16], fF: [28, 0], fB: [-30, 0], nk: 3, glow: 0.5 },
-  ctnFlick: { hip: [8, -80], ln: 16, hd: 0, hF: [60, -22], hB: [-20, 20], fF: [38, 0], fB: [-32, 0], aux: 2, nk: 3 },
-  ctnFlickRest: { hip: [2, -80], ln: 12, hd: 4, hF: [46, -6], hB: [-12, 26], fF: [36, 0], fB: [-32, 0], aux: 2 },
-  // soco selado: o punho fica para trás carregando, com a palma de trás marcando o sinal
-  ctnSealW: { hip: [-16, -68], ln: 8, hd: 4, hF: [-18, 14], hB: [26, -8], fF: [32, 0], fB: [-52, 0], aux: 1, nk: 3, glow: 0.7 },
-  ctnSeal: { hip: [30, -62], ln: 34, hd: -8, hF: [62, -8], hB: [-30, 22], fF: [82, 0], fB: [-56, 0], aux: 1, nk: 3, glow: 1 },
-  ctnSealEnd: { hip: [24, -66], ln: 22, hd: 0, hF: [48, 6], hB: [-24, 26], fF: [74, 0], fB: [-52, 0], aux: 1, nk: 3, glow: 0.3 },
-  // sigilo: ajoelha e risca o chão com dois dedos
-  ctnKneelW: { hip: [-4, -60], ln: 24, hd: 6, hF: [36, 30], hB: [-10, 32], fF: [36, 0], fB: [-36, 0], aux: 2, nk: 3 },
-  ctnKneel: { hip: [8, -36], ln: 50, hd: 14, hF: [46, 48], hB: [-8, 44], fF: [40, 0], fB: [-38, -2], aux: 2, nk: 3, glow: 1 },
-  ctnKneelDraw: { hip: [2, -36], ln: 46, hd: 16, hF: [8, 52], hB: [-8, 44], fF: [40, 0], fB: [-38, -2], aux: 2, nk: 3, glow: 1 },
-  // mão que sobe: a mão de baixo para cima, chamando
-  ctnCallW: { hip: [-2, -56], ln: 18, hd: 6, hF: [32, 40], hB: [-10, 30], fF: [36, 0], fB: [-36, 0], aux: 3, glow: 0.5 },
-  ctnCall: { hip: [6, -88], ln: -6, hd: -18, hF: [44, -48], hB: [-16, 12], fF: [36, 0], fB: [-30, 0], aux: 3, glow: 1 },
-  ctnCallTop: { hip: [4, -90], ln: -12, hd: -22, hF: [28, -60], hB: [-14, 14], fF: [32, -4], fB: [-26, 0], aux: 3, glow: 0.6 },
-  // pacto: a mão cortada estendida, como quem vai cumprimentar; depois aperta e puxa
-  ctnPactW: { hip: [-6, -80], ln: 6, hd: 6, hF: [22, 6], hB: [-2, 20], fF: [30, 0], fB: [-34, 0], aux: 3 },
-  ctnPact: { hip: [18, -74], ln: 20, hd: -2, hF: [60, -8], hB: [-12, 26], fF: [56, 0], fB: [-40, 0], aux: 3, glow: 1 },
-  ctnPactPull: { hip: [-4, -78], ln: -4, hd: 8, hF: [34, -6], hB: [-14, 26], fF: [40, 0], fB: [-40, 0], aux: 3, glow: 1 },
-  ctnPactOff: { hip: [-6, -82], ln: 2, hd: 12, hF: [52, -18], hB: [-6, 32], fF: [34, 0], fB: [-32, 0], aux: 0, glow: 0 },
-  // ---- no ar ----
-  ctnAirJabW: { hip: [0, -90], ln: -6, hd: 4, hF: [8, -18], hB: [18, 10], fF: [24, -30], fB: [-14, -14], aux: 1, nk: 1 },
-  ctnAirJab: { hip: [0, -88], ln: 18, hd: 6, hF: [60, 8], hB: [-8, 16], fF: [20, -36], fB: [-22, -16], aux: 1, nk: 1 },
-  ctnAirKnW: { hip: [0, -88], ln: 10, hd: 2, hF: [22, 12], hB: [-14, 20], fF: [26, -46], fB: [-6, -30], aux: 1 },
-  ctnAirKn: { hip: [0, -88], ln: -18, hd: 4, hF: [16, 10], hB: [-20, 18], fF: [84, -26], fB: [-8, -36], aux: 1 },
-  ctnAirHamW: { hip: [0, -92], ln: -12, hd: -8, hF: [6, -56], hB: [-6, -54], fF: [22, -30], fB: [-14, -16], aux: 1, nk: 1, glow: 0.4 },
-  ctnAirHam: { hip: [0, -86], ln: 34, hd: 10, hF: [50, 36], hB: [38, 40], fF: [10, -36], fB: [-24, -20], aux: 1, nk: 1, glow: 1 },
-  ctnAirCard: { hip: [0, -90], ln: 8, hd: 2, hF: [58, -10], hB: [-16, 10], fF: [24, -32], fB: [-14, -16], aux: 6 },
-  ctnAirCardW: { hip: [0, -90], ln: -8, hd: 0, hF: [-6, -24], hB: [18, 10], fF: [22, -30], fB: [-14, -14], aux: 6, nk: 3 },
-  ctnAirElbW: { hip: [0, -92], ln: -8, hd: -4, hF: [10, -42], hB: [20, -30], fF: [22, -32], fB: [-12, -18], aux: 1, nk: 1 },
-  ctnAirElb: { hip: [0, -88], ln: 24, hd: 12, hF: [40, 26], hB: [18, 14], fF: [18, -38], fB: [-14, -22], aux: 1, nk: 1 },
-  ctnAirDropW: { hip: [0, -94], ln: -6, hd: -10, hF: [10, -60], hB: [-10, -58], fF: [24, -34], fB: [-16, -28], aux: 3, nk: 3, glow: 0.6 },
-  ctnAirDrop: { hip: [0, -92], ln: 12, hd: 14, hF: [26, 48], hB: [-14, 48], fF: [12, -30], fB: [-12, -26], aux: 3, nk: 3, glow: 1 },
-  ctnAirStomp: { hip: [0, -88], ln: -30, hd: 14, hF: [-4, -22], hB: [-20, -8], fF: [60, 10], fB: [-20, -40], aux: 1 },
-  ctnAirSeal: { hip: [0, -90], ln: 26, hd: 10, hF: [40, 44], hB: [-8, 30], fF: [20, -40], fB: [-16, -30], aux: 2, nk: 3, glow: 1 },
-  // ---- supremo ----
-  ctnXCut: { hip: [-4, -84], ln: 2, hd: 14, hF: [22, -6], hB: [18, -2], fF: [24, 0], fB: [-26, 0], aux: 3, nk: 0, glow: 0.6 },
-  ctnXOffer: { hip: [2, -82], ln: 8, hd: 2, hF: [58, -14], hB: [-4, 38], fF: [30, 0], fB: [-28, 0], aux: 3, glow: 1 },
-  ctnXPress: { hip: [14, -38], ln: 54, hd: 16, hF: [36, 52], hB: [-8, 40], fF: [44, 0], fB: [-44, -2], aux: 3, glow: 1 },
-  ctnXRiseUp: { hip: [0, -78], ln: 14, hd: 6, hF: [26, 24], hB: [-6, 38], fF: [32, 0], fB: [-32, 0], aux: 3, glow: 0.6 },
-  ctnXWatch: { hip: [-2, -84], ln: 4, hd: -10, hF: [18, -28], hB: [-6, 40], fF: [24, 0], fB: [-26, 0] },
-  ctnXPoint: { hip: [4, -84], ln: 6, hd: -14, hF: [58, -30], hB: [-6, 40], fF: [30, 0], fB: [-28, 0], aux: 2, glow: 0.8 },
-  ctnXWave: { hip: [0, -84], ln: 2, hd: 4, hF: [44, -10], hB: [-6, 40], fF: [24, 0], fB: [-26, 0] },
+const TRQ_X_LEN = 300, TRQ_X_FINAL = 250, TRQ_X_OPEN = 20, TRQ_X_PER_FRASE = 2;
+const TRQ_HD_BITUCA = 8, TRQ_HD_ACENDE = 34, TRQ_HB_AT = 16;
+
+Object.assign(TRQ_DEF.poses, trqPoses({
+  // IGNIS: a tampa estala na mão da frente e a chama salta para o rival
+  trqIgnisW: { hip: [-8, -84], ln: 8, hd: 12, hF: [24, -16], hB: [4, 54], fF: [22, 0], fB: [-22, 0], aux: 3, nk: 7 },
+  trqIgnis: { hip: [6, -82], ln: 16, hd: 6, hF: [56, -24], hB: [-4, 44], fF: [30, 0], fB: [-22, 0], aux: 3, nk: 7, glow: 1 },
+  // a brasa risca no ar (VADE: o aro com a seta; RETRO: a seta em gancho)
+  trqRiscaW: { hip: [-6, -84], ln: 6, hd: 6, hF: [10, -34], hB: [4, 54], fF: [22, 0], fB: [-22, 0], aux: 2, nk: 7, pl: 16, pa: -110 },
+  trqRisca: { hip: [2, -84], ln: 10, hd: 4, hF: [44, -30], hB: [4, 54], fF: [26, 0], fB: [-22, 0], aux: 2, nk: 7, pl: 18, pa: -20, glow: 0.7 },
+  trqVade: { hip: [12, -80], ln: 20, hd: 6, hF: [58, -16], hB: [-6, 40], fF: [34, 0], fB: [-24, 0], aux: 2, nk: 7, pl: 18, pa: 0, glow: 1 },
+  trqRetroW: { hip: [-6, -84], ln: 4, hd: 10, hF: [-8, -24], hB: [4, 54], fF: [22, 0], fB: [-22, 0], aux: 2, nk: 7, pl: 16, pa: -150 },
+  trqRetro: { hip: [8, -80], ln: 16, hd: 6, hF: [52, -22], hB: [0, 46], fF: [30, 0], fB: [-22, 0], aux: 2, nk: 7, pl: 18, pa: 150, glow: 1 },
+  // SURGE: agacha e bate a palma no chão; o braço do demônio sobe do anel de giz
+  trqSurgeW: { hip: [-4, -62], ln: 30, hd: 24, hF: [40, 40], hB: [8, 30], fF: [26, 0], fB: [-26, 0], aux: 6, nk: 7 },
+  trqSurge: { hip: [2, -86], ln: -8, hd: -8, hF: [40, -40], hB: [12, -20], fF: [24, 0], fB: [-22, 0], aux: 6, nk: 6, glow: 1 },
+  // SAL: a mão de trás pega a pitada no bolso e joga na cara
+  trqSalW: { hip: [-6, -82], ln: 10, hd: 14, hF: [16, -22], hB: [6, 46], fF: [22, 0], fB: [-22, 0], aux: 2, nk: 4, pl: 10, pa: -70 },
+  trqSal: { hip: [10, -82], ln: 14, hd: 6, hF: [10, -20], hB: [58, -28], fF: [30, 0], fB: [-22, 0], aux: 2, nk: 6, pl: 10, pa: -70 },
+  // no ar: FUMUS sopra o anel para baixo; AQUA mergulha com o frasco
+  trqFumusAr: { hip: [0, -90], ln: 20, hd: 22, hF: [14, -26], hB: [-12, 20], fF: [18, -36], fB: [-12, -22], aux: 2, nk: 0, pl: 10, pa: -40 },
+  trqAquaW: { hip: [0, -90], ln: -10, hd: 6, hF: [20, -42], hB: [-10, -30], fF: [16, -36], fB: [-12, -22], aux: 5, nk: 0 },
+  trqAqua: { hip: [0, -88], ln: 30, hd: 24, hF: [36, 40], hB: [-6, 20], fF: [16, -30], fB: [-16, -20], aux: 5, nk: 0, glow: 0.6 },
+  // Outro Cigarro: joga a bituca, as mãos em concha acendem outro
+  trqBitucaW: { hip: [-6, -84], ln: 10, hd: 12, hF: [-14, -20], hB: [4, 54], fF: [22, 0], fB: [-22, 0], aux: 2, nk: 7, pl: 10, pa: -120 },
+  trqBituca: { hip: [6, -82], ln: 14, hd: 8, hF: [56, -20], hB: [4, 50], fF: [28, 0], fB: [-22, 0], aux: 0, nk: 7 },
+  // Os Que Ficaram: o braço aberto de lado, como quem dá passagem
+  trqFantW: { hip: [-8, -84], ln: 4, hd: 4, hF: [-20, -10], hB: [-24, 20], fF: [22, 0], fB: [-22, 0], aux: 6, nk: 6 },
+  trqFant: { hip: [-10, -84], ln: -6, hd: -6, hF: [50, -8], hB: [-30, -6], fF: [26, 0], fB: [-24, 0], aux: 6, nk: 6, glow: 0.4 },
+  // Cadê o Fogo?: apalpa os bolsos do sobretudo, do paletó, da calça
+  trqBolsos1: { hip: [-4, -84], ln: 18, hd: 30, hF: [14, 40], hB: [-4, 50], fF: [18, 0], fB: [-20, 0], aux: 6, nk: 6 },
+  trqBolsos2: { hip: [-4, -84], ln: 10, hd: 20, hF: [8, 6], hB: [2, 8], fF: [18, 0], fB: [-20, 0], aux: 6, nk: 6 },
+  trqBolsos3: { hip: [-4, -84], ln: 4, hd: -8, hF: [26, -6], hB: [-24, 20], fF: [18, 0], fB: [-20, 0], aux: 6, nk: 6 },
+  // supremo: a mão estendida (o aperto de mão), o cigarro jogado, o caderninho aberto e o isqueiro
+  trqMao: { hip: [6, -84], ln: 8, hd: 6, hF: [56, -4], hB: [2, 54], fF: [28, 0], fB: [-20, 0], aux: 6, nk: 7 },
+  trqJogaCig: { hip: [-2, -84], ln: 20, hd: 26, hF: [36, 30], hB: [2, 54], fF: [22, 0], fB: [-20, 0], aux: 0, nk: 7 },
+  trqCaderno: { hip: [-2, -86], ln: 4, hd: 2, hF: [40, -10], hB: [30, -14], fF: [20, 0], fB: [-20, 0], aux: 0, nk: 8 },
+  trqDaOmbro: { hip: [-4, -86], ln: 2, hd: 10, hF: [30, 10], hB: [-20, 14], fF: [18, 0], fB: [-18, 0], aux: 6, nk: 6 },
+  trqQueima: { hip: [-2, -86], ln: 10, hd: 18, hF: [26, -10], hB: [24, -4], fF: [18, 0], fB: [-18, 0], aux: 3, nk: 8, glow: 0.8 },
 }));
 
-const CTN_SP_AIR = 'ctnFall';
+// ---------- roteiros ----------
+// Outro Cigarro: no 8 a bituca voa e o cigarro vai a 0; no 34 o outro acende (inteiro). Apanhou antes, fica apagado
+function trqHdScript(M, F, O, f) {
+  if (f === TRQ_HD_BITUCA) {
+    spawnProjectile(M, F, O, 'trqBituca', { apagada: F.trqLit ? 0 : 1 });
+    F.trqCig = 0; F.trqLit = 0; F.trqCigT = 0;
+    emit(M, 'trqApaga', F, { why: 'bituca' });
+  }
+  if (f === TRQ_HD_ACENDE) {
+    F.trqCig = TRQ_CIG_MAX; F.trqLit = 1; F.trqCigT = 0; F.trqHdN++;
+    emit(M, 'trqAcende', F, {});
+  }
+}
+// Os Que Ficaram: os fantasmas repetem a última matéria que ele disse (ela volta a pairar, de graça)
+function trqHbScript(M, F, O, f) {
+  if (f !== TRQ_HB_AT) return;
+  emit(M, 'trqFantasmas', F, { word: F.trqLast || '' });
+  if (F.trqLast) trqSay(M, F, F.trqLast, TRQ_WORD_T, true);
+}
+// Frasco Bento: o frasco quebra no pouso e o vapor empurra dos dois lados
+function trqAquaLand(M, F, O) {
+  spawnProjectile(M, F, O, 'trqFrasco', {});
+  emit(M, 'mvfx', F, { name: 'trqFrascoFx', o: {}, mv: 'JSD' });
+}
+
+// ---------- os tiros das palavras ----------
+// VADE: o sigilo de giz que voa reto
+PROJ.trqSigilo = {
+  life: 44, hits: 1, w: 56, h: 56, noReflect: true,
+  hit: { dmg: 44, stun: 22, bstun: 12, kb: [300, -40], stop: 6, h: 'mid', fx: 'trqGiz', sfx: 'trqGizHit' },
+  active(P) { return !P.dead; },
+  init(M, P, F) { P.x = F.x + F.face * 66; P.y = F.y - 118; P.vx = F.face * 840; P.vy = 0; P.trqCast = F.trqCast; },
+};
+// FUMUS no ar: o anel de fumaça cai a 45°; morre no chão
+PROJ.trqAnelAr = {
+  life: 30, hits: 1, w: 52, h: 40, noReflect: true,
+  hit: { dmg: 28, stun: 26, bstun: 12, kb: [240, -120], akb: [220, -300], stop: 6, h: 'high', fx: 'trqFumo', sfx: 'trqAnel' },
+  active(P) { return !P.dead; },
+  init(M, P, F) { P.x = F.x + F.face * 40; P.y = Math.min(-40, F.y - 92); P.vx = F.face * 368; P.vy = 368; P.trqCast = F.trqCast; },
+  step(M, P) { P.x += P.vx * DT; P.y += P.vy * DT; if (P.y >= -12) killProj(M, P, 'chao'); },
+};
+// a bituca jogada (Outro Cigarro): voa em arco; apagada faz menos
+const TRQ_BITUCA_APAGADA = trqHitDef({ dmg: 12, stun: 14, bstun: 8, kb: [100, 0], stop: 3, h: 'high', fx: 'trqBrasa', sfx: 'trqBituca' });
+PROJ.trqBituca = {
+  life: 30, hits: 1, w: 26, h: 26, noReflect: true,
+  hit: { dmg: 18, stun: 16, bstun: 9, kb: [120, 0], stop: 4, h: 'high', fx: 'trqBrasa', sfx: 'trqBituca' },
+  active(P) { return !P.dead; },
+  init(M, P, F, O, o) {
+    P.x = F.x + F.face * 54; P.y = F.y - 132; P.vx = F.face * 900; P.vy = -120; P.apagada = o.apagada ? 1 : 0;
+    if (P.apagada) P.hitOverride = TRQ_BITUCA_APAGADA;
+  },
+  step(M, P) { P.vy += 900 * DT; P.x += P.vx * DT; P.y += P.vy * DT; if (P.y >= -4) killProj(M, P, 'chao'); },
+};
+// AQUA: o vapor do frasco quebrado no pouso, dos dois lados (empurra para longe dele: a direção sai do passo do vapor)
+const TRQ_FRASCO_H = trqHitDef({ dmg: 24, stun: 20, bstun: 10, kb: [360, -120], stop: 5, h: 'low', fx: 'trqBento', sfx: 'trqVidro' });
+PROJ.trqFrasco = {
+  life: 8, hits: 1, w: 260, h: 60, noReflect: true, noClash: true,
+  hit: TRQ_FRASCO_H,
+  init(M, P, F) { P.x = F.x; P.y = -28; P.vx = 0; P.vy = 0; P.face = F.face; P.trqCast = F.trqCast; },
+  step(M, P) { const O = M.fighters[1 - P.owner]; P.hitOverride = Object.assign({}, TRQ_FRASCO_H, { dir: trqLado(O.x, P.x, P.face) }); },
+};
 
 Object.assign(MOVES.constantino, {
-  // bituca maldita: um peteleco e a brasa voa em arco. Paga, a bituca abre num rosto de sombra que atravessa quem encontra
   SN: {
-    name: 'Bituca Maldita', s: 12, a: 3, r: 24, special: true,
-    desc: 'A brasa voa em arco. Segure para pagar com sangue: um rosto de sombra atravessa o palco, acerta duas vezes e dá medo.',
-    charge: ctnHolding(7),
-    anim: [[0, 'ready'], [5, { p: 'ctnFlickHold', gh: 0.2 }, 'o'], [7, 'ctnFlickHold'], [12, { p: 'ctnFlick', gh: 0.8 }, 'snap'], [16, 'ctnFlick'], [26, 'ctnFlickRest', 'o'], [39, 'ready', 'sine']],
-    proj: [[12, 'ctnEmber']],
-    ev: [[5, 'ctnPalmCut'], [12, 'ctnFlickFx']],
-    script: ctnSpell('SN'),
-    cancel: ['X'], cw: [12, 28],
+    name: 'Chama na Mão', s: 7, a: 6, r: 16, special: true,
+    desc: 'IGNIS. A tampa estala e a chama salta da mão. Fica no ar: a ordem seguinte manda o fogo.',
+    anim: [[0, 'ready'], [3, { p: 'trqIgnisW', gh: 0.2 }, 'o'], [7, { p: 'trqIgnis', gh: 0.6 }, 'snap'], [13, 'trqIgnis'], [20, { p: 'trqIgnisW', glow: 0 }, 'o'], [29, 'ready', 'sine']],
+    hits: [
+      { f: 7, n: 3, box: [30, -160, 120, 80], dmg: 16, stun: 24, bstun: 12, kb: [80, 0], stop: 4, h: 'mid', fx: 'trqChama', sfx: 'trqChama' },
+      { f: 10, n: 3, box: [30, -160, 120, 80], dmg: 22, stun: 24, bstun: 12, kb: [220, 0], stop: 5, h: 'mid', fx: 'trqChama', sfx: 'trqChama' },
+    ],
+    script: trqWordScript,
+    ev: [[3, 'trqTampaFx'], [7, 'trqIgnisFx']],
+    cancel: ['S', 'X'], cw: [7, 22],
   },
-  // soco selado: corre um passo e bate com o sinal na mão. Pago, o braço do demônio vem por cima e quebra a guarda
   SF: {
-    name: 'Soco Selado', s: 13, a: 5, r: 22, special: true,
-    desc: 'Investida com o punho marcado, joga na parede. Segure para pagar: o braço do demônio soca junto e quebra a guarda.',
-    charge: ctnHolding(6),
-    anim: [[0, 'ready'], [6, { p: 'ctnSealW', gh: 0.2 }, 'o'], [11, { p: 'ctnSealW', hip: [-20, -64] }], [13, { p: 'ctnSeal', gh: 1 }, 'snap'], [18, 'ctnSeal'], [26, { p: 'ctnSealEnd', gh: 0.2 }, 'o'], [40, 'ready', 'sine']],
-    vel: [[0, 0], [10, 0], [12, 1040], [17, 620], [20, 0]],
-    hits: [{
-      f: 13, n: 5, seg: CTN_ARM, pad: 22, dmg: 76, stun: 28, bstun: 15, kb: [640, -180], akb: [640, -240], wb: true, stop: 9, h: 'mid', fx: 'ctnInk', sfx: 'ctnInk', big: 1, chip: 4,
-      ch: { dmg: 132, gbreak: true, kb: [960, -420], akb: [960, -440], stop: 13, big: 2, fx: 'ctnHuge', sfx: 'ctnClaim', fear: 110, chip: 10 },
-    }],
-    ev: [[6, 'ctnPalmCut'], [12, 'ctnDash'], [13, 'ctnSealFx']],
-    script: ctnSpell('SF'),
-    cancel: ['X'], cw: [13, 30],
+    name: 'Sigilo que Vai', s: 12, a: 2, r: 20, special: true,
+    desc: 'VADE: sigilo que voa. Após IGNIS, fogo no chão; SAL, linha contra tiros; FUMUS, anel que derruba; AQUA, onda benta.',
+    anim: [[0, 'ready'], [4, { p: 'trqRiscaW', gh: 0.2 }, 'o'], [9, { p: 'trqRisca', gh: 0.4 }, 'o'], [12, { p: 'trqVade', gh: 0.7 }, 'snap'], [16, 'trqVade'], [24, { p: 'trqRisca', glow: 0 }, 'o'], [34, 'ready', 'sine']],
+    vel: [[0, 0], [10, 0], [12, 120], [15, 0]],
+    proj: [[12, 'trqSigilo']],
+    hits: [],
+    script: trqWordScript,
+    ev: [[4, 'trqRiscaFx'], [12, 'trqVadeFx']],
+    cancel: ['X'], cw: [12, 26],
   },
-  // sigilo de nanquim: risca a armadilha no chão, à frente. Pago, ela nasce embaixo do oponente e arma depressa
-  SD: {
-    name: 'Sigilo de Nanquim', s: 15, a: 2, r: 20, special: true,
-    desc: 'Risca uma armadilha no chão (até duas): quem pisa é preso pelas mãos. De pé sobre ela, o preço cai à metade. Segure para pagar: nasce sob o oponente.',
-    charge: ctnHolding(5),
-    anim: [[0, 'ready'], [5, { p: 'ctnKneelW', gh: 0.2 }, 'o'], [10, { p: 'ctnKneel', gh: 0.3 }, 'o'], [15, { p: 'ctnKneelDraw', gh: 0.4 }, 'sine'], [18, 'ctnKneelDraw'], [26, 'ctnKneelW', 'o'], [37, 'ready', 'sine']],
-    proj: [[15, 'ctnSigil']],
-    ev: [[5, 'ctnPalmCut'], [10, 'ctnScratch']],
-    script: ctnSpell('SD'),
-    cancel: ['X'], cw: [15, 22],
-    whiffCancel: true,
-  },
-  // mão que sobe: anti-aéreo. Ele chama com a palma e o braço de sombra sobe do chão. Paga, a mão agarra lá em cima e crava
   SU: {
-    name: 'Mão que Sobe', s: 8, a: 5, r: 26, special: true, landEnds: true, landLag: 8,
-    desc: 'Anti-aéreo: um braço de sombra sobe do chão, invulnerável no começo. Segure para pagar: nasce sob o oponente, agarra e crava no chão.',
-    charge: ctnHolding(3),
-    anim: [[0, 'ready'], [3, { p: 'ctnCallW', gh: 0.2 }, 'o'], [8, { p: 'ctnCall', gh: 0.9 }, 'snap'], [13, { p: 'ctnCallTop', gh: 0.5 }], [28, { p: 'ctnFall', gh: 0 }, 'o'], [39, 'ready', 'sine']],
-    vel: [[0, 0], [5, 160], [9, 0]],
-    inv: [1, 8],
-    proj: [[8, 'ctnRiser']],
-    hits: [{ f: 8, n: 5, seg: CTN_ARM, pad: 22, dmg: 38, stun: 26, bstun: 13, kb: [50, -860], akb: [50, -820], stop: 6, h: 'mid', fx: 'ctnInk', sfx: 'ctnPunchBig', chip: 2 }],
-    ev: [[3, 'ctnPalmCut']],
-    script: ctnSpell('SU'),
-    jc: true, cancel: ['X'], cw: [8, 24],
+    name: 'Sobe, Coisa Ruim', s: 6, a: 8, r: 26, special: true, inv: [1, 6],
+    desc: 'SURGE: braço de demônio. Após IGNIS, fogo por baixo; SAL, sal nos joelhos; FUMUS, anel na gola; AQUA, gêiser.',
+    anim: [[0, 'ready'], [3, { p: 'trqSurgeW', gh: 0.3 }, 'o'], [6, { p: 'trqSurgeW', hF: [44, 44] }, 'snap'], [10, { p: 'trqSurge', gh: 0.6 }, 'o'], [16, 'trqSurge'], [26, { p: 'trqSurge', glow: 0 }, 'o'], [40, 'ready', 'sine']],
+    hits: [
+      { f: 6, n: 4, box: [18, -150, 76, 150], dmg: 26, stun: 28, bstun: 12, kb: [40, -520], akb: [40, -560], stop: 5, h: 'high', fx: 'trqGarra', sfx: 'trqBraco' },
+      { f: 10, n: 4, box: [14, -250, 84, 250], dmg: 40, stun: 32, bstun: 14, kb: [80, -1000], akb: [80, -1000], stop: 8, h: 'high', fx: 'trqGarra', sfx: 'trqBraco', big: 1, jp: 0 },
+    ],
+    script: trqWordScript,
+    ev: [[3, 'trqSurgeFx'], [6, 'trqBracoFx']],
+    cancel: ['X'], cw: [10, 30],
   },
-  // pacto de sangue: agarrão sem bloqueio. A palma cortada aperta a mão do oponente e toda a dívida muda de dono
   SB: {
-    name: 'Pacto de Sangue', s: 8, a: 4, r: 26, special: true, cd: 150,
-    desc: 'Agarrão que não se bloqueia e pega só quem está de pé e livre: passa toda a dívida para o oponente. Os demônios passam a cobrar dele, e cada cobrança devolve vida.',
-    anim: [
-      [0, 'ready'], [4, { p: 'ctnPactW', gh: 0.2 }, 'o'], [8, { p: 'ctnPact', gh: 0.7 }, 'snap'], [12, { p: 'ctnPact', hF: [56, -6] }], [18, 'ctnPactPull', 'o'], [24, { p: 'ctnPactPull', hd: 12 }], [30, { p: 'ctnPactOff', gh: 0.2 }, 'o'], [38, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [4, 300], [9, 60], [11, 0]],
-    hits: [{ f: 8, n: 4, seg: CTN_ARM, pad: 26, dmg: 44, stun: 44, bstun: 0, kb: [0, 0], pullTo: 86, stop: 12, h: 'mid', fx: 'ctnBlood', sfx: 'ctnPact', big: 1, grab: true, unblock: true, g: 0, chip: 0, onHit: ctnTransfer }],
-    ev: [[4, 'ctnPalmOffer']],
-    cancel: ['X'], cw: [8, 34],
+    name: 'Quem Bate, Leva', s: 8, a: 3, r: 18, special: true,
+    desc: 'RETRO: o 1º golpe do rival volta nele. Após IGNIS, roda; SAL, sem volta; FUMUS, laço; AQUA, respingo; VADE, vade retro.',
+    anim: [[0, 'ready'], [3, { p: 'trqRetroW', gh: 0.2 }, 'o'], [8, { p: 'trqRetro', gh: 0.7 }, 'snap'], [11, 'trqRetro'], [18, { p: 'trqRiscaW', glow: 0 }, 'o'], [29, 'ready', 'sine']],
+    hits: [{ f: 8, n: 3, box: [40, -175, 120, 115], dmg: 10, stun: 16, bstun: 10, kb: [80, 0], stop: 4, h: 'mid', fx: 'trqGiz', sfx: 'trqMarca', trqMarca: true }],
+    script: trqWordScript,
+    ev: [[3, 'trqRiscaFx'], [8, 'trqRetroFx']],
+    cancel: ['S', 'X'], cw: [8, 22],
   },
-
-  // ---------- no ar ----------
-  JL: {
-    name: 'Soco de Cima', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, CTN_SP_AIR], [3, 'ctnAirJabW', 'o'], [5, { p: 'ctnAirJab', gh: 0.4 }, 'snap'], [9, 'ctnAirJab'], [20, CTN_SP_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: CTN_ARM, pad: 18, dmg: 34, stun: 18, kb: [200, -180], akb: [180, -360], stop: 4, h: 'high', fx: 'ctnPunch', sfx: 'ctnPunch' }],
-    cancel: ['JK', 'JH', 'JS', 'JLD', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
+  SD: {
+    name: 'Sal nos Olhos', s: 9, a: 4, r: 18, special: true,
+    desc: 'SAL. Uma pitada de sal na cara: o rival esfrega os olhos. Fica no ar para a ordem seguinte.',
+    anim: [[0, 'ready'], [4, { p: 'trqSalW', gh: 0.2 }, 'o'], [9, { p: 'trqSal', gh: 0.5 }, 'snap'], [13, 'trqSal'], [21, { p: 'trqSalW', nk: 6 }, 'o'], [31, 'ready', 'sine']],
+    hits: [{ f: 9, n: 4, box: [40, -180, 150, 70], dmg: 22, stun: 30, bstun: 12, kb: [60, 0], stop: 5, h: 'high', fx: 'trqSal', sfx: 'trqSalPitada', trqAnim: 'trqCego' }],
+    script: trqWordScript,
+    ev: [[4, 'trqBolsoFx'], [9, 'trqSalFx']],
+    cancel: ['S', 'X'], cw: [9, 24],
   },
-  JK: {
-    name: 'Joelho no Ar', s: 6, a: 6, r: 12, air: true, landLag: 6,
-    anim: [[0, CTN_SP_AIR], [4, 'ctnAirKnW', 'o'], [6, { p: 'ctnAirKn', gh: 0.5 }, 'snap'], [12, 'ctnAirKn'], [24, CTN_SP_AIR, 'sine']],
-    hits: [{ f: 6, n: 6, seg: CTN_LEG_HIP, pad: 20, dmg: 48, stun: 20, kb: [320, -120], akb: [280, -340], stop: 5, h: 'high', fx: 'ctnKick', sfx: 'ctnKick' }],
-    cancel: ['JH', 'JS', 'JHD', 'JSD'], cw: [6, 18],
-  },
-  // martelo duplo: as duas mãos fechadas descem juntas e cravam
-  JH: {
-    name: 'Martelo Duplo', s: 9, a: 8, r: 15, air: true, landLag: 9,
-    anim: [[0, CTN_SP_AIR], [4, { p: 'ctnAirHamW', gh: 0.2 }, 'o'], [9, { p: 'ctnAirHam', gh: 1 }, 'snap'], [17, { p: 'ctnAirHam', gh: 0.3 }], [32, CTN_SP_AIR, 'sine']],
-    hits: [{ f: 9, n: 8, seg: CTN_ARM, pad: 24, dmg: 64, stun: 22, kb: [240, -220], akb: [200, 900], gb: true, stop: 8, h: 'high', fx: 'ctnPunchBig', sfx: 'ctnPunchBig', big: 1 }],
-    cancel: ['JS', 'JSD'], cw: [9, 24],
-  },
-  // carta marcada: tira uma carta do bolso e joga. Paga, três cartas em leque
   JS: {
-    name: 'Carta Marcada', s: 8, a: 3, r: 17, air: true, special: true, landLag: 8,
-    desc: 'Joga uma carta em diagonal. Segure para pagar: três cartas em leque, e quem é cortado fica com medo.',
-    charge: ctnHolding(3, true),
-    anim: [[0, CTN_SP_AIR], [3, { p: 'ctnAirCardW', gh: 0.2 }, 'o'], [8, { p: 'ctnAirCard', gh: 0.8 }, 'snap'], [11, 'ctnAirCard'], [28, CTN_SP_AIR, 'sine']],
-    impulse: [[8, -120, 120]],
-    proj: [[8, 'ctnCard']],
-    ev: [[3, 'ctnPalmCut'], [8, 'ctnCardFx']],
-    script: ctnSpell('JS', (M, F, O, f) => {
-      if (f === 8 && F.chargeLv === 2) { spawnProjectile(M, F, O, 'ctnCard', { i: 1 }); spawnProjectile(M, F, O, 'ctnCard', { i: -1 }); }
-    }),
+    name: 'Anel Cadente', s: 6, a: 2, r: 14, air: true, special: true, landLag: 6,
+    desc: 'FUMUS. No ar, sopra um anel de fumaça para baixo. A palavra espera ele pousar.',
+    anim: [[0, 'trqFall'], [3, { p: 'trqFumusAr', hd: 10, gh: 0.2 }, 'o'], [6, { p: 'trqFumusAr', gh: 0.5 }, 'snap'], [10, 'trqFumusAr'], [22, 'trqFall', 'sine']],
+    proj: [[6, 'trqAnelAr']],
+    hits: [],
+    script: trqWordScript,
+    ev: [[6, 'trqSoproFx']],
   },
-  JLD: {
-    name: 'Cotovelo Cadente', s: 5, a: 4, r: 11, air: true, landLag: 5,
-    anim: [[0, CTN_SP_AIR], [3, 'ctnAirElbW', 'o'], [5, { p: 'ctnAirElb', gh: 0.5 }, 'snap'], [9, 'ctnAirElb'], [20, CTN_SP_AIR, 'sine']],
-    hits: [{ f: 5, n: 4, seg: CTN_ARM, pad: 20, dmg: 36, stun: 18, kb: [150, -100], akb: [150, 320], stop: 4, h: 'high', fx: 'ctnPunch', sfx: 'ctnPunch' }],
-    cancel: ['JK', 'JH', 'JS', 'JKD', 'JHD', 'JSD'], cw: [5, 16],
-  },
-  // queda de bêbado: cai de mãos abertas e o pouso abre um tremor de sombra para os dois lados
-  JHD: {
-    name: 'Queda de Bêbado', s: 8, a: 14, r: 12, air: true, landEnds: true, landLag: 12,
-    anim: [[0, CTN_SP_AIR], [5, { p: 'ctnAirDropW', gh: 0.3 }, 'o'], [8, { p: 'ctnAirDrop', gh: 1 }, 'snap'], [22, { p: 'ctnAirDrop', gh: 0.5 }], [34, { p: CTN_SP_AIR, gh: 0 }, 'sine']],
-    impulse: [[8, 1650, 120]],
-    hits: [{ f: 8, n: 14, seg: [CTN_ARM, CTN_LEG], pad: 22, dmg: 66, stun: 24, bstun: 16, kb: [200, -300], akb: [120, 1100], gb: true, stop: 8, h: 'high', fx: 'ctnPunchBig', sfx: 'ctnPunchBig', big: 1 }],
-    onLand(M, F, O) { spawnProjectile(M, F, O, 'ctnTremor', { side: 1 }); spawnProjectile(M, F, O, 'ctnTremor', { side: -1 }); emit(M, 'mvfx', F, { name: 'ctnFloorCrack', o: {}, mv: 'JHD' }); },
-  },
-  // pisão do alto: desce de sola, quica no alvo
-  JKD: {
-    name: 'Pisão do Alto', s: 6, a: 16, r: 10, air: true, landEnds: true, landLag: 8,
-    anim: [[0, CTN_SP_AIR], [4, { p: 'ctnTuck' }, 'o'], [6, { p: 'ctnAirStomp', gh: 0.7 }, 'snap'], [22, { p: 'ctnAirStomp', gh: 0.4 }], [32, CTN_SP_AIR, 'sine']],
-    impulse: [[6, 1150, 860]],
-    hitBounce: [240, 780],
-    hits: [{ f: 6, n: 16, seg: CTN_LEG, pad: 22, dmg: 48, stun: 22, bstun: 14, kb: [300, -160], akb: [260, 600], stop: 5, h: 'high', fx: 'ctnKick', sfx: 'ctnKick' }],
-  },
-  // queda selada: mergulha com o sinal para baixo; no pouso as mãos saem dos dois lados. Paga, ainda deixa um sigilo no chão
   JSD: {
-    name: 'Queda Selada', s: 8, a: 12, r: 12, air: true, special: true, landEnds: true, landLag: 12,
-    desc: 'Mergulho com o sinal na mão: o pouso abre mãos para os dois lados. Segure para pagar: bate mais forte e deixa um sigilo armado onde caiu.',
-    charge: ctnHolding(3, true),
-    anim: [[0, CTN_SP_AIR], [3, { p: 'ctnAirDropW', gh: 0.2 }, 'o'], [8, { p: 'ctnAirSeal', gh: 1 }, 'snap'], [20, { p: 'ctnAirSeal', gh: 0.6 }], [32, CTN_SP_AIR, 'sine']],
-    impulse: [[8, 1500, 180]],
-    hits: [{
-      f: 8, n: 12, seg: CTN_ARM, pad: 24, dmg: 56, stun: 24, bstun: 13, kb: [160, -240], akb: [120, 900], gb: true, stop: 7, h: 'high', fx: 'ctnInk', sfx: 'ctnInk', big: 1, chip: 3,
-      ch: { dmg: 92, stop: 10, big: 2, fx: 'ctnHuge', sfx: 'ctnClaim', fear: 90 },
-    }],
-    ev: [[3, 'ctnPalmCut']],
-    script: ctnSpell('JSD'),
-    onLand(M, F, O) {
-      spawnProjectile(M, F, O, 'ctnTremor', { side: 1, hands: true }); spawnProjectile(M, F, O, 'ctnTremor', { side: -1, hands: true });
-      if (F.chargeLv === 2) spawnProjectile(M, F, O, 'ctnSigil', { at: F.x });
-      emit(M, 'mvfx', F, { name: 'ctnFloorCrack', o: {}, mv: 'JSD' });
-    },
+    name: 'Frasco Bento', s: 6, a: 20, r: 10, air: true, special: true, landEnds: true, landLag: 10,
+    desc: 'AQUA. Mergulha e quebra o frasco de água benta no chão: o vapor empurra dos dois lados.',
+    anim: [[0, 'trqFall'], [3, { p: 'trqAquaW', gh: 0.3 }, 'o'], [6, { p: 'trqAqua', gh: 1 }, 'snap'], [26, { p: 'trqAqua', gh: 0.6 }], [36, 'trqFall', 'sine']],
+    impulse: [[6, 1400, 120]],
+    hits: [{ f: 6, n: 20, seg: TRQ_FIST_F, pad: 26, dmg: 34, stun: 22, bstun: 12, kb: [200, -200], akb: [160, 700], gb: true, stop: 6, h: 'high', fx: 'trqBento', sfx: 'trqVidro' }],
+    script: trqWordScript,
+    ev: [[3, 'trqFrascoTira']],
+    onLand: trqAquaLand,
   },
-
+  HD: {
+    // ativo só o arremesso (8 a 14): as mãos em concha ficam na recuperação, em cadeia (com 26 ativos o corpo mirava no mundo
+    // e o tronco caía 40° para trás). As chaves depois do 14 estão no tempo espaçado da recuperação: a concha chega no 20,
+    // a chama no 34 (quando acende) e a tragada no 40
+    name: 'Outro Cigarro', s: 8, a: 6, r: 34,
+    desc: 'Joga a bituca no rival e acende outro: o cigarro volta inteiro, mas o isqueiro demora.',
+    anim: [[0, 'ready'], [4, { p: 'trqBitucaW', gh: 0.2 }, 'o'], [8, { p: 'trqBituca', gh: 0.4 }, 'snap'], [14, 'trqBituca'], [23, 'trqConcha', 'o'], [36, { p: 'trqConcha', hd: 30 }, 'sine'],
+      [40, { p: 'trqConcha', hF: [16, -30] }, 'snap'], [45, { p: 'trqTraga', hd: -6 }, 'o'], [48, 'ready', 'sine']],
+    hits: [],
+    script: trqHdScript,
+    ev: [[8, 'trqBitucaFx'], [22, 'trqPederneira'], [34, 'trqAcendeFx']],
+  },
+  HB: {
+    name: 'Os Que Ficaram', s: 16, a: 4, r: 22, cd: 360,
+    desc: 'Os fantasmas atravessam o rival e repetem a última matéria que ele disse: ela volta a pairar.',
+    anim: [[0, 'ready'], [6, { p: 'trqFantW', gh: 0.1 }, 'o'], [14, { p: 'trqFantW', hd: -4 }, 'sine'], [16, { p: 'trqFant', gh: 0.5 }, 'snap'], [24, 'trqFant'], [32, { p: 'trqFant', glow: 0 }, 'o'], [42, 'ready', 'sine']],
+    hits: [{ f: 16, n: 4, box: [60, -190, 240, 190], dmg: 20, stun: 28, bstun: 12, kb: [0, 0], stop: 5, h: 'mid', fx: 'trqFantasma', sfx: 'trqFantasma' }],
+    script: trqHbScript,
+    ev: [[6, 'trqChamaMortos'], [16, 'trqFantasmasFx']],
+    cancel: ['S', 'X'], cw: [16, 30],
+  },
+  // ---------- ocultos: Cadê o Fogo? (especial sem cigarro para pagar; só saem trocados no quadro 1) ----------
+  SNF: {
+    name: 'Cadê o Fogo?', hidden: true, special: true, s: 10, a: 0, r: 18,
+    anim: [[0, 'ready'], [4, 'trqBolsos1', 'o'], [9, { p: 'trqBolsos1', hF: [8, 46] }, 'snap'], [13, 'trqBolsos2', 'o'], [17, { p: 'trqBolsos2', hB: [6, 4] }, 'snap'], [21, 'trqBolsos3', 'o'], [28, 'ready', 'sine']],
+    hits: [],
+    ev: [[4, 'trqApalpaFx'], [13, 'trqApalpaFx'], [21, 'trqDeOmbrosFx']],
+  },
+  JSNF: {
+    name: 'Bolsos Vazios', hidden: true, special: true, air: true, landEnds: true, landLag: 6, s: 8, a: 0, r: 20,
+    anim: [[0, 'trqFall'], [4, { p: 'trqBolsos1', fF: [18, -30], fB: [-12, -20], hip: [0, -88] }, 'o'], [12, { p: 'trqBolsos2', fF: [18, -30], fB: [-12, -20], hip: [0, -88] }, 'o'], [20, { p: 'trqBolsos3', fF: [18, -30], fB: [-12, -20], hip: [0, -88] }, 'o'], [28, 'trqFall', 'sine']],
+    hits: [],
+    ev: [[4, 'trqApalpaFx'], [20, 'trqDeOmbrosFx']],
+  },
   // ---------- supremo ----------
-  // ele corta a mão devagar, estende e aperta contra o chão: o que subir dali abre a cinemática
   X: {
-    name: 'O Credor', super: true, special: true, freeze: 44,
-    desc: 'Corta a palma e aperta contra o chão: uma mão agarra o oponente e abre o pacto. O Credor sobe e cobra. Toda a dívida, a dele e a transferida, vira dano extra.',
-    s: 46, a: 8, r: 30,
-    anim: [
-      [0, 'ready'], [8, { p: 'ctnXCut' }, 'o'], [24, { p: 'ctnXCut', hd: 18 }, 'sine'], [34, { p: 'ctnXOffer' }, 'o'], [42, { p: 'ctnXOffer', hd: 8 }], [46, { p: 'ctnXPress', gh: 0.8 }, 'snap'], [54, 'ctnXPress'], [84, { p: 'ready', gh: 0 }, 'sine'],
-    ],
-    hits: [{ f: 46, n: 8, box: [-20, -220, 380, 220], dmg: 30, stun: 40, bstun: 26, kb: [60, -200], stop: 10, h: 'mid', fx: 'ctnHands', sfx: 'ctnClaim', chip: 30, g: 60, big: 2, cine: 'ctnCredor' }],
-    ev: [[6, 'ctnXBlade'], [24, 'ctnXDrip'], [46, 'ctnXPressFx']],
+    name: 'Recibo Trocado', super: true, special: true, freeze: 8, s: 10, a: 4, r: 30,
+    desc: 'Três demônios vêm cobrar a alma dele. Ele abre o caderninho: quem assinou o recibo foi o rival.',
+    anim: [[0, 'ready'], [5, { p: 'trqMao', hF: [30, -4], gh: 0.3 }, 'o'], [10, { p: 'trqMao', gh: 0.8 }, 'snap'], [16, 'trqMao'], [28, { p: 'trqMao', hF: [40, 0] }, 'o'], [44, 'ready', 'sine']],
+    script(M, F, O, f) {
+      if (f < 10) chaseTo(F, trqPast(O), 100, 640);
+      else F.vx *= 0.8;
+    },
+    hits: [{ f: 10, n: 4, box: [20, -165, 115, 95], dmg: TRQ_X_OPEN, stun: 40, bstun: 24, kb: [60, -120], stop: 10, h: 'mid', fx: 'trqAperto', sfx: 'trqAperto', chip: 20, g: 60, big: 2, cine: 'trqRecibo' }],
+    ev: [[2, 'trqXCall'], [10, 'trqApertoFx']],
   },
 });
 
-// ---------- projéteis ----------
-// a brasa da bituca: voa em arco e estoura. Paga: o rosto de sombra, reto, atravessa e acerta de novo
-PROJ.ctnEmber = {
-  life: 74, hits: 1, rehit: 22,
-  hit: { dmg: 46, stun: 24, bstun: 12, kb: [300, -160], akb: [300, -320], stop: 6, h: 'mid', fx: 'ctnBurn', sfx: 'ctnBurn', chip: 3, g: 14 },
-  init(M, P, F) {
-    P.o.paid = F.chargeLv === 2;
-    P.x = F.x + F.face * 92; P.y = F.y - 128; P.face = F.face;
-    if (P.o.paid) {
-      P.vx = F.face * 760; P.vy = 0; P.hits = 2; P.y = F.y - 118;
-      P.hitOverride = Object.assign({}, HIT_DEFAULTS, { idx: 0, dmg: 52, stun: 30, bstun: 15, kb: [260, -140], akb: [260, -360], stop: 8, h: 'mid', fx: 'ctnFaceHit', sfx: 'ctnScream', big: 1, chip: 6, g: 22, fear: 150 });
-    } else { P.vx = F.face * 880; P.vy = -300; }
-  },
-  step(M, P) {
-    P.x += P.vx * DT; P.y += P.vy * DT;
-    if (P.o.paid) return;
-    P.vy += 1150 * DT;
-    if (P.y >= -8) { P.y = -8; emit(M, 'ctnEmberOut', M.fighters[P.owner], { px: P.x }); killProj(M, P, 'floor'); }
-  },
-  box(P) { return P.o.paid ? [P.x - 60, P.y - 74, 120, 148] : [P.x - 30, P.y - 30, 60, 60]; },
-};
-// a armadilha: nanquim no chão. Não bloqueia: pisou, as mãos pegam os tornozelos
-PROJ.ctnSigil = {
-  life: 540, hits: 1, limit: 2, noClash: true, noReflect: true, rehit: 99,
-  hit: { dmg: 48, stun: 46, bstun: 0, kb: [0, 0], stop: 9, h: 'low', fx: 'ctnHands', sfx: 'ctnClaim', big: 1, unblock: true, g: 0, chip: 0 },
-  init(M, P, F, O, o) {
-    const paid = F.chargeLv === 2 && o.at === undefined, lim = ctnLim() - 40;
-    P.o.paid = paid;
-    P.o.r = paid ? CTN_SIGIL_R_PAID : CTN_SIGIL_R;
-    P.o.arm = paid ? CTN_SIGIL_ARM_PAID : CTN_SIGIL_ARM;
-    P.x = clamp(o.at !== undefined ? o.at : paid ? O.x : F.x + F.face * 168, -lim, lim); P.y = 0;
-    if (paid) P.hitOverride = Object.assign({}, HIT_DEFAULTS, { idx: 0, dmg: 78, stun: 52, bstun: 0, kb: [0, 0], akb: [0, -380], stop: 11, h: 'low', fx: 'ctnHands', sfx: 'ctnClaim', big: 2, unblock: true, g: 0, chip: 0, fear: 130 });
-    emit(M, 'ctnSigilNew', F, { id: P.id, px: P.x, r: P.o.r, arm: P.o.arm, paid });
-  },
-  active(P) { return P.t >= P.o.arm; },
-  box(P) { return [P.x - P.o.r, -70, P.o.r * 2, 70]; },
-  onContact(M, P, r, A, D) {
-    if (r !== 'hit') return;
-    if (D.st === 'hitstun') playAnim(D, 'ctnGrasped');
-    emit(M, 'ctnGrasp', A, { target: D.slot, t: (P.hitOverride || PROJ.ctnSigil.hit).stun, px: P.x });
-  },
-};
-// o braço de sombra que sobe do chão. Pago, segura lá em cima e crava
-PROJ.ctnRiser = {
-  life: 30, hits: 1, noClash: true, noReflect: true, rehit: 90,
-  hit: { dmg: 62, stun: 30, bstun: 14, kb: [40, -1060], akb: [40, -1040], stop: 8, h: 'mid', fx: 'ctnHands', sfx: 'ctnClaim', big: 1, chip: 4, g: 20, jp: 0 },
-  init(M, P, F, O) {
-    const paid = F.chargeLv === 2, lim = ctnLim();
-    P.o.paid = paid;
-    P.x = clamp(paid ? O.x : F.x + F.face * 118, -lim, lim); P.y = 0;
-    if (paid) {
-      P.life = 52; P.hits = 2;
-      P.hitOverride = Object.assign({}, HIT_DEFAULTS, { idx: 0, dmg: 92, stun: 40, bstun: 16, kb: [0, -760], akb: [0, -760], stop: 10, h: 'mid', fx: 'ctnHands', sfx: 'ctnClaim', big: 1, chip: 6, g: 26, jp: 0, fear: 90 });
-    }
-    emit(M, 'ctnRiserNew', F, { id: P.id, px: P.x, paid });
-  },
-  active(P) { return P.t >= 5 && P.t < 24; },
-  step(M, P) {
-    if (!P.o.held) return;
-    const D = M.fighters[1 - P.owner];
-    if (D.st !== 'juggle' || D.hp <= 0) { P.o.held = false; D.noPush = 0; return; }
-    if (P.t < P.o.slam) {
-      D.x = lerp(D.x, P.x, 0.3); D.y = lerp(D.y, -CTN_RISER_TOP, 0.28);
-      D.vx = 0; D.vy = 0; D.noPush = 1; D.stunT = Math.max(D.stunT, D.sf + 10);
-      if (D.anim !== 'ctnThroat') playAnim(D, 'ctnThroat');
-      return;
-    }
-    P.o.held = false;
-    D.noPush = 0; D.vy = 1750; D.gb = true; D.stunT = D.sf + 32;
-    playAnim(D, 'airHit');
-    emit(M, 'ctnRiserSlam', M.fighters[P.owner], { target: D.slot, id: P.id });
-  },
-  box(P) { const h = Math.min(CTN_RISER_TOP + 80, 70 + P.t * 26); return [P.x - 58, -h, 116, h]; },
-  onContact(M, P, r, A, D) {
-    if (r === 'hit' && P.o.paid && D.hp > 0) { P.o.held = true; P.o.slam = P.t + CTN_RISER_HOLD; }
-  },
-};
-const CTN_RISER_TOP = 250, CTN_RISER_HOLD = 22;
-// carta marcada: corta o ar em diagonal
-PROJ.ctnCard = {
-  life: 42, hits: 1,
-  hit: { dmg: 40, stun: 22, bstun: 12, kb: [240, -120], akb: [220, -300], stop: 5, h: 'high', fx: 'ctnCut', sfx: 'ctnCard', chip: 3, g: 12 },
-  init(M, P, F, O, o) {
-    const i = o.i || 0, a = (22 + i * 18) * DEG;
-    P.x = F.x + F.face * 70; P.y = F.y - 118; P.face = F.face;
-    P.vx = F.face * Math.cos(a) * 1080; P.vy = Math.sin(a) * 1080;
-    if (F.chargeLv === 2) P.hitOverride = Object.assign({}, HIT_DEFAULTS, { idx: 0, dmg: 34, stun: 24, bstun: 12, kb: [240, -120], akb: [220, -300], stop: 5, h: 'high', fx: 'ctnCut', sfx: 'ctnCard', chip: 3, g: 12, fear: 80 });
-  },
-  step(M, P) { P.x += P.vx * DT; P.y += P.vy * DT; if (P.y >= -6) { P.vx = 0; P.vy = 0; P.y = -6; P.t = Math.max(P.t, P.life - 14); } },
-  box(P) { return [P.x - 26, P.y - 22, 52, 44]; },
-};
-// tremor de sombra do pouso: corre rente ao chão para um lado
-PROJ.ctnTremor = {
-  life: 16, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 30, stun: 20, bstun: 10, kb: [300, -420], stop: 5, h: 'low', fx: 'ctnHands', sfx: 'ctnClaim', chip: 3, g: 10 },
-  init(M, P, F, O, o) { P.face = o.side || 1; P.x = F.x; P.y = 0; },
-  box(P) { const r = 50 + P.t * 15; return P.face > 0 ? [P.x, -84, r, 84] : [P.x - r, -84, r, 84]; },
-};
-// a mão do porão: sobe à frente e derruba (o golpe ↓ pesado)
-PROJ.ctnCellar = {
-  life: 18, hits: 1, noClash: true, noReflect: true,
-  hit: { dmg: 40, stun: 24, bstun: 12, kb: [90, -620], akb: [80, -620], stop: 6, h: 'low', fx: 'ctnHands', sfx: 'ctnClaim', big: 1, chip: 4, g: 18 },
-  init(M, P, F, O, o) { P.x = clamp(F.x + F.face * (o.d || 190), -ctnLim(), ctnLim()); P.y = 0; emit(M, 'ctnRiserNew', F, { id: P.id, px: P.x, small: true }); },
-  active(P) { return P.t >= 3 && P.t < 13; },
-  box(P) { return [P.x - 52, -170, 104, 170]; },
-};
-
-// ---------- cinemática do supremo: O Credor ----------
-CHAR_DEFS.constantino.anims['cine.ctnCredor'] = {
+// ---------- cinemática do supremo: Recibo Trocado ----------
+TRQ_DEF.anims['cine.trqRecibo'] = {
   k: [
-    // a mão ainda no chão; levanta devagar, olha para cima, puxa o cigarro enquanto a coisa sobe
-    [0, { p: 'ctnXPress', glow: 1 }], [40, { p: 'ctnXPress', hd: 10 }, 'sine'], [58, { p: 'ctnXRiseUp' }, 'o'], [84, { p: 'ctnXWatch' }, 'o'], [120, { p: 'ctnXWatch', hd: -20 }, 'sine'],
-    // aponta: é aquele ali
-    [150, { p: 'ctnXPoint', gh: 0.3 }, 'o'], [188, { p: 'ctnXPoint', hd: -8 }, 'sine'],
-    // a mordida; ele nem olha, abana a fumaça e acende outro
-    [214, { p: 'ctnXWave' }, 'o'], [232, { p: 'ctnLight' }, 'o'], [258, { p: 'ctnLight', hd: 18 }, 'sine'], [272, 'ctnExhale', 'o'], [290, { p: 'ready' }, 'sine'],
+    [0, 'trqMao'], [14, { p: 'trqMao', hF: [52, -2] }, 'sine'],
+    // joga o cigarro no chão: a brasa risca os três círculos
+    [18, 'trqJogaCig', 'o'], [24, { p: 'trqJogaCig', hF: [40, 36] }, 'snap'], [40, { p: 'trqStand', aux: 0, nk: 7 }, 'o'],
+    // os três sobem e apontam para ele; ele abre o caderninho e mostra a última linha
+    [56, { p: 'trqStand', hd: -6, ln: 0 }, 'o'], [66, 'trqCaderno', 'o'], [74, { p: 'trqCaderno', hF: [46, -16] }, 'snap'], [86, { p: 'trqCaderno', hF: [40, -6], hd: 6 }, 'o'],
+    // os credores brigam entre si: ele assiste e dá de ombros
+    [100, 'trqDaOmbro', 'o'], [112, { p: 'trqDaOmbro', hB: [-24, 4], hF: [34, 2] }, 'snap'], [124, 'trqDaOmbro', 'o'], [150, { p: 'trqStand', aux: 0, nk: 7 }, 'sine'],
+    // sai de lado e acende outro cigarro (a tampa estala)
+    [172, { p: 'trqConcha', aux: 3 }, 'o'], [180, { p: 'trqConcha', hF: [16, -30] }, 'snap'], [192, { p: 'trqTraga', aux: 2 }, 'o'], [214, { p: 'trqTraga', hd: -14 }, 'sine'], [232, 'ready', 'sine'],
+    [TRQ_X_FINAL, { p: 'ready', hd: 2 }], [268, { p: 'trqQueima', aux: 3 }, 'o'], [280, { p: 'trqQueima', hF: [30, -14] }, 'snap'], [292, { p: 'trqTraga', aux: 2 }, 'o'], [TRQ_X_LEN, 'ready', 'sine'],
   ],
   blend: 2,
 };
 
-const CTN_X_LEN = 290, CTN_X_BITE = 208;
-const CTN_X_DMG = [[132, 24], [150, 28], [168, 32], [186, 36]];
-
-CINE.ctnCredor = {
-  len: CTN_X_LEN, aAnim: 'cine.ctnCredor',
-  vAnim: [[0, 'ctnGrasped'], [106, 'ctnThroat'], [CTN_X_BITE - 4, 'airHit']],
+CINE.trqRecibo = {
+  len: TRQ_X_LEN, aAnim: 'cine.trqRecibo',
+  vAnim: [[0, 'cineHit'], [16, 'trqXPreso'], [88, 'cineHitLoop'], [160, 'trqXPreso'], [196, 'trqSalgado']],
   setup(M, A, D) {
-    const f = A.face, lim = ARENA.half - ARENA.wallPad - 90;
-    const ax = clamp(A.x, -lim + 300, lim - 300), vx = ax + f * 250;
-    // toda a dívida entra na conta: 1 de dano por ponto
-    const owed = (A.ctnDebt || 0) + (D.ctnOwed || 0);
-    if (owed > 0) D.hp = Math.max(1, D.hp - owed);
-    D.comboDmg += owed;
-    A.ctnDebt = 0; A.ctnClock = 0; D.ctnOwed = 0;
-    emit(M, 'ctnCredorDebt', A, { target: D.slot, n: owed });
+    trqInit(M, A);
+    A.trqXGrim = A.trqGrim;
+    const f = A.face, lim = trqLim() - 40;
+    const vx = clamp(D.x, -lim + 220, lim - 220), mx = clamp(vx - f * 150, -lim, lim), side = clamp(vx - f * 290, -lim, lim);
+    emit(M, 'trqXSetup', A, { target: D.slot, vx, mx, side: f, frases: trqBits(A.trqGrim) });
     return {
-      a: [[0, A.x, 0], [8, ax, 0], [CTN_X_LEN, ax, 0]],
-      // os tornozelos presos; depois a mão o tira do chão, aperta e o leva até a boca
-      v: [[0, D.x, D.y], [14, vx, 0, 'o'], [106, vx, 0], [122, vx, -190, 'o'], [150, vx - f * 14, -220], [168, vx + f * 14, -240], [186, vx, -270], [200, vx - f * 40, -330, 'sine'], [CTN_X_BITE, vx - f * 40, -330]],
+      a: [[0, A.x, 0], [16, mx, 0, 'o'], [160, mx, 0], [182, side, 0, 'o'], [TRQ_X_LEN, side, 0]],
+      v: [[0, D.x, D.y], [16, vx, 0, 'o'], [86, vx, 0], [100, vx, -30, 'o'], [150, vx, -40], [196, vx, -40], [204, vx, -90, 'o'], [236, vx, -70, 'o'], [TRQ_X_FINAL - 1, vx, -30, 'o']],
     };
   },
   events: [
-    [2, 'ctnXBlack'], [14, 'ctnXWhisper'], [20, 'ctnXCircle'], [52, 'ctnXCrack'], [60, 'ctnXHands'], [84, 'ctnXRise'], [100, 'ctnXFaces'], [118, 'ctnXEyes'],
-    [122, 'ctnXGrab'],
-    ...CTN_X_DMG.map(([f]) => [f - 2, 'ctnXSqueeze']),
-    ...CTN_X_DMG.map(([f, dmg]) => [f, 'dmg', { dmg, fx: 'ctnBlood', sfx: 'ctnBone', big: 1 }]),
-    [190, 'ctnXJaw'], [CTN_X_BITE, 'ctnXBite'], [222, 'ctnXSink'], [236, 'ctnXLighter'], [268, 'ctnXFade'],
+    [12, 'trqXAperto'], [20, 'trqXGiz'], [50, 'trqXTres'], [70, 'trqXCaderno'], [86, 'trqXBriga'],
+    [90, 'dmg', { dmg: 22, fx: 'trqXGarra', sfx: 'trqXGarra', big: 1 }],
+    [110, 'dmg', { dmg: 22, fx: 'trqXLivro', sfx: 'trqXLivro', big: 1 }],
+    [130, 'dmg', { dmg: 26, fx: 'trqXBocas', sfx: 'trqXBocas', big: 1 }],
+    [150, 'dmg', { dmg: 30, fx: 'trqXCinza', sfx: 'trqXCinza', big: 2 }],
+    [170, 'trqXIsqueiro'], [196, 'trqXLetra'], [200, 'dmg', { dmg: 60, fx: 'trqXAgarra', sfx: 'trqXAgarra', big: 2 }],
+    [244, 'trqXFinal'], [280, 'trqXQueima'],
   ],
-  // a mordida derruba o rival onde ele está (kb x 0): com recuo ele caía deitado sobre os pés do Constantino
-  final: { f: CTN_X_BITE, hit: { dmg: 116, stun: 44, kb: [0, 1000], akb: [0, 1000], gb: true, stop: 20, h: 'high', fx: 'ctnHuge', sfx: 'ctnBite', big: 2 } },
-  cam: [[0, 'victim', 1.1], [14, 'attacker', 1.5], [48, 'attacker', 1.34], [60, 'mid', 0.9], [84, 'mid', 0.68], [118, 'mid', 0.62], [150, 'mid', 0.66], [188, 'victim', 0.86], [CTN_X_BITE, 'victim', 1.05], [226, 'mid', 0.8], [240, 'attacker', 1.4], [272, 'attacker', 1.24], [290, 'mid', 1.0]],
+  // o +2 por frase distinta que acertou no round e o "depois" (cigarro inteiro, palavra apagada; as marcas de sal ficam),
+  // antes do golpe final e com piso de 1 de vida
+  step(M, A, D, f) {
+    if (f === 1 && A.trqWord) { A.trqWord = ''; A.trqWordT = 0; }
+    if (f !== TRQ_X_FINAL - 1) return;
+    const n = trqBits(A.trqXGrim);
+    if (n > 0 && D.hp > 1) {
+      const b = Math.min(n * TRQ_X_PER_FRASE, D.hp - 1);
+      D.hp -= b; D.comboDmg += b;
+      emit(M, 'trqXBonus', A, { target: D.slot, dmg: b, n, px: D.x, py: D.y - 120 });
+    }
+    A.trqCig = TRQ_CIG_MAX; A.trqLit = 1; A.trqCigT = 0; A.trqWord = ''; A.trqWordT = 0; A.trqXGrim = 0;
+  },
+  final: { f: TRQ_X_FINAL, semFenda: true, impact: { ink: [21, 17, 12], paper: [243, 210, 123] }, hit: { dmg: 110, stun: 44, kb: [760, -420], akb: [760, -460], wb: true, stop: 18, h: 'mid', fx: 'trqXFinalHit', sfx: 'trqXFinal', big: 2 } },
+  cam: [[0, 'mid', 1.05], [16, 'mid', 0.95], [44, 'victim', 1.15], [66, 'attacker', 1.35], [86, 'mid', 1.0], [90, 'victim', 1.2], [150, 'victim', 1.25], [168, 'attacker', 1.4],
+    [196, 'mid', 1.05], [236, 'victim', 1.2], [TRQ_X_FINAL, 'victim', 1.35], [262, 'mid', 0.9], [276, 'attacker', 1.3], [TRQ_X_LEN, 'mid', 1.0]],
 };
 
-// a IA de longe risca sigilos e joga a bituca, usa a mão que sobe como anti-aéreo e, nas rotas, briga sujo. Quando a dívida
-// aperta, procura o pacto e sai da roda; com a vida sobrando, paga o feitiço segurando o botão
-const CTN_AI_HOLD = 26;   // preparo + os quadros de pagar
-function ctnAiHook(AI, M, F, O, dist) {
-  const R = () => aiRand(AI);
-  const hold = (id) => {
-    const bits = slotBits(F, id);
-    AI.plan = [{ bits, n: CTN_AI_HOLD }, { bits: 0, n: 6 }];
-    return bits;
-  };
-  // saindo da roda: o círculo cravou embaixo dele
-  const Q = M.projectiles.find(P => !P.dead && P.type === 'ctnDemand' && P.owner === F.slot && !P.o.owed && P.t > CTN_DEMAND_TRACK);
-  if (Q && Math.abs(F.x - Q.x) < CTN_DEMAND_R + 20 && R() < 0.5 * AI.cfg.block + 0.3) {
-    const away = Math.abs(O.x - Q.x) < CTN_DEMAND_R ? (F.x >= Q.x ? IN.RIGHT : IN.LEFT) : (O.x > Q.x ? IN.RIGHT : IN.LEFT);
-    AI.plan = [{ bits: away, n: 2 }, { bits: 0, n: 2 }, { bits: away, n: 8 }];
-    return away;
+// ---------- IA ----------
+// Plano 'poke' com o alcance real dos punhos (range 130). O gancho fala palavra a palavra com AI.plan, nunca diz o que não
+// pode pagar e lê o rival com o atraso do nível (AI.seen): palavras DE LONGE (≥ 320 u) ou com o rival caído, a frase fora do
+// alcance de punição (VADE longe ou vindo, SURGE parado/caído, RETRO recuando; SAL › VADE contra tiros), VADE RETRO em quem
+// bloqueia perto, a marca em quem vem, Outro Cigarro com o cigarro baixo e o rival longe. Medida: equilibrio.mjs.
+const TRQ_AI_P = { word: 0.06, far: 0.03, ar: 0.6, frase: 0.4, fraseLonge: 0.75, hd: 0.25, hdCig: 44, hdCigAlto: 40, hb: 0.03, down: 0.12, marca: 0.05 };
+const TRQ_AI_LONGE = 320, TRQ_AI_PERTO = 150;
+function trqAiSeen(AI, O, back = 0) { return AI.seen[Math.max(0, AI.seen.length - 1 - Math.max(0, AI.cfg.react) - back)] || O; }
+function trqAiSuper(AI, F, O, dist, Od) {
+  if (F.meter < 100) return false;
+  const C = charOf(F), cfg = AI.cfg;
+  if (cfg.iq) return aiSmartSuper(AI, F, O, C, dist, Od);
+  const good = oppRecovering(O) || (dist < moveReach(C, 'X') * 0.8 && aiRand(AI) < 0.05);
+  return good && aiRand(AI) < cfg.superUse * 0.5;
+}
+// a ordem que fecha a frase com a matéria no ar (ou nada: sem cigarro, frase em recarga, rival perto demais)
+function trqAiOrder(AI, M, F, O, Od, dist, R) {
+  const w = F.trqWord, ok = ord => { const pid = TRQ_FRASES[w] && TRQ_FRASES[w][ord]; return pid && !(F.cd[pid] > 0) && F.trqCig >= TRQ_COST_FRASE && !(ord === 'RETRO' && F.cd.SB > 0); };
+  const prev = trqAiSeen(AI, O, 4), vx = (Od.x - prev.x) * Math.sign(F.x - Od.x);
+  const vin = vx > 2, foge = vx < -2, caido = Od.st === 'down' || Od.st === 'getup';
+  const shots = M.projectiles.some(P => P.owner === O.slot && !P.dead && !PROJ[P.type].solid);
+  if (dist < TRQ_AI_PERTO && !caido) return undefined;
+  // FUMUS e AQUA de longe (320 a 560 u): o anel rasteiro e a onda benta vão até ele
+  const longe = (w === 'FUMUS' || w === 'AQUA') && dist >= TRQ_AI_LONGE - 20 && ok('VADE');
+  let pick = null;
+  if (longe) pick = 'VADE';
+  else if (w === 'SAL' && shots && ok('VADE')) pick = 'VADE';
+  else if (foge && ok('RETRO')) pick = 'RETRO';
+  else if ((caido || Od.st === 'block' || Od.st === 'idle') && ok('SURGE')) pick = 'SURGE';
+  else if ((dist > 360 || vin) && ok('VADE')) pick = 'VADE';
+  else if (ok('SURGE')) pick = 'SURGE';
+  else if (ok('VADE')) pick = 'VADE';
+  if (!pick || R() > (longe ? TRQ_AI_P.fraseLonge : TRQ_AI_P.frase)) return undefined;
+  return aiPress(AI, F, pick === 'VADE' ? 'SF' : pick === 'SURGE' ? 'SU' : 'SB');
+}
+// diz uma matéria (no chão IGNIS ou SAL; no ar FUMUS ou AQUA, pulando antes)
+function trqAiMateria(AI, F, R, air) {
+  if (!air) return aiPress(AI, F, R() < 0.5 ? 'SN' : 'SD');
+  const down = R() < 0.5 && F.trqCig >= TRQ_COST.AQUA + TRQ_COST_FRASE;
+  AI.plan = [{ bits: IN.UP, n: 3 }, { bits: 0, n: 7 }, { bits: IN.SPECIAL | (down ? IN.DOWN : 0), n: 2 }, { bits: 0, n: 6 }];
+  return IN.UP;
+}
+function trqAiHook(AI, M, F, O, dist) {
+  if (F.trqRound !== M.round || !aiFree(F)) return undefined;
+  const Od = trqAiSeen(AI, O), R = () => aiRand(AI);
+  if (trqAiSuper(AI, F, O, dist, Od)) return IN.SUPER;
+  if (Od.st === 'attack' && O.st === 'attack' && dist < 240) return undefined;
+  const caido = Od.st === 'down' || Od.st === 'getup';
+  const longe = dist > 300 || caido || oppRecovering(O);
+  // nos níveis altos ele fala mais e queima mais: acende outro mais tarde (o Outro Cigarro fica de 0,2 a 0,5 por round)
+  if ((!F.trqLit || F.trqCig < (AI.cfg.level >= 7 ? TRQ_AI_P.hdCigAlto : TRQ_AI_P.hdCig)) && longe && R() < TRQ_AI_P.hd) return aiPress(AI, F, 'HD');
+  if (!F.trqLit) return undefined;
+  const w = F.trqWordT > 0 ? F.trqWord : '';
+  if (TRQ_IS_MATERIA[w]) {
+    if (Od.y < -60 && dist < 240 && R() < 0.4) { AI.blockUntil = M.frame + TRQ_BLOCK_DROP + 2; return IN.BLOCK; }
+    return trqAiOrder(AI, M, F, O, Od, dist, R);
   }
-  // pacto quando a dívida pesa e o oponente está de pé por perto
-  if (F.ctnDebt >= 34 && dist < 130 && !(F.cd.SB > 0) && !CTN_HELD_ST.has(O.st) && O.y > -2 && R() < 0.16) return aiPress(AI, F, 'SB');
-  // supremo com dívida rende mais: não espera a abertura perfeita
-  if (F.meter >= 100 && (F.ctnDebt + (O.ctnOwed || 0)) >= 40 && dist < 300 && R() < 0.05) return IN.SUPER;
-  // paga um feitiço quando sobra vida e o relógio não aperta
-  if (F.hp > F.hpMax * 0.45 && F.ctnDebt < 60 && R() < 0.012) {
-    if (dist > 300) return hold(R() < 0.5 ? 'SD' : 'SN');
-    if (dist > 170) return hold(R() < 0.5 ? 'SF' : 'SN');
+  // VADE no ar: vai buscar o VADE RETRO (o agarrão) em quem não ataca
+  if (w === 'VADE' && dist < 240 && Od.st !== 'attack' && Od.y > -40 && !(F.cd.SVR > 0) && !(F.cd.SB > 0) && F.trqCig >= TRQ_COST_VR) return dist < 110 ? aiPress(AI, F, 'SB') : R() < 0.7 ? (O.x > F.x ? IN.RIGHT : IN.LEFT) : undefined;
+  if (F.trqCig < TRQ_COST.IGNIS + TRQ_COST_FRASE) return undefined;
+  if (caido && dist < 460 && R() < TRQ_AI_P.down) {
+    AI.plan = [{ bits: IN.SPECIAL | IN.DOWN, n: 2 }, { bits: 0, n: 26 }, { bits: IN.SPECIAL | IN.UP, n: 2 }, { bits: 0, n: 8 }];
+    return 0;
   }
-  // arma um sigilo quando há espaço
-  const mine = M.projectiles.filter(P => !P.dead && P.type === 'ctnSigil' && P.owner === F.slot).length;
-  if (mine < 2 && dist > 240 && R() < 0.012) return aiPress(AI, F, 'SD');
+  // o rival que ataca muito e vem de perto leva a marca (a volta o pune)
+  const prev = trqAiSeen(AI, O, 4), vem = (Od.x - prev.x) * Math.sign(F.x - Od.x) > 2;
+  if (vem && dist > 100 && dist < 170 && !(F.cd.SB > 0) && R() < TRQ_AI_P.marca) return aiPress(AI, F, 'SB');
+  if (F.trqLast && !(F.cd.HB > 0) && dist > 120 && dist < 300 && R() < TRQ_AI_P.hb) return aiPress(AI, F, 'HB');
+  if (dist >= TRQ_AI_LONGE && dist <= 560 && R() < TRQ_AI_P.word) return trqAiMateria(AI, F, R, R() < TRQ_AI_P.ar);
+  if (dist > 560 && R() < TRQ_AI_P.far) return aiPress(AI, F, 'SF');
   return undefined;
 }
 
-Object.assign(AI_DATA.constantino, {
-  far: ['SN', 'SD', 'SN'], mid: ['SN', 'HF', 'SF', 'SD'], antiAir: ['SU', 'HU', 'LU'], approach: ['SF', 'HF'],
-  aiHook: ctnAiHook,
-  combos: AI_DATA.constantino.combos.concat([['L1', 'L2', 'SU'], ['K', 'SF'], ['L1', 'L2', 'L3', 'SF'], ['HF', 'SN'], ['L1', 'L2', 'HU', 'J', 'JS', 'JSD']]),
-  punish: AI_DATA.constantino.punish.concat([['L1', 'L2', 'SF'], ['SF'], ['L1', 'L2', 'L3', 'SF']]),
-});
+AI_PLUS.constantino = {
+  plan: 'poke', range: 130, keep: 260,
+  poke: ['L1', 'LF', 'LD', 'K', 'KD'], far: ['SF'], mid: ['SD', 'HF'], approach: ['HF', 'KF', 'LF'], antiAir: ['HU', 'LU', 'KU'],
+  combos: [['L1', 'L2', 'LC'], ['LF', 'LF2', 'LCF'], ['LD', 'LD2', 'LCD'], ['LU', 'LU2', 'LCU'], ['LB', 'LB2', 'LCB'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['KD', 'KD2', 'KCD'], ['KU', 'KU2', 'KCU'], ['KB', 'KB2', 'KCB'],
+    ['L1', 'L2', 'SN', 'SF'], ['LD', 'SD', 'SU'], ['L1', 'L2', 'SD', 'SB'], ['L1', 'L2', 'H'], ['K', 'HF'], ['L1', 'L2', 'HU', 'J', 'JL', 'JK', 'JH']],
+  // a punição não usa palavra (sem cigarro ela vira Cadê o Fogo? no meio da rota)
+  punish: [['L1', 'L2', 'LC'], ['K', 'K2', 'KC'], ['KF', 'KF2', 'KCF'], ['L1', 'L2', 'H'], ['LD', 'LD2', 'LCD']],
+  aiHook: trqAiHook,
+};

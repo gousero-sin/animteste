@@ -1,277 +1,294 @@
-// Aparelho do Constantino: tudo o que tem física própria pendurada no corpo e as peças pequenas das mãos. Gravata frouxa,
-// as duas pontas do cinto, a fita de fumaça do cigarro, o sangue pingando da palma (gotas 3D que viram mancha no chão) e o
-// desenho das mãos e do que elas seguram: punho, sinal de dois dedos, palma cortada, garrafa, isqueiro, cartas, gargalo.
-// As mãos também desenham o braço de sombra (ctnShadowHand), usado por todos os feitiços. Só apresentação.
+// Constantino (motor 4.5): aparelho físico (só apresentação). O sobretudo (costas e duas abas, pano pesado: ≤ 1,12× e
+// amortecido; no ar fecha para baixo; NaN → ready = false); gravata (PhysRope 6 nós, 46 u), cinto solto (2 × 5 nós), fumaça
+// (14 nós, 90 u, gravidade negativa; falando, a ponta vai à palavra); brasa, tampa, chama e seis mechas em VecSpring; os
+// três fantasmas (VecSpring 1,2 Hz, ζ 0,9) atrás de pontos a 60, 110 e 160 u no rastro dele (F.hist; parado: recuo fixo).
 'use strict';
 
-const CTN_TIE_LEN = 54, CTN_TIE_N = 6;
-const CTN_BELT_LEN = 50, CTN_BELT_N = 6;
-const CTN_SMOKE_LEN = 170, CTN_SMOKE_N = 12;
-const CTN_DRIP_EVERY = 6;     // quadros entre as gotas da palma aberta
-const CTN_DEBT_DRIP_EVERY = 26; // com a dívida alta, o sobretudo pinga
-const CTN_SMOKE_LIFT = -760;  // a fumaça "cai" para cima
-const CTN_BLOOD_HEX = 0x8f0f1e;
+const TRQ_INK = '#15110c', TRQ_EMBER = '#ff8a2a', TRQ_EMBER_HI = '#ffe0a0', TRQ_EMBER_RGB = '255,138,42';
+const TRQ_CHALK = '#f3d27b', TRQ_CHALK_CORE = '#fff6d8', TRQ_CHALK_RGB = '243,210,123', TRQ_ASH = '#6b5d4a';
+const TRQ_SMOKE_RGB = '163,154,136', TRQ_SMOKE_HI_RGB = '207,198,180', TRQ_GHOST_RGB = '200,214,226';
+const TRQ_TIE_N = 6, TRQ_TIE_LEN = 46, TRQ_BELT_N = 5, TRQ_BELT_LEN = 30, TRQ_SMOKE_N = 14, TRQ_SMOKE_LEN = 90;
+const TRQ_LOCKS = 6, TRQ_GHOST_BACK = [60, 110, 160], TRQ_GHOST_A = 0.28, TRQ_GHOST_LOW = 0.12;
+const TRQ_CLOTH_MAX = 1.12, TRQ_CLOTH_DAMP = 0.12;
+const TRQ_GHOST_ST = new Set(['idle', 'intro', 'victory', 'timeLose']);
 
-// referencial do corpo: u (do quadril ao pescoço), n (para a frente do rosto), f = lado, fa = achatamento no giro
-function ctnFrame(S) {
-  const f = Math.sign(S.face) || 1, fa = Math.abs(S.face);
+// referencial do tronco: u (do quadril ao pescoço), n (para a frente do rosto), T (comprimento)
+function trqRigFrame(S) {
+  const f = Math.sign(S.face) || 1, fa = Math.max(0.35, Math.abs(S.face));
   let ux = S.neck[0] - S.hip[0], uy = S.neck[1] - S.hip[1];
   const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d;
-  return { f, fa, ux, uy, nx: -uy * f, ny: ux * f };
+  return { f, fa, ux, uy, nx: -uy * f, ny: ux * f, T: d };
 }
-const ctnWaistAt = (S, Fr, a, b) => [S.hip[0] + Fr.ux * a + Fr.nx * b, S.hip[1] + Fr.uy * a + Fr.ny * b];
-// referencial da cabeça: pescoço → centro da cabeça é o "para cima" dela
-function ctnHeadFrame(S) {
-  const f = Math.sign(S.face) || 1, fa = Math.abs(S.face);
+const trqRigAt = (S, fr, a, b) => [S.hip[0] + fr.ux * a + fr.nx * b * fr.fa, S.hip[1] + fr.uy * a + fr.ny * b * fr.fa];
+// referencial da cabeça: u (do pescoço à cabeça), n (para a frente)
+function trqRigHead(S) {
+  const f = Math.sign(S.face) || 1;
   let ux = S.head[0] - S.neck[0], uy = S.head[1] - S.neck[1];
   const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d;
-  return { f, fa, ux, uy, nx: -uy * f, ny: ux * f };
+  return { f, ux, uy, nx: -uy * f, ny: ux * f };
 }
-// onde fica a boca e a ponta acesa do cigarro (em coordenadas da cabeça: x à frente, y para baixo)
-const CTN_MOUTH = [0.62, 0.5], CTN_EMBER = [1.5, 0.74];
-function ctnHeadPt(S, H, lx, ly) {
-  const hr = S.R.hr, k = Math.max(0.5, H.fa);
-  return [S.head[0] + H.nx * lx * hr * k - H.ux * ly * hr, S.head[1] + H.ny * lx * hr * k - H.uy * ly * hr];
-}
-
-// fuma: uma gota de sangue 3D cai e, ao tocar o chão, grava a mancha
-function ctnDropBlood(x, y, vx = 0, speed = 90) {
-  if (typeof Kairos !== 'undefined' && Kairos.gl) {
-    Kairos.debris('drop', x, y, 1, {
-      dir: 90, spread: 50, speed, size: 4.5 + Math.random() * 3, life: 2.4, color: CTN_BLOOD_HEX, z: 0, vz: 0, grav: 1500,
-      onLand: lx => { Decals.blood(lx, 2.4 + Math.random() * 2.4, vx, 340, 150); },
-    });
-  } else Particles.spawn(PT.BLOOD, x, y, vx, 60, { life: 2, size: 3.4, drag: 0.3, grav: 1550, rgb: bloodRGB() });
-}
-
-function ctnAttach(view) {
-  const ex = {
-    F: null, tie: new PhysRope(CTN_TIE_N, CTN_TIE_LEN, { grav: 1500, damp: 0.965 }),
-    beltA: new PhysRope(CTN_BELT_N, CTN_BELT_LEN, { grav: 1500, damp: 0.97 }), beltB: new PhysRope(CTN_BELT_N, CTN_BELT_LEN * 0.8, { grav: 1500, damp: 0.97 }),
-    smoke: new PhysRope(CTN_SMOKE_N, CTN_SMOKE_LEN, { grav: CTN_SMOKE_LIFT, damp: 0.86, floor: 0 }),
-    ember: [0, 0], cigOff: 0, t: 0, pulse: 0,
+const trqMix = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+function trqRigSpring(hz, zeta, n = 2) {
+  if (typeof VecSpring === 'function') return new VecSpring(n, hz, zeta);
+  const w = TAU * hz;
+  return {
+    x: new Float32Array(n), v: new Float32Array(n),
+    kick(i, v) { this.v[i] += v; },
+    step(dt) { for (let i = 0; i < n; i++) { this.v[i] += (-w * w * this.x[i] - 2 * zeta * w * this.v[i]) * dt; this.x[i] += this.v[i] * dt; } },
+    reset() { this.x.fill(0); this.v.fill(0); },
   };
-  ex.step = (F, T, S, live) => {
-    ex.F = F;
-    const Fr = ctnFrame(S), H = ctnHeadFrame(S), s = S.R.s, tw = S.R.tw;
-    ex.t++;
-    ex.ember = ctnHeadPt(S, H, CTN_EMBER[0], CTN_EMBER[1]);
-    if (live && ex.cigOff > 0) ex.cigOff--;
-    // gravata: da gola, frouxa, para a frente do peito
-    const knot = ctnWaistAt(S, Fr, S.R.torso * 0.84, tw * 0.42 * Math.max(0.5, Fr.fa));
-    ex.tie.step(knot, null, live);
-    // cinto solto: duas pontas saem das costas do sobretudo
-    const belt = ctnWaistAt(S, Fr, 12 * s, -tw * 0.7 * Math.max(0.5, Fr.fa));
-    ex.beltA.step(belt, null, live); ex.beltB.step([belt[0], belt[1] + 2], null, live);
-    // fumaça: a corda sobe e ondula, chacoalhada pelo corpo
-    if (ex.cigOff <= 0) {
-      ex.smoke.step(ex.ember, null, live);
-      if (live) {
-        const P = ex.smoke.pts, n = P.length;
-        for (let i = 2; i < n; i++) {
-          const u = i / n;
-          P[i][0] += Math.sin(ex.t * 0.07 + i * 0.75) * 1.2 * u - F.vx * DT * 0.35 * u;
+}
+// mola sem estouro: valor não finito ou além do teto volta ao teto, sem velocidade
+function trqSpringCap(sp, cap) {
+  for (let i = 0; i < sp.x.length; i++) if (!Number.isFinite(sp.x[i]) || Math.abs(sp.x[i]) > cap) { sp.x[i] = clamp(sp.x[i] || 0, -cap, cap); sp.v[i] = 0; }
+}
+function trqRopeSane(rope, ax, ay, lim) {
+  for (const p of rope.pts) if (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || Math.abs(p[0] - ax) > lim || Math.abs(p[1] - ay) > lim) return false;
+  return true;
+}
+function trqClothSane(cl) {
+  const lim = (cl.len + cl.w) * 3 + 200;
+  for (let i = 0; i < cl.x.length; i++) {
+    const x = cl.x[i], y = cl.y[i];
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x - cl.ax) > lim || Math.abs(y - cl.ay) > lim) return false;
+  }
+  return true;
+}
+// pano pesado: depois do passo, nenhum elo vertical passa de 1,12× o natural (o golpe de avanço puxa a âncora e a malha de
+// 5 iterações não acompanha)
+function trqClampCloth(cl) {
+  if (!cl.ready) return;
+  const L = cl.segH * (cl.k || 1) * TRQ_CLOTH_MAX;
+  for (let c = 0; c < cl.cols; c++) {
+    for (let r = 1; r < cl.rows; r++) {
+      const a = cl.idx(c, r - 1), b = cl.idx(c, r), dx = cl.x[b] - cl.x[a], dy = cl.y[b] - cl.y[a], d = Math.hypot(dx, dy);
+      if (d <= L || d < 1e-6) continue;
+      const k = L / d;
+      cl.x[b] = cl.x[a] + dx * k; cl.y[b] = cl.y[a] + dy * k;
+      cl.px[b] = lerp(cl.px[b], cl.x[b], 0.5); cl.py[b] = lerp(cl.py[b], cl.y[b], 0.5);
+    }
+  }
+}
+const trqHand = (S, back) => Math.round(S.P[back ? PX.nk : PX.aux]);
+// o cigarro: entre os dedos da frente (aux 2) ou no canto da boca; brasa = a ponta acesa
+function trqCigOf(S, ex) {
+  const s = S.R.s, k = ex ? ex.cigK : 0.8, len = (6 + 12 * k) * s;
+  if (trqHand(S, false) === 2) {
+    const h = S.hF, e = S.eF;
+    let dx, dy;
+    if (S.sigil) { dx = S.sigil[0] - h[0]; dy = S.sigil[1] - h[1]; } else { dx = h[0] - e[0]; dy = h[1] - e[1]; }
+    const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const a = [h[0] + dx * 3 * s, h[1] + dy * 3 * s];
+    return { hand: true, a, b: [a[0] + dx * len, a[1] + dy * len], dx, dy };
+  }
+  const H = trqRigHead(S), r = S.R.hr, c = S.head;
+  const mouth = [c[0] + H.nx * r * 0.82 - H.ux * r * 0.42, c[1] + H.ny * r * 0.82 - H.uy * r * 0.42];
+  const dx = H.nx * 0.92 - H.ux * 0.4, dy = H.ny * 0.92 - H.uy * 0.4, d = Math.hypot(dx, dy) || 1;
+  return { hand: false, a: mouth, b: [mouth[0] + dx / d * len, mouth[1] + dy / d * len], dx: dx / d, dy: dy / d };
+}
+
+function trqAttach(view) {
+  for (const cl of view.cloths || []) {
+    if (!cl.cfg.trq) continue;
+    const step = cl.step.bind(cl);
+    // na pausa do golpe o pano só prende a fileira de cima: a âncora vai junto, para não sair com um tranco depois
+    // pano pesado: além do teto de 1,12×, um amortecimento próprio (12% da velocidade por quadro) — o sobretudo não flutua
+    cl.step = (S, F, live, t) => {
+      step(S, F, live, t); trqClampCloth(cl);
+      // (só a velocidade RELATIVA à âncora: amortecer no mundo freia o pano contra o corpo que anda, como vento contra)
+      if (live && cl.ready) {
+        const ax = cl.avx * DT, ay = cl.avy * DT;
+        for (let i = cl.cols; i < cl.x.length; i++) {
+          const vx = cl.x[i] - cl.px[i] - ax, vy = cl.y[i] - cl.py[i] - ay;
+          cl.px[i] = cl.x[i] - ax - vx * (1 - TRQ_CLOTH_DAMP); cl.py[i] = cl.y[i] - ay - vy * (1 - TRQ_CLOTH_DAMP);
         }
       }
-    }
-    if (!live || typeof Particles === 'undefined') return;
-    // sangue: quem segura o botão para pagar corta a palma; depois de pagar, ela continua pingando
-    const paying = F.st === 'attack' && F.chargeT > 0 && !F.chargeDone;
-    const bleeding = paying || F.ctnBleedT > 0;
-    if (bleeding && ex.t % (paying ? 3 : CTN_DRIP_EVERY) === 0) {
-      const h = Math.round(S.P[PX.aux]) === 3 ? S.hF : S.hB;
-      ctnDropBlood(h[0], h[1] + 6 * s, F.vx * 0.3);
-    }
-    // dívida alta: o sobretudo pinga pela barra
-    if (F.ctnDebt >= CTN_TIERS[1] && ex.t % CTN_DEBT_DRIP_EVERY === 0) ctnDropBlood(S.hip[0] - Fr.f * 16 * s, S.hip[1] + 42 * s, F.vx * 0.3, 40);
-    // tragada parado: depois que a mão desce, a fumaça sai pela boca
-    if (F.st === 'idle' && ex.t % 60 === 0) {
-      const u = ((view.t / 60) % CTN_DRAG_PERIOD) / CTN_DRAG_LEN;
-      if (u >= 1 && u < 2) ctnExhale(S, H, Fr.f, 6);
-    }
-    if (F.anim === 'intro' && F.af === 104) ctnExhale(S, H, Fr.f, 16);
-    if (F.anim === 'victory' && F.af === 80) ctnExhale(S, H, Fr.f, 14);
-    if (F.anim === 'victory' && F.af === 110) { ex.cigOff = 90; ctnThrowButt(S, H, Fr.f); }
+      if (!live && cl.ready) { cl.ax = cl.x[0]; cl.ay = cl.y[0]; }
+    };
+  }
+  const ex = {
+    F: null, S: null, t: 0, resets: 0, vx: 0, wasAir: false, fallV: 0, prevHead: null, headV: [0, 0],
+    cigK: 0.8, lit: 1, ember: trqRigSpring(2.2, 0.35, 1), lid: trqRigSpring(5, 0.28, 1), lidA: 0, lidOpen: 0, flame: trqRigSpring(3.2, 0.5), flameK: 0,
+    locks: Array.from({ length: TRQ_LOCKS }, (_, i) => trqRigSpring(3.4 + i * 0.35, 0.3)),
+    tie: new PhysRope(TRQ_TIE_N, TRQ_TIE_LEN, { grav: 1300, damp: 0.9, floor: -2 }),
+    belts: [new PhysRope(TRQ_BELT_N, TRQ_BELT_LEN, { grav: 1500, damp: 0.88, floor: -2 }), new PhysRope(TRQ_BELT_N, TRQ_BELT_LEN, { grav: 1500, damp: 0.88, floor: -2 })],
+    smoke: new PhysRope(TRQ_SMOKE_N, TRQ_SMOKE_LEN, { grav: -240, damp: 0.93, floor: 60 }), smokeK: 1, wordPull: 0, wordAt: -1,
+    ghosts: TRQ_GHOST_BACK.map((d, i) => ({ sp: trqRigSpring(1.2, 0.9), x: 0, y: 0, tx: null, ty: 0, k: 0, d, i })), ghostA: 0, ghostRun: 0,
+    jolt: 0,
   };
+  ex.step = (F, T, S, live) => {
+    ex.F = F; ex.S = S;
+    const fr = trqRigFrame(S), s = S.R.s;
+    if (live) {
+      ex.t++; ex.jolt *= 0.86;
+      ex.vx += ((F.vx || 0) - ex.vx) * 0.3;
+      ex.lit = F.trqLit === undefined ? 1 : F.trqLit ? 1 : 0;
+      const k = F.trqCig === undefined ? 0.8 : clamp(F.trqCig / 100, 0, 1);
+      ex.cigK += (k - ex.cigK) * 0.2;
+      if (F.trqWordAt !== undefined && F.trqWordAt !== ex.wordAt && F.trqWord) { ex.wordAt = F.trqWordAt; ex.wordPull = 1; ex.ember.kick(0, 6); }
+      ex.wordPull *= 0.95;
+    }
+    trqRigStepCig(ex, F, S, s, live);
+    trqRigStepNeck(ex, F, S, fr, s, live);
+    trqRigStepHair(ex, F, S, s, live);
+    trqRigStepGhosts(ex, F, S, s, live);
+    // pano pesado: no ar, o sobretudo fecha e chicoteia para baixo
+    if (live) {
+      const air = F.y < -2 && F.st !== 'juggle' && F.st !== 'ko';
+      for (const cl of view.cloths || []) if (cl.ready && air && (F.vy || 0) < 300) clothGust(cl, -(F.vx || 0) * 0.08, 520);
+    }
+    for (const cl of view.cloths || []) if (cl.ready && !trqClothSane(cl)) { cl.ready = false; ex.resets++; }
+  };
+  // apanhou: o cigarro pula, a gravata e o cinto chicoteiam, as mechas sacodem
   ex.hit = (e, dmg) => {
-    const m = 240 + Math.min(dmg, 140) * 5;
-    const d = e.dir || 1;
-    ex.tie.kick(e.px, e.py, d * m, -m * 0.5, 160);
-    ex.beltA.kick(e.px, e.py, d * m, -m * 0.5, 200);
-    ex.beltB.kick(e.px, e.py, d * m * 0.8, -m * 0.3, 200);
-    ex.smoke.kick(e.px, e.py, d * m * 1.6, 0, 200);
+    const m = 220 + Math.min(dmg, 140) * 5, d = e.dir || 1;
+    ex.jolt = Math.min(1.4, ex.jolt + 0.4 + dmg / 90);
+    for (const L of ex.locks) { L.kick(0, d * m * 0.04); L.kick(1, -m * 0.03); }
+    ex.ember.kick(0, 10);
+    if (ex.S) {
+      ex.tie.kick(ex.S.neck[0], ex.S.neck[1], d * m, -m * 0.5, 120);
+      for (const b of ex.belts) b.kick(ex.S.hip[0], ex.S.hip[1], d * m * 0.7, -m * 0.4, 90);
+      ex.smoke.kick(ex.S.head[0], ex.S.head[1], d * m * 0.6, -m * 0.2, 140);
+      for (const cl of view.cloths || []) if (cl.ready) clothGust(cl, d * m * 0.5, -m * 0.2);
+    }
   };
-  ex.recoil = () => { ex.pulse = 1; };
+  ex.recoil = () => { ex.jolt = Math.max(ex.jolt, 0.3); };
+  ex.land = v => { const k = Math.min(2600, v || 800) / 2600; for (const L of ex.locks) L.kick(1, 80 * k); if (ex.S) ex.tie.kick(ex.S.neck[0], ex.S.neck[1], 0, 600 * k, 120); };
+  // tragada: a brasa acende forte
+  ex.drag = () => ex.ember.kick(0, 14);
   return ex;
 }
-function ctnExhale(S, H, f, n) {
-  const p = ctnHeadPt(S, H, CTN_MOUTH[0] + 0.3, CTN_MOUTH[1]);
-  Particles.burst(PT.SMOKE, p[0], p[1], n, { dir: f > 0 ? -18 : 198, spread: 50, speed: 130, size: 11, life: 1.2, alpha: 0.32, grow: 2.2, drag: 2.2, grav: -60, rgb: [122, 122, 128] });
-}
-function ctnThrowButt(S, H, f) {
-  const p = ctnHeadPt(S, H, 1.2, 0.6);
-  if (typeof Kairos !== 'undefined') Kairos.debris('ctnButt', p[0], p[1], 1, { dir: f > 0 ? -35 : 215, spread: 10, speed: 500, size: 7, life: 1.4, color: 0xe8dfca, z: 10, vz: 40 });
-}
 
-// ---------- as mãos ----------
-// mão desenhada no referencial do antebraço: +x segue os dedos. `flip` mantém o polegar do mesmo lado do rosto
-function ctnHandXf(ctx, e, h, s, f) {
-  const a = Math.atan2(h[1] - e[1], h[0] - e[0]);
-  ctx.translate(h[0], h[1]);
-  ctx.rotate(a);
-  ctx.scale(s, s * (Math.cos(a) * f >= 0 ? 1 : -1) * 1);
-  return a;
-}
-function ctnFinger(ctx, x0, y0, x1, y1, w, col, ink) {
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = ink; ctx.lineWidth = w + 2;
-  poly(ctx, [[x0, y0], [x1, y1]]); ctx.stroke();
-  ctx.strokeStyle = col; ctx.lineWidth = w;
-  poly(ctx, [[x0, y0], [x1, y1]]); ctx.stroke();
-}
-function ctnPalm(ctx, skin) {
-  ctx.fillStyle = skin.base; ctx.strokeStyle = skin.line; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect(-3, -7, 14, 14, 4.5); ctx.fill(); ctx.stroke();
-}
-function ctnFist(ctx, skin) {
-  ctx.fillStyle = skin.base; ctx.strokeStyle = skin.line; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect(-3, -8, 16, 16, 5.5); ctx.fill(); ctx.stroke();
-  ctx.lineWidth = 1.1;
-  for (let i = 0; i < 3; i++) { poly(ctx, [[7, -3.8 + i * 4], [13, -3.8 + i * 4]]); ctx.stroke(); }
-  ctx.fillStyle = skin.shade;
-  ctx.beginPath(); ctx.roundRect(1, 2.5, 9, 5, 2.2); ctx.fill(); ctx.stroke();
-}
-function ctnBottle(ctx, broken) {
-  const glass = '#34502c', dark = '#1b2c17', hi = 'rgba(214,240,190,0.7)';
-  ctx.lineJoin = 'round';
-  if (broken) {
-    ctx.fillStyle = glass; ctx.strokeStyle = dark; ctx.lineWidth = 1.5;
-    poly(ctx, [[8, -4], [28, -4], [33, -8], [31, -2], [36, 1], [30, 3], [32, 8], [26, 4], [8, 4]]); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = hi; ctx.lineWidth = 1.2; poly(ctx, [[12, -2], [26, -2]]); ctx.stroke();
-    return;
+// ---------- cigarro, brasa, fumaça, tampa e chama ----------
+function trqRigStepCig(ex, F, S, s, live) {
+  const cig = trqCigOf(S, ex);
+  ex.cig = cig;
+  const lighter = trqHand(S, false) === 3 || trqHand(S, true) === 3;
+  if (live) {
+    ex.ember.step(DT); trqSpringCap(ex.ember, 20);
+    // a tampa abre quando o isqueiro está na mão (estala, passa do ponto e volta)
+    const open = lighter ? 1 : 0;
+    if (open !== ex.lidOpen) { ex.lid.kick(0, open ? 10 : -6); ex.lidOpen = open; }
+    ex.lidA += ((open ? 2.1 : 0) - ex.lidA) * 0.35;
+    ex.lid.step(DT); trqSpringCap(ex.lid, 0.9);
+    ex.flameK += ((lighter ? 1 : 0) - ex.flameK) * 0.3;
+    ex.flame.kick(0, clamp(-ex.vx * 0.02, -8, 8)); ex.flame.step(DT); trqSpringCap(ex.flame, 8);
+    ex.smokeK += ((ex.lit ? 1 : 0) - ex.smokeK) * 0.08;
   }
-  // gargalo na mão, corpo à frente: a garrafa inteira vira um porrete
-  ctx.fillStyle = glass; ctx.strokeStyle = dark; ctx.lineWidth = 1.6;
-  poly(ctx, [[6, -3.5], [22, -3.5], [30, -9.5], [64, -9.5], [68, -6], [68, 6], [64, 9.5], [30, 9.5], [22, 3.5], [6, 3.5]]); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#b08a3e'; ctx.fillRect(32, -6, 26, 12);          // o líquido, visto por baixo do rótulo
-  ctx.fillStyle = '#e4d9bb'; ctx.fillRect(36, -9.5, 18, 19);        // rótulo
-  ctx.strokeStyle = '#6b1320'; ctx.lineWidth = 1.4; poly(ctx, [[39, -5], [51, -5]]); ctx.stroke(); poly(ctx, [[39, 0], [47, 0]]); ctx.stroke();
-  ctx.strokeStyle = hi; ctx.lineWidth = 1.5; poly(ctx, [[24, -2.8], [31, -7.6], [62, -7.6]]); ctx.stroke();
-}
-// isqueiro em coordenadas da tela (a chama sobe sempre, não importa o ângulo da mão)
-function ctnLighter(ctx, t) {
-  ctx.fillStyle = '#b9bcc4'; ctx.strokeStyle = '#1b1c22'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.roundRect(6, -11, 9, 13, 1.5); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#7b7f8a'; poly(ctx, [[6, -6], [15, -6]]); ctx.stroke();
-  const w = 0.7 + Math.sin(t * 0.8) * 0.1, x = 11;
-  ctx.fillStyle = '#ff9a22'; ctx.strokeStyle = '#3a1604'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(x - 5 * w, -12); ctx.quadraticCurveTo(x - 6, -22, x + 2, -33 * w); ctx.quadraticCurveTo(x + 7, -21, x + 5 * w, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffe78a';
-  ctx.beginPath(); ctx.moveTo(x - 2.4, -12); ctx.quadraticCurveTo(x - 3, -18, x + 1, -24 * w); ctx.quadraticCurveTo(x + 3.5, -17, x + 2.4, -12); ctx.closePath(); ctx.fill();
-}
-function ctnCards(ctx) {
-  ctx.lineJoin = 'round';
-  for (let i = -1; i <= 1; i++) {
-    ctx.save();
-    ctx.translate(8, 0); ctx.rotate(i * 0.42);
-    ctx.fillStyle = '#efe9da'; ctx.strokeStyle = '#1a1208'; ctx.lineWidth = 1.3;
-    ctx.fillRect(0, -7, 26, 14); ctx.strokeRect(0, -7, 26, 14);
-    ctx.strokeStyle = '#8f1020'; ctx.lineWidth = 1.2; ctx.strokeRect(3, -4.5, 20, 9);
-    ctx.fillStyle = '#8f1020';
-    poly(ctx, [[13, -3], [16, 0], [13, 3], [10, 0]]); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-}
-// forma: 0 solta, 1 punho, 2 sinal, 3 palma cortada, 4 garrafa, 5 isqueiro, 6 cartas, 7 gargalo. heat acende o sinal
-function ctnHand(ctx, e, h, shape, s, f, look, heat, t) {
-  const skin = look.skin, ink = skin.line;
-  ctx.save();
-  ctnHandXf(ctx, e, h, s, f);
-  switch (shape) {
-    case 1: ctnFist(ctx, skin); break;
-    case 2: {
-      ctnFist(ctx, skin);
-      // indicador e mínimo esticados, os outros fechados
-      ctnFinger(ctx, 11, -5.5, 26, -9, 3.6, skin.base, ink);
-      ctnFinger(ctx, 11, 5.5, 24, 9, 3.2, skin.base, ink);
-      if (heat > 0.05) {
-        ctx.fillStyle = `rgba(190,20,36,${heat})`;
-        circle(ctx, 27, -9.4, 3 + heat * 2); ctx.fill();
-        circle(ctx, 25, 9.4, 2.5 + heat * 2); ctx.fill();
-      }
-      break;
-    }
-    case 3: {
-      ctnPalm(ctx, skin);
-      ctnFinger(ctx, 9, -5.4, 23, -9, 3.2, skin.base, ink);
-      ctnFinger(ctx, 10, -1.8, 26, -2.6, 3.2, skin.base, ink);
-      ctnFinger(ctx, 10, 1.8, 25, 3.4, 3.2, skin.base, ink);
-      ctnFinger(ctx, 9, 5.2, 21, 9.4, 3, skin.base, ink);
-      ctnFinger(ctx, 2, -7, 8, -15, 3.4, skin.base, ink);
-      // o corte atravessando a palma, com o sangue escorrendo
-      ctx.strokeStyle = '#8c0c1c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-      poly(ctx, [[0, 5], [5, 0], [10, -4]]); ctx.stroke();
-      ctx.strokeStyle = '#d3283c'; ctx.lineWidth = 1;
-      poly(ctx, [[1, 4], [5, 0], [9, -3]]); ctx.stroke();
-      break;
-    }
-    case 4: ctnBottle(ctx, false); ctnFist(ctx, skin); break;
-    case 5: ctnFist(ctx, skin); break;
-    case 6: ctnCards(ctx); ctnFist(ctx, skin); break;
-    case 7: ctnBottle(ctx, true); ctnFist(ctx, skin); break;
-    default: {
-      ctnPalm(ctx, skin);
-      ctnFinger(ctx, 9, -4, 17, -3, 3, skin.base, ink);
-      ctnFinger(ctx, 9, 0, 18, 2, 3, skin.base, ink);
-      ctnFinger(ctx, 9, 4, 16, 6, 2.8, skin.base, ink);
+  // a fumaça sobe da brasa; falando, a ponta vai para a palavra no ar
+  const sm = ex.smoke, a = cig.b;
+  sm.seg = TRQ_SMOKE_LEN * s / (TRQ_SMOKE_N - 1);
+  if (sm.ready && !trqRopeSane(sm, a[0], a[1], 420)) { sm.ready = false; ex.resets++; }
+  sm.step(a, null, live);
+  if (live) {
+    const t = ex.t * 0.05;
+    // a fita ondula: um sopro lateral que cresce para a ponta
+    for (let i = 2; i < TRQ_SMOKE_N; i++) sm.old[i][0] -= Math.sin(t + i * 0.7) * 0.012 * i;
+    if (ex.wordPull > 0.05 && S.head) {
+      const tip = sm.pts[TRQ_SMOKE_N - 1], tx = S.head[0], ty = S.head[1] - 70 * s;
+      sm.kick(tip[0], tip[1], (tx - tip[0]) * 6 * ex.wordPull, (ty - tip[1]) * 6 * ex.wordPull, 50 * s);
     }
   }
-  ctx.restore();
-  if (shape === 5) {
-    ctx.save();
-    ctx.translate(h[0], h[1] - 4 * s); ctx.scale(f * s, s);
-    ctnLighter(ctx, t);
-    ctx.restore();
+  // fumaça é fita, não fio: mais 24 passes de comprimento (14 nós com 5 passes esticavam 1,7× andando)
+  for (let it = 0; it < 24; it++) {
+    const P = sm.pts;
+    P[0][0] = a[0]; P[0][1] = a[1];
+    for (let i = 1; i < TRQ_SMOKE_N; i++) {
+      const dx = P[i][0] - P[i - 1][0], dy = P[i][1] - P[i - 1][1], d = Math.hypot(dx, dy) || 1e-6, k = (d - sm.seg) / d;
+      P[i][0] -= dx * k * (i === 1 ? 1 : 0.5); P[i][1] -= dy * k * (i === 1 ? 1 : 0.5);
+      if (i > 1) { P[i - 1][0] += dx * k * 0.5; P[i - 1][1] += dy * k * 0.5; }
+    }
   }
 }
-
-// ---------- o braço de sombra ----------
-// sobe do chão em (x, y0): dedos longos com nós, unhas, contorno de sangue. rise de 0 a 1, close de 0 (aberta) a 1 (fechada)
-function ctnShadowHand(ctx, x, y0, H, w, rise, close, seed, sway = 0, alpha = 1) {
-  if (rise <= 0.01) return;
-  const rr = rng(seed), lean = (rr() - 0.5) * 0.3 + sway, h = H * rise;
-  const tx = x + Math.sin(lean) * h, ty = y0 - Math.cos(lean) * h;
-  const ink = '#0a0608', rim = '#7c0d1b';
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // braço: fita que afina até o pulso e sobe do chão com um quebrado no meio
-  const midX = lerp(x, tx, 0.55) + (rr() - 0.5) * w * 2.2, midY = lerp(y0, ty, 0.55);
-  const arm = catmullPts([[x, y0 + 2], [midX, midY], [tx, ty]], 4);
-  ctx.fillStyle = rim;
-  taper(ctx, arm, w * 1.5, w * 0.62); ctx.fill();
-  ctx.fillStyle = ink;
-  taper(ctx, arm, w * 1.3, w * 0.5); ctx.fill();
-  // palma e dedos: abrem no alto e fecham para dentro
-  const a0 = -Math.PI / 2 + lean, pw = w * 0.86, fl = w * 2.3;
-  ctx.fillStyle = ink; ctx.strokeStyle = rim; ctx.lineWidth = 1.6;
-  circle(ctx, tx, ty - pw * 0.25, pw * 0.92); ctx.fill(); ctx.stroke();
-  for (let i = 0; i < 5; i++) {
-    const u = i / 4 - 0.5, spread = lerp(1.65, 0.7, close);
-    const a = a0 + u * spread + (rr() - 0.5) * 0.12;
-    const bx = tx + Math.cos(a) * pw * 0.72, by = ty - pw * 0.25 + Math.sin(a) * pw * 0.72;
-    const L = fl * (i === 0 ? 0.62 : 0.92 + rr() * 0.28);
-    // duas falanges: a segunda dobra para dentro conforme a mão fecha
-    const bend = (u === 0 ? 0.02 : -Math.sign(u)) * lerp(0.15, 1.5, close);
-    const kx = bx + Math.cos(a) * L * 0.55, ky = by + Math.sin(a) * L * 0.55;
-    const ex = kx + Math.cos(a + bend) * L * 0.55, ey = ky + Math.sin(a + bend) * L * 0.55;
-    const nx = ex + Math.cos(a + bend * 1.5) * L * 0.2, ny = ey + Math.sin(a + bend * 1.5) * L * 0.2;
-    ctx.strokeStyle = rim; ctx.lineWidth = w * 0.36 + 2.2;
-    poly(ctx, [[bx, by], [kx, ky], [ex, ey]]); ctx.stroke();
-    ctx.strokeStyle = ink; ctx.lineWidth = w * 0.36;
-    poly(ctx, [[bx, by], [kx, ky], [ex, ey]]); ctx.stroke();
-    ctx.strokeStyle = '#d8cdb8'; ctx.lineWidth = Math.max(1.6, w * 0.17);
-    poly(ctx, [[ex, ey], [nx, ny]]); ctx.stroke();
+// ---------- gravata e cinto ----------
+function trqRigStepNeck(ex, F, S, fr, s, live) {
+  const tw = S.R.tw, knot = trqRigAt(S, fr, fr.T * 0.9, tw * 0.62), tie = ex.tie;
+  tie.seg = TRQ_TIE_LEN * s / (TRQ_TIE_N - 1);
+  if (tie.ready && !trqRopeSane(tie, knot[0], knot[1], 220)) { tie.ready = false; ex.resets++; }
+  tie.step(knot, null, live);
+  // a gravata não entra no peito: fica do lado de fora do tronco
+  for (let i = 1; i < TRQ_TIE_N; i++) {
+    const p = tie.pts[i], rx = p[0] - S.hip[0], ry = p[1] - S.hip[1];
+    const along = rx * fr.ux + ry * fr.uy, out = (rx * fr.nx + ry * fr.ny) / fr.fa;
+    if (along > -4 && along < fr.T && out < tw * 0.5) { const push = tw * 0.5 - out; p[0] += fr.nx * push * fr.fa; p[1] += fr.ny * push * fr.fa; }
   }
-  ctx.restore();
+  ex.knot = knot;
+  for (let k = 0; k < 2; k++) {
+    const b = ex.belts[k], a = trqRigAt(S, fr, fr.T * 0.2, (k ? -0.95 : 1.05) * tw);
+    b.seg = TRQ_BELT_LEN * s / (TRQ_BELT_N - 1);
+    if (b.ready && !trqRopeSane(b, a[0], a[1], 200)) { b.ready = false; ex.resets++; }
+    b.step(a, null, live);
+    if (live && Math.abs(ex.vx) > 60) b.kick(a[0], a[1], -ex.vx * 0.3, -Math.abs(ex.vx) * 0.05, 60);
+  }
+}
+// ---------- as seis mechas do tufo ----------
+function trqRigStepHair(ex, F, S, s, live) {
+  const c = S.head;
+  if (!live) return;
+  const P = ex.prevHead;
+  let ax = 0, ay = 0;
+  if (P && Math.abs(c[0] - P[0]) < 160 && Math.abs(c[1] - P[1]) < 160) {
+    const vx = c[0] - P[0], vy = c[1] - P[1];
+    ax = vx - ex.headV[0]; ay = vy - ex.headV[1];
+    ex.headV[0] = vx; ex.headV[1] = vy;
+  } else { ex.headV[0] = 0; ex.headV[1] = 0; for (const L of ex.locks) L.reset(); }
+  ex.prevHead = [c[0], c[1]];
+  for (let i = 0; i < TRQ_LOCKS; i++) {
+    const L = ex.locks[i];
+    L.kick(0, clamp(-ax * (8 + i), -160, 160)); L.kick(1, clamp(-ay * (8 + i), -160, 160));
+    L.step(DT); trqSpringCap(L, 9 * s);
+  }
+  const air = F.y < -1;
+  if (air) ex.fallV = F.vy || 0;
+  if (ex.wasAir && !air && ex.fallV > 300) ex.land(ex.fallV);
+  ex.wasAir = air;
+}
+// ---------- os três fantasmas ----------
+// o ponto a `d` u para trás no rastro dele (F.hist); rastro curto ou Puppet: recuo fixo atrás das costas
+function trqTrailAt(F, d, f) {
+  const H = F.hist;
+  if (H && H.length > 2) {
+    let acc = 0, px = F.x, py = F.y;
+    for (let i = H.length - 1; i >= 0; i--) {
+      const q = H[i], seg = Math.hypot(q.x - px, q.y - py);
+      if (acc + seg >= d) { const u = (d - acc) / (seg || 1); return [lerp(px, q.x, u), lerp(py, q.y, u)]; }
+      acc += seg; px = q.x; py = q.y;
+    }
+    if (acc > 8) return [px - f * (d - acc), py];
+  }
+  return [F.x - f * d, F.y];
+}
+function trqGhostWant(F, M) {
+  if (M && M.cine && M.fighters && M.fighters[M.cine.a] === F) return 1;
+  if (F.st === 'attack' && (F.mv === 'HB' || F.mv === 'KCB')) return 1;
+  if (F.anim === 'intro' || F.anim === 'victory') return 1;
+  if (F.cd && F.cd.HB > 0) return TRQ_GHOST_LOW / TRQ_GHOST_A;
+  if (TRQ_GHOST_ST.has(F.st) && (F.sf || 0) > 20) return 1;
+  return F.st === undefined || F.trqRound === undefined ? 1 : 0;
+}
+function trqRigStepGhosts(ex, F, S, s, live) {
+  const f = Math.sign(S.face) || 1, M = typeof G !== 'undefined' && G ? G.M : null;
+  if (live) ex.ghostA += (trqGhostWant(F, M) - ex.ghostA) * 0.06;
+  // Os Que Ficaram e o Tropeço dos Mortos: os três correm à frente dele, atravessando o rival
+  const run = F.st === 'attack' && ((F.mv === 'HB' && F.mf >= 8 && F.mf <= 34) || (F.mv === 'KCB' && F.mf >= 9 && F.mf <= 30)) ? 1 : 0;
+  if (live) ex.ghostRun += (run - ex.ghostRun) * 0.25;
+  for (const g of ex.ghosts) {
+    let [tx, ty] = trqTrailAt(F, g.d * s, f);
+    ty = Math.min(0, ty);
+    if (ex.ghostRun > 0.02) {
+      const u = F.mv === 'HB' ? clamp((F.mf - 6 - g.i * 2) / 12, 0, 1) : clamp((F.mf - 9 - g.i * 2) / 12, 0, 1);
+      const fx = F.x + f * lerp(-g.d * 0.5, 320 - g.i * 30, u) * s;
+      tx = lerp(tx, fx, ex.ghostRun); ty = lerp(ty, F.mv === 'KCB' ? 40 * s : 0, ex.ghostRun);
+    }
+    if (g.tx === null || !Number.isFinite(g.x) || Math.abs(tx - g.tx) > 600) { g.tx = tx; g.ty = ty; g.sp.reset(); }
+    if (live) {
+      g.sp.x[0] -= tx - g.tx; g.sp.x[1] -= ty - g.ty;
+      // correndo (Os Que Ficaram, Tropeço dos Mortos), o atraso da mola some depressa: eles atravessam o rival no acerto
+      if (ex.ghostRun > 0.05) for (let k = 0; k < 2; k++) { g.sp.x[k] *= 0.6; g.sp.v[k] *= 0.6; }
+      g.sp.step(DT); trqSpringCap(g.sp, 260 * s);
+    }
+    g.tx = tx; g.ty = ty;
+    const sway = Math.sin(ex.t * 0.03 + g.i * 2.1) * 3 * s;
+    g.x = tx + g.sp.x[0] + sway; g.y = ty + g.sp.x[1];
+  }
 }

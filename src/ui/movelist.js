@@ -10,6 +10,7 @@ const MOVE_GROUPS = [
   ['CHUTES', /^K[FDUB]?$/],
   ['PESADOS', /^H[FDUB]?$/],
   ['ESPECIAIS', /^S[NFDUB]$/],
+  ['FRASES', mv => !!mv.frase],   // golpe de duas entradas com `cmd` próprio (frases do Constantino)
   ['NO AR', /^J/],
   ['SEQUÊNCIAS', /^[LK][FDUB]?2$/],
   ['COMBOS FLUIDOS', /^[LK]C[FDUB]?$/],
@@ -18,7 +19,7 @@ const MOVE_GROUPS = [
 const MOVE_TABS = [
   { id: 'all', label: 'TODOS', short: 'TODOS', keep: null },
   { id: 'normais', label: 'NORMAIS', short: 'NORMAIS', keep: new Set(['LEVES', 'CHUTES', 'PESADOS', 'SEQUÊNCIAS', 'OUTROS']) },
-  { id: 'especiais', label: 'ESPECIAIS', short: 'ESPECIAIS', keep: new Set(['ESPECIAIS']) },
+  { id: 'especiais', label: 'ESPECIAIS', short: 'ESPECIAIS', keep: new Set(['ESPECIAIS', 'FRASES']) },
   { id: 'ar', label: 'NO AR', short: 'NO AR', keep: new Set(['NO AR']) },
   { id: 'combos', label: 'COMBOS FLUIDOS', short: 'COMBOS', keep: new Set(['COMBOS FLUIDOS']) },
   { id: 'supremo', label: 'SUPREMO', short: 'SUPREMO', keep: new Set(['SUPREMO']) },
@@ -28,9 +29,11 @@ const LAUNCH_VY = -380;
 const FAST_STARTUP = 6, SLOW_STARTUP = 13;
 const FAR_DASH = 300;
 
-function moveCommand(id, L) {
+function moveCommand(id, L, mv) {
   const btn = c => L[c] || c;
   let m;
+  // comando escrito pelo próprio golpe (`mv.cmd`, ex.: 'S › → S'): só as letras dos botões trocam pelas do aparelho
+  if (mv && mv.cmd) return mv.cmd.replace(/\b[LKHSX]\b/g, btn);
   if (id === 'L1') return btn('L');
   if (id === 'L2') return `${btn('L')} › ${btn('L')}`;
   if (id === 'L3') return `${btn('L')} › ${btn('L')} › ${btn('L')}`;
@@ -101,7 +104,11 @@ function moveListRows(C) {
     for (const id of ids) { used.add(id); rows.push({ id, mv: C.moves[id], group: title }); }
   };
   const visible = Object.keys(C.moves).filter(id => !C.moves[id].hidden);
-  for (const [title, re] of MOVE_GROUPS) push(title, visible.filter(id => re.test(id) && !used.has(id)));
+  for (const [title, re] of MOVE_GROUPS) {
+    // grupo por id (expressão) ou pelo golpe (função); frase só entra no grupo dela
+    const fits = typeof re === 'function' ? id => re(C.moves[id]) : id => !C.moves[id].frase && re.test(id);
+    push(title, visible.filter(id => fits(id) && !used.has(id)));
+  }
   push('OUTROS', visible.filter(id => !used.has(id)));
   return rows;
 }
@@ -363,7 +370,7 @@ const MoveListScreen = {
       ctx.restore();
 
       const mid = y + rowH * 0.5;
-      const cmd = moveCommand(r.id, L);
+      const cmd = moveCommand(r.id, L, r.mv);
       const pillH = Math.min(rowH * 0.62, fs * 1.48);
       UI.pill(ctx, cmd, px + 8 * U, mid - pillH / 2, pillH, sel ? accent : 'rgba(34,32,48,0.95)', sel ? '#ffffff' : '#ffe294', {
         w: cmdW - 16 * U, border: sel ? '#ffe294' : 'rgba(242,184,75,0.3)', fontK: 0.56,

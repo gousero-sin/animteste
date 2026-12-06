@@ -75,6 +75,14 @@ function becoOnWall(e) {
   if (typeof Kairos !== 'undefined') Kairos.debris('becoBrick', wall, y, 7, { dir: side > 0 ? 180 : 0, spread: 80, speed: 560, size: 13, colors: BECO_BRICK_COLORS, life: 1.6 });
 }
 
+// supremo cujo final pede `semFenda: true` (o Recibo Trocado do Constantino termina em giz-ouro, não em vermelho).
+// Só fora do KO: no KO a fenda abre como em qualquer luta no beco
+function becoSemFenda(e) {
+  const M = Beco.G && Beco.G.M, c = M && M.cine;
+  const S = c && typeof CINE !== 'undefined' ? CINE[c.id] : null;
+  return !e.ko && !!(S && S.final && S.final.semFenda);
+}
+
 function becoOnEvent(e, G) {
   Beco.ready();
   Beco.G = G || Beco.G;
@@ -92,7 +100,7 @@ function becoOnEvent(e, G) {
     case 'wallBounce': becoOnWall(e); break;
     case 'superFlash': for (const L of Beco.lamps) L.dim = Math.max(L.dim, 0.75); becoKickLamps(x, 110); becoAddCrack(BECO_CRACK.super); break;
     case 'cineHit': becoImpact(x, y, 120); becoAddCrack(BECO_CRACK.cine); break;
-    case 'cineFinal': becoOpenRift(x); break;
+    case 'cineFinal': if (!becoSemFenda(e)) becoOpenRift(x); break;
     default: break;
   }
 }

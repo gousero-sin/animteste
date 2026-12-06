@@ -1004,37 +1004,122 @@ Arquivos: `fighters/destiny.js`, `fighters/draw-destiny.js`, `fighters/draw-dest
 
 
 
-## 21. Constantino
+## 21. Constantino (`constantino`, motor 4.5, aba MERGIES, casa `beco`): Latim de Beco
 
-Motor 4.0 (`engine: 4`), prefixo `ctn`. Ocultista cínico de sobretudo bege surrado, gravata frouxa e cigarro aceso. Não carrega arma: briga sujo com as mãos e paga os feitiços com o próprio sangue. A arma do rig é `sigil` (`pl`/`pa` colocam a junta do sinal a partir da mão da frente). `aux` é a forma da mão da frente e `nk` a da mão de trás: 0 solta, 1 punho, 2 sinal de dois dedos, 3 palma cortada, 4 garrafa, 5 isqueiro, 6 cartas, 7 gargalo. O sobretudo é tecido em três peças (`look.cloth`: aba das costas, barra de trás e barra da frente, redesenhada por cima da perna em `drawBody`). Gravata, pontas do cinto e fita de fumaça são `PhysRope` em `look.attach` (`draw-constantino-rig.js`). As gotas são `Kairos.debris('drop', ..., { onLand })` e viram mancha em `Decals`. Impactos, sigilos e mãos em `fx/constantino.js`; o supremo em `fx/constantino-demon.js`.
+Refeito do zero (ficha em `docs/refeitos/ficha-constantino.md`, aprovada em 5/12/2026). Prefixo `trq` / `TRQ`, glifo `咒`. O ocultista de beco
+que nunca ganhou uma briga limpa: soca mal, chuta canela e vence na conversa. Latim de igreja dito com o cigarro no canto da boca e riscado
+no ar com a brasa: uma palavra é um feitiço, duas em seguida são uma frase, que é outro. Alto, magro e curvado (`rig.scale 1.03`, `lw 14`,
+`tw 17`, `hr 20`): sobretudo bege até o meio da canela, aberto na frente com camisa e gravata torta à vista, gola levantada, tufo loiro,
+cigarro aceso com a fita de fumaça, uma mão no bolso. Traços próprios: o caderninho de recibos e o isqueiro de latão com o `咒`. Atrás dele,
+três fantasmas sem rosto (os amigos que perdeu), só apresentação. `accent` branco de giz (`#e6dfcc`), brilho da brasa (`255,138,42`).
+`hp 1060`, `walkF 252`, `walkB 240`, `run 640`, `jumpV 1290`, dois pulos, um dash aéreo.
 
-**Mecânica: Preço de Sangue.** Tudo é estado da simulação, em `moves/constantino.js`.
+**Arquivos.** `src/fighters/constantino.js` (definição, stats, poses, `fid.*`, entrada, vitória, reações do rival em `GENERIC_ANIMS`:
+`trqXPreso`, `trqSalgado`, `trqGola`, `trqTonto`, `trqCego`, `trqApalpa`, `trqUmPe`, `trqTropeco`, `trqSentado`), `draw-constantino-rig.js`
+(sobretudo em `look.cloth` com trava de 1,12× e amortecimento relativo, gravata, cinto e fumaça em `PhysRope`, brasa, tampa, chama e mechas em
+`VecSpring`, os fantasmas), `draw-constantino.js` (corpo, mãos, isqueiro, rosto), `draw-constantino-extra.js` (fantasmas, a palavra no ar, os
+13 ícones, HUD), `draw-constantino-motion.js` (perfil 4.5); `src/moves/constantino.js` (a mecânica, o trinco e a base), `-special.js`
+(as sete palavras, `HD`, `HB`, tiros, `X`, `CINE.trqRecibo`, IA), `-extra.js` (as 13 frases e os postos), `-plus.js` (direções e aéreos
+↓), `-combos.js` (sequências, dez combos fluidos e o cadastro); `src/fx/constantino.js`, `-extra.js`, `-combo.js`, `-cine.js`;
+`src/audio/sfx-constantino.js`; `tests/constantino.test.mjs`; `tools/scenarios-constantino.mjs`. Aposentado (uma linha):
+`src/fx/constantino-demon.js`.
 
-- **Pagar:** toque no especial e o feitiço sai de graça; segure durante o preparo (`charge` com `min = max`, 14 quadros, 9 no ar) e ele sai na versão paga (`ch` no acerto, `P.o.paid` no projétil). O preço sai da vida (nunca mata) e vira dívida (`CTN_PRICE`, `CTN_DEBT_GAIN`).
-- **Dívida** (`F.ctnDebt`, 0 a 100, tira vermelha abaixo do medidor, com o relógio da cobrança embaixo dela): feitiços +0,25% de dano por ponto, golpes +0,08%. Faixas em 34, 67 e 100: a tela escurece e rostos abrem nas bordas; a sombra dele cria chifres, mãos seguram os tornozelos e, cheia, um vulto fica de pé atrás dele.
-- **Cobrança** (`ctnDemand`): o relógio vai de 720 quadros (pouca dívida) a 300 (cheia). Zerou, o círculo nasce sob o devedor, segue-o por 16 quadros e crava; 54 quadros depois do nascimento as mãos saem. Não se bloqueia. Quem ficou na roda (raio 108, até 150 de altura) toma 16 + 0,62 por ponto: o devedor corta a dívida pela metade; o oponente na roda abate mais 35%. Quem sai da roda não paga nada, mas continua devendo e o relógio volta a 240.
-- **Abater:** acertos com `pay` abatem a dívida (8 na Garrafada, 12 no fim de cada combo fluido).
-- **Pacto de Sangue** (`SB`, recarga 150): agarrão sem bloqueio que pega quem está de pé e livre. Toda a dívida passa para o oponente (`O.ctnOwed`, tira dourada). Os demônios passam a cobrar dele: 16 + 0,9 por ponto, a dívida dele cai pela metade e 35% do dano volta como vida.
-- **Sigilos** (`ctnSigil`, até 2, 9 s): armadilhas riscadas a nanquim. Quem pisa é preso pelas mãos, sem bloqueio. De pé sobre um sigilo próprio armado, preço e dívida caem à metade.
-- **Medo** (`fear` no acerto): o oponente anda a 70% por um tempo.
+**Mecânica: Latim de Beco** (estado no lutador, zera a cada round, só números e textos; igual nos slots 0 e 1).
+- **Palavras.** Cada especial diz uma palavra e já é um feitiço. **Matérias** (com o quê): IGNIS (`SN`) e SAL (`SD`) no chão, FUMUS (`JS`)
+  e AQUA (`JSD`) no ar. **Ordens** (para onde): VADE (`SF`), SURGE (`SU`), RETRO (`SB`). No primeiro quadro ativo a palavra fica no ar 80
+  quadros (no ar o prazo espera o pouso), em giz-ouro que queima como pavio, com três setinhas e o ícone do que cada ordem faria.
+- **Frase.** Ordem dita enquanto uma matéria paira (ou RETRO depois de VADE) fecha a frase: 4 × 3 + VADE RETRO = **13 frases**
+  (`SIV SIS SIR SSV SSS SSR SFV SFS SFR SAV SAS SAR SVR`). Tudo se decide no `script` do quadro 1 (`trqDecide`): troca com
+  `startMove(M, F, id, 0)`, cobra o cigarro uma vez e só grava a recarga do que saiu (o RETRO sozinho põe `F.cd.SB = 120`; frase com RETRO,
+  não). Não fecha com a frase em recarga, sem cigarro ou fora do prazo (sai a ordem sozinha). A palavra **cai da boca** com golpe levado e
+  com 10 quadros de defesa. **Combo fluido deixa uma matéria no ar**, de graça, no último quadro, valendo 100 quadros.
+- **Cigarro** (`F.trqCig` 0 a 100, `F.trqLit`). Falar queima: IGNIS e SAL 8, FUMUS 10, AQUA 12; ordem 12 (RETRO 10); a que fecha frase
+  custa 18 (VADE RETRO 20). Aceso, 1 a cada 40 quadros. Tragadas: frase que acerta +10, golpe devolvido +15, fim de combo fluido +8.
+  **Outro Cigarro** (`HD`, 48 quadros): no 8 joga a bituca (`PROJ.trqBituca`, 18; apagada, 12) e vai a 0; no 34 acende e volta a 100;
+  apanhou antes do 34, fica apagado. **Cadê o Fogo?** (`SNF`; no ar `JSNF`, Bolsos Vazios): especial sem cigarro apalpa os bolsos.
+- **Quem Bate, Leva** (RETRO sozinho, maldição, não guarda). Sigilo de volta no peito do rival a até 160 u: 10 de dano e a marca, no acerto
+  **ou na defesa** (`O.trqVoltaT = 150`). O primeiro golpe de corpo do rival que o acerta ou que ele defende **volta**: `min(dano, 60) + 18`,
+  `stun ≥ 24`, com `TRQ_VOLTA_H`; ele ainda leva o golpe; tiro e supremo não voltam.
+- **O que fica no palco.** Tiros `trqSigilo` (840 u/s), `trqCorre`, `trqAnel`, `trqOnda`, `trqAnelAr`, `trqBituca`, `trqFrasco`. Postos sob
+  ou atrás do rival (`trqBaixo`, `trqSalJoelho`, `trqGola`, `trqGeiser`, `trqRoda`, `trqLaco`, `trqRespingo`): tiros de verdade com aviso de
+  12 a 24 quadros, o rival lido só no `step` deles. Marcas de sal (`trqLinha`, `trqAtras`, mais o risco `trqRisco` que as deixa) no molde do
+  `chrono`: `solid`, `x = 1e6`, dono = o rival. `noReflect` em todo `trq*`; `noClash` nos postos e na Onda. Apagar tiro do rival (Onda
+  Benta, Risco de Sal) só com o filtro `trqTiroDoRival` (dono rival, vivo, sem `hold`, sem `solid`/`noClash`, ativo).
+- **Simetria.** Decisões só com estado próprio; o rival é lido no `projStep` ou por `histAt(O, 0)`. A marca nova é anotada no combate e vale
+  do quadro seguinte (`O.trqVoltaQ`); a volta é anotada no `onDefend` (`D.trqVoltaPend`) e aplicada pelo **trinco** (`PROJ.trqTrinco`, sem
+  corpo, posto na frente da lista no `onTick`) no `projStep` do quadro seguinte: numa troca no mesmo quadro o resultado não depende do slot.
+  A marca é consumida sem olhar a vida no meio do combate (quem decide é o trinco); rival invulnerável faz a volta esperar até 3 quadros e,
+  passado isso, a marca volta para ele.
+  O trinco também segura o rival nos combos (os roteiros só pedem). Nenhum `Math.random`.
+- **HUD** (`look.hudDraw`, a régua do tamanho da da Iara, `B.w` × 10 K abaixo do medidor): o maço na base e o cigarro deitado que encolhe,
+  com a brasa na ponta e as marcas de 18 (a frase) e 26; embaixo, o pavio da palavra no ar; o caderninho abre 45 quadros por cima quando
+  uma frase acerta. `hudLabel`: `CIGARRO n`, `APAGADO`, `IGNIS…`, a frase, `MARCADO`. O `咒` do emblema vai em tinta (`look.glyphInk`).
+- **A frase fecha** (`FXD.trqFunde`): os dois sigilos correm um para o outro e viram um selo grande de giz com borda tracejada; no
+  instante em que fecham, luz, onda, tremor e o nome da frase em letras grandes, acima do selo e nunca na faixa do HUD de cima (sem
+  lugar, ao lado do selo). Com o rival a menos de 260 u, e sempre no VADE RETRO, o selo vai acima e atrás dele, a 0,7×; no VADE RETRO
+  some antes do quadro 18 (a palma na testa).
 
-| comando | golpe | de graça | pago com sangue |
-| especial | **Bituca Maldita** | Brasa em arco (46). | Rosto de sombra reto que atravessa, acerta 2 vezes e dá medo. Preço 22, dívida 20. |
-| → + especial | **Soco Selado** | Investida que joga na parede (76). | O braço do demônio soca junto: 132, quebra a guarda, medo. Preço 30, dívida 28. |
-| ↓ + especial | **Sigilo de Nanquim** | Armadilha à frente (48), arma em 34 quadros. | Nasce sob o oponente, maior, arma em 16 (78), medo. Preço 26, dívida 24. |
-| ↑ + especial | **Mão que Sobe** | Anti-aéreo: braço de sombra à frente, invulnerável no início. | Nasce sob o oponente, agarra no alto e crava no chão. Preço 26, dívida 24. |
-| ← + especial | **Pacto de Sangue** | Passa a dívida (não tem versão paga). | |
-| no ar: especial | **Carta Marcada** | Uma carta em diagonal. | Três em leque, com medo. Preço 18, dívida 16. |
-| no ar: ↓ + especial | **Queda Selada** | Mergulho; o pouso solta tremor com mãos para os dois lados. | Mais forte, com medo, e deixa um sigilo armado onde caiu. Preço 22, dívida 20. |
-| supremo, com barra cheia | **O Credor** | A palma cortada no chão agarra o oponente e abre a cinemática. | Toda a dívida (a dele e a transferida) vira dano extra, 1 por ponto, e zera. 266 de base. |
+| comando | palavra | golpe | números |
+|---|---|---|---|
+| especial | IGNIS | **Chama na Mão** | 7/6/16; 16 + 22; custa 8 |
+| → + especial | VADE | **Sigilo que Vai** | 12/2/20; `trqSigilo` 840 u/s, 44; custa 12 |
+| ↑ + especial | SURGE | **Sobe, Coisa Ruim** | 6/8/26; invulnerável no início; 26 + 40, lança; custa 12 |
+| ← + especial | RETRO | **Quem Bate, Leva** | 8/3/18; 10 e a marca (150); recarga 120; custa 10 |
+| ↓ + especial | SAL | **Sal nos Olhos** | 9/4/18; 22, o rival esfrega os olhos; custa 8 |
+| no ar: especial | FUMUS | **Anel Cadente** | 6/2/14; anel de fumaça a 45° para baixo, 28; custa 10 |
+| no ar: ↓ + especial | AQUA | **Frasco Bento** | 6/20/10, termina no pouso; 34 e o respingo dos dois lados; custa 12 |
+| ↓ + pesado | — | **Outro Cigarro** | 8/6/34 (ativo só o arremesso; as mãos em concha na recuperação); bituca no 8 (18), acende no 34 (100) |
+| ← + pesado | — | **Os Que Ficaram** | 16/4/22; os fantasmas atravessam o rival (20) e a última matéria volta a pairar; recarga 360 |
+| supremo | — | **Recibo Trocado** | abertura `X` (Aperto de Mão, 10/4/30) e `CINE.trqRecibo`, abaixo |
 
-Golpes de corpo: `L1` Direto de Bar, `L2` Cruzado de Beco, `L3` Testada na Gola, `H` Garrafada (quebra, sobra o gargalo), `HF` Palma do Sinal, `HU` Gancho de Sigilo, `HD` Mão do Porão, `HB` Bituca na Cara, `K` Bico de Sapato, `KD` Canelada Baixa.
+**As 13 frases** (aparecem na lista com `cmd`; a ordem que fecha custa 18).
 
-Combos fluidos, coreografia própria e `pay` no último golpe. Leve: `LC` Três Sinais e um Soco, `LCF` Arrastado pela Gola, `LCD` Cova Rasa, `LCU` Forca de Fumaça, `LCB` Troca com a Sombra (afunda na sombra, sai do outro lado). Chute: `KC` Sapateado de Bar, `KCF` Até a Parede, `KCD` Enterro, `KCU` Escada do Inferno (pisa numa mão de sombra), `KCB` Rasteira por Baixo.
+| entrada | frase | golpe | recarga |
+|---|---|---|---|
+| esp › →esp | IGNIS VADE | **Fogo que Corre**: três línguas de fogo rente ao chão até a parede, a última derruba | 60 |
+| esp › ↑esp | IGNIS SURGE | **Fogo por Baixo**: o anel de giz se fecha sob o rival e o fogo sobe | 120 |
+| esp › ←esp | IGNIS RETRO | **Roda do Isqueiro**: a roda nasce atrás do rival e rola até ele, trazendo-o | 150 |
+| ↓esp › →esp | SAL VADE | **Risco de Sal**: a linha fica 300 quadros e mata o tiro do rival que a cruza | 300 |
+| ↓esp › ↑esp | SAL SURGE | **Sal até os Joelhos**: cristais prendem o rival no chão | 150 |
+| ↓esp › ←esp | SAL RETRO | **Sem Volta**: o sal cai 110 u atrás do rival; recuar a pé por cima queima (26) e empurra para o Constantino; pular é livre | 300 |
+| JS › →esp | FUMUS VADE | **Anel Rasteiro**: o anel rola rente ao chão e derruba | 60 |
+| JS › ↑esp | FUMUS SURGE | **Anel na Gola**: o anel desce pela cabeça e ergue o rival pela gola | 180 |
+| JS › ←esp | FUMUS RETRO | **Laço de Fumaça**: pega o rival pelas costas e o traz | 150 |
+| JSD › →esp | AQUA VADE | **Onda Benta**: empurra e lava os tiros do rival | 90 |
+| JSD › ↑esp | AQUA SURGE | **Gêiser Bento**: joga o rival para o alto | 150 |
+| JSD › ←esp | AQUA RETRO | **Respingo na Nuca**: o rival cambaleia dois passos para o Constantino | 300 |
+| →esp › ←esp | VADE RETRO | **Vade Retro na Testa**: agarra, palma na testa e grita o latim (20 + 80, sem defesa) | 180 |
 
-**O Credor** (`CINE.ctnCredor`, 290 quadros): a luz acaba e só a brasa fica; o círculo se risca sozinho; o chão racha; mãos, rostos; ele sobe contra um disco de sangue (`CtnCredor`: silhueta opaca, costelas, chifres; braços, correntes e baba em `PhysRope`, cabeça em mola); os olhos abrem depois de um silêncio; agarra, aperta quatro vezes e leva à boca. Constantino aponta, abana a fumaça e acende outro cigarro. Usa `Kairos.shot` próprias, `impactFrame`, `grade('blood')`, `wave`, `blur` e `debris` (`ctnBone`, `ctnTooth`, `ctnButt`).
+Golpes de corpo (briga de bar): `L1` Jab de Bolso, `L2` Cotovelo Torto, `H` Soco com o Isqueiro, `HF` Ombrada de Porta, `HU` Queixo pra Cima,
+`K` Pontapé de Calçada, `KD` Rasteira de Sapato Gasto, `LF` Passo e Tapa, `LU` Palma no Queixo, `LD` Soco Baixo de Briga, `LB` Puxa pela
+Gravata, `KF` Joelhada de Porta, `KU` Chute de Tampa, `KB` Coice de Sobretudo; no ar `JL` Tapa no Ar, `JK` Sola de Sapato, `JH` Martelo de
+Isqueiro, `JLD` Murro de Cima, `JHD` Mergulho de Sobretudo, `JKD` Salto no Capô.
 
-Ganchos do motor usados: `onTick`, `modHit`, `onContact`, `look.hudLabel`, `look.hudDraw`, `aiHook`. A IA segura o botão para pagar (`CTN_AI_HOLD`) e procura o pacto quando a dívida pesa. Capturas: `node tools/shot.mjs constantino` (também `constantino2`, `constantino3`, `constantinoDivida`, `constantinoX`, `constantinoPerto`, `constantinoCena`, `constantinoLutas`, `constantinoFilme:<golpe>:<passo>`, `constantinoFluido:<combo>:<passo>`).
+Combos fluidos (cada um termina com uma tragada, +8, e deixa uma matéria no ar): `LC` **Anel na Cara** (o soco atravessa o anel de fumaça;
+FUMUS), `LCF` **X no Peito** (três ombradas e o X de giz estoura; IGNIS), `LCD` **Roda de Sal** (o sal em volta dos pés e o puxão pela
+gravata; SAL), `LCU` **Batismo no Ar** (a água benta na cabeça e o rival cravado no chão; AQUA, no pouso), `LCB` **Mão Leve** (passa por
+baixo do braço e sai atrás com a carteira; SAL), `KC` **Pisão no Pé** (o rival num pé só e o isqueiro aceso no peito; IGNIS), `KCF` **Era
+Uísque** (o frasco era uísque; AQUA), `KCD` **Sal na Ferida** (salga o rival sentado e chuta; SAL), `KCU` **Isqueiro no Ar** (o isqueiro
+gira aceso e a tampa estala na cara; IGNIS, no pouso), `KCB` **Tropeço dos Mortos** (o rival tropeça nos fantasmas; FUMUS).
+
+**Recibo Trocado** (`CINE.trqRecibo`, 300 quadros). O rival aperta a mão dele e a palma brilha em giz; a brasa risca três círculos e sobem
+três credores inventados (o Agiota, a Viúva de Cinza, o Cão de Três Bocas), cada um com o recibo da alma dele. Ele abre o caderninho: quem
+assinou foi o rival. Os três brigam pelo rival (22 + 22 + 26 + 30), fazem as pazes e o agarram juntos (60), arrastam-se para dentro dos
+círculos e o chão fecha (110, `wb`); ele acende outro cigarro e queima a página. O palco escurece por trás dos corpos desde o quadro 20
+e vira âmbar escuro no 170 (`FXD.trqXEscuro`); os credores têm 1,5× o tamanho do desenho, em três tons; `final.semFenda` e `final.impact`
+em tinta e giz-ouro. **290** de base (276 com o `X` escalado no fim de um combo),
++2 por frase distinta que acertou no round (até 316). No 249 (`step` da cena) o cigarro volta a 100 e a palavra apaga.
+
+**IA** (`AI_PLUS.constantino` + `trqAiHook`): `plan: 'poke'`, `range: 130`, `keep: 260`, `far: ['SF']`, `mid: ['SD', 'HF']`, `antiAir: ['HU',
+'LU', 'KU']`, as dez rotas e as emendas `['L1', 'L2', 'SN', 'SF']`, `['LD', 'SD', 'SU']`, `['L1', 'L2', 'SD', 'SB']`. O gancho lê o rival com
+o atraso do nível (`AI.seen`), fala palavra a palavra com `AI.plan` e nunca fala o que não pode pagar; matéria no ar: rival longe ou vindo →
+VADE, parado ou bloqueando → SURGE, perto ou recuando → RETRO; FUMUS e AQUA de longe (300 a 560 u) fecham com VADE (o anel rasteiro e a
+onda benta); VADE no ar vai buscar o VADE RETRO em quem não ataca; cigarro abaixo de 44 (40 nos níveis 7 a 9) com o rival longe ou caído →
+`HD` (0,2 a 0,5 por round nos níveis 4 e 8).
+
+Capturas: `node tools/shot.mjs trqVitrine` (também `trqCordas`, `trqMov:<andar|correr|freada|ko|virar>:<passo>`, `trqPulo:<passo>`,
+`trqParado`, `trqGolpe:<id>:<passo>:<dist>`, `trqFluido:<combo>:<passo>`, `trqX`, `trqFrases`, `trqFrase:<id>:<passo>`, `trqMec`, `trqHud`,
+`trqReacao`, `trqCenas`, `trqSilhueta`, `trqSelecao`, `trqLutas`; o genérico `motor45:constantino:tide`).
 
 
 ## 22. Iara das Marés

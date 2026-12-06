@@ -156,7 +156,7 @@ const HUD = {
     ctx.beginPath(); ctx.arc(ex, ey, 25 * K, 0, TAU); ctx.fill();
     ctx.font = `${Math.round(36 * K)}px ${GLYPH_FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = C.look.glyphInk || '#ffffff';   // glyphInk: lutador de acento quase branco (Constantino)
     ctx.fillText(C.glyph, ex, ey + 2 * K);
     // vitórias de round (o treino não tem rounds)
     for (let k = 0; k < (M.training ? 0 : M.winsNeeded); k++) {

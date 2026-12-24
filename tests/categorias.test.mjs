@@ -39,10 +39,16 @@ test('cada lutador do elenco está em uma e só uma categoria', () => {
   for (const id of ROSTER) assert.ok(seen.has(id), `${id} sem categoria`);
 });
 
-test('a categoria MONGES tem os cinco monges', () => {
+test('a categoria MONGES tem os cinco monges e as variantes feiticeiras ao lado do original', () => {
   const monges = SPEC.find(s => s.id === 'monges');
   assert.ok(monges, 'aba MONGES existe');
-  assert.deepEqual([...monges.ids].sort(), ['exorcist', 'ice', 'monk', 'nevoa', 'wind']);
+  const originais = ['exorcist', 'ice', 'monk', 'nevoa', 'wind'];
+  const variantes = { vendaval: 'wind', monolito: 'monk', geleira: 'ice', cerracao: 'nevoa' };
+  assert.deepEqual([...monges.ids].sort(), [...originais, ...Object.keys(variantes)].sort());
+  for (const [v, o] of Object.entries(variantes)) {
+    assert.equal(monges.ids.indexOf(v), monges.ids.indexOf(o) + 1, `${v} logo depois de ${o}`);
+    assert.equal(ROSTER.indexOf(v), ROSTER.indexOf(o) + 1, `${v} logo depois de ${o} no elenco`);
+  }
 });
 
 test('a categoria MERGIES tem os oito inspirados e SOMBRAS não os repete', () => {

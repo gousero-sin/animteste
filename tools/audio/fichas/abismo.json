@@ -1,0 +1,45 @@
+{
+  "id": "abismo",
+  "nome": "Abismo Violeta",
+  "music": {
+    "caption": "instrumental fighting game stage theme, dark ambient synth pads, slow heavy taiko, eerie glass harmonica melody, deep sub bass, floating void dimension, mysterious and tense, clean mix, loopable, no vocals",
+    "bpm": 110,
+    "keyscale": "C minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "vazio",
+      "prompt": "deep eerie wind in a vast empty void, low drone, faint distant whispers of wind, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.5
+    }
+  ],
+  "events": [
+    {
+      "name": "corvo",
+      "prompt": "a single crow caw echoing in a misty valley, no music",
+      "seconds": 4,
+      "every": [
+        14,
+        30
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "vidro",
+      "prompt": "small shards of glass tinkling and drifting, magical shimmer, no music",
+      "seconds": 5,
+      "every": [
+        12,
+        26
+      ],
+      "gain": 0.4
+    }
+  ]
+}

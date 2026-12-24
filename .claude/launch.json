@@ -18,6 +18,15 @@
         "8124"
       ],
       "port": 8124
+    },
+    {
+      "name": "jogo-py",
+      "runtimeExecutable": "/usr/bin/python3",
+      "runtimeArgs": [
+        "-c",
+        "import os,sys,runpy; os.chdir('/Users/gousero/Library/Mobile Documents/com~apple~CloudDocs/Abiente Dev/stick'); sys.argv=['serve.py','8125']; runpy.run_path('tools/serve.py', run_name='__main__')"
+      ],
+      "port": 8125
     }
   ]
 }

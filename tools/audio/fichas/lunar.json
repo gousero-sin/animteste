@@ -1,0 +1,45 @@
+{
+  "id": "lunar",
+  "nome": "Mar da Serenidade",
+  "music": {
+    "caption": "instrumental fighting game stage theme, retro space age theme, analog synth arpeggios, warm Moog bass, steady electronic drums, lunar surface, calm but determined, clean mix, loopable, no vocals",
+    "bpm": 116,
+    "keyscale": "A minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "lua",
+      "prompt": "quiet spacesuit radio static and soft breathing hum inside a helmet, faint electronic beeps, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.4
+    }
+  ],
+  "events": [
+    {
+      "name": "radio",
+      "prompt": "short crackly radio transmission beep, no music",
+      "seconds": 3,
+      "every": [
+        12,
+        26
+      ],
+      "gain": 0.35
+    },
+    {
+      "name": "impacto",
+      "prompt": "muffled thud of a small rock hitting the ground, no music",
+      "seconds": 3,
+      "every": [
+        16,
+        32
+      ],
+      "gain": 0.35
+    }
+  ]
+}

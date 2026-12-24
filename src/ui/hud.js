@@ -1,5 +1,5 @@
-// HUD da luta em traço de nanquim: vida com rastro de dano, estamina, medidor do especial,
-// relógio, vitórias por round, contador de combo e anúncios grandes no centro.
+// HUD da luta no tema "Papel de arroz e selo": vida em nanquim com miolo de papel e rastro de dano,
+// estamina, medidor especial, cronômetro em ensō, vitórias em losangos, combo e anúncios em pincelada.
 'use strict';
 
 const FONT_DISPLAY = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif';
@@ -41,7 +41,7 @@ const HUD = {
       case 'timeUp': this.announce('TEMPO!', { dur: 1.8, size: 200, color: '#ffe14d' }); break;
       case 'matchEnd': {
         const W = M.fighters[e.winner];
-        this.announce(W ? `${CHARS[W.char].short} VENCE!` : 'EMPATE', { dur: 3, size: 150, color: '#ffffff', delay: 0.2 });
+        this.announce(W ? `${CHARS[mxBaseChar(W)].short} VENCE!` : 'EMPATE', { dur: 3, size: 150, color: '#ffffff', delay: 0.2 });
         break;
       }
       case 'move': {
@@ -84,210 +84,157 @@ const HUD = {
 
   draw(ctx, M) {
     const V = Display.view;
-    const K = Math.min(V.h / 1080, V.w / 1300);
+    // no retrato a faixa da luta é estreita: a escala mínima segue o tamanho do toque (UI.U), não a largura
+    const K = Display.portrait ? Math.max(Math.min(V.h / 1080, V.w / 1300), (UI.U || 1) * 0.55) : Math.min(V.h / 1080, V.w / 1300);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const top = V.y + 26 * K;
-    const barW = Math.min(V.w * 0.4, 760 * K), barH = 34 * K;
+    const top = V.y + 30 * K;
+    const barW = Math.min(V.w * 0.39, 740 * K, V.w / 2 - 66 * K - 58 * K * 1.3 - 6 * K), barH = 30 * K;
     const cx = V.x + V.w / 2;
     for (let i = 0; i < 2; i++) this.drawBar(ctx, M, i, cx, top, barW, barH, K);
     this.drawTimer(ctx, M, cx, top, K);
     this.drawMeters(ctx, M, V, K);
-    this.drawCombos(ctx, M, V, K, top + barH * 5.4); // abaixo do emblema e do nome, mesmo no salto do número
+    this.drawCombos(ctx, M, V, K, top + barH * 5.6); // abaixo do selo e do nome, mesmo no salto do número
     this.drawAnnouncements(ctx, V, K);
   },
 
+  // barra de vida: moldura de nanquim, miolo de papel, rastro de dano em cinábrio, filete na cor do mestre
   drawBar(ctx, M, i, cx, top, w, h, K) {
-    const F = M.fighters[i], C = CHARS[F.char];
-    const dir = i === 0 ? -1 : 1;           // P1 cresce para a esquerda a partir do centro
-    const gap = 70 * K;
-    const x0 = cx + dir * gap;               // borda interna
-    const sl = h * 0.6;                      // inclinação
-    const hp = F.hp / F.hpMax, tr = this.trail[i];
-    const quad = (u0, u1, y, hh, inset) => {
-      const xa = x0 + dir * w * u0, xb = x0 + dir * w * u1;
-      ctx.beginPath();
-      ctx.moveTo(xa, y + inset);
-      ctx.lineTo(xb, y + inset);
-      ctx.lineTo(xb + dir * -sl * 0 - dir * sl, y + hh - inset);
-      ctx.lineTo(xa - dir * sl, y + hh - inset);
-      ctx.closePath();
-    };
-    // moldura
-    ctx.fillStyle = INK;
-    quad(-0.012, 1.02, top - 5 * K, h + 10 * K, 0);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    quad(0, 1, top, h, 0); ctx.fill();
-    // rastro de dano (vermelho) e vida
-    const lo = 1 - tr, lh = 1 - hp;
-    ctx.fillStyle = '#d42a3a';
-    quad(lo, 1, top, h, 0); ctx.fill();
-    const low = hp < 0.25;
-    const blink = low && Math.sin(this.pulse * 14) > 0;
-    const g = ctx.createLinearGradient(0, top, 0, top + h);
-    g.addColorStop(0, blink ? '#ffd0d0' : '#fbf6e9');
-    g.addColorStop(1, blink ? '#ff5a5a' : '#e4dccb');
-    ctx.fillStyle = g;
-    quad(lh, 1, top, h, 0); ctx.fill();
-    // faixa de cor do personagem
-    ctx.fillStyle = C.look.accent;
-    quad(lh, 1, top + h * 0.78, h * 0.22, 0); ctx.fill();
-    // estamina
-    const sy = top + h + 9 * K, sh = 8 * K;
-    ctx.fillStyle = INK;
-    quad(0.35, 1.02, sy - 2 * K, sh + 4 * K, 0); ctx.fill();
-    const st = clamp(F.stamina / 100, 0, 1);
-    ctx.fillStyle = F.st === 'gbreak' ? (Math.sin(this.pulse * 20) > 0 ? '#ff4040' : '#601010') : st < 0.3 ? '#ff9a3a' : '#cfd8e2';
-    quad(0.35 + 0.65 * (1 - st), 1, sy, sh, 0); ctx.fill();
-    // nome e emblema
-    ctx.font = `${Math.round(30 * K)}px ${FONT_DISPLAY}`;
-    ctx.textBaseline = 'top';
-    ctx.textAlign = i === 0 ? 'right' : 'left';
-    const nx = x0 + dir * 4 * K;
-    ctx.lineWidth = 6 * K; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
-    const label = `${C.name.toUpperCase()}${M.opts.labels ? ' · ' + M.opts.labels[i] : ''}`;
-    ctx.strokeText(label, nx, sy + sh + 8 * K);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, nx, sy + sh + 8 * K);
-    const ex = x0 + dir * (w + 34 * K), ey = top + h / 2;
-    ctx.fillStyle = INK;
-    ctx.beginPath(); ctx.arc(ex, ey, 30 * K, 0, TAU); ctx.fill();
-    ctx.fillStyle = C.look.accent;
-    ctx.beginPath(); ctx.arc(ex, ey, 25 * K, 0, TAU); ctx.fill();
-    ctx.font = `${Math.round(36 * K)}px ${GLYPH_FONT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = C.look.glyphInk || '#ffffff';   // glyphInk: lutador de acento quase branco (Constantino)
-    ctx.fillText(C.glyph, ex, ey + 2 * K);
-    // vitórias de round (o treino não tem rounds)
+    const F = M.fighters[i], C = CHARS[mxBaseChar(F)], N = NEO.C;
+    const dir = i === 0 ? -1 : 1, gap = 66 * K, inner = cx + dir * gap, outer = inner + dir * w;
+    const xL = Math.min(inner, outer), pad = 4 * K;
+    const hp = clamp(F.hp / F.hpMax, 0, 1), tr = clamp(this.trail[i], 0, 1);
+    // u mede do centro para fora; a vida fica ancorada na ponta de fora (junto do selo) e o rastro perto do relógio
+    const span = (u0, u1) => (i === 0 ? [inner - w * u1, w * (u1 - u0)] : [inner + w * u0, w * (u1 - u0)]);
+    ctx.fillStyle = 'rgba(21,18,15,0.9)';
+    ctx.fillRect(xL - pad, top - pad, w + pad * 2, h + pad * 2);
+    NEO.brush(ctx, i === 0 ? outer - 22 * K : outer - 6 * K, top - pad, 28 * K, h + pad * 2, 'rgba(21,18,15,0.9)', { seed: 70 + i, tail: 0.4, bands: 4 });
+    ctx.fillStyle = 'rgba(243,235,216,0.12)';
+    ctx.fillRect(xL, top, w, h);
+    let [x, ww] = span(1 - tr, 1);
+    ctx.fillStyle = N.cinnabar; ctx.fillRect(x, top, ww, h);
+    const low = hp < 0.25, blink = low && Math.sin(this.pulse * 14) > 0;
+    [x, ww] = span(1 - hp, 1);
+    ctx.fillStyle = blink ? '#f2b8a8' : N.onInk; ctx.fillRect(x, top, ww, h);
+    ctx.fillStyle = C.look.accent; ctx.fillRect(x, top + h * 0.8, ww, h * 0.2);
+    // estamina logo abaixo, mais curta
+    const sy = top + h + pad + 4 * K, sh = 7 * K, sw = w * 0.62, st = clamp(F.stamina / 100, 0, 1);
+    // estamina na parte de fora da barra, ancorada junto do selo como a vida
+    const sx = i === 0 ? outer : outer - sw;
+    ctx.fillStyle = 'rgba(21,18,15,0.88)'; ctx.fillRect(sx - 3 * K, sy - 2 * K, sw + 6 * K, sh + 4 * K);
+    ctx.fillStyle = F.st === 'gbreak' ? (Math.sin(this.pulse * 20) > 0 ? N.cinnabarHi : '#5a120c') : st < 0.3 ? N.goldHi : N.onInkSoft;
+    ctx.fillRect(i === 0 ? outer : outer - sw * st, sy, sw * st, sh);
+    // selo do mestre na ponta e ficha com o nome
+    const ss = 58 * K;
+    NEO.seal(ctx, outer + dir * (ss * 0.62), top + h * 0.5, ss, C.glyph, { rot: i === 0 ? -0.05 : 0.05 });
+    // no retrato a faixa é estreita: nome curto para a ficha não sair da tela
+    const label = (Display.portrait ? C.short : C.name).toUpperCase(), tag = M.opts.labels ? M.opts.labels[i] : '';
+    const fs = 22 * K, ny = sy + sh + 8 * K, nh = fs * 1.5;
+    const nw = NEO.measure(ctx, label, fs, 'cond', '800', 0.06) + fs * 1.1, tw = tag ? NEO.measure(ctx, tag, fs * 0.8, 'cond', '800', 0.08) + fs * 0.9 : 0;
+    const nx = i === 0 ? inner - nw - tw : inner;
+    ctx.fillStyle = 'rgba(21,18,15,0.88)'; ctx.fillRect(nx, ny, nw, nh);
+    NEO.text(ctx, label, nx + fs * 0.55, ny + nh * 0.54, fs, N.onInk, { fam: 'cond', weight: '800', track: 0.06 });
+    if (tag) {
+      ctx.fillStyle = N.cinnabar; ctx.fillRect(nx + nw, ny, tw, nh);
+      NEO.text(ctx, tag, nx + nw + tw / 2, ny + nh * 0.54, fs * 0.8, N.paperHi, { fam: 'cond', weight: '800', align: 'center', track: 0.08 });
+    }
+    // vitórias de round em losangos (o treino não tem rounds)
     for (let k = 0; k < (M.training ? 0 : M.winsNeeded); k++) {
-      const px = cx + dir * (gap - 14 * K - k * 22 * K), py = top + h + 30 * K;
-      ctx.fillStyle = INK;
-      ctx.beginPath(); ctx.arc(px, py, 8 * K, 0, TAU); ctx.fill();
-      if (k < M.wins[i]) { ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(px, py, 5.5 * K, 0, TAU); ctx.fill(); }
+      const px = cx + dir * (gap - 16 * K - k * 24 * K), py = top + h + 34 * K, r = 7.5 * K;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = 'rgba(21,18,15,0.9)'; ctx.fillRect(-r - 2 * K, -r - 2 * K, (r + 2 * K) * 2, (r + 2 * K) * 2);
+      ctx.fillStyle = k < M.wins[i] ? N.cinnabarHi : 'rgba(243,235,216,0.25)'; ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
     }
   },
 
+  // cronômetro: disco de papel com o círculo de pincel (ensō) e o número em nanquim
   drawTimer(ctx, M, cx, top, K) {
-    const r = 44 * K, y = top + 14 * K;
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + TAU / 12; ctx.lineTo(cx + Math.cos(a) * r, y + Math.sin(a) * r); }
-    ctx.closePath(); ctx.fill();
+    const N = NEO.C, r = 42 * K, y = top + 14 * K;
+    ctx.fillStyle = N.paperHi;
+    ctx.beginPath(); ctx.arc(cx, y, r, 0, TAU); ctx.fill();
+    NEO.enso(ctx, cx, y, r * 0.98, N.ink, 9 * K, { seed: 3 });
     const secs = Math.ceil(M.timer / 60);
     const urgent = M.phase === 'fight' && secs <= 10 && !M.training;
     const s = urgent ? 1 + 0.12 * Math.max(0, Math.sin(this.pulse * 10)) : 1;
-    ctx.font = `${Math.round(56 * K * s)}px ${FONT_DISPLAY}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = urgent ? '#ff4b55' : '#ffffff';
-    ctx.fillText(M.training ? '∞' : String(secs), cx, y + 3 * K);
+    NEO.text(ctx, M.training ? '∞' : String(secs), cx, y + 2 * K, 46 * K * s, urgent ? N.cinnabar : N.ink, { fam: 'cond', weight: '800', align: 'center' });
   },
 
+  // medidor especial no pé da tela: rótulo na mesma linha (não colide com a dica de controles)
   drawMeters(ctx, M, V, K) {
-    const w = Math.min(V.w * 0.26, 440 * K), h = 18 * K;
-    const y = V.y + V.h - 46 * K;
+    const N = NEO.C, w = Math.min(V.w * 0.25, 420 * K, V.w / 2 - 34 * K - 150 * K), h = 16 * K, y = V.y + V.h - 40 * K;
     M.fighters.forEach((F, i) => {
-      const C = CHARS[F.char];
+      const C = CHARS[mxBaseChar(F)], full = F.meter >= 100, fs = 20 * K;
+      const label = full ? 'SUPREMO PRONTO' : 'ESPECIAL';
+      const lw = NEO.measure(ctx, label, fs, 'cond', '800', 0.1) + fs * 0.9, lh = h + 10 * K;
+      // medidor na borda (os ganchos hudDraw dos lutadores desenham do lado de fora dele) e rótulo do lado de dentro
       const x = i === 0 ? V.x + 34 * K : V.x + V.w - 34 * K - w;
-      const full = F.meter >= 100;
-      ctx.fillStyle = INK;
-      ctx.fillRect(x - 4 * K, y - 4 * K, w + 8 * K, h + 8 * K);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(x, y, w, h);
-      const fw = w * clamp(F.meter / 100, 0, 1);
-      ctx.fillStyle = C.look.accent;
-      if (i === 0) ctx.fillRect(x, y, fw, h); else ctx.fillRect(x + w - fw, y, fw, h);
-      if (full) {
-        const p = 0.5 + 0.5 * Math.sin(this.pulse * 9);
-        ctx.fillStyle = `rgba(255,255,255,${0.25 + p * 0.35})`;
-        ctx.fillRect(x, y, w, h);
-      }
-      for (let k = 1; k < 4; k++) { ctx.fillStyle = INK; ctx.fillRect(x + w * k / 4 - 1.5 * K, y, 3 * K, h); }
+      const lx = i === 0 ? x + w : x - lw;
+      ctx.fillStyle = full ? N.cinnabar : 'rgba(21,18,15,0.9)';
+      ctx.fillRect(lx, y - 5 * K, lw, lh);
+      NEO.text(ctx, label, lx + lw / 2, y - 5 * K + lh * 0.54, fs, full ? N.paperHi : N.onInk, { fam: 'cond', weight: '800', align: 'center', track: 0.1 });
+      ctx.fillStyle = 'rgba(21,18,15,0.9)'; ctx.fillRect(x, y - 5 * K, w, lh);
+      ctx.fillStyle = 'rgba(243,235,216,0.14)'; ctx.fillRect(x + 4 * K, y, w - 8 * K, h);
+      const fw = (w - 8 * K) * clamp(F.meter / 100, 0, 1);
+      ctx.fillStyle = full ? N.goldHi : N.gold;
+      if (i === 0) ctx.fillRect(x + 4 * K, y, fw, h); else ctx.fillRect(x + w - 4 * K - fw, y, fw, h);
+      if (full) { ctx.fillStyle = `rgba(255,248,230,${0.2 + 0.3 * (0.5 + 0.5 * Math.sin(this.pulse * 9))})`; ctx.fillRect(x + 4 * K, y, w - 8 * K, h); }
+      for (let k = 1; k < 4; k++) { ctx.fillStyle = 'rgba(21,18,15,0.9)'; ctx.fillRect(x + 4 * K + (w - 8 * K) * k / 4 - 1.5 * K, y, 3 * K, h); }
       // barra própria do lutador, junto do medidor (a mana da Chapeuzinho Verde)
-      if (C.look.hudDraw) C.look.hudDraw(ctx, M, F, { x, y, w, h, K, side: i });
-      ctx.font = `${Math.round(26 * K)}px ${FONT_DISPLAY}`;
-      ctx.textBaseline = 'bottom';
-      ctx.textAlign = i === 0 ? 'left' : 'right';
-      const tx = i === 0 ? x : x + w;
-      const label = full ? 'SUPREMO PRONTO!' : 'ESPECIAL';
-      ctx.lineWidth = 5 * K; ctx.strokeStyle = INK; ctx.strokeText(label, tx, y - 8 * K);
-      ctx.fillStyle = full ? '#ffe14d' : '#ffffff';
-      ctx.fillText(label, tx, y - 8 * K);
-      // rótulo da mecânica do lutador, ao lado do medidor: look.hudLabel(M, F, O) → { text, color }
+      if (C.look.hudDraw) C.look.hudDraw(ctx, M, F, { x: x + 4 * K, y, w: w - 8 * K, h, K, side: i });
+      // rótulo da mecânica do lutador, acima da ponta interna do medidor: look.hudLabel(M, F, O) → { text, color }
       const label2 = C.look.hudLabel && C.look.hudLabel(M, F, M.fighters[1 - i]);
       if (label2) {
-        const mx = i === 0 ? x + w : x;
-        ctx.font = `${Math.round(22 * K)}px ${FONT_DISPLAY}`;
-        ctx.textAlign = i === 0 ? 'right' : 'left';
-        ctx.lineWidth = 4 * K; ctx.strokeStyle = INK;
-        ctx.strokeText(label2.text, mx, y - 8 * K);
-        ctx.fillStyle = label2.color;
-        ctx.fillText(label2.text, mx, y - 8 * K);
+        const f2 = 18 * K, w2 = NEO.measure(ctx, label2.text, f2, 'cond', '800', 0.08) + f2;
+        const x2 = i === 0 ? lx + lw - w2 : lx;
+        ctx.fillStyle = 'rgba(21,18,15,0.86)'; ctx.fillRect(x2, y - 5 * K - f2 * 1.45, w2, f2 * 1.4);
+        NEO.text(ctx, label2.text, x2 + w2 / 2, y - 5 * K - f2 * 0.72, f2, label2.color, { fam: 'cond', weight: '800', align: 'center', track: 0.08 });
       }
     });
   },
 
   drawCombos(ctx, M, V, K, y) {
+    const N = NEO.C;
     for (let i = 0; i < 2; i++) {
       const c = this.combo[i];
       if (!c || c.hidden || c.hits < 2) continue;
-      const a = clamp((1.6 - c.t) / 0.4, 0, 1);
-      const pop = 1 + 0.35 * Math.max(0, 1 - c.t * 8);
-      const x = i === 0 ? V.x + 50 * K : V.x + V.w - 50 * K;
+      const a = clamp((1.6 - c.t) / 0.4, 0, 1), pop = 1 + 0.35 * Math.max(0, 1 - c.t * 8);
+      const x = i === 0 ? V.x + 52 * K : V.x + V.w - 52 * K, align = i === 0 ? 'left' : 'right', sgn = i === 0 ? 1 : -1;
       ctx.save();
       ctx.globalAlpha = a;
       ctx.translate(x, y);
-      ctx.rotate((i === 0 ? -4 : 4) * DEG);
+      ctx.rotate(sgn * -3 * DEG);
       ctx.scale(pop, pop);
-      ctx.textAlign = i === 0 ? 'left' : 'right';
-      ctx.textBaseline = 'alphabetic';
-      ctx.lineJoin = 'round';
-      ctx.font = `${Math.round(96 * K)}px ${FONT_DISPLAY}`;
-      ctx.lineWidth = 12 * K; ctx.strokeStyle = INK; ctx.strokeText(String(c.hits), 0, 0);
-      ctx.fillStyle = '#ffe14d'; ctx.fillText(String(c.hits), 0, 0);
-      ctx.font = `${Math.round(34 * K)}px ${FONT_DISPLAY}`;
-      const off = (i === 0 ? 1 : -1) * ctx.measureText('0').width * 0;
-      ctx.lineWidth = 7 * K;
-      ctx.strokeText('GOLPES', off, 38 * K); ctx.fillStyle = '#ffffff'; ctx.fillText('GOLPES', off, 38 * K);
-      ctx.font = `600 ${Math.round(24 * K)}px ${FONT_UI}`;
-      ctx.lineWidth = 5 * K;
-      ctx.strokeText(`${c.dmg} de dano`, off, 70 * K); ctx.fillStyle = '#ffd0d0'; ctx.fillText(`${c.dmg} de dano`, off, 70 * K);
+      const ns = 104 * K, nw = NEO.measure(ctx, String(c.hits), ns, 'cond', '800');
+      NEO.text(ctx, String(c.hits), 0, 0, ns, N.cinnabarHi, { fam: 'cond', weight: '800', align, base: 'alphabetic', halo: N.ink, haloW: ns * 0.12 });
+      const lx = sgn * (nw + 10 * K), lab = 'GOLPES', lf = 28 * K, lw = NEO.measure(ctx, lab, lf, 'cond', '800', 0.12) + lf * 0.8;
+      ctx.fillStyle = N.ink; ctx.fillRect(i === 0 ? lx : lx - lw, -ns * 0.62, lw, lf * 1.35);
+      NEO.text(ctx, lab, i === 0 ? lx + lf * 0.4 : lx - lf * 0.4, -ns * 0.62 + lf * 0.7, lf, N.onInk, { fam: 'cond', weight: '800', align, track: 0.12 });
+      NEO.text(ctx, `${c.dmg} de dano`, lx, -ns * 0.62 + lf * 2.1, lf * 0.82, N.onInk, { fam: 'cond', weight: '700', align, halo: N.ink, haloW: lf * 0.28 });
       if (c.fin) {
-        ctx.font = `${Math.round(30 * K)}px ${FONT_DISPLAY}`;
-        ctx.lineWidth = 7 * K;
-        ctx.strokeText(c.fin.title, off, 108 * K); ctx.fillStyle = c.fin.color; ctx.fillText(c.fin.title, off, 108 * K);
-        ctx.font = `600 ${Math.round(22 * K)}px ${FONT_UI}`;
-        ctx.lineWidth = 5 * K;
-        ctx.strokeText(c.fin.name, off, 136 * K); ctx.fillStyle = '#ffffff'; ctx.fillText(c.fin.name, off, 136 * K);
+        NEO.text(ctx, c.fin.title, 0, 40 * K, 30 * K, c.fin.color, { fam: 'cond', weight: '800', align, track: 0.06, halo: N.ink, haloW: 9 * K });
+        NEO.text(ctx, c.fin.name, 0, 74 * K, 24 * K, N.onInk, { fam: 'body', weight: '600', align, halo: N.ink, haloW: 7 * K });
       }
       ctx.restore();
     }
   },
 
+  // anúncios: pincelada larga de nanquim (ou cinábrio no K.O.) com a palavra em serifada Song
   drawAnnouncements(ctx, V, K) {
+    const N = NEO.C;
     for (const a of this.ann) {
       const t = a.t - (a.delay || 0);
       if (t < 0) continue;
-      const inK = Ease.o(clamp(t / 0.18, 0, 1));
-      const outK = clamp((a.dur - t) / 0.25, 0, 1);
-      const s = (a.size * K) * (1.6 - 0.6 * inK);
+      const inK = Ease.o(clamp(t / 0.18, 0, 1)), outK = clamp((a.dur - t) / 0.25, 0, 1);
+      const s = (a.size * K * 0.82) * (1.35 - 0.35 * inK);
+      const ko = a.color === '#ff3b47', gold = a.color === '#ffe14d';
       ctx.save();
       ctx.globalAlpha = outK;
       ctx.translate(V.x + V.w / 2, V.y + V.h * (a.y || 0.42));
-      ctx.rotate(-3 * DEG);
-      // pincelada atrás do texto
-      ctx.fillStyle = 'rgba(14,14,20,0.82)';
-      const bw = V.w * 0.7 * inK, bh = s * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(-bw / 2, -bh / 2); ctx.lineTo(bw / 2 + 30 * K, -bh / 2 + 10 * K);
-      ctx.lineTo(bw / 2, bh / 2); ctx.lineTo(-bw / 2 - 30 * K, bh / 2 - 8 * K);
-      ctx.closePath(); ctx.fill();
-      ctx.font = `${Math.round(s)}px ${FONT_DISPLAY}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = s * 0.08; ctx.strokeStyle = INK;
-      ctx.strokeText(a.text, 0, 4 * K);
-      ctx.fillStyle = a.color;
-      ctx.fillText(a.text, 0, 4 * K);
+      ctx.rotate(-2.5 * DEG);
+      const base = a.size * K * 0.82, tw = NEO.measure(ctx, a.text, base, 'song', '900') * (s / base), bw = (tw + s * 2.2) * inK, bh = s * 1.05;
+      const tail = clamp((bw / 2 + tw / 2 + s * 0.25) / Math.max(1, bw), 0.6, 0.95);
+      NEO.brush(ctx, -bw / 2, -bh / 2, bw, bh, ko ? N.cinnabar : 'rgba(21,18,15,0.92)', { seed: a.text.length * 7, tail, bands: 6, wobble: 0.04 });
+      NEO.text(ctx, a.text, 0, s * 0.04, s, gold ? N.goldHi : N.paperHi, { fam: 'song', weight: '900', align: 'center' });
       ctx.restore();
     }
   },

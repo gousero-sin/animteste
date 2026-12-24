@@ -1,406 +1,229 @@
-// The Ocean Dawn — Tiamara, a Voz do Leviatã: impactos, o Leviatã no palco, os projéteis do palco e os eventos da
-// mecânica. Linguagem: ÁGUA QUE ESTOURA (coroa de gotas, anel de espuma, véu que sobe e cai), MADEIRA E CONCHA (o toc
-// seco com lascas claras, as conchas que tilintam) e a LUZ VERDE-ÁGUA das escamas. O Leviatã é desenhado aqui em duas
-// camadas fixas por lutador: atrás da luta, o corpo fora d'água e, embaixo do chão, a sombra, a esteira e a barbatana
-// (sempre à vista dos dois jogadores). A esteira FERVE onde a Mordida vai sair (o aviso de 14 quadros). Combos fluidos em
-// fx/levi-combo.js; o supremo em fx/levi-cine.js.
+// Tiamara: impactos, peças de efeito e os eventos da ninhada. Linguagem: ÁGUA PESADA. Nada de respingo fino: a onda é uma
+// lâmina grossa com contorno de tinta e espuma em bolas, a bofetada abre uma palma de água, a garra risca quatro sulcos de
+// coral e a mordida é uma mordida: duas fileiras de dentes que se fecham no ponto, na cor de quem mordeu. Cada cabeça tem o
+// seu rastro (cristal, bolha funda, gota de veneno, raio, coral).
+// Efeitos dos golpes e combos: levi-combo.js. Supremo: levi-cine.js. Hidra 3D: levi-extra.js.
 'use strict';
 
+const LVT_FX_INK = '#0B1118', LVT_FX_SEA = '44,150,160', LVT_FX_HI = '150,240,220', LVT_FX_FOAM = '240,255,248', LVT_FX_CORAL = '228,87,61';
+// [cor cheia, cor clara] de cada cabeça
+const LVT_FX_HEAD = [['159,211,238', '255,255,255'], ['38,84,160', '110,245,245'], ['104,170,60', '205,120,255'], ['246,200,50', '255,250,190'], ['228,87,61', '255,205,170']];
 const lvtK4 = () => typeof Kairos !== 'undefined';
-const LVT_WATER_ARR = [200, 242, 232], LVT_FOAM_ARR = [255, 255, 255], LVT_BONE_ARR = [239, 230, 210], LVT_SEA_ARR = [31, 90, 90];
-const LVT_FOAM_RGB = '255,255,255', LVT_WATER_RGB = '200,242,232', LVT_SCALE_RGB = '127,209,193';
-// a escama do Kairos: meia-lua chata e grossa (as que voam no estouro da Mordida e no supremo)
-if (lvtK4()) {
-  Kairos.defineKind('lvtScale', T => {
-    const s = new T.Shape(); s.moveTo(-0.6, 0); s.absarc(0, 0, 0.6, Math.PI, 0, true); s.lineTo(0.6, 0); s.quadraticCurveTo(0, 0.35, -0.6, 0);
-    return new T.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false });
-  });
-}
+const lvtFoeOf = (G, slot) => G.M.fighters[1 - slot];
 
-Object.assign(PROJ_SFX, { lvtBite: 'lvtWarn', lvtArc: 'lvtArc', lvtTail: 'lvtTail', lvtSpit: 'lvtSpit', lvtHead: 'lvtBite', lvtRide: 'lvtWake' });
-Object.assign(MVFX_SFX, {
-  lvtShake: ['lvtRattle', 0.35], lvtCallFx: ['lvtCall', 0.5], lvtStampFx: ['lvtTap', 0.6], lvtPointFx: ['lvtCall', 0.4], lvtStepFx: ['lvtWake', 0.3],
-  lvtScrape: ['lvtTap', 0.3], lvtSleeveFx: ['lvtRattle', 0.5], lvtDropFx: ['lvtStaff', 0.4], lvtXCallFx: ['lvtXSing', 0.5],
-});
-Object.assign(ELEMENT_SFX, { lvtBite: 'lvtBite', lvtTail: 'lvtTail', lvtCoil: 'lvtXRing', lvtXHit: 'lvtXSpit' });
+Object.assign(ELEMENT_SFX, { lvtBite0: 'lvtBite', lvtBite1: 'lvtBite', lvtBite2: 'lvtBite', lvtBite3: 'lvtBite', lvtBite4: 'lvtBite', lvtWaveHit: 'lvtCrash' });
 
 // ---------- peças ----------
-// coroa d'água: gotas que sobem em leque e caem, com um anel de espuma no pé
-FXD.lvtCrown = {
-  layer: 'front', life: 0.6,
+// a lâmina de água: crescente grosso com miolo claro e espuma na borda de fora
+FXD.lvtWave = {
+  layer: 'front', life: 0.24,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), f = e.face || 1, R = e.r || 70, u = Ease.o(Math.min(1, k * 2.2)), a0 = e.a0 * DEG, a1 = e.a1 * DEG, end = lerp(a0, a1, u), st = lerp(a0, a1, Math.max(0, u - 0.75 - k * 0.25)), W = (e.w || 16) * 1.5 * (1 - k * 0.5), I = [], O = [], M = [], n = 14;
+    for (let i = 0; i <= n; i++) { const v = i / n, a = lerp(st, end, v), w = W * Math.sin(Math.PI * Math.pow(v, 1.3)), c = Math.cos(a) * f, s = Math.sin(a) * (e.sq || 1); I.push([x + c * (R - w), y + s * (R - w)]); M.push([x + c * (R - w * 0.1), y + s * (R - w * 0.1)]); O.push([x + c * (R + w * 0.55), y + s * (R + w * 0.55)]); }
+    ctx.globalAlpha = 1 - k * k; ctx.lineJoin = 'round';
+    poly(ctx, I.concat(O.slice().reverse())); ctx.closePath(); ctx.fillStyle = `rgba(${e.color || LVT_FX_SEA},0.95)`; ctx.fill(); ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 2.4; ctx.stroke();
+    poly(ctx, M.concat(O.slice().reverse())); ctx.closePath(); ctx.fillStyle = `rgba(${e.hi || LVT_FX_HI},0.95)`; ctx.fill();
+    // a crista: a espuma se junta na ponta que vai na frente, em cacho
+    ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 3.4; const F = [[8, 0.18], [9, 0.3], [10, 0.24], [11, 0.4], [12, 0.33], [13, 0.22]];
+    for (const [i, r] of F) { circle(ctx, O[i][0], O[i][1], W * r); ctx.stroke(); }
+    ctx.fillStyle = `rgb(${LVT_FX_FOAM})`; for (const [i, r] of F) { circle(ctx, O[i][0], O[i][1], W * r); ctx.fill(); }
+  },
+};
+// gotas gordas com tinta, em voo balístico; caem e somem no chão
+FXD.lvtDrops = {
+  layer: 'front', life: 0.62,
   draw(ctx, e, age) {
-    const k = age / e.life, rr = rng(e.seed), n = e.n || 12, R = e.r || 60;
-    ctx.globalAlpha = 1 - k * k;
+    const k = age / e.life, rr = rng(e.seed), n = e.n || 7;
+    ctx.globalAlpha = k > 0.65 ? (1 - k) / 0.35 : 1;
     for (let i = 0; i < n; i++) {
-      const a = Math.PI * (0.08 + 0.84 * (i / (n - 1))) + (rr() - 0.5) * 0.2, v = R * (2.2 + rr() * 1.4);
-      const x = e.x + Math.cos(a) * v * k * (e.dir ? 1 : 1) * -1, y = (e.y || 0) - Math.sin(a) * v * k + 900 * k * k * 0.6;
-      ctx.fillStyle = i % 3 ? `rgba(${LVT_WATER_RGB},0.95)` : '#ffffff';
-      ctx.beginPath(); ctx.ellipse(x, Math.min(y, 0), 4 + rr() * 3, 6 + rr() * 4, a, 0, TAU); ctx.fill();
+      const a = ((e.dir === undefined ? -90 : e.dir) + (rr() - 0.5) * (e.spread || 120)) * DEG, sp = (e.speed || 420) * (0.45 + rr() * 0.75), q = (1 - Math.exp(-age * 3)) / 3, vx = Math.cos(a) * sp * Math.exp(-age * 3), vy = Math.sin(a) * sp * Math.exp(-age * 3) + 1500 * age * 0.6;
+      const x = e.x + Math.cos(a) * sp * q, y = Math.min(-2, e.y + Math.sin(a) * sp * q + 450 * age * age), r = (e.size || 5) * (0.55 + rr() * 0.8) * (1 - k * 0.5), t = Math.atan2(vy, vx), L = 1 + Math.min(1.1, Math.hypot(vx, vy) / 700);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t); ctx.beginPath(); ctx.ellipse(0, 0, r * L, r / Math.sqrt(L), 0, 0, TAU); ctx.fillStyle = `rgb(${i % 3 ? e.color || LVT_FX_SEA : e.hi || LVT_FX_HI})`; ctx.fill(); ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 1.7; ctx.stroke(); ctx.restore();
     }
-    ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * (1 - k);
-    ctx.beginPath(); ctx.ellipse(e.x, (e.y || 0) + 1, R * (0.6 + k * 1.2), 5 + k * 6, 0, 0, TAU); ctx.stroke();
   },
 };
-// véu d'água: uma parede fina que sobe e cai (a coluna da Mordida, o jato, o rompimento dos combos)
-FXD.lvtVeil = {
-  layer: 'back', life: 0.5,
-  draw(ctx, e, age) {
-    const k = age / e.life, h = (e.h || 300) * Ease.o(Math.min(1, k * 2.4)) * (1 - Math.max(0, k - 0.55) * 1.4), w = (e.w || 80) * (1 + k * 0.5);
-    if (h <= 2) return;
-    ctx.globalAlpha = 0.75 * (1 - k * 0.7);
-    const g = ctx.createLinearGradient(0, -h, 0, 0);
-    g.addColorStop(0, `rgba(${LVT_FOAM_RGB},0)`); g.addColorStop(0.25, `rgba(${LVT_WATER_RGB},0.55)`); g.addColorStop(1, `rgba(${LVT_SCALE_RGB},0.25)`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(e.x - w, 0);
-    for (let i = 0; i <= 8; i++) { const u = i / 8; ctx.lineTo(e.x - w + 2 * w * u, -h * (0.82 + 0.18 * Math.sin(u * 9 + age * 20))); }
-    ctx.lineTo(e.x + w, 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
-    for (const u of [-0.5, 0.1, 0.6]) { poly(ctx, [[e.x + w * u, -4], [e.x + w * u * 1.2, -h * 0.75]]); ctx.stroke(); }
-  },
-};
-// texto no mundo (SOZINHA, A SERPENTE VOLTOU, a ordem da Rédea)
-FXD.lvtTag = {
-  life: 0.9,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env);
-    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    // o texto sobe ondulando, como bolha
-    const dx = Math.sin(k * 9) * 4;
-    ctx.font = `700 ${e.size || 22}px "Bebas Neue", Impact, sans-serif`;
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 5; ctx.strokeStyle = LVT_INK; ctx.strokeText(e.text, x + dx, y - k * 22);
-    ctx.fillStyle = e.color || LVT_SCALE_HI; ctx.fillText(e.text, x + dx, y - k * 22);
-  },
-};
-// anel achatado no chão (espuma)
-FXD.lvtFoamRing = {
-  layer: 'back', life: 0.45,
-  draw(ctx, e, age) {
-    const k = age / e.life, r = (e.r0 || 10) + ((e.r1 || 100) - (e.r0 || 10)) * Ease.o(k);
-    ctx.globalAlpha = 1 - k * k;
-    ctx.translate(e.x, 3); ctx.scale(1, 0.16);
-    ctx.lineWidth = (e.w || 6) * (1 - k * 0.5); ctx.strokeStyle = LVT_INK; circle(ctx, 0, 0, r); ctx.stroke();
-    ctx.lineWidth *= 0.55; ctx.strokeStyle = '#ffffff'; circle(ctx, 0, 0, r); ctx.stroke();
-  },
-};
-// Chamar para Perto: o anel que fecha onde a serpente vai reaparecer, 260 atrás da Tiamara AGORA (segue o passo dela,
-// como a volta da simulação, que é calculada no fim do mergulho)
-FXD.lvtCallMark = {
-  layer: 'back', life: 0.83,
-  draw(ctx, e, age, env) {
-    const M = env && env.M, F = M && M.fighters ? M.fighters[e.slot] : null;
-    const x = F ? clamp(F.x - (F.face || 1) * e.back, -900, 900) : e.x0, k = clamp(age / e.life, 0, 1);
-    const r = lerp(140, 24, Ease.io(k)), pulse = 0.5 + 0.5 * Math.sin(age * 22);
-    ctx.globalAlpha = 0.55 + 0.45 * k;
-    ctx.translate(x, 3); ctx.scale(1, 0.16);
-    ctx.lineWidth = 5; ctx.strokeStyle = LVT_INK; circle(ctx, 0, 0, r); ctx.stroke();
-    ctx.lineWidth = 2.6; ctx.strokeStyle = '#ffffff'; circle(ctx, 0, 0, r); ctx.stroke();
-    ctx.globalAlpha *= 0.4 + 0.4 * pulse; ctx.fillStyle = `rgba(${LVT_WATER_RGB},0.6)`; circle(ctx, 0, 0, r * 0.6); ctx.fill();
-  },
-};
-// arco claro de cajado (o rastro da ponta de conchas)
-FXD.lvtSwish = {
-  layer: 'front', life: 0.16,
-  draw(ctx, e, age) {
-    const k = age / e.life;
-    ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(${LVT_SCALE_RGB},0.8)`; ctx.lineWidth = 10 * (1 - k);
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, e.a0, e.a1, e.ccw); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3 * (1 - k);
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, lerp(e.a0, e.a1, 0.4), e.a1, e.ccw); ctx.stroke();
-  },
-};
-
-// ---------- o Leviatã no palco (uma camada fixa por lutador) ----------
-FXD.lvtSea = {
-  layer: 'back', life: 1e9,
-  draw(ctx, e, age, env) {
-    const M = env && env.M, F = M ? M.fighters[e.slot] : null, view = typeof G !== 'undefined' && G && G.views ? G.views[e.slot] : null;
-    if (!F || F.char !== 'levi' || !view || !view.extra || !view.extra.serp) { e.life = age; return; }
-    const ex = view.extra, sp = ex.serp, pal = lvtSerpPal(F, M), a = sp.alpha;
-    lvtDrawUnder(ctx, sp, pal, a, age);
-    // a esteira que ferve: o aviso da Mordida, no ponto exato onde ela vai subir
-    if (F.lvtUpK === 'bite' && F.lvtUpN - F.lvtUpT < 15) lvtBoil(ctx, F.lvtUpX, (F.lvtUpN - F.lvtUpT) / 14, age);
-    lvtDrawBody(ctx, sp, pal, a, age, 1, ex.cross);
-  },
-};
-// a água fervendo: anéis de espuma que apertam, bolhas que estouram, uma mancha escura que sobe
-function lvtBoil(ctx, x, k, time) {
-  ctx.save();
-  ctx.globalAlpha = 0.35 + k * 0.5; ctx.fillStyle = LVT_INK;
-  ctx.beginPath(); ctx.ellipse(x, 6, 40 + k * 14, 7, 0, 0, TAU); ctx.fill();
-  for (let i = 0; i < 3; i++) {
-    const u = ((time * 2.4 + i / 3) % 1), r = lerp(90, 20, u);
-    ctx.globalAlpha = (0.4 + k * 0.6) * (1 - u); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.ellipse(x, 3, r, r * 0.16, 0, 0, TAU); ctx.stroke();
-  }
-  ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 9; i++) {
-    const u = ((time * (2 + i * 0.3) + i * 0.17) % 1), bx = x + Math.sin(i * 2.7) * (20 + 18 * k), by = -u * (24 + 40 * k);
-    ctx.globalAlpha = (1 - u) * (0.5 + k * 0.5); circle(ctx, bx, by, 2 + (i % 3) * 1.4); ctx.fill();
-  }
-  ctx.restore();
-}
-
-// ---------- ajudas ----------
-function lvtDrops(x, y, n, speed = 380, dir = -90, spread = 120) {
-  Particles.burst(PT.SHARD, x, y, n, { dir, spread, speed, size: 4, life: 0.7, drag: 0.4, grav: 1500, spin: 0, rgb: LVT_WATER_ARR });
-}
-function lvtFoam(x, y, n = 6, speed = 200) {
-  Particles.burst(PT.DUST, x, y, n, { dir: -90, spread: 160, speed, size: 12, flat: 0.35, rise: 6, life: 0.55, alpha: 0.45, grow: 1.5, drag: 3.6, rgb: LVT_FOAM_ARR });
-}
-function lvtSparkle(x, y, n = 5, rgb = [190, 240, 230]) {
-  Particles.burst(PT.STREAK, x, y, n, { spread: 360, speed: 380, size: 2, life: 0.3, drag: 2, alpha: 0.9, rgb });
-}
-function lvtSplinters(x, y, n = 4, dir = 1) {
-  Particles.burst(PT.DEBRIS, x, y, n, { dir: dir > 0 ? -30 : 210, spread: 90, speed: 360, size: 3, life: 0.6, drag: 0.5, grav: 1400, spin: 16, rgb: LVT_BONE_ARR });
-}
-const lvtTipOf = (view, F) => (view && view.S && view.S.tip ? view.S.tip.slice() : [F.x + F.face * 90, -120]);
-const lvtHandOf = (view, F) => (view && view.S && view.S.hB ? view.S.hB.slice() : [F.x, -140]);
-const lvtTag = (x, y, text, color, size = 24) => Effects.spawn('lvtTag', { p: [x, y], text, color, size, life: 1 });
-// um estouro d'água na altura x (a serpente rompendo o chão)
-function lvtBurst(x, k = 1, h = 300) {
-  Effects.spawn('lvtCrown', { x, y: 0, r: 46 * k, n: Math.round(10 + 6 * k), life: 0.6 });
-  Effects.spawn('lvtVeil', { x, w: 50 * k, h: h * k, life: 0.5 });
-  Effects.spawn('lvtFoamRing', { x, r1: 120 * k, w: 6, life: 0.4 });
-  lvtDrops(x, -20, Math.round(6 * k), 520 * k);
-  if (lvtK4()) { Kairos.debris('drop', x, -30, Math.round(2 + 2 * k), { speed: 600 * k, size: 7, spread: 80, dir: -90, color: 0xc8f2e8, life: 1 }); Kairos.wave(x, -60, { amp: 8 + k * 6, r: 200 * k, life: 0.3 }); }
-}
-
-// ---------- impactos ----------
-function lvtHitCore(x, y, dir, dmg, s, big = 0) {
-  Effects.spawn('ring', { p: [x, y], r0: 6, r1: 50 * s, w: 3, color: LVT_WATER_RGB, life: 0.16 });
-  bloodSpray(x, y, Math.max(1, Math.round(dmg / 20)), dir);
-  lvtDrops(x, y, Math.round(2 + s * 3), 300 * s, dir > 0 ? -40 : -140, 100);
-  // fim de combo fluido: dois quadros em verde-mar e espuma, a câmera bate
-  if (big >= 2) {
-    if (lvtK4()) { Kairos.impactFrame(2, { ink: [6, 30, 32], paper: [200, 242, 232] }); Kairos.shot('slam', { dir }); }
-    Camera.shake(11, 0.3);
-  }
-}
-Object.assign(FXP.hitTypes, {
-  // toc de madeira: lascas claras e duas gotas
-  lvtTap: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 0.8 + big * 0.2, big); lvtSplinters(x, y, 3, dir); Effects.spawn('impact', { p: [x, y], size: 30, spikes: 6, color: '239,230,210', life: 0.14 }); },
-  // o chocalho: as conchas tilintam (faíscas claras) e espirra água
-  lvtShell: (x, y, dir, big, dmg) => {
-    lvtHitCore(x, y, dir, dmg, 1 + big * 0.3, big);
-    lvtSparkle(x, y, 6 + big * 3, [255, 240, 225]);
-    Effects.spawn('lvtSwish', { x, y, r: 44, a0: -2.4, a1: -0.3, ccw: false, life: 0.16 });
-  },
-  // o cajado de duas mãos: o toc cheio, lascas e a onda curta
-  lvtStaffFx: (x, y, dir, big, dmg) => {
-    lvtHitCore(x, y, dir, dmg, 1.2 + big * 0.3, big);
-    lvtSplinters(x, y, 6, dir);
-    Effects.spawn('impact', { p: [x, y], size: 54, spikes: 8, color: '239,230,210', life: 0.18 });
-    if (lvtK4() && big) Kairos.wave(x, y, { amp: 10, r: 180, life: 0.25 });
-    if (big) Camera.shake(5 + big * 3, 0.2);
-  },
-  // água: a coroa pequena no ponto
-  lvtSplash: (x, y, dir, big, dmg) => {
-    lvtHitCore(x, y, dir, dmg, 1 + big * 0.3, big);
-    Effects.spawn('lvtCrown', { x, y: Math.min(0, y + 40), r: 30, n: 8, life: 0.45 });
-  },
-  // a mordida: a boca que fecha de frente (as duas arcadas com dentes) e o estouro
-  lvtBite: (x, y, dir, big, dmg) => {
-    lvtHitCore(x, y, dir, dmg, 1.3 + big * 0.3, big);
-    Effects.spawn('lvtJaws', { p: [x, y], dir: dir || 1, size: 60 + big * 16, life: 0.26 });
-    lvtDrops(x, y, 8, 560);
-    if (lvtK4()) { Kairos.debris('lvtScale', x, y, 2 + big, { speed: 520, size: 9, spread: 260, color: 0xbfeee6, life: 1.1 }); Kairos.light(x, y, [190, 240, 230], 260, 0.25, 0.6); }
-    Camera.shake(6 + big * 3, 0.22);
-  },
-  // a cauda: o chicote d'água rente ao chão
-  lvtTail: (x, y, dir, big, dmg) => {
-    lvtHitCore(x, y, dir, dmg, 1.1 + big * 0.3, big);
-    Particles.burst(PT.SHARD, x, Math.min(-10, y + 30), 10, { dir: dir > 0 ? -20 : 200, spread: 50, speed: 640, size: 4, life: 0.6, drag: 0.6, grav: 1400, rgb: LVT_WATER_ARR });
-    Effects.spawn('lvtFoamRing', { x, r1: 90, w: 5, life: 0.35 });
-  },
-  // o jato: gotas para o alto
-  lvtSpitFx: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 1 + big * 0.3, big); lvtDrops(x, y, 10, 760, -90, 30); },
-  // o anel do corpo apertando: um aro de escamas em volta do ponto
-  lvtCoil: (x, y, dir, big, dmg) => {
-    lvtHitCore(x, y, dir, dmg, 1.1 + big * 0.3, big);
-    Effects.spawn('ring', { p: [x, y], r0: 120, r1: 40, w: 8, squash: 0.45, color: LVT_SCALE_RGB, life: 0.22 });
-    lvtSparkle(x, y, 5);
-  },
-});
-// as mandíbulas que fecham no ponto do acerto, vistas de frente: a arcada de cima (escama) e a de baixo (barriga), cada
-// uma uma meia-lua grossa com os dentes curvos virados para dentro, fechando sobre o corpo do rival. Sem olho nem
-// focinho: a cabeça é a da coluna (ou a boca no chão); aqui só a boca que morde, para não ler como uma segunda serpente
-function lvtJawArc(ctx, W, H, T, pal, top) {
-  const sy = top ? -1 : 1;
-  // a gengiva: meia-lua de (−W, 0) a (W, 0), com a beira de dentro a H do centro e a de fora a H + T
-  ctx.beginPath();
-  ctx.moveTo(-W, 0); ctx.quadraticCurveTo(0, sy * (H + T) * 2, W, 0);
-  ctx.quadraticCurveTo(W * 0.82, sy * T * 0.3, W * 0.78, sy * T * 0.12);
-  ctx.quadraticCurveTo(0, sy * H * 2, -W * 0.78, sy * T * 0.12);
-  ctx.quadraticCurveTo(-W * 0.82, sy * T * 0.3, -W, 0);
-  ctx.closePath();
-  ctx.fillStyle = top ? pal.base : pal.belly; ctx.fill();
-  ctx.strokeStyle = pal.ink; ctx.lineWidth = 2.4; ctx.stroke();
-  // as escamas de luz na arcada de cima
-  if (top) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.6;
-    for (const u of [-0.45, 0, 0.45]) { ctx.beginPath(); ctx.arc(W * u, -(H + T * 0.55) * (1 - u * u * 0.7), T * 0.28, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-  }
-  // os dentes na beira de dentro, curvos para o centro, maiores nos cantos (as presas)
-  ctx.fillStyle = '#ffffff'; ctx.lineWidth = 1.3;
-  for (let i = 0; i < 7; i++) {
-    const u = -0.72 + i * 0.24, x = W * u, edge = sy * H * (1 - u * u) + sy * T * 0.12 * u * u;
-    const big = i === 0 || i === 6, L = (big ? 0.95 : 0.6) * T, w = (big ? 0.3 : 0.22) * T;
-    ctx.beginPath(); ctx.moveTo(x - w, edge); ctx.quadraticCurveTo(x - w * 0.2, edge - sy * L * 0.6, x + u * w, edge - sy * L); ctx.lineTo(x + w, edge); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-  }
-}
+// a mordida: duas fileiras de dentes que se fecham no ponto e um aro partido na cor da cabeça
 FXD.lvtJaws = {
-  layer: 'front', life: 0.22,
+  layer: 'front', life: 0.3,
   draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env), close = Ease.o(Math.min(1, k * 2.4));
-    const W = e.size * 1.05, T = e.size * 0.2, H = e.size * 0.7 * (1 - close) + 3, pal = CHAR_DEFS.levi.look.serp;
-    ctx.save();
-    ctx.globalAlpha = 1 - Math.max(0, k - 0.55) / 0.45;
-    ctx.lineJoin = 'round';
-    ctx.translate(x, y); ctx.scale(1, 0.85);
-    // a sombra da garganta só na beira (o corpo do rival continua à vista dentro da boca)
-    if (H > 6) { ctx.strokeStyle = 'rgba(13,43,45,0.45)'; ctx.lineWidth = T * 0.6; ctx.beginPath(); ctx.ellipse(0, 0, W * 0.78, H * 0.9, 0, 0, TAU); ctx.stroke(); }
-    lvtJawArc(ctx, W, H, T, pal, false);
-    lvtJawArc(ctx, W, H, T, pal, true);
-    // o estalo: uma risca branca onde os dentes se encontram
-    if (close > 0.85) { ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.9})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-W * 1.15, 0); ctx.lineTo(W * 1.15, 0); ctx.stroke(); }
+    const k = age / e.life, [x, y] = fxPos(e, env), r = e.r || 46, shut = Ease.i2(Math.min(1, k * 3.4)), gap = lerp(r * 0.9, r * 0.05, shut), n = e.n || 5, C = LVT_FX_HEAD[e.k || 0];
+    ctx.save(); ctx.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; ctx.translate(x, y); ctx.rotate(e.rot || 0); ctx.lineJoin = 'round';
+    for (const s of [-1, 1]) {
+      const T = [[-r * 1.1, s * (gap + r * 0.34)]];
+      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, L = r * (0.62 - 0.26 * u * u) * (1 + (i % 2) * 0.24), b = s * (gap + r * 0.2 * u * u); T.push([(u - 0.8 / n) * r, b], [u * r, b - s * L], [(u + 0.8 / n) * r, b]); }
+      T.push([r * 1.1, s * (gap + r * 0.34)], [r * 0.7, s * (gap + r * 0.6)], [0, s * (gap + r * 0.74)], [-r * 0.7, s * (gap + r * 0.6)]);
+      poly(ctx, T); ctx.closePath(); ctx.fillStyle = `rgb(${C[1]})`; ctx.fill(); ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 2.8; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.95, s * (gap + r * 0.48)); ctx.quadraticCurveTo(0, s * (gap + r * 0.86), r * 0.95, s * (gap + r * 0.48)); ctx.strokeStyle = `rgb(${C[0]})`; ctx.lineWidth = r * 0.2; ctx.lineCap = 'round'; ctx.stroke();
+    }
     ctx.restore();
   },
 };
+// quatro sulcos de garra
+FXD.lvtRake = {
+  layer: 'front', life: 0.26,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), L = e.r || 60, u = Ease.o(Math.min(1, k * 2.8)), f = e.face || 1;
+    ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.translate(x, y); ctx.scale(f, 1); ctx.rotate((e.rot || 0) * DEG); ctx.lineJoin = 'round';
+    for (let i = 0; i < 4; i++) { const o = (i - 1.5) * L * 0.24, l = L * (1 - Math.abs(i - 1.3) * 0.14), w = L * 0.075 * (1 - k * 0.6), b = L * 0.16; ctx.beginPath(); ctx.moveTo(-l, o); ctx.quadraticCurveTo(-l * 0.1, o - b - w, lerp(-l, l, u), o); ctx.quadraticCurveTo(-l * 0.1, o - b + w, -l, o); ctx.closePath(); ctx.fillStyle = i % 2 ? '#FFB08E' : '#E4573D'; ctx.fill(); ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.restore();
+  },
+};
+// a palma: a bofetada estampada em água, cinco dedos abertos
+FXD.lvtPalm = {
+  layer: 'front', life: 0.24,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), r = (e.r || 26) * (0.55 + 0.75 * Ease.o(Math.min(1, k * 2.6)));
+    ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.translate(x, y); ctx.scale(e.face || 1, 1); ctx.rotate(-0.35 + (e.rot || 0)); ctx.lineCap = 'round';
+    const F = [[-0.95, 0.9], [-0.42, 1.5], [-0.12, 1.66], [0.18, 1.58], [0.48, 1.32]];
+    for (const [c, g] of [[LVT_FX_INK, 5], [`rgb(${e.color || LVT_FX_HI})`, 0]]) { ctx.strokeStyle = ctx.fillStyle = c; for (const [a, l] of F) { ctx.lineWidth = r * 0.34 + g; ctx.beginPath(); ctx.moveTo(Math.sin(a) * r * 0.3, -Math.cos(a) * r * 0.3); ctx.lineTo(Math.sin(a) * r * l, -Math.cos(a) * r * l); ctx.stroke(); } ctx.beginPath(); ctx.ellipse(0, 0, r * 0.62 + g / 2, r * 0.68 + g / 2, 0, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = `rgb(${LVT_FX_FOAM})`; ctx.beginPath(); ctx.ellipse(-r * 0.1, r * 0.05, r * 0.32, r * 0.36, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  },
+};
+// a coroa de respingo no chão: colunas curvas que abrem para fora
+FXD.lvtCrown = {
+  layer: 'front', life: 0.42,
+  draw(ctx, e, age) {
+    const k = age / e.life, n = e.n || 7, R = (e.r || 70) * Ease.o(Math.min(1, k * 2)), h = (e.h || 74) * Math.sin(Math.PI * Math.min(1, k * 1.12)), y = e.y === undefined ? -2 : e.y;
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.lineJoin = 'round';
+    for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, x = e.x + u * R * 0.62, H = h * (1 - 0.5 * u * u) * (i % 2 ? 0.72 : 1), w = R * 0.17, tx = x + u * R * 0.5; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * 0.2, y - H * 0.6, tx, y - H); ctx.quadraticCurveTo(x + w * 0.9, y - H * 0.5, x + w, y); ctx.closePath(); ctx.fillStyle = `rgb(${i % 2 ? e.hi || LVT_FX_HI : e.color || LVT_FX_SEA})`; ctx.fill(); ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = `rgb(${LVT_FX_FOAM})`; circle(ctx, tx, y - H, 3.4 * (1 - k * 0.6)); ctx.fill(); ctx.stroke(); }
+  },
+};
+// raio de verdade: quebra em vários pontos, muda de forma a cada dois quadros
+FXD.lvtBoltFx = {
+  layer: 'front', life: 0.2,
+  draw(ctx, e, age) {
+    const k = age / e.life, rr = rng((e.seed || 1) + Math.floor(age * 30) * 97), n = 7, dx = e.b[0] - e.a[0], dy = e.b[1] - e.a[1], d = Math.hypot(dx, dy) || 1, P = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, o = i && i < n ? (rr() - 0.5) * d * 0.24 : 0; P.push([e.a[0] + dx * u - dy / d * o, e.a[1] + dy * u + dx / d * o]); }
+    ctx.globalAlpha = 1 - k * k; ctx.lineJoin = 'miter'; ctx.lineCap = 'round';
+    for (const [c, w] of [[LVT_FX_INK, 11], ['#F6C832', 7], ['#FFFDE0', 3]]) { ctx.strokeStyle = c; ctx.lineWidth = w * (e.w || 1) * (1 - k * 0.5); poly(ctx, P); ctx.stroke(); }
+  },
+};
+// o chiado: arcos que saem da boca
+FXD.lvtHiss = {
+  layer: 'front', life: 0.34,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env);
+    ctx.lineCap = 'round'; ctx.globalAlpha = 1 - k;
+    for (let i = 0; i < 3; i++) { const r = (e.r || 40) * (0.4 + i * 0.34 + k * 0.9), a = e.rot || 0; for (const [c, w] of [[LVT_FX_INK, 6], [`rgb(${e.color || LVT_FX_HI})`, 3]]) { ctx.strokeStyle = c; ctx.lineWidth = w * (1 - k * 0.5); ctx.beginPath(); ctx.arc(x, y, r, a - 0.55, a + 0.55); ctx.stroke(); } }
+  },
+};
+// o lugar do bote: alvo de dentes no chão (ou no ar) que se fecha até a hora da mordida; lê sem cor e sem som
+FXD.lvtAim = {
+  layer: 'back', life: 0.4,
+  draw(ctx, e, age, env) {
+    const k = Math.min(1, age / e.life), [x, y] = fxPos(e, env), R = (e.r || 64) * lerp(1.7, 0.8, Ease.i2(k)), C = LVT_FX_HEAD[e.k || 0], flat = e.flat ? 0.3 : 1, n = 10;
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, flat); ctx.globalAlpha = 0.45 + 0.55 * k; ctx.lineJoin = 'round';
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + k * 0.5, w = 0.2, L = R * (0.3 + 0.2 * k); poly(ctx, [[Math.cos(a - w) * R, Math.sin(a - w) * R], [Math.cos(a) * (R - L), Math.sin(a) * (R - L)], [Math.cos(a + w) * R, Math.sin(a + w) * R]]); ctx.closePath(); ctx.fillStyle = `rgb(${C[1]})`; ctx.fill(); ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 2.4; ctx.stroke(); }
+    ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = 9; circle(ctx, 0, 0, R); ctx.stroke(); ctx.strokeStyle = `rgb(${C[0]})`; ctx.lineWidth = 5; ctx.stroke();
+    ctx.restore();
+  },
+};
+FXD.lvtTag = {
+  life: 0.95,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env);
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : Math.min(1, k * 9);
+    ctx.font = `700 ${e.size || 22}px "Bebas Neue", Impact, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 5; ctx.strokeStyle = LVT_FX_INK; ctx.strokeText(e.text, x, y - k * 20); ctx.fillStyle = e.color || '#fff0b0'; ctx.fillText(e.text, x, y - k * 20);
+  },
+};
 
-// ---------- projéteis do palco (o corpo é desenhado pela camada do Leviatã; aqui, a água em volta) ----------
-PROJ.lvtBite.draw = (ctx, P) => {
-  if (P.t < 15) return;
-  const k = clamp((P.t - 15) / 8, 0, 1);
-  ctx.globalAlpha = 0.55 * (1 - Math.max(0, (P.t - 30) / 14));
-  ctx.fillStyle = `rgba(${LVT_WATER_RGB},0.5)`;
-  ctx.beginPath(); ctx.ellipse(P.x, 0, 70 + k * 20, 10, 0, 0, TAU); ctx.fill();
-};
-PROJ.lvtArc.draw = (ctx, P, x, y) => {
-  ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 5; i++) { const s = Math.sin(P.t * 1.3 + i * 2.1); circle(ctx, x - (P.face || 1) * (20 + i * 16), y + 30 + s * 10 + i * 6, 3.4 - i * 0.4); ctx.fill(); }
-};
-PROJ.lvtRide.draw = (ctx, P) => { ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(P.x, 1, 48, 6, 0, 0, TAU); ctx.fill(); };
-PROJ.lvtTail.draw = (ctx, P) => {
-  if (P.t > 14) return;
-  const k = P.t / 14;
-  ctx.globalAlpha = 0.7 * (1 - k); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.ellipse(P.x, -20, 200 * Ease.o(k), 50 * Ease.o(k), 0, Math.PI, TAU); ctx.stroke();
-};
-// o jato: coluna fina de água branca do chão até 600, que se desfaz em gotas
-PROJ.lvtSpit.draw = (ctx, P) => {
-  if (P.t < 6) return;
-  const k = clamp((P.t - 6) / 4, 0, 1), fade = 1 - clamp((P.t - 14) / 12, 0, 1), h = 600 * Ease.o(k);
-  ctx.save(); ctx.globalAlpha = fade;
-  const g = ctx.createLinearGradient(0, -h, 0, 0);
-  g.addColorStop(0, 'rgba(255,255,255,0.1)'); g.addColorStop(0.2, 'rgba(255,255,255,0.9)'); g.addColorStop(1, `rgba(${LVT_WATER_RGB},0.8)`);
-  ctx.fillStyle = g; ctx.fillRect(P.x - 14, -h, 28, h);
-  ctx.strokeStyle = LVT_INK; ctx.lineWidth = 2; ctx.strokeRect(P.x - 14, -h, 28, h);
-  ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 8; i++) { const u = ((P.t * 0.11 + i * 0.13) % 1); circle(ctx, P.x + Math.sin(i * 4.3) * 22, -h * u, 3); ctx.fill(); }
-  ctx.restore();
-};
-PROJ.lvtHead.draw = (ctx, P) => { if (P.t > 8) return; ctx.globalAlpha = 0.7; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(P.x, 1, 60, 8, 0, 0, TAU); ctx.fill(); };
+// ---------- atalhos ----------
+function lvtTag(x, y, text, color, size = 22) {
+  const now = Effects.time;
+  for (const e of Effects.list) if (e.type === 'lvtTag' && Math.abs(e.p[0] - x) < 130 && Math.abs(e.p[1] - y) < 36) e.life = Math.min(e.life, now - e.t0);
+  Effects.spawn('lvtTag', { p: [x, y], text, color, size });
+}
+const lvtWaveAt = (x, y, face, r, a0, a1, w = 16, o = {}) => Effects.spawn('lvtWave', Object.assign({ p: [x, y], face, r, a0, a1, w }, o));
+const lvtDropsAt = (x, y, n, dir = -90, speed = 420, spread = 120, o = {}) => Effects.spawn('lvtDrops', Object.assign({ x, y, n, dir, speed, spread }, o));
+const lvtCrownAt = (x, r = 70, h = 74, o = {}) => Effects.spawn('lvtCrown', Object.assign({ x, r, h }, o));
+const lvtDustAt = (x, n = 5, dir = 0, y = -3) => Particles.burst(PT.DUST, x, y, n, { dir: dir > 0 ? 0 : dir < 0 ? 180 : -90, spread: dir ? 50 : 140, speed: 150, size: 10, life: 0.42, alpha: 0.3, grow: 1.4, drag: 3.6, rgb: [176, 210, 206] });
+const lvtShards = (x, y, n, dir, rgb, speed = 420) => Particles.burst(PT.SHARD, x, y, n, { dir: dir > 0 ? -28 : 208, spread: 110, speed, size: 7, life: 0.6, alpha: 1, grav: 1500, spin: 12, rgb });
+const lvtRgbOf = s => s.split(',').map(Number);
 
-// ---------- movimento base e golpes ----------
-Object.assign(FXP.moves, {
-  // a cada quadro: garante a camada do Leviatã; borrifo na esteira quando ele nada raso; bolhas na esteira que ferve
-  'frame.levi'(F, view) {
-    if (!view) return;
-    if (!view.lvtSea || !Effects.list.includes(view.lvtSea)) view.lvtSea = Effects.spawn('lvtSea', { slot: F.slot, life: 1e9 });
-    const ex = view.extra;
-    if (!ex || !ex.serp || !ex.serp.ready) return;
-    const sp = ex.serp, h = sp.pts[0], t = ex.t;
-    if (sp.alpha > 0.5 && h[1] > 0 && h[1] < 90 && t % 9 === 0) lvtFoam(h[0], -2, 1, 120);
-    if (F.lvtUpK === 'bite' && F.lvtUpN - F.lvtUpT < 14 && t % 3 === 0) lvtDrops(F.lvtUpX + Math.sin(t) * 30, -4, 1, 260, -90, 40);
-    for (const [x] of ex.cross) if (t % 4 === 0) lvtDrops(x, -6, 1, 300, -90, 70);
-    if (F.anim === 'intro' && F.af === 46) { ex.shake(1.2); Sound.sfx('lvtCall', 0.6); }
-    if (F.anim === 'intro' && F.af === 116) { lvtBurst(F.lvtX !== undefined ? F.lvtX : F.x - F.face * 90, 0.6, 200); Sound.sfx('lvtWake', 0.7); }
-    if (F.anim === 'victory' && F.af === 30) Sound.sfx('lvtXSing', 0.45);
-  },
-  'land.levi'(F, view, e) {
-    const v = e && e.v ? e.v : 600;
-    if (view && view.extra && view.extra.land) view.extra.land(v);
-    if (v > 900) { lvtFoam(F.x, -3, 4, 200); Effects.spawn('lvtFoamRing', { x: F.x, r1: 70, w: 4, life: 0.3 }); }
-  },
-  'jump.levi'(F, view) { Effects.spawn('lvtFoamRing', { x: F.x, r1: 56, w: 3, life: 0.25 }); if (view && view.extra) view.extra.shake(0.6); },
-  'dash.levi'(F, view) { lvtFoam(F.x - F.face * 20, -3, 3, 180); if (view && view.extra) view.extra.shake(0.5); },
-  lvtTapFx(F, view) { const p = lvtTipOf(view, F); Effects.spawn('ring', { p, r0: 26, r1: 4, w: 2, color: LVT_WATER_RGB, life: 0.1 }); },
-  lvtShake(F, view) { if (view && view.extra) view.extra.shake(1); },
-  lvtArcFx(F, view) { const S = view.S, c = S.sh || S.hF; Effects.spawn('lvtSwish', { x: c[0], y: c[1], r: 96, a0: F.face > 0 ? -2.3 : -0.8, a1: F.face > 0 ? 0.5 : -3.6, ccw: F.face < 0, life: 0.16 }); },
-  lvtSmashFx(F, view) {
-    const p = lvtTipOf(view, F);
-    Effects.spawn('lvtSwish', { x: view.S.sh[0], y: view.S.sh[1], r: 120, a0: F.face > 0 ? -2.6 : -0.5, a1: F.face > 0 ? 0.6 : -3.8, ccw: F.face < 0, life: 0.18 });
-    lvtDrops(p[0], p[1], 5, 400);
-    if (view.extra) view.extra.shake(1.4);
-  },
-  lvtStepFx(F) { lvtFoam(F.x - F.face * 10, -3, 3, 160); },
-  lvtThrustFx(F, view) { const p = lvtTipOf(view, F); Effects.spawn('speedlines', { dir: F.face, life: 0.16, n: 6, alpha: 0.25 }); lvtDrops(p[0], p[1], 4, 420, F.face > 0 ? -10 : 190, 40); if (view.extra) view.extra.shake(1); },
-  lvtScrape(F, view) { const p = lvtTipOf(view, F); lvtFoam(p[0], -3, 3, 140); },
-  lvtLiftFx(F, view) { const p = lvtTipOf(view, F); Effects.spawn('lvtSwish', { x: view.S.sh[0], y: view.S.sh[1], r: 90, a0: F.face > 0 ? 0.9 : 2.2, a1: F.face > 0 ? -1.6 : -1.5, ccw: F.face > 0, life: 0.16 }); lvtDrops(p[0], p[1], 4, 500, -90, 50); },
-  lvtRobeFx(F, view) { for (const cl of view.cloths || []) if (cl.ready) clothGust(cl, F.face * 700, -300); },
-  lvtSweepFx(F) { const x = F.x + F.face * 70; lvtFoam(x, -3, 6, 260); Effects.spawn('lvtFoamRing', { x, r1: 90, w: 5, life: 0.3 }); },
-  // chamar: o cajado no chão, a onda de espuma sai dos pés e corre até onde a serpente está
-  lvtCallFx(F, view) {
-    if (view.extra) { view.extra.shake(1.5); view.extra.pulse = 1; }
-    Effects.spawn('lvtFoamRing', { x: F.x + F.face * 26, r1: 120, w: 6, life: 0.4 });
-    const h = lvtHandOf(view, F);
-    Effects.spawn('ring', { p: h, r0: 8, r1: 60, w: 3, color: LVT_SCALE_RGB, life: 0.25 });
-    lvtSparkle(h[0], h[1], 5);
-  },
-  lvtPointFx(F, view) { const h = lvtHandOf(view, F); Effects.spawn('ring', { p: h, r0: 50, r1: 6, w: 2, color: LVT_SCALE_RGB, life: 0.2 }); if (view.extra) view.extra.pulse = 1; },
-  lvtStampFx(F, view) { if (view.extra) view.extra.shake(1.2); Effects.spawn('lvtFoamRing', { x: F.x + F.face * 26, r1: 80, w: 5, life: 0.35 }); lvtFoam(F.x + F.face * 26, -3, 3, 150); },
-  lvtFloorFx(F, view) { const p = lvtTipOf(view, F); Effects.spawn('lvtCrown', { x: p[0], y: 0, r: 22, n: 7, life: 0.4 }); },
-  lvtSleeveFx(F, view) { for (const cl of view.cloths || []) if (cl.ready) clothGust(cl, -F.face * 900, -500); if (view.extra) view.extra.shake(1.2); },
-  lvtDropFx(F, view) { const p = lvtTipOf(view, F); Effects.spawn('speedlines', { dir: 0, life: 0.16, n: 5, alpha: 0.2 }); lvtDrops(p[0], p[1], 3, 300, -90, 60); },
-  lvtCrownFx(F) { lvtBurst(F.x + F.face * 20, 0.55, 140); Camera.shake(7, 0.22); Sound.sfx('lvtWake', 0.8); },
-  lvtStompFx(F) { lvtFoam(F.x, -3, 5, 220); Effects.spawn('lvtFoamRing', { x: F.x, r1: 80, w: 4, life: 0.3 }); Sound.sfx('lvtTap', 0.6); },
+// o miolo de todo impacto dela
+function lvtHitCore(x, y, dir, dmg, s, big) {
+  Effects.spawn('impact', { p: [x, y], size: (20 + dmg * 0.14) * s, color: LVT_FX_FOAM, spikeColor: LVT_FX_HI, spikes: 5, dir: dir > 0 ? 0 : 180, spread: 110 });
+  lvtDropsAt(x, y, Math.round(4 + dmg / 15), dir > 0 ? -38 : -142, 330 + dmg * 2.6);
+  if (big >= 2) {
+    Effects.spawn('ring', { p: [x, y], r0: 12, r1: 190, w: 7, color: LVT_FX_HI, life: 0.28 });
+    if (lvtK4()) { Kairos.impactFrame(2, { ink: [11, 17, 24], paper: [214, 246, 236] }); Kairos.shot('slam', { dir }); }
+    Camera.shake(12, 0.3);
+  }
+}
+// a mordida de cada cabeça: os mesmos dentes, um acabamento para cada uma
+function lvtBiteHit(k) {
+  return (x, y, dir, big, dmg) => {
+    const C = LVT_FX_HEAD[k], r = 24 + dmg * 0.2;
+    Effects.spawn('impact', { p: [x, y], size: 22 + dmg * 0.16, color: C[1], spikeColor: C[0], spikes: 6, dir: dir > 0 ? 0 : 180, spread: 150 });
+    Effects.spawn('lvtJaws', { p: [x, y], k, r, n: [7, 6, 4, 8, 5][k], rot: [-0.2, 0.5, 0.15, -0.6, 0][k] * dir, life: 0.22 });
+    if (k === LVT_SAL) lvtShards(x, y, 9, dir, [214, 240, 252], 520);
+    if (k === LVT_ABISMO) { lvtDropsAt(x, y, 9, -90, 380, 340, { color: '20,50,110', hi: '79,240,240', size: 6.5 }); Effects.spawn('ring', { p: [x, y], r0: 60, r1: 14, w: 6, color: '79,240,240', life: 0.2 }); }
+    if (k === LVT_VENENO) lvtDropsAt(x, y, 11, dir > 0 ? -30 : -150, 420, 130, { color: '104,170,60', hi: '180,92,255', size: 6 });
+    if (k === LVT_TROVAO) for (let i = 0; i < 3; i++) { const a = (i * 2.1 + dir) , L = 70 + dmg * 0.5; Effects.spawn('lvtBoltFx', { a: [x, y], b: [x + Math.cos(a) * L, y + Math.sin(a) * L], w: 0.8, life: 0.18 }); }
+    if (k === LVT_CORAL) { lvtShards(x, y, 8, dir, [255, 123, 92], 460); Effects.spawn('ring', { p: [x, y], r0: 14, r1: 110 + dmg, w: 7, color: LVT_FX_CORAL, life: 0.24 }); }
+    if (typeof MatrixView !== 'undefined') MatrixView.flash(x, y, 60, lvtRgbOf(C[1]), 0.8, 0.2);
+    Camera.shake(4 + big * 3 + dmg * 0.03, 0.16);
+  };
+}
+
+Object.assign(FXP.hitTypes, {
+  // a bofetada: palma de água estampada
+  lvtSlap: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 0.9 + big * 0.2, big); Effects.spawn('lvtPalm', { p: [x, y], face: dir, r: 19 + dmg * 0.16 + big * 5 }); Camera.shake(2 + big * 3, 0.12); },
+  // o pisão e o chute
+  lvtKick: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 1.05 + big * 0.2, big); lvtWaveAt(x - dir * 34, y, dir, 48 + dmg * 0.14, 64, -56, 15 + dmg * 0.05); Camera.shake(3 + big * 2, 0.13); },
+  // a garra
+  lvtClaw: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 0.9 + big * 0.2, big); Effects.spawn('lvtRake', { p: [x, y], face: dir, r: 34 + dmg * 0.24, rot: -24 }); lvtShards(x, y, 3 + big * 2, dir, [228, 87, 61], 380); Camera.shake(3 + big * 2, 0.12); },
+  // a água que bate
+  lvtWaveHit: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 1.15 + big * 0.2, big); lvtWaveAt(x - dir * 52, y + 10, dir, 66 + dmg * 0.16, 80, -70, 20 + dmg * 0.06, { life: 0.28 }); lvtDropsAt(x, y, 10, -90, 520, 220, { size: 6 }); Camera.shake(5 + big * 3, 0.18); },
+  // o dedo na testa
+  lvtPoke: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 0.7, big); Effects.spawn('ring', { p: [x, y], r0: 4, r1: 34, w: 4, color: LVT_FX_FOAM, life: 0.14 }); },
+  // o cristal de sal estilhaça
+  lvtSalt: (x, y, dir, big, dmg) => { lvtHitCore(x, y, dir, dmg, 0.8, big); lvtShards(x, y, 9, dir, [200, 232, 248], 480); Effects.spawn('ring', { p: [x, y], r0: 6, r1: 70, w: 4, color: '191,233,255', life: 0.18 }); },
+  lvtBite0: lvtBiteHit(0), lvtBite1: lvtBiteHit(1), lvtBite2: lvtBiteHit(2), lvtBite3: lvtBiteHit(3), lvtBite4: lvtBiteHit(4),
 });
 
-// ---------- eventos da mecânica ----------
+// ---------- os eventos da ninhada ----------
+const LVT_NAMES = ['SAL', 'ABISMO', 'VENENO', 'TROVÃO', 'CORAL'], LVT_NAME_RGB = ['#dff4ff', '#6ff5f5', '#c9f07a', '#ffe97a', '#ffb08e'];
+const LVT_VOICE = [1.35, 0.55, 1.1, 1.7, 0.78];
 Object.assign(FXP.events, {
-  lvtWarn(e) { Effects.spawn('lvtFoamRing', { x: e.px, r0: 120, r1: 30, w: 5, life: 0.25 }); },
-  lvtTurn(e) { lvtFoam(e.px, -3, 3, 160); },
-  lvtSink(e) { Effects.spawn('lvtFoamRing', { x: e.px, r1: 110, w: 5, life: 0.4 }); lvtDrops(e.px, -10, 4, 300); Sound.sfx('lvtSink', 0.6); },
-  // a Rédea: a ordem aparece em cima da serpente
-  lvtRein(e, G) {
-    const F = G.M.fighters[e.slot], txt = e.mode === 'fast' ? 'DEPRESSA' : e.mode === 'slow' ? 'DEVAGAR' : 'VOLTA';
-    lvtTag(e.px, -120, txt, e.mode === 'fast' ? '#fff2a8' : e.mode === 'slow' ? '#9fd8ff' : '#c8f2e8', 22);
-    Effects.spawn('lvtFoamRing', { x: e.px, r1: 140, w: 6, life: 0.45 });
-    lvtFoam(e.px, -3, 5, 260);
-    Sound.sfx('lvtRein', 0.8, { pitch: e.mode === 'fast' ? 1.4 : e.mode === 'slow' ? 0.7 : 1 });
-    void F;
+  lvtWake(e, G) {
+    const F = G.M.fighters[e.slot], p = lvtSpot(F, e.k);
+    if (e.was) return;
+    Sound.sfx('lvtVoice' + e.k, 0.75);
+    lvtDropsAt(F.x - F.face * 20, F.y - 110, 7, F.face > 0 ? -130 : -50, 380, 110, { color: LVT_FX_HEAD[e.k][0], hi: LVT_FX_HEAD[e.k][1], size: 6 });
+    lvtTag(p[0], p[1] - 66, LVT_NAMES[e.k] + ' ACORDOU', LVT_NAME_RGB[e.k], 21);
   },
-  lvtReinEnd(e) { Effects.spawn('lvtFoamRing', { x: e.px, r1: 70, w: 3, life: 0.3 }); },
-  lvtRide(e) { lvtBurst(e.px, 0.6, 220); Sound.sfx('lvtWake', 0.8); },
-  // o anel de espuma marca onde ela vai voltar: segue a Tiamara (260 atrás dela) até a serpente reaparecer
-  lvtCall(e) { lvtBurst(e.px, 0.5, 120); Effects.spawn('lvtCallMark', { slot: e.slot, back: e.back || 260, x0: e.to, life: (e.n || 50) / 60 }); Sound.sfx('lvtSink', 0.8); },
-  lvtHome(e) { Effects.spawn('lvtFoamRing', { x: e.px, r1: 60, w: 3, life: 0.3 }); lvtFoam(e.px, -3, 2, 140); },
-  lvtBack(e) { lvtBurst(e.px, 0.7, 200); Sound.sfx('lvtBack', 0.9); },
-  lvtBounce(e) { lvtBurst(e.px, 0.8, 240); Sound.sfx('lvtBite', 0.7); },
-  // ferida: sangue claro (espuma rosada), o grito e o aviso SOZINHA em cima dela
-  lvtHurt(e, G) {
-    const F = G.M.fighters[e.slot];
-    Particles.burst(PT.SHARD, e.px, e.py, 14, { spread: 300, dir: -90, speed: 520, size: 5, life: 0.9, drag: 0.4, grav: 1400, rgb: [255, 190, 180] });
-    lvtBurst(e.px, 0.9, 260);
-    lvtTag(F.x, F.y - 250, 'SOZINHA', '#ff9a8a', 28);
-    Sound.sfx('lvtHurt', 1); Sound.sfx('lvtAlone', 0.6);
-    if (lvtK4()) { Kairos.debris('lvtScale', e.px, e.py, 5, { speed: 600, size: 10, spread: 300, color: 0xbfeee6, life: 1.4 }); Kairos.chroma(0.3, 0.2); }
-    Camera.shake(8, 0.3);
+  lvtSleep(e, G) {
+    const why = e.why;
+    if (why === 'fome') return;
+    Sound.sfx('lvtYawn', 0.35, { pitch: LVT_VOICE[e.k] });
+    if (why === 'apanhou') { lvtTag(e.px, e.py - 40, LVT_NAMES[e.k] + ' FUGIU', '#d8cdb6', 20); lvtDropsAt(e.px, e.py, 8, -90, 420, 260, { color: LVT_FX_HEAD[e.k][0], hi: LVT_FX_HEAD[e.k][1] }); }
+    void G;
   },
-  lvtReturn(e, G) {
-    const F = G.M.fighters[e.slot];
-    lvtBurst(e.px, 0.8, 220);
-    lvtTag(F.x, F.y - 240, 'A SERPENTE VOLTOU', '#bfeee6', 22);
-    Sound.sfx('lvtReturn', 0.9);
+  // o efeito que cada cabeça deixa no rival
+  lvtEffect(e, G) {
+    const D = G.M.fighters[e.target];
+    lvtTag(D.x, D.y - 214, ['LENTO', 'ARRASTADO', 'ENVENENADO', 'CHOQUE', 'CASCA'][e.k], LVT_NAME_RGB[e.k], 19);
+    if (e.k === LVT_VENENO) Sound.sfx('lvtSizzle', 0.5);
   },
-  // recusa: o chocalho sem resposta (o motivo em cima dela)
-  lvtNo(e, G) {
-    const F = G.M.fighters[e.slot], v = G.views[e.slot];
-    lvtTag(F.x, F.y - 230, e.why === 'hurt' ? 'SOZINHA' : e.why === 'dive' ? 'MERGULHANDO' : e.why === 'home' ? 'VOLTANDO' : 'ELA ESTÁ FORA', e.why === 'hurt' ? '#ff9a8a' : '#c8f2e8', 22);
-    if (v && v.extra) v.extra.shake(0.6);
-    Sound.sfx('lvtAlone', 0.5);
+  lvtDrip(e, G) { const D = G.M.fighters[e.target]; lvtDropsAt(D.x, D.y - 120, 2, -90, 160, 120, { color: '104,170,60', hi: '180,92,255', size: 4.4 }); },
+  // o aviso: chiado na boca e o alvo de dentes onde ela vai morder
+  lvtWarn(e, G) {
+    const life = Math.max(8, e.n || 14) / 60, D = lvtFoeOf(G, e.slot), air = e.py < -60;
+    if (e.mode === 'eco' || e.mode === 'fome') Effects.spawn('lvtAim', { follow: () => [D.x, D.y - 90], k: e.k, r: 54, life, layer: 'back' });
+    else Effects.spawn('lvtAim', { p: [e.px, air ? e.py : -3], k: e.k, r: e.mode === 'sal' ? 34 : 78, flat: !air, life });
+    Sound.sfx('lvtHiss', e.mode === 'eco' ? 0.4 : 0.6, { pitch: LVT_VOICE[e.k] });
   },
+  lvtHeadHurt(e) { Effects.spawn('impact', { p: [e.px, e.py], size: 24, color: LVT_FX_HEAD[e.k][1], spikes: 6, dir: e.dir > 0 ? 0 : 180, spread: 140 }); lvtShards(e.px, e.py, 6, e.dir, lvtRgbOf(LVT_FX_HEAD[e.k][0])); Sound.sfx('lvtYelp', 0.8, { pitch: LVT_VOICE[e.k] }); },
+  lvtEcho(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('lvtVoice' + e.k, 0.55, { pitch: 1.12 }); lvtTag(F.x, F.y - 236, LVT_NAMES[e.k] + ' MORDE JUNTO', LVT_NAME_RGB[e.k], 22); },
+  lvtSpit(e) {
+    Sound.sfx('lvtSpit', 0.8);
+    for (let i = 0; i < 6; i++) { const u = i / 6; lvtDropsAt(lerp(e.px, e.tx, u), lerp(e.py, -20, u * u), 2, 90, 120, 200, { color: '104,170,60', hi: '180,92,255', size: 7, life: 0.3 + u * 0.2 }); }
+    lvtCrownAt(e.tx, 74, 62, { color: '104,170,60', hi: '205,240,110', life: 0.5 });
+  },
+  lvtBolt(e) { Sound.sfx('lvtZap', 0.6); Effects.spawn('lvtBoltFx', { a: [e.px, e.py - 20], b: [e.px + 40, e.py + 90], w: 1, life: 0.16 }); if (typeof MatrixView !== 'undefined') MatrixView.flash(e.px, e.py, 40, [255, 240, 130], 1, 0.16); },
+  lvtNest(e) { Sound.sfx('lvtCoral', 0.8); Effects.spawn('ring', { p: [e.px, e.py], r0: 30, r1: 150, w: 9, color: LVT_FX_CORAL, life: 0.3 }); lvtShards(e.px, e.py, 12, 1, [255, 123, 92], 420); lvtTag(e.px, e.py - 120, e.k >= 0 ? LVT_NAMES[e.k] + ' SEGUROU' : 'NINHO', '#ffb08e', 23); if (lvtK4()) Kairos.impactFrame(1, { ink: [34, 10, 12], paper: [255, 227, 190] }); },
+  lvtFeast(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('lvtFeast', 1); lvtTag(F.x + F.face * 40, F.y - 316, ['', 'HORA DE COMER', 'DUAS BOCAS', 'NINHADA À MESA'][Math.min(3, e.n)], '#fff0b0', 24 + e.n * 2); if (lvtK4()) Kairos.shot('final', { dir: F.face }); },
 });

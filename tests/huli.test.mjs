@@ -88,12 +88,16 @@ test('isca: o golpe do oponente que toca a ilusão a estoura, e a labareda queim
 });
 
 test('a ilusão engole o projétil do oponente', () => {
-  // versão final: o especial do gelo refeito não é projétil; o ofuda do Exorcista é o tiro reto do teste
-  const M = match('exorcist', -420, 300);
-  steps(M, 1, I.SPECIAL); settle(M);
-  const ev = steps(M, 70, 0, i => (i === 0 ? I.SPECIAL : 0));
-  assert.ok(ev.some(e => e.type === 'projEnd' && e.why === 'illusion'), 'engoliu');
-  assert.ok(ev.some(e => e.type === 'hulEchoPop'));
+  // o jato da Maré cruza a arena; o ofuda do Exorcista (refeito no porte 4.5) voa só uns 345 e gruda no chão: de perto
+  for (const [foe, ax, bx, type] of [['tide', -420, 300, 'tdeJet'], ['exorcist', -250, 120, 'xrcOfuda']]) {
+    const M = match(foe, ax, bx);
+    steps(M, 1, I.SPECIAL); settle(M);
+    assert.equal(echoes(M).length, 1, `${foe}: a ilusão está de pé`);
+    const ev = steps(M, 70, 0, i => (i === 0 ? I.SPECIAL : 0));
+    assert.ok(ev.some(e => e.type === 'proj' && e.ptype === type), `${foe}: atirou`);
+    assert.ok(ev.some(e => e.type === 'projEnd' && e.ptype === type && e.why === 'illusion'), `${foe}: engoliu`);
+    assert.ok(ev.some(e => e.type === 'hulEchoPop' && e.why === 'proj'), `${foe}: a ilusão estourou`);
+  }
 });
 
 test('troca: troca de lugar com o eco, invulnerável no meio; sem eco, larga um e salta para trás', () => {

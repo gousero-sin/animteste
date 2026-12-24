@@ -56,7 +56,7 @@ function findHit(M, A, D) {
     if (A.hitMask & (1 << h.idx)) continue;
     const k = A.mf - h.f;
     if (k < 0 || k >= h.n) continue;
-    if (h.grab && (D.y < -2 || D.st === 'hitstun' || D.st === 'juggle' || D.st === 'blockstun')) continue;
+    if (h.grab && (D.y < pisoY(D) - 2 || D.st === 'hitstun' || D.st === 'juggle' || D.st === 'blockstun')) continue;
     for (const b of h.boxes[k]) {
       const box = worldBox(A, b);
       // paredes de gelo do adversário absorvem o golpe (menos a parede ownerPass com o dono dentro dela)
@@ -83,13 +83,13 @@ function findHit(M, A, D) {
 }
 
 function canParry(M, D) {
-  if (D.y < -2) return false;
+  if (D.y < pisoY(D) - 2) return false;
   if (!['idle', 'walk', 'block', 'land', 'brake', 'blockstun', 'parry', 'run'].includes(D.st)) return false;
   if (!pressed(M, D, IN.BLOCK, PARRY_WIN)) return false;
   return pressCount(D, IN.BLOCK, 40) <= 2; // martelar o botão não vale
 }
 function isBlocking(D) {
-  if (D.y < -2) return false;
+  if (D.y < pisoY(D) - 2) return false;
   if (D.st === 'block' || D.st === 'blockstun') return true;
   return ['idle', 'walk', 'land', 'brake', 'parry'].includes(D.st) && held(D, IN.BLOCK);
 }
@@ -149,7 +149,7 @@ function doArmor(M, D, A, h, p, dir) {
 function doHit(M, A, D, h, p, dir, P) {
   const counter = D.st === 'attack' && D.mv && D.mf < moveOf(D).s;
   const frozen = D.st === 'frozen';
-  const airborne = D.y < -2 || D.st === 'juggle' || D.st === 'air' || D.st === 'airRecover';
+  const airborne = D.y < pisoY(D) - 2 || D.st === 'juggle' || D.st === 'air' || D.st === 'airRecover';
   D.comboHits++;
   const n = D.comboHits;
   const scale = n <= 2 || h.noScale ? 1 : Math.max(0.3, 1 - 0.1 * (n - 2));
@@ -175,7 +175,7 @@ function doHit(M, A, D, h, p, dir, P) {
     go(D, 'ko');
     D.vx = dir * Math.max(560, Math.abs(h.kb[0]) * 1.3);
     D.vy = Math.min(h.kb[1] * 1.1, -760);
-    D.y = Math.min(D.y, -2);
+    D.y = Math.min(D.y, pisoY(D) - 2);
   } else if (h.freeze && !frozen) {
     D.frozenT = h.freeze;
     go(D, 'frozen');
@@ -189,7 +189,7 @@ function doHit(M, A, D, h, p, dir, P) {
     if (airborne) D.juggle += h.jp || 1;
     if (D.juggle > JUGGLE_MAX) stun = Math.min(stun, 6);
     D.stunT = stun;
-    D.y = Math.min(D.y, -2);
+    D.y = Math.min(D.y, pisoY(D) - 2);
     go(D, 'juggle', airborne ? 'airHit' : 'launch');
   } else {
     D.vx = dir * h.kb[0] / (statsOf(D).weight || 1);
@@ -245,7 +245,7 @@ function doCounter(M, D, A, dm) {
 // mergulhos que quicam no alvo: o atacante volta para o ar e pode continuar o combo
 function bounceOff(A) {
   const mv = moveOf(A);
-  if (!mv || !mv.hitBounce || A.y >= -2) return;
+  if (!mv || !mv.hitBounce || A.y >= pisoY(A) - 2) return;
   A.vx = -A.face * mv.hitBounce[0];
   A.vy = -mv.hitBounce[1];
   A.mv = null;
@@ -258,13 +258,17 @@ function bounceOff(A) {
 // resultado ('hit', 'block', 'parry', 'armor', 'counter'); valem para golpes e projéteis
 function applyContact(M, A, D, h, p, P) {
   const C = charOf(A);
-  const hit = C.modHit ? (C.modHit(M, A, D, h, p, P) || h) : h;
+  const hit = mxScaled(A, C.modHit ? (C.modHit(M, A, D, h, p, P) || h) : h, P);
   // ganchos do defensor: absorbHit consome o golpe antes do contato (barreira) e onDefend vê o resultado
   const DC = charOf(D);
   if (DC.absorbHit && DC.absorbHit(M, D, A, hit, p, P)) return 'absorbed';
-  const r = resolveContact(M, A, D, hit, p, P);
-  if (C.onContact) C.onContact(M, A, D, r, hit, p, P);
-  if (DC.onDefend) DC.onDefend(M, D, A, r, hit, p, P);
+  // itens do cenário (src/engine/itens.js): o escudo na mão reforça a defesa; depois, gasta o escudo e derruba o item
+  const items = M.itm && M.itm.on;
+  const hitR = items ? itmGuard(M, A, D, hit, p, P) : hit;
+  const r = resolveContact(M, A, D, hitR, p, P);
+  if (items) itmAfterContact(M, A, D, r, hitR, p, P);
+  if (C.onContact) C.onContact(M, A, D, r, hitR, p, P);
+  if (DC.onDefend) DC.onDefend(M, D, A, r, hitR, p, P);
   return r;
 }
 

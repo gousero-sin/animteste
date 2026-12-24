@@ -95,50 +95,79 @@ function damageWall(M, P, dmg, A) {
   if (P.hp <= 0) killProj(M, P, 'break');
 }
 
+// a caixa de reflexo de quem está na janela do giro defensivo (null fora dela)
+function reflectBoxOf(O) {
+  const mv = O.st === 'attack' ? moveOf(O) : null;
+  if (!mv || !mv.reflect || O.mf < mv.reflect[0] || O.mf > mv.reflect[1]) return null;
+  return worldBox(O, mv.reflectBox || [-20, -200, 150, 200]);
+}
+// a cápsula (pontas a e b, raio r) toca alguma caixa? O ponto de contato, dentro da caixa, ou null
+function capsuleBoxHit(a, b, r, boxes) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy), n = Math.max(1, Math.ceil(L / 6));
+  for (let i = 0; i <= n; i++) {
+    const x = a[0] + dx * i / n, y = a[1] + dy * i / n;
+    for (const bx of boxes) {
+      if (x > bx[0] - r && x < bx[0] + bx[2] + r && y > bx[1] - r && y < bx[1] + bx[3] + r) return [clamp(x, bx[0], bx[0] + bx[2]), clamp(y, bx[1], bx[1] + bx[3])];
+    }
+  }
+  return null;
+}
+// a parede do rival (com vida própria) que uma peça de corpo físico toca; `touch` recebe caixas e diz se encostou
+function wallTouched(M, O, touch) {
+  return M.projectiles.find(P => !P.dead && P.owner === O.slot && projDef(P).solid && projDef(P).wallHp && !wallOpenToOwner(M, P) && touch([projBox(P)])) || null;
+}
+
+// um projétil num quadro: anda, para na parede sólida, é refletido e acerta
+function projStepOne(M, list, P) {
+  const def = projDef(P);
+  P.t++;
+  if (P.hitCD > 0) P.hitCD--;
+  if (def.step) def.step(M, P);
+  else { P.x += P.vx * DT; P.y += P.vy * DT; }
+  if (P.t >= P.life) { killProj(M, P, 'life'); return; }
+  if (!def.solid && Math.abs(P.x) > ARENA.half + 40) { killProj(M, P, 'wall'); return; }
+  if (def.solid) return;
+  const A = M.fighters[P.owner], D = M.fighters[1 - P.owner];
+  const box = projBox(P);
+  // parede sólida do adversário absorve
+  const wall = list.find(W => !W.dead && W.owner !== P.owner && projDef(W).solid && overlapBox(box, projBox(W)) && !wallOpenToOwner(M, W));
+  if (wall && !def.noClash) { killProj(M, P, 'blocked'); damageWall(M, wall, 0, null); return; }
+  if (def.active && !def.active(P)) return;
+  // reflexão (giro defensivo)
+  if (!def.noReflect && D.st === 'attack') {
+    const mv = moveOf(D);
+    if (mv && mv.reflect && D.mf >= mv.reflect[0] && D.mf <= mv.reflect[1]) {
+      const rb = worldBox(D, mv.reflectBox || [-20, -200, 150, 200]);
+      const p = overlapBox(box, rb);
+      if (p) {
+        P.owner = D.slot; P.vx = -P.vx * 1.15; P.face = -P.face; P.t = Math.min(P.t, 8);
+        emit(M, 'reflect', D, { px: p[0], py: p[1] });
+        return;
+      }
+    }
+  }
+  if (P.hitCD <= 0 && !D.pinv) {
+    for (const hu of hurtboxes(D)) {
+      const p = overlapBox(box, hu);
+      if (!p) continue;
+      const r = applyContact(M, A, D, projHit(P), p, P);
+      P.hits--;
+      P.hitCD = def.rehit || 14;
+      if (def.onContact) def.onContact(M, P, r, A, D);
+      if (P.hits <= 0 || r === 'parry' || (r === 'block' && !def.pierce)) killProj(M, P, r);
+      break;
+    }
+  }
+}
+
 function projStep(M) {
   const list = M.projectiles;
   for (const P of list) {
     if (P.dead) continue;
     if (P.hold) { heldStep(M, P); continue; }
-    const def = projDef(P);
-    P.t++;
-    if (P.hitCD > 0) P.hitCD--;
-    if (def.step) def.step(M, P);
-    else { P.x += P.vx * DT; P.y += P.vy * DT; }
-    if (P.t >= P.life) { killProj(M, P, 'life'); continue; }
-    if (!def.solid && Math.abs(P.x) > ARENA.half + 40) { killProj(M, P, 'wall'); continue; }
-    if (def.solid) continue;
-    const A = M.fighters[P.owner], D = M.fighters[1 - P.owner];
-    const box = projBox(P);
-    // parede sólida do adversário absorve
-    const wall = list.find(W => !W.dead && W.owner !== P.owner && projDef(W).solid && overlapBox(box, projBox(W)) && !wallOpenToOwner(M, W));
-    if (wall && !def.noClash) { killProj(M, P, 'blocked'); damageWall(M, wall, 0, null); continue; }
-    if (def.active && !def.active(P)) continue;
-    // reflexão (giro defensivo)
-    if (!def.noReflect && D.st === 'attack') {
-      const mv = moveOf(D);
-      if (mv && mv.reflect && D.mf >= mv.reflect[0] && D.mf <= mv.reflect[1]) {
-        const rb = worldBox(D, mv.reflectBox || [-20, -200, 150, 200]);
-        const p = overlapBox(box, rb);
-        if (p) {
-          P.owner = D.slot; P.vx = -P.vx * 1.15; P.face = -P.face; P.t = Math.min(P.t, 8);
-          emit(M, 'reflect', D, { px: p[0], py: p[1] });
-          continue;
-        }
-      }
-    }
-    if (P.hitCD <= 0 && !D.pinv) {
-      for (const hu of hurtboxes(D)) {
-        const p = overlapBox(box, hu);
-        if (!p) continue;
-        const r = applyContact(M, A, D, projHit(P), p, P);
-        P.hits--;
-        P.hitCD = def.rehit || 14;
-        if (def.onContact) def.onContact(M, P, r, A, D);
-        if (P.hits <= 0 || r === 'parry' || (r === 'block' && !def.pierce)) killProj(M, P, r);
-        break;
-      }
-    }
+    // projétil de um golpe emprestado (src/matrix/mx-host.js): anda e acerta como se fosse do dono de verdade
+    if (P.mxc && M.fighters[P.owner].char !== P.mxc) mxHosted(M, M.fighters[P.owner], P.mxc, P.mxk || 1, () => projStepOne(M, list, P));
+    else projStepOne(M, list, P);
   }
   // choque entre projéteis de donos diferentes
   for (let i = 0; i < list.length; i++) {

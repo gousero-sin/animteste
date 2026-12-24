@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { simFiles } from './harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const OCEAN_IDS = ['alga', 'koi', 'crab', 'ipu', 'levi', 'hex'];
+export const OCEAN_IDS = ['alga', 'koi', 'crab', 'ipu', 'hex'];
 export const OCEAN_RULES = ['pvvList', 'pvvTide', 'pvvBreak'];
 export const OCEAN_STAGES = { conves: 'pvvList', recife: 'pvvTide', quebramar: 'pvvBreak' };
 

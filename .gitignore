@@ -3,3 +3,5 @@ node_modules/
 .DS_Store
 .claude/worktrees/
 tests/.tmp-*
+__pycache__/
+.cache/

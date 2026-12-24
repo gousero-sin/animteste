@@ -19,6 +19,7 @@ const V45 = all.filter(f => /src\/v4\/v45-/.test(f));
 const views = withV45 => all.filter(f => /src\/(v2|v3|v4)\/(?!kairos|debris|v45)|fighters\/(ragdoll|view|draw[a-z-]*)\.js/.test(f) || (withV45 && V45.includes(f)));
 const API = `({ buildRoster, CHARS, CHAR_DEFS, MOVES, createMatch, stepMatch, startMove, createAI, aiInput, makeFighterView,
   FighterViewV3, FighterViewV4, sampleAnim, compileAnim, PX, NP, IN, SKEL_JOINTS,
+  V5: typeof FighterViewV5 !== 'undefined' ? FighterViewV5 : null,
   calls: typeof M45T !== 'undefined' ? M45T : null,
   V45: typeof FighterViewV45 !== 'undefined' ? { FighterViewV45, defineMotion, MOTION45, m45Profile, m45ArcSample, m45Overlap,
     M45_DEFAULTS, M45_SQUASH_MAX, M45_ANTIC_HIP, M45_ANTIC_LEAN } : null,
@@ -26,12 +27,13 @@ const API = `({ buildRoster, CHARS, CHAR_DEFS, MOVES, createMatch, stepMatch, st
   countSamples: () => { const orig = sampleAnim; let n = 0; sampleAnim = (A, t, o) => { n++; return orig(A, t, o); }; return () => n; } })`;
 
 // contexto com a simulação, as vistas até o 4.0 e todos os desenhos de lutador (aparelhos reais), com ou sem o 4.5
-function makeCtx({ withV45 = true, search = '', extra = '' } = {}) {
+function makeCtx({ withV45 = true, withV5 = false, search = '', extra = '' } = {}) {
   const warns = [];
   const quiet = { log: console.log, error: console.error, warn: (...a) => warns.push(a.join(' ')) };
   const ctx = vm.createContext({ console: quiet, location: { search }, Particles: { spawn() {}, burst() {} }, PT: {},
     Decals: new Proxy({}, { get: () => () => {} }) });  // os aparelhos de pano sujam o chão no jogo
-  const code = [...simFiles(), ...views(withV45)].map(f => `// ---- ${f}\n${read(f)}`).join('\n;\n');
+  const v5 = withV5 ? all.filter(f => /^src\/v5\//.test(f)) : [];
+  const code = [...simFiles(), ...views(withV45), ...v5].map(f => `// ---- ${f}\n${read(f)}`).join('\n;\n');
   const K = vm.runInContext(`${code}\n;${extra}\n;${API}`, ctx, { filename: 'motor45-bundle.js' });
   K.buildRoster();
   K.warns = warns;
@@ -64,20 +66,25 @@ function fight(K, p1, p2, frames = 600, seed = 11) {
 
 const OLD = makeCtx({ withV45: false });
 const NEW = makeCtx({ withV45: true });
+// lutadores que não optaram pelo 4.5 (nem pelo 5.0, que é feito em cima dele)
+const CLASSICS = Object.keys(OLD.CHARS).filter(id => OLD.CHARS[id].engine < 4.5);
 
 test('a simulação não carrega o motor 4.5, e o index.html o carrega logo depois do kairos.js', () => {
   assert.ok(!simFiles().some(f => /v45-/.test(f)), 'arquivo v45 dentro da simulação');
   assert.deepEqual(V45, ['src/v4/v45-motion.js', 'src/v4/v45-layers.js', 'src/v4/v45-view.js']);
   const k = all.indexOf('src/v4/kairos.js');
   assert.deepEqual(all.slice(k + 1, k + 4), V45);
-  assert.equal(all[k + 4], 'src/fighters/draw.js');
+  // o desenho dos lutadores vem logo a seguir; entre os dois só cabe apresentação do próprio v4 (o aquece.js)
+  const d = all.indexOf('src/fighters/draw.js');
+  assert.ok(d > k + 3, 'o 4.5 carrega antes do desenho dos lutadores');
+  assert.deepEqual(all.slice(k + 4, d).filter(f => !/^src\/v4\//.test(f)), []);
 });
 
 test('cada lutador atual recebe a mesma vista de antes, nunca a do 4.5', () => {
-  // os lutadores novos da Cosmos Upgrade declaram engine 4.5 e recebem a vista 4.5 de propósito
-  // versão final: os oito refeitos também são 4.5; ficam 22 clássicos fora do 4.5
-  const ids = Object.keys(OLD.CHARS).filter(id => OLD.CHARS[id].engine !== 4.5 && OLD.CHARS[id].engine !== 45);
-  assert.ok(ids.length >= 22);
+  // quem não optou são os de motor 4.0 para baixo. Os 4.5 recebem a vista 4.5 de propósito, e os 5.0 a vista 5.0, que
+  // estende a 4.5 e por isso não existe sem os arquivos dela (o aparelho da Vésper usa a VecSpring): teste seguinte
+  const ids = CLASSICS;
+  assert.ok(ids.length >= 12, `só ${ids.length} fora do 4.5 e do 5.0`);
   for (const id of ids) {
     const a = OLD.makeFighterView(OLD.createMatch({ p1: id, p2: 'storm', seed: 2, skipIntro: true }).fighters[0], 0);
     const b = NEW.makeFighterView(NEW.createMatch({ p1: id, p2: 'storm', seed: 2, skipIntro: true }).fighters[0], 0);
@@ -87,16 +94,30 @@ test('cada lutador atual recebe a mesma vista de antes, nunca a do 4.5', () => {
   }
 });
 
-// versão final: o monge virou 4.5 (a vista dele muda com o 4.5 carregado, de propósito); os Punhos de Lava (4.0) ficam
-// no lugar dele, como lutador e como rival
-for (const id of ['lava', 'tide', 'destiny', 'storm', 'spark']) {
+test('os 5.0 recebem a vista 5.0 (que estende a 4.5) e os 4.5 a 4.5, com os arquivos do jogo carregados', () => {
+  const K = makeCtx({ withV5: true });
+  assert.ok(K.V5 && K.V5.prototype instanceof K.V45.FighterViewV45, 'a 5.0 estende a 4.5');
+  let n5 = 0, n45 = 0;
+  for (const id of Object.keys(K.CHARS)) {
+    const eng = K.CHARS[id].engine;
+    if (eng < 4.5) continue;
+    const v = K.makeFighterView(K.createMatch({ p1: id, p2: 'tide', seed: 2, skipIntro: true }).fighters[0], 0);
+    if (eng === 5) { n5++; assert.ok(v instanceof K.V5, `${id}: deveria ser 5.0`); }
+    else { n45++; assert.ok(v instanceof K.V45.FighterViewV45 && !(v instanceof K.V5), `${id}: deveria ser 4.5`); }
+  }
+  assert.ok(n5 >= 24 && n45 >= 40, `${n5} no 5.0 e ${n45} no 4.5`);
+});
+
+// a Lava e a Tempestade, que estavam aqui, passaram para o 4.5 no porte (a vista delas muda com o 4.5 carregado, de
+// propósito). Agora entram todos os que ainda são 4.0, cada um contra o seguinte da lista: os dois lados sem o 4.5
+CLASSICS.forEach((id, k) => {
   test(`impressão digital dupla: ${id} dá o mesmo esqueleto com e sem os arquivos do 4.5`, () => {
-    const foe = id === 'lava' ? 'tide' : 'lava';
+    const foe = CLASSICS[(k + 1) % CLASSICS.length];
     const a = fight(OLD, id, foe), b = fight(NEW, id, foe);
     assert.equal(b.hash, a.hash, `${id}: esqueletos diferentes com o 4.5 carregado`);
     assert.ok(a.vs.every(v => v.S && Number.isFinite(v.S.hip[0])));
   });
-}
+});
 
 // ---------- lutador de teste: o monge com engine 4.5 e um perfil cheio ----------
 const POSES45 = `{

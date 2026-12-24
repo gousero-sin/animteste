@@ -272,12 +272,153 @@ const PRP_ART = {
   },
 };
 
+// Desenho de um item (no chão, voando ou na mão): TODO desenho de prop passa por aqui. Primeiro o sprite renderizado
+// (src/fx/prop-sprites.js, drawPropSprite; devolve false enquanto não carregou), senão o nanquim de PRP_ART.
+// Origem no pé do item (base no centro), y para cima negativo; o contexto já vem girado e espelhado por quem chama.
+// opts: { pr, rot (giro já aplicado), stage, glow, held, use } (tudo opcional).
+function drawPropArt(ctx, kind, t, opts) {
+  const o = opts || {};
+  const sp = { rot: o.rot || 0, t, stage: o.stage || (o.pr && o.pr.stage), glow: o.glow || 0 };
+  if (typeof drawPropSprite === 'function' && drawPropSprite(ctx, kind, sp)) return;
+  const fn = PRP_ART[kind] || PRP_ART.becoCrate;
+  fn(ctx, t, o.pr);
+}
+
+// ponto da mão no desenho do item (coordenadas do PRP_ART): o do sprite quando ele declara um, senão a conta do uso
+function itmFxGripPoint(pr) {
+  const meta = typeof PropSprites !== 'undefined' && PropSprites.meta ? PropSprites.meta(pr.kind) : null;
+  if (meta && Array.isArray(meta.grip) && Number.isFinite(meta.grip[0]) && Number.isFinite(meta.grip[1])) return meta.grip;
+  if (pr.itmUse === 'shield') return [0, -pr.h * 0.5];
+  return [0, pr.itmUse === 'swing' ? -10 : -pr.h * 0.45];
+}
+
+// ---------- itens na mão (src/engine/itens.js): só apresentação ----------
+const ITM_FX_FIRE_HALF = 95;     // o mesmo ITM_FIRE_HALF da simulação
+const ITM_FX_FIRE_LIFE = 150;    // o mesmo ITM_FIRE_LIFE
+const ITM_FX_HELD_K = 0.82;      // escala do item na mão
+const ITM_FX_TRAIL_N = 7;        // quadros do rastro do golpe com item
+const ITM_FX_TRAIL = [[], []];   // pontas do item por lutador (para o rastro)
+
+// mão da frente do esqueleto (env.skels, de src/engine/render.js) e o ângulo do antebraço
+function itmFxGrip(env, M, pr) {
+  const S = env.skels && env.skels[pr.itmBy];
+  if (S && S.hF && S.eF) {
+    const dx = S.hF[0] - S.eF[0], dy = S.hF[1] - S.eF[1];
+    return { x: S.hF[0], y: S.hF[1], ang: Math.atan2(dx, -dy) };
+  }
+  const F = M.fighters[pr.itmBy];
+  return { x: F ? F.x + F.face * 34 : pr.x, y: F ? F.y - 96 : pr.y, ang: 0 };
+}
+
+function itmFxSwingAct(M, F) {
+  const act = M.itm && M.itm.act ? M.itm.act[F.slot] : null;
+  return F.st === 'itmUse' && act && act.use === 'swing' ? act : null;
+}
+
+function itmFxTrail(ctx, M, F, pts, act) {
+  if (!act || pts.length < 2 || F.sf < act.a0 - 3 || F.sf > act.a1 + 6) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], k = i / pts.length;
+    ctx.fillStyle = `rgba(255,236,190,${0.42 * k})`;
+    ctx.beginPath();
+    ctx.moveTo(a.hx, a.hy); ctx.lineTo(a.tx, a.ty); ctx.lineTo(b.tx, b.ty); ctx.lineTo(b.hx, b.hy);
+    ctx.closePath(); ctx.fill();
+  }
+  const last = pts[pts.length - 1];
+  ctx.strokeStyle = 'rgba(255,250,235,0.85)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(pts[0].tx, pts[0].ty);
+  for (const p of pts) ctx.lineTo(p.tx, p.ty);
+  ctx.lineTo(last.tx, last.ty); ctx.stroke();
+  ctx.restore();
+}
+
+// item preso na mão, girando com o antebraço; o escudo fica de pé na frente do corpo e brilha na defesa
+function itmFxHeld(ctx, G, env, pr) {
+  const M = G.M, F = M.fighters[pr.itmBy];
+  if (!F) return;
+  const g = itmFxGrip(env, M, pr), face = F.face, k = ITM_FX_HELD_K, t = G.time + pr.id * 0.7;
+  const shield = pr.itmUse === 'shield', swing = pr.itmUse === 'swing';
+  const ang = shield ? face * 0.14 : g.ang, grip = itmFxGripPoint(pr);
+  // rastro do golpe: base (mão) e ponta do item a cada quadro da simulação
+  if (swing) {
+    const pts = ITM_FX_TRAIL[pr.itmBy];
+    const len = Math.max(10, pr.h + grip[1]) * k;
+    const tip = { f: M.frame, hx: g.x, hy: g.y, tx: g.x + Math.sin(ang) * len, ty: g.y - Math.cos(ang) * len };
+    if (!pts.length || pts[pts.length - 1].f !== M.frame) pts.push(tip); else pts[pts.length - 1] = tip;
+    while (pts.length > ITM_FX_TRAIL_N) pts.shift();
+    itmFxTrail(ctx, M, F, pts, itmFxSwingAct(M, F));
+  }
+  ctx.save();
+  if (shield && (F.st === 'block' || F.st === 'blockstun')) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const r = Math.max(pr.w, pr.h) * 0.9, gy = g.y;
+    const grd = ctx.createRadialGradient(g.x + face * 10, gy, 4, g.x + face * 10, gy, r);
+    grd.addColorStop(0, F.st === 'blockstun' ? 'rgba(255,240,200,0.55)' : 'rgba(255,226,160,0.3)');
+    grd.addColorStop(1, 'rgba(255,200,120,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.arc(g.x + face * 10, gy, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,190,0.7)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(g.x, gy, r * 0.8, face > 0 ? -1.1 : Math.PI - 1.1, face > 0 ? 1.1 : Math.PI + 1.1); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.translate(g.x, g.y);
+  ctx.rotate(ang);
+  ctx.scale(face * k, k);
+  ctx.translate(-grip[0], -grip[1]);
+  drawPropArt(ctx, pr.kind, t, { pr, rot: ang, held: true, use: pr.itmUse, glow: shield && F.st === 'blockstun' ? 1 : 0 });
+  ctx.restore();
+}
+
+// armadilha armada: anel piscando no chão (vermelho explode, laranja incendeia), mais rápido perto de apagar
+function itmFxArmed(ctx, pr, x, time) {
+  const fire = pr.itmTrap === 'fire', fast = pr.itmArmT < 120;
+  const blink = 0.5 + 0.5 * Math.sin(time * (fast ? 22 : 9) + pr.id);
+  const rgb = fire ? '255,140,40' : '235,60,50';
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `rgba(${rgb},${0.35 + 0.5 * blink})`; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(x, 2, pr.w * 0.9 + blink * 6, 9 + blink * 2, 0, 0, TAU); ctx.stroke();
+  ctx.fillStyle = `rgba(${rgb},${0.12 + 0.2 * blink})`;
+  ctx.beginPath(); ctx.ellipse(x, 2, pr.w * 0.9, 9, 0, 0, TAU); ctx.fill();
+  // pavio/brasa acesa no topo
+  ctx.fillStyle = `rgba(255,230,160,${0.5 + 0.5 * blink})`;
+  ctx.beginPath(); ctx.arc(x + 4, -pr.h - 6, 3 + blink * 2.5, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+// fogo no chão das armadilhas de fogo (M.itm.fire)
+function itmFxFire(ctx, M, time) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const z of M.itm.fire) {
+    const life = clamp(z.t / ITM_FX_FIRE_LIFE, 0, 1), a = Math.min(1, life * 3);
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8, x = z.x - ITM_FX_FIRE_HALF + u * ITM_FX_FIRE_HALF * 2;
+      const fl = 0.6 + 0.4 * Math.sin(time * 13 + i * 2.1 + z.x * 0.01);
+      const h = (26 + 34 * fl) * (1 - Math.abs(u - 0.5)) * (0.5 + 0.5 * life) + 8;
+      ctx.fillStyle = `rgba(255,${110 + 60 * fl | 0},30,${0.5 * a})`;
+      ctx.beginPath();
+      ctx.moveTo(x - 13, 2); ctx.quadraticCurveTo(x - 8, -h * 0.5, x + Math.sin(time * 7 + i) * 5, -h);
+      ctx.quadraticCurveTo(x + 8, -h * 0.5, x + 13, 2); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = `rgba(255,190,90,${0.22 * a})`;
+    ctx.beginPath(); ctx.ellipse(z.x, 2, ITM_FX_FIRE_HALF, 10, 0, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawStageProps(ctx, G, env, layer) {
   const M = G && G.M;
-  if (!M || !M.props || !M.props.length) return;
+  if (!M || !M.props) return;
+  if (layer === 'front' && M.itm && M.itm.fire && M.itm.fire.length) itmFxFire(ctx, M, G.time);
+  if (!M.props.length) return;
   const a = env.alpha;
   for (const pr of M.props) {
     if (pr.dead) continue;
+    if (pr.itmBy >= 0) { if (layer === 'front') itmFxHeld(ctx, G, env, pr); continue; }
     const active = pr.heldBy >= 0 || pr.thrownBy >= 0 || pr.y < -4;
     if ((layer === 'front') !== active) continue;
     const x = pr.x - pr.vx * DT * (1 - a);
@@ -291,6 +432,7 @@ function drawStageProps(ctx, G, env, layer) {
     ctx.beginPath();
     ctx.ellipse(x, 4, pr.w * 0.56 * (1 - elev * 0.25), 7 * (1 - elev * 0.25), 0, 0, TAU);
     ctx.fill();
+    if (pr.itmArm >= 0) itmFxArmed(ctx, pr, x, G.time);
 
     // Aura magnética se controlado / impulsionado
     if (pr.heldBy >= 0 || pr.magBoost > 1) {
@@ -309,8 +451,8 @@ function drawStageProps(ctx, G, env, layer) {
     ctx.translate(x, y - pr.h * 0.5);
     ctx.rotate(pr.rot);
     ctx.translate(0, pr.h * 0.5);
-    const fn = PRP_ART[pr.kind] || PRP_ART.becoCrate;
-    fn(ctx, G.time + pr.id * 0.7, pr);
+    // mesma ligação do sprite que o desenho dos props usa (sprite primeiro, nanquim enquanto não carregou)
+    drawPropArt(ctx, pr.kind, G.time + pr.id * 0.7, { pr, rot: pr.rot, stage: pr.stage });
     ctx.restore();
   }
 }
@@ -333,7 +475,40 @@ Object.assign(FXP.events, {
     Sound.sfx('prpMagGrab', 0.5);
   },
   prpThrow(e) {
-    Particles.burst(PT.SPARK, e.px, e.py, 10, { dir: e.vx >= 0 ? 0 : 180, spread: 70, speed: 360, size: 3.2, life: 0.32, drag: 3, grav: 200, rgb: [220, 110, 255] });
-    Sound.sfx(e.metal ? 'prpMetalHit' : 'whoosh', 0.6);
+    // arremesso de item na mão (e.itm): sem a aura magnética
+    Particles.burst(PT.SPARK, e.px, e.py, 10, { dir: e.vx >= 0 ? 0 : 180, spread: 70, speed: 360, size: 3.2, life: 0.32, drag: 3, grav: 200, rgb: e.itm ? [246, 232, 200] : [220, 110, 255] });
+    Sound.sfx(e.itm ? 'whoosh' : e.metal ? 'prpMetalHit' : 'whoosh', 0.6);
+  },
+});
+
+// eventos dos itens na mão (src/engine/itens.js)
+Object.assign(FXP.events, {
+  itmPick(e) {
+    Particles.burst(PT.DUST, e.px, -6, 5, { dir: -90, spread: 120, speed: 110, size: 12, life: 0.4, alpha: 0.28, grow: 1.4, drag: 3, rgb: PRP_MAT_RGB[e.mat] || PRP_MAT_RGB.stone });
+    Sound.sfx('prpHit', 0.3);
+  },
+  itmDrop(e) { Sound.sfx('land', e.why === 'hit' ? 0.5 : 0.3); },
+  itmSwing(e) { Sound.sfx('whoosh', e.heavy ? 0.85 : 0.6); },
+  itmArm(e) {
+    Particles.burst(PT.SPARK, e.px, -10, 6, { dir: -90, spread: 120, speed: 160, size: 2.6, life: 0.3, drag: 4, grav: 300, rgb: e.trap === 'fire' ? [255, 150, 60] : [255, 90, 70] });
+    Sound.sfx('charge', 0.35);
+  },
+  itmGuard(e) {
+    Particles.burst(PT.SPARK, e.px, e.py, 9, { dir: e.face > 0 ? 180 : 0, spread: 110, speed: 380, size: 3.2, life: 0.3, drag: 3, grav: 500, rgb: [255, 232, 170] });
+    Sound.sfx(e.metal ? 'clang' : 'block', 0.75);
+    Camera.shake(2.5, 0.1);
+  },
+  itmBoom(e) {
+    const fire = e.trap === 'fire';
+    Particles.burst(PT.GLOW, e.px, e.py, fire ? 10 : 16, { spread: 360, speed: fire ? 220 : 420, size: fire ? 22 : 30, life: 0.45, drag: 3, alpha: 0.85, rgb: fire ? [255, 140, 50] : [255, 200, 120] });
+    Particles.burst(PT.EMBER, e.px, e.py, fire ? 22 : 18, { dir: -90, spread: fire ? 120 : 200, speed: fire ? 380 : 560, size: 3.4, life: 0.7, drag: 1.6, grav: 700, alpha: 1, rgb: [255, 150, 60] });
+    Particles.burst(PT.SMOKE, e.px, e.py - 20, fire ? 6 : 10, { dir: -90, spread: 120, speed: 120, size: 30, life: 1.1, alpha: 0.32, grow: 2, drag: 1.6, grav: -80, rgb: [70, 64, 60] });
+    Sound.sfx(fire ? 'sizzle' : 'boom', fire ? 0.8 : 1);
+    Camera.shake(fire ? 5 : 10, fire ? 0.2 : 0.32);
+    if (!fire) Decals.crack(e.px, 60, 5, 3);
+  },
+  itmBurn(e) {
+    Particles.burst(PT.EMBER, e.px, -40, 5, { dir: -90, spread: 70, speed: 220, size: 2.6, life: 0.45, drag: 2, grav: -200, alpha: 1, rgb: [255, 150, 60] });
+    Sound.sfx('sizzle', 0.25);
   },
 });

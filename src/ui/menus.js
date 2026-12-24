@@ -1,12 +1,17 @@
-// Tela de título cinematográfica (Edição Crisol — Menu 4.5), opções visuais e mapa de controles.
+// Tela de título (tema neochinês: folha de papel rasgada sobre a luta ao vivo), opções com nota e mapa de controles.
 'use strict';
 
-const ROSTER_ORDER = ['ice', 'storm', 'reaper', 'lava', 'ninja', 'monk', 'wind', 'nevoa', 'exorcist', 'infernal', 'capoeira', 'ronin', 'puppeteer', 'chrono', 'hex', 'gate', 'hood', 'crown', 'constantino', 'destiny', 'tide', 'dream', 'ink', 'spark', 'zui', 'jian', 'huli', 'smeu', 'shen', 'edict', 'holy', 'pulsar', 'nauta', 'astra', 'peri', 'alga', 'koi', 'crab', 'ipu', 'levi', 'pirra', 'vitra', 'merc', 'kane', 'pavio', 'sanctum', 'magnus', 'dormam', 'samael', 'decker'];
+const ROSTER_ORDER = ['ice', 'geleira', 'storm', 'reaper', 'lava', 'ninja', 'monk', 'monolito', 'wind', 'vendaval', 'nevoa', 'cerracao', 'exorcist', 'infernal', 'capoeira', 'ronin', 'puppeteer', 'chrono', 'hex', 'gate', 'hood', 'crown', 'constantino', 'destiny', 'tide', 'dream', 'vesper', 'ink', 'spark', 'zui', 'jian', 'huli', 'yong', 'smeu', 'shen', 'edict', 'holy', 'pulsar', 'nauta', 'astra', 'peri', 'sigma', 'alga', 'koi', 'crab', 'ipu', 'levi', 'pirra', 'vitra', 'merc', 'kane', 'pavio', 'sanctum', 'magnus', 'dormam', 'samael', 'decker', 'flux', 'ikra', 'ann', 'roux', 'emiscero', 'vivia', 'delirio', 'zebunda', 'perseguida', 'bento', 'lina', 'pujithy', 'bianlian', 'weiqi', 'filo', 'sibila', 'lentera', 'samra', 'micelia'];
 
 // Leva das Mergies + Crisol: mestres e arenas em destaque na demonstração ao vivo do título
 const TITLE_DEMO_FIGHTERS = ['sanctum', 'magnus', 'dormam', 'samael', 'decker', 'destiny', 'crown', 'constantino', 'pirra', 'vitra', 'merc', 'kane', 'pavio'];
 const TITLE_DEMO_STAGES = ['santuario', 'lux', 'lava', 'abismo', 'necropole', 'beco', 'conves', 'recife', 'quebramar', 'acrecao'];
 const TITLE_UPGRADE = 'THE EMBER CRUCIBLE';
+const MUSIC_STYLE_LABEL = { auto: 'GRAVADA', synth: 'SINTETIZADA', phonk: 'PHONK' };
+const MUSIC_STYLE_NEXT = { auto: 'synth', synth: 'phonk', phonk: 'auto' };
+
+const TITLE_LOGO = 'TRAÇOS DE FÚRIA';
+const TITLE_SEAL = '怒';
 
 const TitleScreen = {
   enter() {
@@ -19,21 +24,21 @@ const TitleScreen = {
       {
         label: 'LUTA RÁPIDA',
         hero: true,
-        icon: '⚔',
+        seal: '戰',
         badge: 'DIRETO',
         value: () => {
           const q = quickPick();
-          return `${CHARS[q.p1].glyph} ${CHARS[q.p1].short}  ×  ${CHARS[q.p2].short} ${CHARS[q.p2].glyph}   ·   ${STAGES[q.stage].name}`;
+          return `${CHARS[q.p1].short} × ${CHARS[q.p2].short}  ·  ${STAGES[q.stage].name}`;
         },
         action: () => quickFight(),
       },
-      { label: 'LUTAR CONTRA A CPU', icon: '◈', sub: 'Escolha seu mestre e enfrente 9 níveis de IA', action: () => Screens.go(SelectScreen, { mode: 'cpu' }) },
-      { label: '2 JOGADORES', icon: '❖', sub: 'Duelo local na mesma tela (teclado ou controles)', action: () => Screens.go(SelectScreen, { mode: 'versus' }) },
-      { label: 'MODO TREINO', icon: '⌖', sub: 'Hitboxes, dados de quadros e barra infinita', action: () => Screens.go(SelectScreen, { mode: 'training' }) },
-      { label: 'LISTA DE GOLPES', icon: '巻', glyphFont: true, sub: 'Grimório completo com 49 golpes e boneco vivo', action: () => Screens.push(MoveListScreen, {}) },
-      { label: 'OPÇÕES', icon: '⚙', sub: 'Áudio, estilo da IA, dificuldade e impacto visual', action: () => Screens.push(OptionsScreen, {}) },
-      { label: 'CONTROLES', icon: '⌨', sub: 'Mapa visual de teclado solo, dividido e controles', action: () => Screens.push(ControlsScreen, {}) },
-    ], { accent: '#ff6229', step: 1.12 });
+      { label: 'CONTRA A CPU', seal: '敵', sub: 'Escolha seu mestre e enfrente 9 níveis de IA', action: () => Screens.go(SelectScreen, { mode: 'cpu' }) },
+      { label: '2 JOGADORES', seal: '對', sub: 'Duelo local na mesma tela, teclado ou controles', action: () => Screens.go(SelectScreen, { mode: 'versus' }) },
+      { label: 'MODO TREINO', seal: '練', sub: 'Hitboxes, quadros e barra infinita', action: () => Screens.go(SelectScreen, { mode: 'training' }) },
+      { label: 'LISTA DE GOLPES', seal: '譜', sub: 'Grimório de cada mestre com o boneco vivo', action: () => Screens.push(MoveListScreen, {}) },
+      { label: 'OPÇÕES', seal: '設', sub: 'Áudio, CPU, imagem e controles', action: () => Screens.push(OptionsScreen, {}) },
+      { label: 'CONTROLES', seal: '控', sub: 'Teclado solo, dividido e controles', action: () => Screens.push(ControlsScreen, {}) },
+    ], { step: 1.1, subOnFocus: true });
   },
   exit() { Sound.sfxMuted = false; },
 
@@ -73,166 +78,104 @@ const TitleScreen = {
     else this.drawLandscape(ctx, D, K, U);
   },
 
+  // paisagem: folha de papel rasgada à esquerda (≈43%) e a luta ao vivo limpa à direita
   drawLandscape(ctx, D, K, U) {
-    const W = D.W, H = D.H;
-    // véu oblíquo de laca à esquerda para leitura cristalina, deixando a luta ao vivo limpa à direita
-    const topX = W * 0.46, botX = W * 0.41;
-    ctx.save();
-    const g = ctx.createLinearGradient(0, 0, W * 0.62, 0);
-    g.addColorStop(0, 'rgba(9,9,15,0.95)');
-    g.addColorStop(0.68, 'rgba(13,12,20,0.88)');
-    g.addColorStop(0.88, 'rgba(14,12,18,0.34)');
-    g.addColorStop(1, 'rgba(14,12,18,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W * 0.64, H);
-
-    // vinheta leve no topo/base da janela direita
-    const vg = ctx.createLinearGradient(0, 0, 0, H);
-    vg.addColorStop(0, 'rgba(8,8,14,0.42)');
-    vg.addColorStop(0.18, 'rgba(8,8,14,0)');
-    vg.addColorStop(0.78, 'rgba(8,8,14,0)');
-    vg.addColorStop(1, 'rgba(8,8,14,0.68)');
+    const W = D.W, H = D.H, N = NEO.C, sheetW = Math.min(W * 0.43, H * 0.92);
+    NEO.tornSheet(ctx, 0, 0, sheetW, H, 'right', 13);
+    const vg = ctx.createLinearGradient(0, H * 0.7, 0, H);
+    vg.addColorStop(0, 'rgba(21,18,15,0)');
+    vg.addColorStop(1, 'rgba(21,18,15,0.45)');
     ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(sheetW, H * 0.7, W - sheetW, H * 0.3);
+    MenuFX.embers(ctx, 0, 0, sheetW, H, 0.55);
 
-    // lâmina divisória oblíqua de ouro e brasa
-    const lg = ctx.createLinearGradient(topX, 0, botX, H);
-    lg.addColorStop(0, 'rgba(255,98,41,0)');
-    lg.addColorStop(0.25, 'rgba(255,98,41,0.55)');
-    lg.addColorStop(0.65, 'rgba(242,184,75,0.42)');
-    lg.addColorStop(1, 'rgba(242,184,75,0)');
-    ctx.strokeStyle = lg;
-    ctx.lineWidth = Math.max(1.5, 2.2 * K);
-    ctx.beginPath(); ctx.moveTo(topX, 0); ctx.lineTo(botX, H); ctx.stroke();
-    ctx.restore();
+    const left = sheetW * 0.11, colW = sheetW * 0.8;
+    NEO.text(ctx, TITLE_UPGRADE, left, H * 0.075, Math.max(12, 18 * K), N.inkMid, { fam: 'cond', weight: '700', track: 0.26 });
+    const logoBottom = this.drawLogo(ctx, left, H * 0.12, Math.min(sheetW * 0.19, 104 * K), colW);
+    const meta = `${ROSTER_ORDER.length} MESTRES  ·  ${STAGE_ORDER.length} ARENAS  ·  MOTOR ${ENGINE_VERSION} ${ENGINE_NAME.toUpperCase()}`;
+    NEO.text(ctx, meta, left, logoBottom + 20 * K, Math.max(12, 18 * K), N.inkMid, { fam: 'cond', weight: '700', track: 0.12, maxW: colW });
 
-    if (typeof MenuFX !== 'undefined') MenuFX.embers(ctx, 0, 0, W * 0.46, H, 0.72);
+    const my = logoBottom + 52 * K, availH = H - my - Math.max(44, 64 * K);
+    const ih = Math.min(66 * K, availH / (this.menu.items.length * 1.1));
+    this.menu.draw(ctx, left - ih * 0.2, my, colW + ih * 0.2, ih, 'left');
 
-    const cx = W * 0.225;
-    const us = Math.max(12, 17 * K);
-    if (typeof MenuFX !== 'undefined') MenuFX.emblem(ctx, cx, H * 0.072, us, this.t, TITLE_UPGRADE);
-    else UI.text(ctx, TITLE_UPGRADE, cx, H * 0.072, us, '#ffe294', { align: 'center', font: FONT_UI, weight: '800' });
-
-    const ts = Math.min(W * 0.056, 98 * K);
-    this.drawLogo(ctx, cx, H * 0.155, ts, W * 0.39);
-
-    const meta = `MOTOR ${ENGINE_VERSION} ${ENGINE_NAME.toUpperCase()}  ·  ${ROSTER_ORDER.length} MESTRES  ·  ${STAGE_ORDER.length} ARENAS`;
-    UI.text(ctx, meta, cx, H * 0.232, Math.max(11.5, 15.5 * K), '#dedce8', { align: 'center', font: FONT_UI, weight: '700', maxW: W * 0.39 });
-
-    // deck de modos na coluna esquerda
-    const mw = Math.min(W * 0.38, 520 * K);
-    const my = H * 0.268;
-    const availH = H - my - Math.max(40, 56 * K);
-    const ih = Math.min(68 * K, availH / (this.menu.items.length * 1.12));
-    this.menu.draw(ctx, cx, my, mw, ih);
-
-    // plaqueta da luta ao vivo no canto superior direito + esteira de glifos no canto inferior direito
-    this.drawLiveBadge(ctx, W - 22 * K, 18 * K, Math.max(26, 36 * K), 'right');
-    const rx = W * 0.44, rw = W - rx - 22 * K, rh = Math.max(36, 48 * K);
-    const ry = H - Math.max(34, 46 * K) - rh - 10 * K;
-    this.drawRosterRibbon(ctx, rx, ry, rw, rh, U);
-
-    if (typeof MenuFX !== 'undefined') {
-      MenuFX.footer(ctx, D, [['↑↓', 'Escolher modo'], ['Enter', 'Confirmar'], ['Clique', 'Trocar luta ao vivo']], 'toque num modo para jogar');
-    }
+    this.drawLiveBadge(ctx, W - 24 * K, 22 * K, Math.max(28, 40 * K), 'right');
+    const rh = Math.max(36, 50 * K), rx = sheetW + 40 * K, rw = W - rx - 24 * K;
+    this.drawRosterRibbon(ctx, rx, H - Math.max(36, 50 * K) - rh - 14 * K, rw, rh, U);
+    MenuFX.footer(ctx, D, [{ key: '↑↓', label: 'Escolher modo' }, { key: 'Enter', pad: 'A', ps: '✕', label: 'Confirmar' }, { key: 'Clique', label: 'Trocar a luta ao vivo' }], 'toque num modo para jogar');
   },
 
+  // retrato: a luta ao vivo em cima e a folha rasgada subindo por baixo
   drawPortrait(ctx, D, U) {
-    const W = D.W, H = D.H;
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, 'rgba(8,8,14,0.68)');
-    g.addColorStop(0.20, 'rgba(10,10,16,0.30)');
-    g.addColorStop(0.32, 'rgba(11,10,18,0.86)');
-    g.addColorStop(1, 'rgba(9,8,14,0.96)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    if (typeof MenuFX !== 'undefined') MenuFX.embers(ctx, 0, H * 0.25, W, H * 0.75, 0.65);
-
-    const cx = W / 2;
-    const us = 12 * U;
-    if (typeof MenuFX !== 'undefined') MenuFX.emblem(ctx, cx, H * 0.058, us, this.t, TITLE_UPGRADE);
-    else UI.text(ctx, TITLE_UPGRADE, cx, H * 0.058, us, '#ffe294', { align: 'center', font: FONT_UI, weight: '800' });
-
-    const ts = W / 7.8;
-    this.drawLogo(ctx, cx, H * 0.125, ts, W * 0.88);
-
-    const meta = `MOTOR ${ENGINE_VERSION} ${ENGINE_NAME.toUpperCase()} · ${ROSTER_ORDER.length} MESTRES · ${STAGE_ORDER.length} ARENAS`;
-    UI.text(ctx, meta, cx, H * 0.188, 11.2 * U, '#e6e4f0', { align: 'center', font: FONT_UI, weight: '700', maxW: W * 0.9 });
-
-    this.drawLiveBadge(ctx, cx, H * 0.214, 24 * U, 'center');
-
-    const mw = W * 0.88, my = H * 0.264;
-    const availH = H * 0.585;
-    const ih = Math.min(54 * U, availH / (this.menu.items.length * 1.12));
-    this.menu.draw(ctx, cx, my, mw, ih);
-
-    const rh = 34 * U, ry = H - 36 * U - rh - 8 * U;
-    this.drawRosterRibbon(ctx, W * 0.06, ry, W * 0.88, rh, U);
-
-    if (typeof MenuFX !== 'undefined') {
-      MenuFX.footer(ctx, D, [['↑↓', 'Escolher'], ['Enter', 'Confirmar']], 'toque para escolher');
-    }
+    const W = D.W, H = D.H, N = NEO.C, top = H * 0.3;
+    NEO.tornSheet(ctx, 0, top, W, H - top, 'top', 21);
+    MenuFX.embers(ctx, 0, top, W, H - top, 0.5);
+    this.drawLiveBadge(ctx, W / 2, 14 * U, 26 * U, 'center');
+    const left = W * 0.07;
+    const logoBottom = this.drawLogo(ctx, left, top + 26 * U, W / 10.5, W * 0.84);
+    const meta = `${ROSTER_ORDER.length} MESTRES · ${STAGE_ORDER.length} ARENAS · MOTOR ${ENGINE_VERSION}`;
+    NEO.text(ctx, meta, left, logoBottom + 14 * U, 12.5 * U, N.inkMid, { fam: 'cond', weight: '700', track: 0.1, maxW: W * 0.86 });
+    const my = logoBottom + 34 * U, availH = H - my - 46 * U;
+    const ih = Math.min(50 * U, availH / (this.menu.items.length * 1.1));
+    this.menu.draw(ctx, left - ih * 0.2, my, W * 0.86 + ih * 0.2, ih, 'left');
+    MenuFX.footer(ctx, D, [['↑↓', 'Escolher'], ['Enter', 'Confirmar']], 'toque num modo para jogar');
   },
 
-  drawLogo(ctx, cx, cy, ts, maxW) {
-    const pulse = 1 + 0.012 * Math.sin(this.t * 2.4);
+  // logotipo: duas linhas em serifada Song, pincelada de cinábrio sob a segunda e o selo 怒 carimbado;
+  // devolve o y logo abaixo da pincelada
+  drawLogo(ctx, x, y, ts, maxW) {
+    const N = NEO.C, [l1, l2] = TITLE_LOGO.split(' DE ');
+    const w1 = NEO.measure(ctx, l1, ts, 'song', '900', -0.01), w2 = NEO.measure(ctx, `DE ${l2}`, ts, 'song', '900', -0.01);
+    const fit = Math.min(1, (maxW - ts * 0.9) / Math.max(w1, w2)), s = ts * fit;
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-2.4 * DEG);
-    ctx.scale(pulse, pulse);
-    ctx.font = `${Math.round(ts)}px ${FONT_DISPLAY}`;
-    const tw = ctx.measureText('TRAÇOS DE FÚRIA').width || 1;
-    const fit = Math.min(1, maxW / (tw + ts * 0.7));
-    ctx.scale(fit, fit);
-    UI.stroke(ctx, -tw / 2 - ts * 0.42 + 4, -ts * 0.38 + 5, tw + ts * 0.84, ts * 0.76, 'rgba(8,8,12,0.8)', 0.42, 4);
-    UI.stroke(ctx, -tw / 2 - ts * 0.42, -ts * 0.40, tw + ts * 0.84, ts * 0.76, '#d42a3a', 0.42, 5);
-    UI.stroke(ctx, -tw / 2 - ts * 0.18, ts * 0.30, tw * 0.76, Math.max(3, ts * 0.095), '#f2b84b', 0.55);
-    UI.text(ctx, 'TRAÇOS DE FÚRIA', 0, 0, ts, '#ffffff', { align: 'center', stroke: '#141418', strokeW: ts * 0.1 });
+    ctx.globalAlpha = 0.07;
+    NEO.text(ctx, TITLE_SEAL, x + maxW * 0.62, y + s * 0.62, s * 2.7, N.ink, { fam: 'brush', weight: '400', align: 'center' });
     ctx.restore();
+    NEO.brush(ctx, x - s * 0.08, y + s * 1.9, w2 * fit + s * 0.45, s * 0.2, N.cinnabar, { seed: 41, tail: 0.7 });
+    NEO.text(ctx, l1, x, y + s * 0.5, s, N.ink, { fam: 'song', weight: '900', track: -0.01 });
+    NEO.text(ctx, `DE ${l2}`, x, y + s * 1.54, s, N.ink, { fam: 'song', weight: '900', track: -0.01 });
+    const sealS = s * 0.9;
+    NEO.seal(ctx, x + Math.max(w1, w2) * fit + sealS * 0.66, y + s * 0.55, sealS, TITLE_SEAL, { rot: 0.06 });
+    return y + s * 2.14;
   },
 
   drawLiveBadge(ctx, anchorX, y, h, align = 'right') {
     if (!G.M || !G.M.fighters) return;
-    const [A, B] = G.M.fighters;
-    const cA = CHARS[A.char], cB = CHARS[B.char];
+    const N = NEO.C, [A, B] = G.M.fighters;
+    const cA = CHARS[mxBaseChar(A)], cB = CHARS[mxBaseChar(B)];
     const stName = G.stage ? G.stage.name.toUpperCase() : '';
-    const txt = `AO VIVO  ·  ${cA.short} × ${cB.short}  ·  ${stName}`;
-    const fs = h * 0.44;
-    ctx.font = `700 ${Math.round(fs)}px ${FONT_UI}`;
-    const w = Math.ceil(ctx.measureText(txt).width + h * 1.65);
+    const txt = `${cA.short} × ${cB.short}  ·  ${stName}`, fs = h * 0.44;
+    const tagW = NEO.measure(ctx, 'AO VIVO', fs, 'cond', '800', 0.12) + h * 0.9;
+    const w = Math.ceil(NEO.measure(ctx, txt, fs, 'cond', '700', 0.06) + tagW + h * 0.8);
     const x = align === 'right' ? anchorX - w : anchorX - w / 2;
-    UI.panel(ctx, x, y, w, h, { fill: 'rgba(12,12,18,0.84)', border: 'rgba(242,184,75,0.38)', cut: h * 0.26, shadow: false });
-    const dotR = h * 0.14;
-    ctx.fillStyle = 0.5 + 0.5 * Math.sin(this.t * 5) > 0.25 ? '#ff6229' : '#ffe294';
-    ctx.beginPath(); ctx.arc(x + h * 0.52, y + h * 0.5, dotR, 0, TAU); ctx.fill();
-    UI.text(ctx, txt, x + h * 0.88, y + h * 0.53, fs, '#f2f0f8', { font: FONT_UI, weight: '700' });
+    ctx.fillStyle = N.ink; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = N.cinnabar; ctx.fillRect(x, y, tagW, h);
+    const blink = 0.5 + 0.5 * Math.sin(this.t * 5) > 0.25;
+    ctx.fillStyle = blink ? N.paperHi : 'rgba(245,238,221,0.4)';
+    ctx.beginPath(); ctx.arc(x + h * 0.4, y + h * 0.5, h * 0.12, 0, TAU); ctx.fill();
+    NEO.text(ctx, 'AO VIVO', x + h * 0.62, y + h * 0.54, fs, N.paperHi, { fam: 'cond', weight: '800', track: 0.12 });
+    NEO.text(ctx, txt, x + tagW + h * 0.4, y + h * 0.54, fs, N.onInk, { fam: 'cond', weight: '700', track: 0.06 });
     UI.hit(x, y, w, h, () => { Sound.sfx('uiMove', 0.8); this.startDemo(); });
   },
 
-  // esteira contínua dos glifos do elenco: sempre grande, nítida e independente de ter 44 ou 50+ mestres
+  // esteira contínua dos glifos do elenco em pincel, numa faixa de nanquim
   drawRosterRibbon(ctx, x, y, w, h, U) {
     const list = ROSTER_ORDER.filter(id => CHARS[id]);
     if (!list.length) return;
-    UI.panel(ctx, x, y, w, h, { fill: 'rgba(12,11,18,0.82)', border: 'rgba(242,184,75,0.24)', cut: h * 0.24, shadow: false });
+    const N = NEO.C;
     ctx.save();
-    UI.chamfer(ctx, x + 2, y + 2, w - 4, h - 4, h * 0.22);
-    ctx.clip();
-    const cell = h * 0.92;
-    const loopW = list.length * cell;
-    const off = (this.t * 24 * U) % loopW;
-    const count = Math.ceil(w / cell) + 2;
-    const first = Math.floor(off / cell);
+    ctx.globalAlpha = 0.86;
+    ctx.fillStyle = N.ink; ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.rect(x + 2, y, w - 4, h); ctx.clip();
+    const cell = h * 1.05, loopW = list.length * cell;
+    const off = (this.t * 22 * U) % loopW, count = Math.ceil(w / cell) + 2, first = Math.floor(off / cell);
     for (let k = -1; k < count; k++) {
       const idx = ((first + k) % list.length + list.length) % list.length;
-      const C = CHARS[list[idx]];
-      const gx = x + k * cell - (off % cell) + cell * 0.5;
-      const gy = y + h * 0.5;
-      ctx.fillStyle = 'rgba(24,22,34,0.92)';
-      ctx.beginPath(); ctx.arc(gx, gy, h * 0.34, 0, TAU); ctx.fill();
-      ctx.strokeStyle = C.look.accent || '#f2b84b';
-      ctx.lineWidth = Math.max(1, 1.2 * U);
-      ctx.stroke();
-      UI.text(ctx, C.glyph, gx, gy + 1, h * 0.44, C.look.accent || '#ffffff', { align: 'center', font: GLYPH_FONT });
+      const C = CHARS[list[idx]], gx = x + k * cell - (off % cell) + cell * 0.5;
+      NEO.text(ctx, C.glyph, gx, y + h * 0.54, h * 0.62, N.onInk, { fam: 'brush', weight: '400', align: 'center' });
+      ctx.fillStyle = C.look.accent || N.gold;
+      ctx.fillRect(gx - cell * 0.18, y + h - Math.max(2, 3 * U), cell * 0.36, Math.max(2, 3 * U));
     }
     ctx.restore();
   },
@@ -245,49 +188,58 @@ const OptionsScreen = {
     const pct = v => `${Math.round(v * 100)}%`;
     const styles = ['aggressive', 'defensive', 'chaotic'];
     this.menu = new Menu([
-      { label: 'ESTILO DA MÚSICA', value: () => (S.music === 'phonk' ? 'PHONK' : 'TAIKO DO CENÁRIO'), change: () => { S.music = S.music === 'phonk' ? 'auto' : 'phonk'; Settings.save(); Music.stop(true); Music.start(G.stage.id); } },
-      { label: 'VOLUME DA MÚSICA', meter: () => S.musicVol, value: () => pct(S.musicVol), change: d => { S.musicVol = clamp(Math.round((S.musicVol + d * 0.1) * 10) / 10, 0, 1); Settings.save(); } },
-      { label: 'VOLUME DOS EFEITOS', meter: () => S.sfxVol, value: () => pct(S.sfxVol), change: d => { S.sfxVol = clamp(Math.round((S.sfxVol + d * 0.1) * 10) / 10, 0, 1); Settings.save(); } },
-      { label: 'ESTILO DA CPU', value: () => AI_STYLES[S.ai].name.toUpperCase(), change: d => { S.ai = styles[(styles.indexOf(S.ai) + d + 3) % 3]; Settings.save(); } },
-      { label: 'DIFICULDADE DA CPU', value: () => { const n = aiLevelKey(S.level, AI_LEVEL_DEFAULT); return `${n} · ${AI_LEVELS[n].name.toUpperCase()}`; }, change: d => { const L = AI_LEVEL_ORDER; S.level = L[(L.indexOf(aiLevelKey(S.level, AI_LEVEL_DEFAULT)) + d + L.length) % L.length]; Settings.save(); } },
-      { label: 'MOSTRAR FPS', bool: () => !!S.fps, value: () => (S.fps ? 'SIM' : 'NÃO'), change: () => { S.fps = !S.fps; Settings.save(); }, action: () => { S.fps = !S.fps; Settings.save(); } },
-      { label: 'QUADROS DE IMPACTO', bool: () => S.flashes !== false, value: () => (S.flashes !== false ? 'SIM' : 'NÃO'), change: () => { S.flashes = S.flashes === false; Settings.save(); }, action: () => { S.flashes = S.flashes === false; Settings.save(); } },
-      { label: 'VIBRAÇÃO DO CONTROLE', bool: () => S.rumble !== false, value: () => (S.rumble !== false ? 'SIM' : 'NÃO'), change: () => { S.rumble = S.rumble === false; Settings.save(); }, action: () => { S.rumble = S.rumble === false; Settings.save(); } },
-      { label: 'TROCAR CONTROLES P1 / P2', value: () => Input.status().join('  ·  ') || 'NENHUM', change: () => Input.swapPads(), action: () => Input.swapPads() },
-      { label: 'CONCLUIR E VOLTAR', icon: '◁', action: () => Screens.pop() },
-    ], { back: () => Screens.pop(), accent: '#ff6229', step: 1.11 });
+      { label: 'ESTILO DA MÚSICA', desc: 'Gravada toca o tema de cada arena (sintetizado onde ainda não há gravação); Sintetizada usa só o taiko gerado na hora; Phonk troca tudo por batidas eletrônicas.', value: () => MUSIC_STYLE_LABEL[S.music] || MUSIC_STYLE_LABEL.auto, change: () => { S.music = MUSIC_STYLE_NEXT[S.music] || 'synth'; Settings.save(); Music.stop(true); Music.start(G.stage.id); } },
+      { label: 'VOLUME DA MÚSICA', desc: 'Ajuste em passos de 10% com ← e →.', meter: () => S.musicVol, value: () => pct(S.musicVol), change: d => { S.musicVol = clamp(Math.round((S.musicVol + d * 0.1) * 10) / 10, 0, 1); Settings.save(); } },
+      { label: 'VOLUME DOS EFEITOS', desc: 'Golpes, passos, vozes e a interface. Ajuste em passos de 10%.', meter: () => S.sfxVol, value: () => pct(S.sfxVol), change: d => { S.sfxVol = clamp(Math.round((S.sfxVol + d * 0.1) * 10) / 10, 0, 1); Settings.save(); } },
+      { label: 'ESTILO DA CPU', desc: () => `A CPU ${AI_INFO[S.ai] || ''}.`, value: () => AI_STYLES[S.ai].name.toUpperCase(), change: d => { S.ai = styles[(styles.indexOf(S.ai) + d + 3) % 3]; Settings.save(); } },
+      { label: 'DIFICULDADE DA CPU', desc: () => AI_LEVEL_INFO[aiLevelKey(S.level, AI_LEVEL_DEFAULT)] || '', value: () => { const n = aiLevelKey(S.level, AI_LEVEL_DEFAULT); return `${n} · ${AI_LEVELS[n].name.toUpperCase()}`; }, change: d => { const L = AI_LEVEL_ORDER; S.level = L[(L.indexOf(aiLevelKey(S.level, AI_LEVEL_DEFAULT)) + d + L.length) % L.length]; Settings.save(); } },
+      { label: 'MOSTRAR FPS', desc: 'Mostra quadros por segundo e o tempo de CPU no canto da luta.', bool: () => !!S.fps, value: () => (S.fps ? 'SIM' : 'NÃO'), change: () => { S.fps = !S.fps; Settings.save(); }, action: () => { S.fps = !S.fps; Settings.save(); } },
+      { label: 'QUADROS DE IMPACTO', desc: 'Clarões de tela cheia nos golpes fortes. Desligue se o brilho incomodar.', bool: () => S.flashes !== false, value: () => (S.flashes !== false ? 'SIM' : 'NÃO'), change: () => { S.flashes = S.flashes === false; Settings.save(); }, action: () => { S.flashes = S.flashes === false; Settings.save(); } },
+      { label: 'CENÁRIO 3D', desc: 'Peças em relevo de verdade atrás e na frente da luta, clima em profundidade e luz dos golpes no cenário. Desligue em aparelho fraco.', bool: () => S.relevo !== false, value: () => (S.relevo !== false ? 'SIM' : 'NÃO'), change: () => { S.relevo = S.relevo === false; Settings.save(); }, action: () => { S.relevo = S.relevo === false; Settings.save(); } },
+      { label: 'SOM 3D', desc: 'Golpes, passos e quedas soam do lado em que acontecem, cada chão tem o próprio som (neve, madeira, metal, água) e cada arena tem o próprio eco. Desligue para o som centralizado de antes.', bool: () => S.som3d !== false, value: () => (S.som3d !== false ? 'SIM' : 'NÃO'), change: () => { S.som3d = S.som3d === false; Settings.save(); }, action: () => { S.som3d = S.som3d === false; Settings.save(); } },
+      { label: 'VIBRAÇÃO DO CONTROLE', desc: 'O controle vibra nos acertos e nas quedas (DualSense e Xbox).', bool: () => S.rumble !== false, value: () => (S.rumble !== false ? 'SIM' : 'NÃO'), change: () => { S.rumble = S.rumble === false; Settings.save(); }, action: () => { S.rumble = S.rumble === false; Settings.save(); } },
+      { label: 'TROCAR CONTROLES P1 / P2', desc: 'Inverte qual controle comanda cada jogador.', value: () => Input.status().join('  ·  ') || 'NENHUM', change: () => Input.swapPads(), action: () => Input.swapPads() },
+      { label: 'CONCLUIR E VOLTAR', seal: '終', desc: 'Guarda tudo e volta ao menu. As opções ficam salvas neste navegador.', action: () => Screens.pop() },
+    ], { back: () => Screens.pop(), step: 1.1 });
   },
   update(dtMs, dtReal, nav) { this.menu.update(nav, dtReal); Music.update(); },
+  // lista à esquerda; à direita, a nota explicando a opção em foco (composição assimétrica)
   draw(ctx) {
-    const D = Display, K = UI.K, U = UI.U || K;
+    const D = Display, K = UI.K, U = UI.U || K, N = NEO.C, P = D.portrait;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (typeof MenuFX !== 'undefined') MenuFX.backdrop(ctx, D, { emberAlpha: 0.55 });
-    else { ctx.fillStyle = 'rgba(12,12,18,0.92)'; ctx.fillRect(0, 0, D.W, D.H); }
-
-    const px = D.portrait ? D.W * 0.04 : D.W * 0.045;
-    const btnH = D.portrait ? 28 * U : Math.max(26, 36 * K);
-    UI.button(ctx, '◀ VOLTAR', px, 14 * U, btnH * 3.7, btnH, 'rgba(32,30,44,0.92)', () => { Sound.sfx('uiBack', 1); Screens.pop(); }, { size: 0.46 });
-
-    const headS = D.portrait ? D.W / 10.5 : Math.min(82 * K, D.H * 0.105);
-    const headY = D.portrait ? D.H * 0.095 : D.H * 0.10;
-    UI.title(ctx, 'OPÇÕES', D.W / 2, headY, headS, '#d42a3a');
-
-    const n = this.menu.items.length;
-    const w = D.portrait ? D.W * 0.88 : Math.min(D.W * 0.68, 880 * K);
-    const topY = headY + headS * 0.68;
-    const botPad = D.portrait ? 48 * U : Math.max(42, 58 * K);
-    const availH = D.H - topY - botPad;
-    const ih = Math.min(D.portrait ? 50 * U : 56 * K, availH / (n * 1.11));
-    const listH = n * ih * 1.11 - ih * 0.11;
-    const pad = D.portrait ? 12 * U : 18 * K;
-    UI.panel(ctx, (D.W - w) / 2 - pad, topY - pad * 0.7, w + pad * 2, listH + pad * 1.4, {
-      accent: '#f2b84b', border: 'rgba(242,184,75,0.28)', cut: 12 * U,
-    });
-    this.menu.draw(ctx, D.W / 2, topY, w, ih);
-
-    if (typeof MenuFX !== 'undefined') {
-      MenuFX.footer(ctx, D, [['↑↓', 'Navegar'], ['←→', 'Ajustar valor'], ['Enter', 'Alternar'], ['Esc', 'Voltar']], 'toque para alternar · Voltar no topo');
+    MenuFX.backdrop(ctx, D, { emberAlpha: 0.4 });
+    const px = P ? D.W * 0.06 : D.W * 0.06;
+    UI.back(ctx, px, P ? 14 * U : 22 * K, P ? 30 * U : Math.max(28, 40 * K), () => { Sound.sfx('uiBack', 1); Screens.pop(); });
+    const headS = P ? D.W / 9 : Math.min(86 * K, D.H * 0.11), headY = P ? 74 * U : D.H * 0.2;
+    NEO.text(ctx, 'Opções', px, headY, headS, N.ink, { fam: 'song', weight: '900' });
+    NEO.brush(ctx, px, headY + headS * 0.5, NEO.measure(ctx, 'Opções', headS, 'song', '900') * 0.9, Math.max(3, headS * 0.12), N.cinnabar, { seed: 6 });
+    const item = this.menu.items[this.menu.sel], desc = typeof item.desc === 'function' ? item.desc() : item.desc;
+    const n = this.menu.items.length, footH = P ? 40 * U : Math.max(36, 50 * K);
+    if (P) {
+      const dy = headY + headS * 0.95, dfs = 13 * U;
+      ctx.font = NEO.font('body', '500', dfs);
+      NEO.clampLines(ctx, desc || '', D.W - px * 2, 2).forEach((ln, k) => NEO.text(ctx, ln, px, dy + k * dfs * 1.35, dfs, N.inkMid, { fam: 'body', weight: '500' }));
+      const top = dy + dfs * 3.2, ih = Math.min(48 * U, (D.H - top - footH - 8 * U) / (n * 1.1));
+      this.menu.draw(ctx, px - 6 * U, top, D.W - px * 2 + 12 * U, ih, 'left');
+    } else {
+      const listW = D.W * 0.52, top = headY + headS * 0.95, ih = Math.min(56 * K, (D.H - top - footH - 16 * K) / (n * 1.1));
+      this.menu.draw(ctx, px - 10 * K, top, listW, ih, 'left');
+      this.drawNote(ctx, D.W * 0.64, top, D.W * 0.3, item, desc, K);
     }
+    MenuFX.footer(ctx, D, [{ key: '↑↓', label: 'Navegar' }, { key: '←→', label: 'Ajustar' }, { key: 'Enter', pad: 'A', ps: '✕', label: 'Alternar' }, { key: 'Esc', pad: 'B', ps: '○', label: 'Voltar' }], 'toque para alternar · Voltar no topo');
+  },
+
+  drawNote(ctx, x, y, w, item, desc, K) {
+    const N = NEO.C, fs = Math.max(15, 27 * K);
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    NEO.text(ctx, '設', x + w * 0.62, y + w * 0.42, w * 0.86, N.ink, { fam: 'brush', align: 'center' });
+    ctx.restore();
+    NEO.brushV(ctx, x - 22 * K, y, Math.max(3, 5 * K), w * 0.9, N.ink, 8);
+    NEO.text(ctx, 'NOTA', x, y + fs * 0.4, fs * 0.72, N.cinnabar, { fam: 'cond', weight: '800', track: 0.24 });
+    NEO.text(ctx, item.label, x, y + fs * 1.7, fs * 1.15, N.ink, { fam: 'cond', weight: '800', track: 0.04, maxW: w });
+    ctx.font = NEO.font('body', '500', fs * 0.86);
+    NEO.clampLines(ctx, desc || '', w, 6).forEach((ln, k) => NEO.text(ctx, ln, x, y + fs * 3.1 + k * fs * 1.3, fs * 0.86, N.ink2, { fam: 'body', weight: '500' }));
   },
 };
 
@@ -301,23 +253,22 @@ const ControlsScreen = {
   draw(ctx) {
     const D = Display, K = UI.K, U = UI.U || K;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (typeof MenuFX !== 'undefined') MenuFX.backdrop(ctx, D, { emberAlpha: 0.45 });
-    else { ctx.fillStyle = 'rgba(12,12,18,0.95)'; ctx.fillRect(0, 0, D.W, D.H); }
+    MenuFX.backdrop(ctx, D, { emberAlpha: 0.3, hills: false });
 
     UI.hit(0, 0, D.W, D.H, () => { Sound.sfx('uiBack', 1); Screens.pop(); });
     const px = D.portrait ? D.W * 0.04 : D.W * 0.04;
-    const btnH = D.portrait ? 28 * U : Math.max(26, 36 * K);
-    UI.button(ctx, '◀ VOLTAR', px, 12 * U, btnH * 3.7, btnH, 'rgba(32,30,44,0.92)', () => { Sound.sfx('uiBack', 1); Screens.pop(); }, { size: 0.46 });
+    const btnH = D.portrait ? 30 * U : Math.max(28, 40 * K);
+    UI.back(ctx, px, D.portrait ? 12 * U : 16 * K, btnH, () => { Sound.sfx('uiBack', 1); Screens.pop(); });
 
-    const headS = D.portrait ? D.W / 11 : Math.min(76 * K, D.H * 0.098);
-    const headY = D.portrait ? D.H * 0.075 : D.H * 0.082;
-    UI.title(ctx, 'CONTROLES', D.W / 2, headY, headS, '#d42a3a');
+    const headS = D.portrait ? D.W / 11 : Math.min(64 * K, D.H * 0.085);
+    const headY = D.portrait ? D.H * 0.075 : D.H * 0.085;
+    UI.title(ctx, 'Controles', D.W / 2, headY, headS);
 
     const padStatus = Input.status().length ? Input.status().join('  ·  ') : 'Nenhum gamepad conectado (aperte um botão para ativar)';
     const cards = [
       {
         title: '1 JOGADOR · TECLADO SOLO',
-        accent: '#ff6229',
+        accent: NEO.C.cinnabar,
         rows: [
           [['A / D', 'Andar'], ['W', 'Pular (2× ar)'], ['S', 'Baixo'], ['Shift', 'Dash']],
           [['J', 'Leve'], ['K', 'Pesado (segure=carga)'], ['L', 'Chute'], ['I', 'Especial']],
@@ -326,7 +277,7 @@ const ControlsScreen = {
       },
       {
         title: '2 JOGADORES · TECLADO DIVIDIDO',
-        accent: '#f2b84b',
+        accent: NEO.C.gold,
         rows: [
           [['J1', 'WASD mover'], ['F', 'Leve'], ['G', 'Pesado'], ['H', 'Chute']],
           [['T', 'Especial'], ['R', 'Bloquear'], ['Y', 'Supremo'], ['V', 'Dash']],
@@ -335,7 +286,7 @@ const ControlsScreen = {
       },
       {
         title: 'DIREÇÕES, PAREDE & DEFESA',
-        accent: '#5fd6d0',
+        accent: NEO.C.jade,
         bullets: [
           'Cada golpe muda com a direção: parado · → · ↑ · ↓ · ← · no ar · ↓ no ar.',
           'Dash no ar: aperte 2× a direção ou o botão de Dash.',
@@ -345,7 +296,7 @@ const ControlsScreen = {
       },
       {
         title: 'SISTEMA DE COMBOS FLUIDOS',
-        accent: '#d42a3a',
+        accent: NEO.C.ink,
         bullets: [
           'Repita 3× a mesma direção com Leve ou Chute acertando o alvo.',
           'Destinos: → arremessa · ↓ derruba · ↑ sobe junto · ← troca de lado.',
@@ -376,23 +327,21 @@ const ControlsScreen = {
       this.drawPadCard(ctx, px, topY + gridH + gapY, w, padH, padStatus, U, false);
     }
 
-    if (typeof MenuFX !== 'undefined') {
-      MenuFX.footer(ctx, D, [['Enter / Esc', 'Voltar ao menu']], 'toque em qualquer lugar para voltar');
-    }
+    MenuFX.footer(ctx, D, [{ key: 'Esc', pad: 'B', ps: '○', label: 'Voltar' }, { key: 'Enter', pad: 'A', ps: '✕', label: 'Voltar' }], 'toque em qualquer lugar para voltar');
   },
 
   drawInfoCard(ctx, x, y, w, h, card, U, portrait) {
-    UI.panel(ctx, x, y, w, h, { accent: card.accent, border: 'rgba(242,184,75,0.24)', cut: 10 * U });
-    const pad = portrait ? 10 * U : 14 * U;
-    const tfs = Math.min(h * 0.16, portrait ? 13.5 * U : 18 * U);
-    UI.text(ctx, card.title, x + pad, y + pad + tfs * 0.42, tfs, '#ffe294', { font: FONT_UI, weight: '800', maxW: w - pad * 2 });
+    UI.panel(ctx, x, y, w, h, { accent: card.accent, sideBar: true, shadow: false, border: 'rgba(21,18,15,0.35)' });
+    const N = NEO.C, pad = portrait ? 12 * U : 18 * U;
+    const tfs = Math.min(h * 0.16, portrait ? 13.5 * U : 25 * U);
+    NEO.text(ctx, card.title, x + pad, y + pad + tfs * 0.42, tfs, N.ink, { fam: 'cond', weight: '800', track: 0.08, maxW: w - pad * 2 });
     const bodyY = y + pad + tfs * 1.35;
     const bodyH = h - (bodyY - y) - pad * 0.6;
 
     if (card.rows) {
       const rh = bodyH / card.rows.length;
-      const kh = Math.min(rh * 0.72, portrait ? 17 * U : 22 * U);
-      const lfs = kh * 0.56;
+      const kh = Math.min(rh * 0.62, portrait ? 18 * U : 32 * U);
+      const lfs = kh * 0.6;
       card.rows.forEach((row, rIdx) => {
         let rx = x + pad;
         const ry = bodyY + rIdx * rh + rh * 0.48;
@@ -400,23 +349,23 @@ const ControlsScreen = {
           if (rx > x + w - pad - 30 * U) break;
           const kw = UI.keycap(ctx, key, rx, ry - kh / 2, kh);
           rx += kw + 5 * U;
-          ctx.font = `600 ${Math.round(lfs)}px ${FONT_UI}`;
-          const dw = ctx.measureText(desc).width;
+          const dw = NEO.measure(ctx, desc, lfs * 1.05, 'body', '600');
           const maxRem = Math.max(20, x + w - pad - rx);
-          UI.text(ctx, desc, rx, ry, lfs, '#e8e6f2', { font: FONT_UI, weight: '600', maxW: maxRem });
+          NEO.text(ctx, desc, rx, ry, lfs * 1.05, N.ink2, { fam: 'body', weight: '600', maxW: maxRem });
           rx += Math.min(dw, maxRem) + (portrait ? 9 * U : 13 * U);
         }
       });
     } else if (card.bullets) {
-      const bfs = Math.min(bodyH / (card.bullets.length * 1.45), portrait ? 10.8 * U : 15 * U);
-      ctx.font = `600 ${Math.round(bfs)}px ${FONT_UI}`;
+      const bfs = Math.min(bodyH / (card.bullets.length * 1.6), portrait ? 11.5 * U : 22 * U);
+      ctx.font = NEO.font('body', '500', bfs);
       let cy = bodyY + bfs * 0.45;
       for (const b of card.bullets) {
         const lines = UI.wrap(ctx, b, w - pad * 2 - bfs * 1.2).slice(0, 2);
         if (cy + lines.length * bfs * 1.18 > y + h - 4 * U) break;
-        UI.text(ctx, '◆', x + pad, cy, bfs * 0.78, card.accent, { font: FONT_UI, weight: '800' });
+        ctx.fillStyle = card.accent;
+        ctx.fillRect(x + pad, cy - bfs * 0.22, bfs * 0.44, bfs * 0.44);
         lines.forEach((ln, li) => {
-          UI.text(ctx, ln, x + pad + bfs * 1.15, cy + li * bfs * 1.16, bfs, '#e6e4f0', { font: FONT_UI, weight: '600', maxW: w - pad * 2 - bfs * 1.2 });
+          NEO.text(ctx, ln, x + pad + bfs * 1.15, cy + li * bfs * 1.16, bfs, N.ink2, { fam: 'body', weight: '500', maxW: w - pad * 2 - bfs * 1.2 });
         });
         cy += lines.length * bfs * 1.22 + bfs * 0.22;
       }
@@ -424,12 +373,13 @@ const ControlsScreen = {
   },
 
   drawPadCard(ctx, x, y, w, h, statusText, U, portrait) {
-    UI.panel(ctx, x, y, w, h, { accent: '#b48cff', border: 'rgba(242,184,75,0.26)', cut: 10 * U });
-    const pad = portrait ? 10 * U : 14 * U;
-    const tfs = Math.min(h * 0.20, portrait ? 13 * U : 17.5 * U);
-    UI.text(ctx, 'CONTROLES · DUALSENSE & XBOX', x + pad, y + pad + tfs * 0.4, tfs, '#ffe294', { font: FONT_UI, weight: '800' });
+    const N = NEO.C;
+    UI.panel(ctx, x, y, w, h, { fill: N.ink, shadow: false, border: N.ink });
+    const pad = portrait ? 12 * U : 18 * U;
+    const tfs = Math.min(h * 0.20, portrait ? 13 * U : 24 * U);
+    NEO.text(ctx, 'CONTROLES · DUALSENSE & XBOX', x + pad, y + pad + tfs * 0.4, tfs, N.goldHi, { fam: 'cond', weight: '800', track: 0.08 });
     if (!portrait) {
-      UI.text(ctx, statusText, x + w - pad, y + pad + tfs * 0.4, tfs * 0.78, '#c6c4d6', { align: 'right', font: FONT_UI, weight: '600', maxW: w * 0.54 });
+      NEO.text(ctx, statusText, x + w - pad, y + pad + tfs * 0.4, tfs * 0.82, N.onInkSoft, { fam: 'body', weight: '500', align: 'right', maxW: w * 0.54 });
     }
     const map = [
       ['LEVE', PAD_LABELS.ps.L, PAD_LABELS.xbox.L],
@@ -445,12 +395,10 @@ const ControlsScreen = {
     const cw = (w - pad * 2) / map.length;
     map.forEach(([act, ps, xb], i) => {
       const cx = x + pad + i * cw + cw / 2;
-      const afs = Math.min(gh * 0.28, cw * 0.22, portrait ? 9.5 * U : 13 * U);
-      UI.text(ctx, act, cx, gy + gh * 0.2, afs, '#bdbbc9', { align: 'center', font: FONT_UI, weight: '700', maxW: cw - 4 });
-      const ph = Math.min(gh * 0.44, portrait ? 18 * U : 24 * U);
-      UI.pill(ctx, `${ps} · ${xb}`, cx - (cw * 0.86) / 2, gy + gh * 0.44, ph, 'rgba(36,33,52,0.95)', '#ffffff', {
-        w: cw * 0.86, border: 'rgba(180,140,255,0.42)', fontK: 0.54,
-      });
+      const afs = Math.min(gh * 0.28, cw * 0.22, portrait ? 10 * U : 19 * U);
+      NEO.text(ctx, act, cx, gy + gh * 0.2, afs, N.onInkSoft, { fam: 'cond', weight: '700', align: 'center', track: 0.08, maxW: cw - 4 });
+      const ph = Math.min(gh * 0.46, portrait ? 18 * U : 36 * U);
+      UI.pill(ctx, `${ps} · ${xb}`, cx - (cw * 0.86) / 2, gy + gh * 0.44, ph, N.paper, N.ink, { w: cw * 0.86, fontK: 0.56 });
     });
   },
 };

@@ -70,28 +70,35 @@ function drawShadow(ctx, S) {
   // escondido (S.hideK, gancho de apresentação da vista): a sombra some junto com o corpo
   if (S.hideK >= 0.99) return;
   const low = Math.max(S.fF[1], S.fB[1], S.hip[1], S.kF[1], S.kB[1]);
-  const h = Math.max(0, -low);
-  const s = clamp(1 - h / 340, 0.22, 1);
   const x = (S.fF[0] + S.fB[0] + S.hip[0] * 2) / 4;
+  // chão sob o corpo: 0, ou o topo de uma plataforma logo abaixo (src/fx/plataformas.js; sem plataforma é sempre 0)
+  const gy = typeof pltShadowY === 'function' ? pltShadowY(x, low) : 0;
+  const h = Math.max(0, gy - low);
+  const s = clamp(1 - h / 340, 0.22, 1);
   const spread = Math.abs(S.fF[0] - S.fB[0]);
   const rx = (34 * S.R.s + spread * 0.45) * s, ry = 7 * s + 1;
   ctx.fillStyle = `rgba(60,60,60,${0.3 * s * (1 - (S.hideK || 0))})`;
   ctx.beginPath();
-  ctx.ellipse(x, 3, rx, ry, 0, 0, TAU);
+  ctx.ellipse(x, gy + 3, rx, ry, 0, 0, TAU);
   ctx.fill();
 }
 
-function drawFigure(ctx, S, col, alpha = 1) {
-  const R = S.R;
+// a perna do palito que serve de base ao corpo próprio: recua meia espessura, para a ponta redonda não sobrar sob o calcanhar
+function baseLeg(k, ft, w) {
+  const dx = k[0] - ft[0], dy = k[1] - ft[1], u = Math.min(1, w / (Math.hypot(dx, dy) || 1));
+  return [ft[0] + dx * u, ft[1] + dy * u];
+}
+function drawFigure(ctx, S, col, alpha = 1, ownBody = false) {
+  const R = S.R, tip = (k, ft) => (ownBody ? baseLeg(k, ft, R.lw / 2) : ft);
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = col;
   ctx.fillStyle = col;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   strokeLine(ctx, [S.sh, S.eB, S.hB], R.lw);
-  strokeLine(ctx, [S.hip, S.kB, S.fB], R.lw);
+  strokeLine(ctx, [S.hip, S.kB, tip(S.kB, S.fB)], R.lw);
   strokeLine(ctx, [S.hip, S.neck], R.tw);
-  strokeLine(ctx, [S.hip, S.kF, S.fF], R.lw);
+  strokeLine(ctx, [S.hip, S.kF, tip(S.kF, S.fF)], R.lw);
   circle(ctx, S.head[0], S.head[1], R.hr);
   ctx.fill();
   ctx.globalAlpha = 1;
@@ -821,7 +828,7 @@ function drawFighter(ctx, view, S, env) {
     ctx.fillStyle = view.outline; circle(ctx, S.head[0], S.head[1], R.hr + ow / 2); ctx.fill();
     ctx.restore();
   }
-  drawFigure(ctx, S, col, vis);
+  drawFigure(ctx, S, col, vis, !!look.drawBody);
   if (look.robe) { drawSleeve(ctx, S, 'eB', 'hB', look.robe); drawRobe(ctx, S, look.robe); }
   drawAccessoryWrap(ctx, S, view);
   if (view.drawOver) view.drawOver(ctx, S, env);
@@ -843,4 +850,6 @@ function drawFighter(ctx, view, S, env) {
   if (W === 'ice') drawHandGlow(ctx, S, env.time, P[PX.glow], look.glowRGB);
   // (o brilho de gravidade do monge agora fica no desenho próprio dele: draw-monk.js)
   drawBodyZap(ctx, S, env.frame, P[PX.bz]);
+  // por cima de tudo do lutador (gancho da vista: sobreposição de depuração do motor 5.0)
+  if (view.drawTop) view.drawTop(ctx, S, env);
 }

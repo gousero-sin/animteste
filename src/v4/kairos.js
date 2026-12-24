@@ -8,8 +8,9 @@
 'use strict';
 
 const K4_WAVES = 5, K4_LIGHTS = 4;
-const K4_COST_SLOW = 9, K4_COST_DROP = 18;  // ms por quadro: acima disso reduz a resolução; depois desliga o pós
-const K4_SCALE_LOW = 0.55;
+const K4_COST_SLOW = 9, K4_COST_DROP = 18;  // ms por quadro: acima disso reduz a resolução; no último degrau, desliga o pós
+const K4_SCALES = [1, 0.75, 0.55];
+const K4_COPY_FREE = 2;      // ms: abaixo disso copiar a tela para a placa não pesa, e a tela pode ter mais pixels
 const K4_COST_SUSTAIN = 10;  // quadros seguidos acima do limite antes de reagir
 const K4_MANUAL = typeof location !== 'undefined' && /[?&]manual/.test(location.search); // capturas: GPU por software, sem adaptar
 const K4_GRADES = {
@@ -84,7 +85,7 @@ void main(){
 
 const Kairos = {
   gl: false, renderer: null, canvas: null, tex: null, mat: null, quadScene: null, quadCam: null,
-  W: 0, H: 0, scale: 1, slowN: 0, postOff: false,
+  W: 0, H: 0, scale: 1, best: 1, sized: 0, slowN: 0, postOff: false,
   waves: [], lights: [], blurs: [], chromas: [], blooms: [], grades: [], impactT: 0, ink: null, paper: null, grainK: 0,
   rig: null, mixer: null, clips: {}, handheld: null, time: 0,
 
@@ -104,6 +105,9 @@ const Kairos = {
       this.tex.minFilter = this.tex.magFilter = T.LinearFilter;
       this.tex.generateMipmaps = false;
       this.tex.colorSpace = T.NoColorSpace;
+      this.tex.premultiplyAlpha = true;   // a tela é opaca: a imagem é a mesma, e o Safari pula a conversão (16 ms viram 9)
+      this.shrunk = document.createElement('canvas');
+      this.shrunkCtx = this.shrunk.getContext('2d', { alpha: false });
       const waves = Array.from({ length: K4_WAVES }, () => new T.Vector4());
       const lights = Array.from({ length: K4_LIGHTS }, () => new T.Vector4());
       this.mat = new T.ShaderMaterial({
@@ -120,10 +124,15 @@ const Kairos = {
       this.quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       this.quadScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), this.mat));
       Debris.init(T);
+      if (typeof Relevo !== 'undefined') Relevo.init();
+      if (typeof MatrixView !== 'undefined') MatrixView.init();
       // compila agora: sem esse aquecimento o primeiro impacto da luta engasgaria
       r.compile(this.quadScene, this.quadCam);
       r.compile(Debris.scene, Debris.camera);
       this.gl = true;
+      // cópia de graça: tela mais nítida. Cópia cara (Safari): o pós, que só dura os instantes de impacto, já começa um
+      // degrau abaixo, para a cópia e o jogo caberem juntos nos 16,7 ms
+      if (!K4_MANUAL) { if (this.copyCost() < K4_COPY_FREE) Display.sharpen(); else this.scale = this.best = K4_SCALES[1]; }
     } catch (err) {
       console.warn('Kairos: WebGL indisponível, seguindo sem pós-processamento', err);
       this.gl = false;
@@ -237,6 +246,7 @@ const Kairos = {
   // ---------- respostas automáticas aos eventos da luta (valem para o elenco inteiro) ----------
   onEvent(e, G) {
     if (G.stage && G.stage.onEvent) G.stage.onEvent(e, G);
+    if (typeof Relevo !== 'undefined') Relevo.onEvent(e, G);
     switch (e.type) {
       case 'hit': this.onHit(e, G); break;
       case 'wallBounce':
@@ -304,9 +314,11 @@ const Kairos = {
       this.rig.zoom = this.rig.dutch = this.rig.panX = this.rig.panY = 0;
     }
     if (this.gl) Debris.reset();
+    if (typeof Relevo !== 'undefined') Relevo.reset();
+    if (typeof MatrixView !== 'undefined') MatrixView.reset();
   },
 
-  step(dt) { if (this.gl) Debris.step(dt); },
+  step(dt) { if (this.gl) Debris.step(dt); if (typeof Relevo !== 'undefined') Relevo.step(dt); if (typeof MatrixView !== 'undefined') MatrixView.step(dt, G); },
 
   // efeitos em tempo real: não desaceleram na câmera lenta
   tickReal(dt) {
@@ -334,10 +346,34 @@ const Kairos = {
 
   sizeTo(W, H) {
     const w = Math.max(2, Math.round(W * this.scale)), h = Math.max(2, Math.round(H * this.scale));
-    if (W !== this.srcW || H !== this.srcH) { this.srcW = W; this.srcH = H; this.tex.dispose(); }
-    if (w === this.W && h === this.H) return;
-    this.W = w; this.H = h;
+    if (w === this.W && h === this.H && this.scale === this.sized) return;
+    this.W = w; this.H = h; this.sized = this.scale;
+    this.shrunk.width = this.scale === 1 ? 1 : w; this.shrunk.height = this.scale === 1 ? 1 : h;
+    this.tex.image = this.scale === 1 ? Display.canvas : this.shrunk;
+    this.tex.dispose();
     this.renderer.setSize(w, h, false);
+  },
+
+  // a tela do quadro vai para a textura já no tamanho em que o pós é desenhado
+  copyScreen() {
+    if (this.scale !== 1) this.shrunkCtx.drawImage(Display.canvas, 0, 0, this.W, this.H);
+    this.tex.needsUpdate = true;
+  },
+
+  // ms para levar a tela à placa de vídeo. No Chromium é quase zero; no Safari o navegador para e espera a placa terminar
+  // o quadro, e o custo cresce com os pixels
+  copyCost() {
+    const ctx = Display.ctx, times = [];
+    this.sizeTo(Display.W, Display.H);
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? '#141418' : '#15151a';   // sem desenho novo o navegador reaproveita a cópia anterior
+      ctx.fillRect(0, 0, Display.W, Display.H);
+      const t0 = performance.now();
+      this.copyScreen();
+      this.renderer.initTexture(this.tex);
+      times.push(performance.now() - t0);
+    }
+    return Math.min(...times.slice(1));   // a primeira inclui criar a textura
   },
 
   loadUniforms(V, cam) {
@@ -398,7 +434,7 @@ const Kairos = {
     r.setScissorTest(false);
     r.autoClear = true;
     if (post) {
-      this.tex.needsUpdate = true;
+      this.copyScreen();
       this.loadUniforms(V, cam);
       r.render(this.quadScene, this.quadCam);
     } else r.clear();
@@ -427,7 +463,8 @@ const Kairos = {
     this.slowN = ms > (this.scale === 1 ? K4_COST_SLOW : K4_COST_DROP) ? this.slowN + 1 : 0;
     if (this.slowN < K4_COST_SUSTAIN) return;
     this.slowN = 0;
-    if (this.scale === 1) this.scale = K4_SCALE_LOW;
+    const next = K4_SCALES[K4_SCALES.indexOf(this.scale) + 1];
+    if (next) this.scale = next;
     else this.postOff = true;
   },
 };

@@ -77,7 +77,7 @@ test('identidade: motor 4.5, 49 golpes com nome, frases, braço de cada punho e 
 });
 
 test('corpo e caixa iguais aos de antes (rival padrão de testes alheios): hurtStand, escala, peso, pulo, recuos e vida', () => {
-  const antes = read('out/porte45/lava/antes/src/fighters/lava.js');
+  const antes = read('tests/fixtures/lava-antes.js');
   const m = /ready: (\{[^}]*\})/.exec(antes);
   const velho = new Function(`return ${m[1]}`)();
   const novo = C.lib.ready;

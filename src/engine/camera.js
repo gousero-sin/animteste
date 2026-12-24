@@ -5,6 +5,7 @@
 const CAM_MARGIN = 250;      // folga de cada lado dos lutadores (unidades do mundo)
 const CAM_MARGIN_TALL = 165; // a mesma folga na vista alta do celular em pé
 const CAM_HEADROOM = 225;    // folga acima do lutador mais alto (unidades do mundo)
+const CAM_EXTRA = 420;       // pontos extras de um lutador (cameraPoints) contam até essa distância dele
 
 // folga acima de um lutador. Opcional por personagem: CHARS[id].cameraHeadroom vale no ar (rampa nos primeiros 60 u de
 // altura); no chão, e para quem não declara o campo, é sempre CAM_HEADROOM.
@@ -24,12 +25,26 @@ const Camera = {
   over: null,   // { x, y, z (multiplicador de zoom relativo à altura), w (peso 0..1) }
   ready: false,
 
+  // a tela mudou de resolução com a mesma forma: o zoom (em pixels) acompanha e o enquadramento não pula
+  rescale(k) { this.s *= k; this.ps *= k; },
+
   frameFor(view, M) {
     const [A, B] = M.fighters;
-    const minX = Math.min(A.x, B.x), maxX = Math.max(A.x, B.x);
+    let minX = Math.min(A.x, B.x), maxX = Math.max(A.x, B.x);
     // antecipa a subida dos saltos para a câmera abrir antes de o lutador chegar ao topo
     const ya = A.y + Math.min(0, A.vy) * 0.2, yb = B.y + Math.min(0, B.vy) * 0.2;
-    const top = Math.min(ya - camHeadroom(A), yb - camHeadroom(B));
+    let top = Math.min(ya - camHeadroom(A), yb - camHeadroom(B));
+    // pontos extras que um lutador pede para enquadrar (CHAR_DEFS.<id>.cameraPoints(F) → [[x, y], ...]: uma peça que voou
+    // longe), até CAM_EXTRA além dele
+    for (const F of M.fighters) {
+      const C = CHARS[F.char], pts = C && C.cameraPoints ? C.cameraPoints(F) : null;
+      if (!pts) continue;
+      for (const p of pts) {
+        const x = clamp(p[0], F.x - CAM_EXTRA, F.x + CAM_EXTRA);
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        top = Math.min(top, Math.max(p[1], F.y - CAM_EXTRA) - 60);
+      }
+    }
     // vista alta (celular em pé): a faixa é estreita, então a folga dos lados encolhe e os lutadores crescem
     const margin = view.h > view.w ? CAM_MARGIN_TALL : CAM_MARGIN;
     const reqW = (maxX - minX) + margin * 2;

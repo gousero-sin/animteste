@@ -14,6 +14,10 @@ function aEnv(g, t, a, peak, d, hold = 0) {
   if (hold) g.gain.setValueAtTime(Math.max(0.0002, peak), t + a + hold);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + d);
 }
+// som com posição (Sound.place) anota até quando o último nó toca, para a cadeia espacial ser solta depois dele
+function aSpan(X, end) {
+  if (X.span && end > X.span.end) X.span.end = end;
+}
 function aOut(X, node, pan, dest) {
   if (pan && X.ac.createStereoPanner) {
     const p = X.ac.createStereoPanner();
@@ -45,6 +49,7 @@ function aNoise(X, t, dur, o, dest) {
   const len = dur + (o.hold || 0) + 0.3;
   src.start(t, X.R() * Math.max(0.01, X.nb.duration - len - 0.05));
   src.stop(t + len);
+  aSpan(X, t + len);
 }
 function aTone(X, t, o, dest) {
   const osc = X.ac.createOscillator();
@@ -65,6 +70,7 @@ function aTone(X, t, o, dest) {
   aOut(X, g, o.pan, dest);
   osc.start(t);
   osc.stop(t + a + (o.hold || 0) + d + 0.05);
+  aSpan(X, t + a + (o.hold || 0) + d + 0.05);
   return osc;
 }
 function makeIR(ac, secs, R) {
@@ -127,6 +133,7 @@ function pluck(X, t, f, g, opt = {}) {
   src.connect(body); body.connect(gg);
   aOut(X, gg, opt.pan || 0, opt.dest || X.mus);
   src.start(t);
+  aSpan(X, t + ks.buf.duration / ks.rate);
 }
 function don(X, t, g, big, dest) {
   const D = dest || X.mus;

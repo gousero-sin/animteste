@@ -1,431 +1,354 @@
-// Golpes de Tiamara, a Voz do Leviatã (dados) — a base: os toques de cajado, o chocalho, o cajado de duas mãos, a
-// estocada de conchas, o cajado que levanta, o joelho magro, a rasteira de túnica e os aéreos. Ela quase não bate: os
-// golpes de corpo são 15% mais fracos que a tabela. Os outros ficam em levi-special.js (especiais, supremo e IA),
-// levi-plus.js (direções, aéreos de ↓ e o combo neutro) e levi-combos.js (sequências).
+// Tiamara: a mecânica A NINHADA. O resto do kit: levi-plus.js (base, direções, etapa 2), levi-special.js (especiais, HD, HB,
+// aéreos especiais, supremo), levi-combos.js (os dez combos) e levi-extra.js (IA e cadastro).
 //
-// MECÂNICA DE ASSINATURA — A SERPENTE. Tudo é estado da simulação (determinístico), com o prefixo `lvt`:
-//  - ONDE ELA ESTÁ (F.lvtX, de −900 a 900), PARA ONDE VAI (F.lvtDir) e a VELOCIDADE (F.lvtV, 300 por segundo: atravessa o
-//    palco em 6 s). Bate na ponta e volta. Nunca para (mínimo 120). No começo do round sai de trás da Tiamara, indo para
-//    o rival. Nada debaixo do palco: os dois jogadores veem a sombra, a esteira, a barbatana e a régua da HUD.
-//  - SÓ TEM HITBOX QUANDO SOBE (Mordida, Arco, Dorso, Cauda, Olhar de Cima, a cabeça da Queda no Dorso), e nesse tempo
-//    também tem HURTBOX, desde o primeiro quadro que bate: cada subida é um projétil do palco (PROJ.lvt*) que acerta e,
-//    ao mesmo tempo, confere se um golpe ativo do rival (ou um projétil dele) pega o corpo exposto. Os dois no mesmo
-//    quadro é troca: a subida acerta neste quadro e a serpente afunda ferida no seguinte. A conferência roda no passo dos
-//    projéteis, depois dos dois lutadores andarem: o resultado é o mesmo com ela no slot 0 ou no 1.
-//  - SERPENTE FERIDA: acertada fora d'água, F.lvtHurtT = 300. Por 5 s ela some, os golpes de serpente são recusados
-//    (canStart, evento lvtNo com o motivo; a HUD diz SOZINHA) e os combos fluidos saem só de cajado (mesmos acertos, 20%
-//    menos dano pelo modHit). Depois ela volta por trás da Tiamara.
-//  - Enquanto está fora d'água (F.lvtUpT) ou mergulhando (Chamar para Perto, F.lvtDiveT), ela não nada e não aceita outra
-//    ordem. Num combo fluido ela vem por baixo até o rival e volta: a posição lvtX não muda (o nado para durante o combo).
-//  - Ninguém a posiciona, fora o ← especial (Chamar para Perto, recarga de 420). O Arco salta até a Tiamara e, depois de
-//    afundar ali, volta por baixo d'água até onde estava (na mesma velocidade, sem aceitar ordem): a posição não muda.
-//    Ela não bloqueia projétil nem empurra corpo.
+//  - F.lvtQ: a FILA das cabeças acordadas, [{ k, t, n }], no máximo três. Cada especial acorda a cabeça dele por 540 quadros;
+//    a quarta manda dormir a mais antiga. O eco usa a primeira da fila, que vai para o fim.
+//  - `lvtBoca` (poder 3D): uma cabeça que saiu para fazer algo. E.N é o pescoço: elos de tamanho FIXO (LVT_ELO). O pescoço
+//    não estica: ele SAI das costas dela, elo por elo, e volta (o número de elos muda, o tamanho não).
+//    Ela só acerta e só apanha quando está no plano da luta: no fundo e na frente, os golpes passam.
+//  - ECO: final de combo, H ou HF que ACERTA faz a próxima da fila morder 14 quadros depois.
+//  - `lvtNinho`: o gerente (sem corpo): tempo da fila, lentidão do Sal, veneno, puxão e a armadura do Coral, uma vez por
+//    quadro, depois dos dois lutadores. Vive só enquanto há o que contar.
 'use strict';
 
-const LVT_X_MAX = 900;                   // a serpente nada de −900 a 900
-const LVT_V0 = 300, LVT_V_MIN = 120;     // velocidade de base e a mínima (nunca para)
-const LVT_V_FAST = 520, LVT_V_SLOW = 120, LVT_REIN_T = 180;  // a Rédea: acelera ou freia por 3 s
-const LVT_HURT_T = 300;                  // serpente ferida: 5 s
-const LVT_ALONE_K = 0.8;                 // combo fluido só de cajado: 20% menos dano
-const LVT_BITE_WARN = 14, LVT_BITE_UP = 30, LVT_BITE_W = 90, LVT_BITE_H = 420;  // Mordida
-const LVT_ARC_V = 1500;                  // Arco: velocidade do salto
-const LVT_NEAR = 110, LVT_RIDE_H = 380;  // Dorso e Queda no Dorso: perto é 110 ou menos
-const LVT_CALL_T = 50, LVT_CALL_BACK = 260;  // Chamar para Perto
-const LVT_UNDER = 60;                    // "EMBAIXO DELE": rival a 60 ou menos da serpente
-const LVT_START_BACK = 90;               // no começo do round, atrás dela
-const LVT_RETURN_BACK = 120;             // voltando da ferida, atrás dela
-// golpes que precisam da serpente (recusados com ela ferida, fora d'água ou mergulhando)
-const LVT_SERP_MOVES = new Set(['SN', 'SF', 'SD', 'SB', 'JS', 'HD']);
-const LVT_FLUID = new Set(['LC', 'LCF', 'LCD', 'LCU', 'LCB', 'KC', 'KCF', 'KCD', 'KCU', 'KCB']);
-const LVT_PROJ = new Set(['lvtBite', 'lvtArc', 'lvtRide', 'lvtTail', 'lvtSpit', 'lvtHead']);
-
-// linhas de acerto do cajado e do corpo
-const LVT_STAFF = ['hF', 'tip'];
-const LVT_STAFF_SH = ['sh', 'hF', 'tip'];
-const LVT_BUTT = ['hF', 'butt'];
-const LVT_HAND = ['sh', 'eF', 'hF'];
-const LVT_LEG = ['kF', 'fF'];
-const LVT_LEG_HIP = ['hip', 'kF', 'fF'];
-const LVT_HEEL = ['kB', 'fB'];
-const LVT_HEEL_HIP = ['hip', 'kB', 'fB'];
+const LVT_SAL = 0, LVT_ABISMO = 1, LVT_VENENO = 2, LVT_TROVAO = 3, LVT_CORAL = 4;
+const LVT_MAX = 3, LVT_LIFE = 540, LVT_ECHO = 14, LVT_ELO = 34, LVT_ELOS = 19;
+const LVT_ROOT_X = -15, LVT_ROOT_Y = -100, LVT_REACH = 560;
+const LVT_SLOW = 0.8, LVT_SLOW_T = 90, LVT_PULL = 50, LVT_PULL_T = 10, LVT_POISON = 24, LVT_POISON_T = 120, LVT_ARMOR_T = 45;
+const LVT_ECHO_DMG = 18, LVT_FEAST_DMG = 22, LVT_HEAD_R = 38;
+// onde cada cabeça descansa quando está acordada (à frente dela, do chão para cima, profundidade)
+const LVT_SPOT = [[-34, -292, -70], [-140, -128, -150], [-124, -236, 78], [40, -312, -100], [-112, -150, 104]];
+const LVT_DOWN = new Set(['down', 'koDown']);
+const LVT_FAR = new Set(['down', 'ko', 'koDown', 'cine', 'cineVictim', 'grabbed', 'intro', 'victory', 'timeLose']);
 
 const lvtLim = () => ARENA.half - ARENA.wallPad;
+const lvtFoe = O => histAt(O, 0) || O;
+const lvtSide = (d, fb) => (d > 0 ? 1 : d < 0 ? -1 : fb);
+const lvtSm = u => { const v = mgClamp(u, 0, 1); return v * v * (3 - 2 * v); };
+
+MOVES.levi = {};
 
 // ---------- estado ----------
 function lvtInit(M, F) {
-  if (F.lvtRound === M.round) return;
+  if (F.lvtQ && F.lvtRound === M.round) return;
+  if (F.lvtQ) for (const E of mxOf(M, F.slot)) if (E.kind.startsWith('lvt') && E.kind !== 'lvtNinho') mxKill(M, E, 'round');
   F.lvtRound = M.round;
-  F.lvtX = clamp(F.x - F.face * LVT_START_BACK, -LVT_X_MAX, LVT_X_MAX);
-  F.lvtDir = F.face || 1; F.lvtV = LVT_V0;
-  F.lvtReinT = 0; F.lvtHurtT = 0; F.lvtDiveT = 0; F.lvtNoT = 0;
-  F.lvtUpT = 0; F.lvtUpN = 0; F.lvtUpK = ''; F.lvtUpX = F.lvtX; F.lvtUpX1 = F.lvtX; F.lvtUpH = 0;
-  F.lvtRideT = 0; F.lvtWounds = 0; F.lvtHomeT = 0; F.lvtHomeN = 0; F.lvtHomeX0 = F.lvtX; F.lvtHomeX1 = F.lvtX;
+  F.lvtQ = []; F.lvtSer = 0;
+  F.lvtSalt = 0; F.lvtPoison = 0; F.lvtPull = 0; F.lvtArmor = 0;   // sal, veneno e puxão são efeitos DELA no rival
+  F.lvtFell = 0; F.lvtHung = 0; F.lvtStar = 0; F.lvtDir = 0; F.lvtVf = -9; F.lvtVx0 = 0; F.lvtVtx = 0; F.lvtNested = 0;
+  if (!F.lvtCnt) F.lvtCnt = { wake: 0, echo: 0, echoHit: 0, feast: 0, nest: 0, hurt: 0 };
 }
-// por que a serpente não pode obedecer agora (null = pode)
-function lvtWhy(F) {
-  if (F.lvtHurtT > 0) return 'hurt';
-  if (F.lvtDiveT > 0) return 'dive';
-  if (F.lvtUpT > 0) return 'busy';
-  if (F.lvtHomeT > 0) return 'home';
-  return null;
+const lvtQueue = F => (F.lvtQ ? F.lvtQ.map(q => q.k) : []);
+const lvtIsAwake = (F, k) => !!F.lvtQ && F.lvtQ.some(q => q.k === k);
+function lvtOldest(F, sign) { let b = null; for (const q of F.lvtQ) if (!b || (q.n - b.n) * sign < 0) b = q; return b; }
+function lvtSleep(M, F, k, why) {
+  if (!lvtIsAwake(F, k)) return;
+  F.lvtQ = F.lvtQ.filter(q => q.k !== k);
+  emit(M, 'lvtSleep', F, { k, why, px: F.x, py: F.y - 120 });
 }
-const lvtInCombo = F => F.st === 'attack' && LVT_FLUID.has(F.mv);
-// a serpente sobe: o projétil do palco marca a dona como ocupada (a apresentação lê o tipo e a idade)
-function lvtExpose(F, kind, n, x, x1, h) {
-  F.lvtUpT = n; F.lvtUpN = n; F.lvtUpK = kind; F.lvtUpX = x; F.lvtUpX1 = x1 === undefined ? x : x1; F.lvtUpH = h || 0;
+// acorda (ou renova) a cabeça k: vai para o fim da fila
+function lvtWake(M, F, k) {
+  lvtInit(M, F);
+  const was = lvtIsAwake(F, k);
+  if (!was && F.lvtQ.length >= LVT_MAX) lvtSleep(M, F, lvtOldest(F, 1).k, 'cheia');
+  F.lvtQ = F.lvtQ.filter(q => q.k !== k).concat([{ k, t: LVT_LIFE, n: ++F.lvtSer }]);
+  F.lvtCnt.wake++;
+  lvtEnsure(M, F, M.fighters[1 - F.slot]);
+  emit(M, 'lvtWake', F, { k, was, px: F.x, py: F.y - 140 });
 }
-// volta por trás dela, indo para o rival
-function lvtBehind(F, back) {
-  F.lvtX = clamp(F.x - F.face * back, -LVT_X_MAX, LVT_X_MAX);
-  F.lvtDir = F.face || 1;
+const lvtNeeds = F => F.lvtQ.length > 0 || F.lvtSalt > 0 || F.lvtPoison > 0 || F.lvtPull > 0 || F.lvtArmor > 0;
+
+function lvtEnsure(M, F, O) {
+  if (lvtNeeds(F) && !mxFirst(M, F.slot, 'lvtNinho')) mxSpawn(M, F, O, 'lvtNinho');
 }
 
-// ---------- passo por quadro ----------
+// ---------- os efeitos de cada cabeça ----------
+function lvtEffect(M, F, O, k) {
+  lvtInit(M, F);
+  if (k === LVT_SAL) F.lvtSalt = LVT_SLOW_T;
+  else if (k === LVT_ABISMO) F.lvtPull = LVT_PULL_T;
+  else if (k === LVT_VENENO) F.lvtPoison = LVT_POISON_T;
+  else if (k === LVT_CORAL) F.lvtArmor = LVT_ARMOR_T;
+  lvtEnsure(M, F, O);
+  emit(M, 'lvtEffect', F, { k, target: O.slot, px: O.x, py: O.y - 100 });
+}
+// o acerto de uma mordida de eco da cabeça k (o Trovão atordoa 8 quadros a mais)
+const lvtHitOf = k => ({ dmg: LVT_ECHO_DMG, stun: 20 + (k === LVT_TROVAO ? 8 : 0), fx: 'lvtBite' + k });
+
+mxDefine('lvtNinho', {
+  life: 1e9, limit: 1,
+  step(M, F, O, E) {
+    E.x = F.x; E.y = F.y - 100;
+    lvtInit(M, F);
+    for (const q of F.lvtQ.slice()) if (--q.t <= 0) lvtSleep(M, F, q.k, 'tempo');
+    if (F.lvtArmor > 0) F.lvtArmor--;
+    const fight = M.phase === 'fight';
+    if (F.lvtSalt > 0) {
+      F.lvtSalt--;
+      O.moveK = O.moveT > 0 ? Math.min(O.moveK, LVT_SLOW) : LVT_SLOW; O.moveT = Math.max(O.moveT, 3);
+    }
+    if (F.lvtPull > 0) {
+      F.lvtPull--;
+      const dx = F.x - O.x, d = Math.abs(dx);
+      if (fight && d > 74 && !(O.inv > 0)) O.x = mgClamp(O.x + lvtSide(dx, 1) * Math.min(LVT_PULL / LVT_PULL_T, d - 74), -lvtLim(), lvtLim());
+    }
+    if (F.lvtPoison > 0) {
+      F.lvtPoison--;
+      if (fight && F.lvtPoison % (LVT_POISON_T / LVT_POISON) === 0 && O.hp > 1) O.hp -= 1;
+      if (F.lvtPoison % 24 === 0) emit(M, 'lvtDrip', F, { target: O.slot, px: O.x, py: O.y - 110 });
+    }
+    // cair no chão manda dormir a mais nova
+    const down = LVT_DOWN.has(F.st);
+    if (down && !F.lvtFell && F.lvtQ.length) lvtSleep(M, F, lvtOldest(F, -1).k, 'queda');
+    F.lvtFell = down ? 1 : 0;
+    if (!lvtNeeds(F)) mxKill(M, E, 'fim');
+  },
+});
+
+// ---------- o pescoço ----------
+const lvtRoot = F => [F.x + F.face * LVT_ROOT_X, F.y + LVT_ROOT_Y, 0];
+const lvtSpot = (F, k) => { const s = LVT_SPOT[k]; return [F.x + F.face * s[0], Math.min(-20, F.y + s[1]), s[2]]; };
+// O pescoço é uma curva só, de Bézier: sai da lombar para cima e para o lado da cabeça e chega nela por trás. Os dois
+// punhos da curva ATRASAM (H), e é esse atraso que dá o chicote. Os nós ficam a cada LVT_ELO de arco, contados da cabeça
+// para trás: a cabeça avança e mais pescoço sai das costas, sem esticar e sem dar nó.
+const lvtLean = (root, head) => mgClamp((head[0] - root[0]) / 90, -1, 1);
+function lvtGrip(root, head, side) {
+  const q = mxDist3(root, head), d = q * mgClamp(q / 230, 0.45, 1), hi = mgClamp((-20 - head[1]) / 110, 0, 1), up = 0.2 + 0.14 * hi;
+  return [
+    [root[0] - side * d * 0.12, root[1] - d * up, root[2] + (head[2] - root[2]) * 0.85],
+    [head[0] - side * d * 0.36, head[1] - d * 0.16 * (2 * hi - 1), head[2] + mgClamp(head[2] / 60, -1, 1) * d * 0.1],
+  ];
+}
+const lvtBez = (a, b, c, d, t) => {
+  const v = 1 - t, A = v * v * v, B = 3 * v * v * t, C = 3 * v * t * t, D = t * t * t;
+  return [a[0] * A + b[0] * B + c[0] * C + d[0] * D, a[1] * A + b[1] * B + c[1] * C + d[1] * D, a[2] * A + b[2] * B + c[2] * C + d[2] * D];
+};
+// nós a cada LVT_ELO por uma lista de pontos que vai da cabeça à raiz (o último elo é o que ainda está saindo)
+function lvtBeads(Q, root) {
+  const N = [Q[0]];
+  let last = Q[0];
+  for (let i = 1; i < Q.length && N.length < LVT_ELOS + 8; i++) {
+    let q = mxDist3(Q[i], last);
+    while (q >= LVT_ELO) { last = mxLerp3(last, Q[i], LVT_ELO / q); N.push(last); q = mxDist3(Q[i], last); }
+  }
+  if (mxDist3(last, root) < LVT_ELO * 0.07 && N.length > 3) N.pop();
+  N.push(root);
+  return N.reverse();
+}
+const LVT_BEZ_N = 15;
+function lvtThread(root, head, H) {
+  const Q = [];
+  for (let i = LVT_BEZ_N; i >= 0; i--) Q.push(lvtBez(root, H[0], H[1], head, i / LVT_BEZ_N));
+  return lvtBeads(Q, root);
+}
+// um quadro dos punhos: o de perto da cabeça vai junto com ela (m = quanto ela andou) e os dois seguem o lugar certo com
+// atraso, sem encurtar: punho curto é curva seca
+function lvtArm(p, h, g) { const a = mxDist3(p, h), b = mxDist3(p, g); return a < 1 ? g : mxLerp3(p, h, b / a); }
+function lvtSway(H, G, root, head, m) {
+  if (!H) return G;
+  const k = mgClamp(1 - (mxDist3(root, head) - 70) / 260, 0.46, 0.9);          // perto dela o pescoço é curto e responde na hora
+  return [lvtArm(root, mxLerp3(H[0], G[0], k), G[0]), lvtArm(head, mxLerp3([H[1][0] + m[0], H[1][1] + m[1], H[1][2] + m[2]], G[1], k), G[1])];
+}
+
+// ---------- uma cabeça em ação ----------
+// caminho: [[quadro, [x, y, z], forma], ...]; forma 's' suave (padrão), 'i' acelera (bote), 'o' freia
+function lvtAlong(K, t) {
+  if (t <= K[0][0]) return K[0][1].slice();
+  for (let i = 1; i < K.length; i++) if (t <= K[i][0]) {
+    const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), e = K[i][2];
+    return mxLerp3(K[i - 1][1], K[i][1], e === 'i' ? u * u : e === 'o' ? 1 - (1 - u) * (1 - u) : lvtSm(u));
+  }
+  return K[K.length - 1][1].slice();
+}
+function lvtMorde(M, F, O, k, mode, delay = 0, o = {}) {
+  lvtInit(M, F);
+  // a mesma cabeça já estava fora: continua de onde está
+  let from = null;
+  for (const E of mxOf(M, F.slot, 'lvtBoca')) if (E.c === k) { from = E; mxKill(M, E, 'troca'); }
+  return mxSpawn(M, F, O, 'lvtBoca', Object.assign({ k, mode, delay, H: from && from.H }, o));
+}
+// o alvo da mordida, sempre ao alcance do pescoço
+function lvtAim(F, x, y) {
+  const r = lvtRoot(F), dx = x - r[0], dy = y - r[1], d = mgHypot(dx, dy);
+  const k = d > LVT_REACH ? LVT_REACH / d : 1, lim = lvtLim() + 30;
+  return [mgClamp(r[0] + dx * k, -lim, lim), Math.min(-24, r[1] + dy * k), 0];
+}
+const LVT_BITES = {
+  // eco: recua no fundo (ou na frente), mira, e corta o plano no quadro 14
+  eco: { T: LVT_ECHO, on: 3, lock: 14, hold: 4, out: 14 },
+  // Ninhada Faminta: a mesma mordida, em sequência
+  fome: { T: 14, on: 3, lock: 12, hold: 5, out: 14 },
+  // Colo de Mãe: a resposta, curta
+  resposta: { T: 8, on: 3, lock: 7, hold: 5, out: 14 },
+};
+function lvtBiteStep(M, F, O, E) {
+  const B = LVT_BITES[E.mode], t = E.t - E.delay, T = B.T;
+  if (t <= 0) { E.goal = lvtSpot(F, E.c); return; }
+  if (t <= B.lock) {
+    // mira onde o rival vai estar no quadro da mordida
+    const Q = O, lead = (T - t) * DT * 0.7;
+    const y = Q.y < -6 ? Math.min(-40, Q.y - 84 + Q.vy * lead * 0.7) : -96, a = lvtAim(F, Q.x + Q.vx * lead, y);
+    E.tx = a[0]; E.ty = a[1];
+    if (t === 4) emit(M, 'lvtWarn', F, { k: E.c, mode: E.mode, px: E.tx, py: E.ty, n: T - 4 });
+  }
+  const s = lvtSpot(F, E.c), d = lvtSide(E.tx - F.x, F.face), z = s[2], up = -34;
+  if (t <= T) {
+    // recua, abre a boca, dá o bote pela profundidade dela
+    const back = [s[0] - d * 30, s[1] + up, z * 1.25], mid = [E.tx - d * 70, E.ty - 70, z * 0.9], w = Math.max(2, Math.round(T * 0.42));
+    E.goal = lvtAlong([[0, s], [w, back, 'o'], [T - 3, mid, 'i'], [T, [E.tx, E.ty, 0], 'o']], t);
+    E.jaw = lvtSm((t - w * 0.5) / (T * 0.4));
+  } else if (t <= T + B.hold) { E.goal = [E.tx + d * 6, E.ty + (t - T) * 2, 0]; E.jaw = Math.max(0.06, E.jaw - 0.42); } else {
+    const u = lvtSm((t - T - B.hold) / B.out); E.jaw = 0.05;
+    E.goal = mxLerp3([E.tx + d * 6, E.ty + B.hold * 2, 0], s, u); E.goal[2] = z * Math.min(1, u * 1.6);
+  }
+  E.on = t >= T && t < T + B.on; E.near = t >= T - 1 && t <= T + B.hold;
+  E.vx = d * 2;
+  if (t >= T + B.hold + B.out) mxKill(M, E, 'fim');
+}
+
+// os especiais escrevem o próprio passo em LVT_MODES (levi-special.js)
+const LVT_MODES = { eco: lvtBiteStep, fome: lvtBiteStep, resposta: lvtBiteStep };
+
+// o rival acertou a cabeça? só conta com ela no plano da luta
+function lvtHeadStruck(E, O) {
+  if (E.safe || E.abort || E.z > MX_SLAB || E.z < -MX_SLAB || O.st !== 'attack' || !O.mv) return false;
+  const ball = [[E.x, E.y, E.x, E.y, LVT_HEAD_R - 6]];
+  for (const h of moveOf(O).hits || []) {
+    const k = O.mf - h.f;
+    if (k < 0 || k >= h.n || !h.boxes) continue;
+    if (mxSliceHit(ball, h.boxes[k].map(b => worldBox(O, b)))) return true;
+  }
+  return false;
+}
+// recolhe: a cabeça volta para as costas sem morder
+function lvtAbort(E) { E.abort = 1; E.at = E.t; E.on = false; E.from = [E.x, E.y, E.z]; }
+
+mxDefine('lvtBoca', {
+  life: 260, hits: 1,
+  hit: { dmg: LVT_ECHO_DMG, stun: 20, bstun: 12, kb: [90, 0], akb: [70, -320], stop: 6, h: 'mid', fx: 'lvtBite0', sfx: 'lvtBite', chip: 2 },
+  init(M, F, O, E, o) {
+    const s = lvtSpot(F, o.k);
+    Object.assign(E, { c: o.k, mode: o.mode, delay: o.delay || 0, last: o.last ? 1 : 0, jaw: 0, on: false, near: false, safe: 0, abort: 0, at: 0, from: null, tx: O.x, ty: -96, spit: 0, dir: F.face, goal: s });
+    const r = lvtRoot(F);
+    E.H = o.H || lvtGrip(r, s, lvtLean(r, s));
+    E.N = lvtThread(r, s, E.H);
+    E.x = s[0]; E.y = s[1]; E.z = s[2];
+  },
+  step(M, F, O, E) {
+    const hurt = MX_HURT.has(F.st);
+    if (hurt && !E.on && !E.abort && !E.near && !E.free) lvtAbort(E);
+    if (E.abort) {
+      const u = (E.t - E.at) / 14;
+      E.goal = mxLerp3(E.from, lvtSpot(F, E.c), lvtSm(u)); E.jaw *= 0.7; E.on = false;
+      if (u >= 1) { mxKill(M, E, 'recolhida'); return; }
+    } else LVT_MODES[E.mode](M, F, O, E);
+    if (E.dead) return;
+    const g = E.goal, r = lvtRoot(F);
+    if (!E.trail) { E.H = lvtSway(E.H, lvtGrip(r, g, lvtLean(r, g)), r, g, [g[0] - E.x, g[1] - E.y, g[2] - E.z]); E.N = lvtThread(r, g, E.H); }
+    E.x = g[0]; E.y = g[1]; E.z = g[2];
+    if (lvtHeadStruck(E, O)) {
+      F.lvtCnt.hurt++;
+      lvtSleep(M, F, E.c, 'apanhou');
+      emit(M, 'lvtHeadHurt', F, { k: E.c, px: E.x, py: E.y, dir: lvtSide(E.x - O.x, 1) });
+      M.hitstop = Math.max(M.hitstop, 4);
+      lvtAbort(E);
+    }
+  },
+  active: E => E.on && !E.abort,
+  slice: E => mxSliceSphere([E.x, E.y, E.z], E.mode === 'abismo' ? LVT_HEAD_R - 14 : LVT_HEAD_R),
+  hitOf(M, F, O, E) {
+    const h = lvtHitOf(E.c);
+    if (E.mode === 'fome') return E.last ? { dmg: LVT_FEAST_DMG, stun: h.stun + 8, kb: [420, -360], akb: [380, -420], stop: 10, big: 1, fx: h.fx } : { dmg: LVT_FEAST_DMG, stun: h.stun + 10, kb: [20, 0], akb: [10, -260], stop: 6, fx: h.fx };
+    if (E.mode === 'resposta') return { dmg: 46, stun: h.stun + 6, kb: [440, -260], akb: [360, -380], stop: 10, big: 1, fx: h.fx };
+    return Object.assign(h, LVT_SP_HIT[E.mode]);
+  },
+  onContact(M, F, O, E, r) {
+    E.jaw = 0; E.bit = E.t;
+    // a entidade segue viva para o pescoço voltar (sem acertar de novo)
+    E.hits = 2; E.cd = 999;
+    if (r !== 'hit') return;
+    if (E.mode === 'eco') F.lvtCnt.echoHit++;
+    lvtEffect(M, F, O, E.c);
+  },
+});
+// troca de campos do acerto dos especiais que mordem (levi-special.js)
+const LVT_SP_HIT = {};
+
+// o eco: a primeira da fila morde e vai para o fim
+function lvtEcho(M, F, O) {
+  if (!F.lvtQ.length || O.hp <= 0) return;
+  const busy = new Set(mxOf(M, F.slot, 'lvtBoca').map(E => E.c)), q = F.lvtQ.find(w => !busy.has(w.k)) || F.lvtQ[0];
+  F.lvtQ = F.lvtQ.filter(w => w !== q).concat([q]);
+  F.lvtCnt.echo++;
+  lvtMorde(M, F, O, q.k, 'eco');
+  emit(M, 'lvtEcho', F, { k: q.k, target: O.slot, px: F.x, py: F.y - 140 });
+}
+
+// ---------- passo por quadro e ganchos ----------
 function lvtOnTick(M, F, O) {
   lvtInit(M, F);
-  if (F.lvtNoT > 0) F.lvtNoT--;
-  if (F.lvtRideT > 0) F.lvtRideT--;
-  if (F.lvtReinT > 0 && --F.lvtReinT === 0) { F.lvtV = LVT_V0; emit(M, 'lvtReinEnd', F, { px: F.lvtX }); }
-  if (F.lvtHurtT > 0 && --F.lvtHurtT === 0) {
-    lvtBehind(F, LVT_RETURN_BACK);
-    emit(M, 'lvtReturn', F, { px: F.lvtX, dir: F.lvtDir });
+  lvtEnsure(M, F, O);
+  if (F.y >= pisoY(F)) {
+    F.lvtHung = 0;
+    if (F.lvtStar) { F.lvtStar = 0; if (!MX_HURT.has(F.st)) mxSpawn(M, F, O, 'lvtEstrela'); }
   }
-  if (F.lvtDiveT > 0 && --F.lvtDiveT === 0) {
-    lvtBehind(F, LVT_CALL_BACK);
-    emit(M, 'lvtBack', F, { px: F.lvtX, dir: F.lvtDir });
-  }
-  // voltando do Arco por baixo d'água até onde estava
-  if (F.lvtHomeT > 0) {
-    const u = 1 - --F.lvtHomeT / F.lvtHomeN;
-    F.lvtX = lerp(F.lvtHomeX0, F.lvtHomeX1, u);
-    if (F.lvtHomeT === 0) emit(M, 'lvtHome', F, { px: F.lvtX, dir: F.lvtDir });
-  }
-  if (F.lvtUpT > 0 && --F.lvtUpT === 0) {
-    // o Arco afunda nela e volta por baixo para onde estava; o resto mergulha onde subiu
-    let px = F.lvtX;
-    if (F.lvtUpK === 'arc') {
-      px = clamp(F.lvtUpX1, -LVT_X_MAX, LVT_X_MAX);
-      F.lvtHomeX0 = px; F.lvtHomeX1 = F.lvtX; F.lvtX = px;
-      F.lvtHomeN = F.lvtHomeT = Math.max(1, F.lvtUpN);
-    }
-    emit(M, 'lvtSink', F, { px, k: F.lvtUpK });
-    F.lvtUpK = '';
-  }
-  F.lvtV = Math.max(LVT_V_MIN, F.lvtV);
-  // nada: só na luta, sem ordem pendente e fora dos combos fluidos (lá ela vem por baixo e volta para o mesmo lugar)
-  if (M.phase !== 'fight' || lvtWhy(F) || lvtInCombo(F)) return;
-  F.lvtX += F.lvtDir * F.lvtV * DT;
-  if (Math.abs(F.lvtX) > LVT_X_MAX) {
-    const s = sgn(F.lvtX);
-    F.lvtX = s * (2 * LVT_X_MAX - Math.abs(F.lvtX));
-    F.lvtDir = -s;
-    emit(M, 'lvtTurn', F, { px: F.lvtX, dir: F.lvtDir });
-  }
-  void O;
+  if (F.lvtStar && MX_HURT.has(F.st)) F.lvtStar = 0;
 }
-
-// ---------- a serpente ferida ----------
-// o corpo exposto (caixa no mundo) foi pego por um golpe ativo do rival ou por um projétil dele?
-function lvtStruck(M, owner, box) {
-  const O = M.fighters[1 - owner];
-  if (O.st === 'attack') {
-    const mv = moveOf(O);
-    if (mv) {
-      for (const h of mv.hits) {
-        if (O.hitMask & (1 << h.idx)) continue;
-        const k = O.mf - h.f;
-        if (k < 0 || k >= h.n) continue;
-        for (const b of h.boxes[k]) if (overlapBox(worldBox(O, b), box)) return true;
-      }
-    }
-  }
-  for (const P of M.projectiles) {
-    if (P.dead || P.owner !== O.slot || P.hold) continue;
-    const d = PROJ[P.type];
-    if (d.solid || (d.active && !d.active(P))) continue;
-    if (overlapBox(projBox(P), box)) return true;
-  }
+function lvtOnContact(M, A, D, r, h, p, P) {
+  if (P || r !== 'hit' || !h.lvtEco) return;
+  lvtInit(M, A);
+  lvtEcho(M, A, D);
+}
+const lvtCanStart = (M, F, id) => id !== 'JS' || !F.lvtHung;
+// o Colo de Mãe engole o golpe; a escama do Coral segura um
+function lvtAbsorb(M, D, A, h, p, P) {
+  if (!D.lvtQ || h.unblock) return false;
+  if (D.st === 'attack' && D.mv === 'HB' && D.mf >= LVT_NEST[0] && D.mf <= LVT_NEST[1]) { lvtNestHit(M, D, A, h, p, P); return true; }
+  if (D.lvtArmor > 0 && !h.cine && !isBlocking(D) && !D.armorT) { D.lvtArmor = 0; D.armorT = 1; }
   return false;
 }
-// ferida: some por 5 s; tudo o que estava fora d'água afunda
-// (a subida que levou o golpe, `keep`, ainda bate neste quadro: é troca; ela afunda no quadro seguinte)
-function lvtWound(M, F, x, keep) {
-  F.lvtHurtT = LVT_HURT_T; F.lvtWounds++;
-  F.lvtUpT = 0; F.lvtUpK = ''; F.lvtDiveT = 0; F.lvtReinT = 0; F.lvtV = LVT_V0; F.lvtHomeT = 0;
-  for (const P of M.projectiles) {
-    if (P.dead || P.owner !== F.slot || !LVT_PROJ.has(P.type)) continue;
-    if (P === keep) P.lvtKill = 1; else killProj(M, P, 'hurt');
-  }
-  emit(M, 'lvtHurt', F, { px: x, py: -120 });
+function lvtOnDefend(M, D, A, r) {
+  if (r !== 'armor') return;
+  const mv = D.st === 'attack' ? moveOf(D) : null;
+  if (!(mv && mv.armor && D.mf >= mv.armor[0] && D.mf <= mv.armor[1])) D.armorT = 0;
 }
-// confere a caixa do corpo exposto (chamado no passo do projétil, depois dos dois lutadores andarem). Devolve false
-// quando o projétil já afundou (ferida no quadro anterior): o passo dele para aí
-function lvtGuardBody(M, P, box) {
-  const F = M.fighters[P.owner];
-  if (P.lvtKill) { killProj(M, P, 'hurt'); return false; }
-  if (P.dead || F.lvtHurtT > 0 || M.phase !== 'fight' || !box) return !P.dead;
-  if (lvtStruck(M, P.owner, box)) lvtWound(M, F, box[0] + box[2] / 2, P);
-  return true;
-}
-
-// ---------- ganchos ----------
-function lvtCanStart(M, F, id, mv) {
-  lvtInit(M, F);
-  // a direção recusada não vira Mordida (a ↓ e a ← têm recarga)
-  if (id === 'SN' && (held(F, IN.DOWN) || held(F, backBit(F)))) return false;
-  // ↓ pesado sem serpente não vira o pesado de cajado
-  if (id === 'H' && held(F, IN.DOWN) && lvtWhy(F)) return false;
-  if (!LVT_SERP_MOVES.has(id)) return true;
-  const why = lvtWhy(F);
-  if (!why) return true;
-  // canStart é consultado a cada quadro para todo golpe: o aviso só sai quando o botão do golpe acabou de ser apertado
-  if (F.lvtNoT === 0 && M.phase === 'fight' && pressed(M, F, id === 'HD' ? IN.HEAVY : IN.SPECIAL, 1)) { F.lvtNoT = 24; emit(M, 'lvtNo', F, { why, id }); }
-  return false;
-}
-// combo fluido com a serpente ferida: só de cajado, 20% menos dano
-function lvtModHit(M, A, D, h, p, P) {
-  if (P || !(A.lvtHurtT > 0) || !LVT_FLUID.has(A.mv)) return h;
-  return Object.assign({}, h, { dmg: Math.round(h.dmg * LVT_ALONE_K), lvtAlone: true });
-}
-Object.assign(CHAR_DEFS.levi, { onTick: lvtOnTick, canStart: lvtCanStart, modHit: lvtModHit });
+Object.assign(LVT_DEF, {
+  onTick: lvtOnTick, onContact: lvtOnContact, canStart: lvtCanStart, absorbHit: lvtAbsorb, onDefend: lvtOnDefend,
+});
 
 // ---------- ajudas dos roteiros ----------
-// leva a Tiamara até (tx, ty) neste quadro, compensando a gravidade
-function lvtGoTo(F, tx, ty) {
-  const lim = lvtLim();
-  tx = clamp(tx, -lim, lim); ty = Math.min(0, ty);
-  F.vx = (tx - F.x) / DT;
-  F.vy = (ty - F.y) / DT - statsOf(F).gravity * F.grav * DT;
-}
-const LVT_HELD_ST = new Set(['hitstun', 'juggle']);
-// pode segurar: o primeiro acerto entrou e o rival ainda está atordoado
-const lvtCanHold = (F, O) => (F.hitMask & 1) && LVT_HELD_ST.has(O.st) && O.hp > 0;
-// segura o rival num ponto do mundo (o anel da serpente, a boca, a coluna)
-function lvtHoldAt(O, x, y, k, anim) {
-  if (O.st === 'hitstun') { setState(O, 'juggle'); O.stunT = 12; }
-  O.x = lerp(O.x, clamp(x, -lvtLim(), lvtLim()), k); O.y = Math.min(-2, lerp(O.y, y, k));
-  O.vx = 0; O.vy = 0; O.grav = 1; O.noPush = 1;
+const LVT_HELD = new Set(['hitstun', 'juggle']);
+const lvtCanHold = (F, O) => (F.hitMask & 1) && LVT_HELD.has(O.st) && O.hp > 0 && F.connected && F.confirmed;
+const lvtFloat = O => (O.slot === 1 ? -statsOf(O).gravity * O.grav * (O.st === 'juggle' ? 0.92 + O.juggle * 0.045 : 1) * DT : 0);
+const lvtFree = O => { O.noPush = 0; };
+// segura o rival numa posição relativa a ela (dx à frente, y do mundo ou null para deixar a altura dele)
+function lvtHold(F, O, dx, y, k) {
+  if (!lvtCanHold(F, O)) return false;
+  const Q = lvtFoe(O), lim = lvtLim();
+  O.x = Q.x + (mgClamp(F.x + F.face * dx, -lim, lim) - Q.x) * k; O.vx = 0; O.noPush = 1;
   O.stunT = Math.max(O.stunT, O.sf + 8);
-  if (anim && O.anim !== anim) playAnim(O, anim);
-}
-// segura o rival de pé onde está (atordoado e sem deslizar)
-function lvtPin(M, F, O, f, f0, f1, anim) {
-  if (f < f0 || f > f1 || !lvtCanHold(F, O)) return false;
-  if (O.y < -2) { lvtHoldAt(O, O.x, O.y, 0.4, anim || 'airHit'); return true; }
-  O.vx = 0; O.noPush = 1;
-  O.stunT = Math.max(O.stunT, O.sf + 8);
-  if (anim && O.anim !== anim) playAnim(O, anim);
-  if (f === f1) O.noPush = 0;
+  if (y !== null && O.st === 'juggle') { O.y = Math.min(pisoY(O) - 3, Q.y + (y - Q.y) * k); O.vy = lvtFloat(O); }
   return true;
 }
-// passa para o outro lado do rival entre f0 e f1, num arco de altura `arc`, terminando a `gap` dele (virada para ele)
-function lvtCross(M, F, O, f, f0, f1, gap, arc) {
-  if (f < f0 || f > f1) return;
-  if (f === f0) {
-    const side = sgn(O.x - F.x) || F.face, lim = lvtLim();
-    F.lvtPx0 = F.x;
-    // na parede não há espaço atrás dele: fica do lado de cá
-    F.lvtPx1 = Math.abs(O.x + side * gap) > lim - 4 ? F.x : O.x + side * gap;
-  }
-  const u = Ease.io((f - f0 + 1) / (f1 - f0 + 1));
-  lvtGoTo(F, lerp(F.lvtPx0, F.lvtPx1, u), -Math.sin(Math.PI * u) * (arc || 0));
-  F.noPush = 1;
-  if (f === f1) { F.vx = 0; F.noPush = 0; F.face = sgn(O.x - F.x) || F.face; }
+// segura de f0 a f1 a `gap` dela (as pausas entre os tempos do combo)
+function lvtKeep(F, O, f, f0, f1, gap, k, y = -24) { if (f < f0 || f > f1) return; lvtHold(F, O, gap, y, k || 0.35); if (f === f1) lvtFree(O); }
+// leva o corpo dela a (x, y) no fim do quadro (a gravidade que o integrate soma já sai descontada)
+function lvtGo(F, x, y) {
+  F.vx = (x - F.x) / DT;
+  F.vy = (Math.min(0, y) - F.y) / DT - (y < 0 || F.y < 0 ? statsOf(F).gravity * F.grav * DT : 0);
 }
-const lvtFaceO = (F, O) => { F.face = sgn(O.x - F.x) || F.face; };
-
-// ---------- poses de base ----------
-Object.assign(CHAR_DEFS.levi.poses, lvtPoses({
-  // toque de cajado: a ponta sai reta, a mão de trás ainda reza
-  lvtJabW: { hip: [-6, -68], ln: 0, hd: 6, hF: [12, 8], hB: [8, 4], fF: [18, 0], fB: [-20, 0], sa: -24, sg: 74 },
-  lvtJab: { hip: [10, -66], ln: 14, hd: -2, hF: [44, -6], hB: [10, 8], fF: [36, 0], fB: [-20, 0], sa: -6, sg: 58 },
-  lvtJabEnd: { hip: [8, -66], ln: 10, hd: 0, hF: [36, 0], hB: [8, 6], fF: [34, 0], fB: [-20, 0], sa: -12, sg: 62 },
-  // chocalho: o cajado sobe e a ponta de conchas desce em arco por cima
-  lvtRattleW: { hip: [-6, -68], ln: -6, hd: 4, hF: [10, -24], hB: [-10, 4], fF: [18, 0], fB: [-22, 0], sa: -140, sg: 52 },
-  lvtRattle: { hip: [12, -64], ln: 18, hd: -4, hF: [40, -2], hB: [-14, 12], fF: [38, 0], fB: [-20, 0], sa: 16, sg: 52 },
-  lvtRattleEnd: { hip: [10, -64], ln: 14, hd: 0, hF: [34, 10], hB: [-12, 12], fF: [36, 0], fB: [-20, 0], sa: 40, sg: 56 },
-  // cajado de duas mãos: as duas mãos lá em cima, o cajado atrás da cabeça; desce inteiro
-  lvtSmashW: { hip: [-10, -70], ln: -14, hd: 10, hF: [10, -48], hB: [-8, -40], fF: [18, 0], fB: [-26, 0], sa: -160, sg: 70, sb: 30, sbw: 1 },
-  lvtSmash: { hip: [16, -58], ln: 28, hd: -6, hF: [44, 0], hB: [26, -10], fF: [44, 0], fB: [-24, 0], sa: 12, sg: 74, sb: 34, sbw: 1, glow: 0.4 },
-  lvtSmashEnd: { hip: [14, -56], ln: 26, hd: -2, hF: [40, 14], hB: [22, 4], fF: [42, 0], fB: [-24, 0], sa: 34, sg: 74, sb: 34, sbw: 1 },
-  // estocada de conchas: recolhe o cajado no quadril e investe com as duas mãos
-  lvtThrustW: { hip: [-14, -60], ln: 10, hd: 4, hF: [4, 14], hB: [-14, 18], fF: [20, 0], fB: [-34, 0], sa: -4, sg: 96, sb: 50, sbw: 1 },
-  lvtThrust: { hip: [30, -56], ln: 30, hd: -10, hF: [48, -2], hB: [30, 4], fF: [64, 0], fB: [-26, -6], sa: -4, sg: 64, sb: 24, sbw: 1, glow: 0.5 },
-  lvtThrustEnd: { hip: [24, -58], ln: 22, hd: -6, hF: [40, 6], hB: [22, 10], fF: [58, 0], fB: [-28, 0], sa: 6, sg: 70, sb: 28, sbw: 1 },
-  // cajado que levanta: agacha com a ponta no chão e varre para cima
-  lvtLiftW: { hip: [-4, -46], ln: 22, hd: 6, hF: [30, 30], hB: [6, 26], fF: [24, 0], fB: [-26, 0], sa: 40, sg: 50 },
-  lvtLift: { hip: [8, -80], ln: -6, hd: -16, hF: [36, -36], hB: [-20, -10], fF: [30, 0], fB: [-20, -8], sa: -66, sg: 40, glow: 0.6 },
-  lvtLiftTop: { hip: [4, -84], ln: -12, hd: -20, hF: [22, -52], hB: [-24, -16], fF: [26, 0], fB: [-18, -10], sa: -100, sg: 50 },
-  // joelho magro: o joelho sobe por dentro da túnica e a canela estala para a frente
-  lvtKneeW: { hip: [-6, -72], ln: -4, hd: 6, hF: [22, 18], hB: [6, 6], fF: [20, -26], fB: [-18, 0], sa: -88, sg: 96 },
-  lvtKnee: { hip: [6, -76], ln: -14, hd: 2, hF: [18, 22], hB: [-16, 2], fF: [80, -46], fB: [-20, 0], sa: -96, sg: 96, glow: 0.2 },
-  lvtKneeEnd: { hip: [6, -74], ln: -6, hd: 4, hF: [20, 22], hB: [-10, 6], fF: [52, -20], fB: [-20, 0], sa: -92, sg: 96 },
-  // rasteira de túnica: o pé varre por baixo da barra, apoiada no cajado
-  lvtSweepW: { hip: [-6, -52], ln: 20, hd: 6, hF: [30, 22], hB: [-6, 20], fF: [24, 0], fB: [-28, 0], sa: -84, sg: 70 },
-  lvtSweep: { hip: [4, -38], ln: 34, hd: -2, hF: [30, 30], hB: [-26, 12], fF: [96, -4], fB: [-28, 0], sa: -82, sg: 56 },
-  // no ar
-  lvtAirStaffW: { hip: [0, -88], ln: -6, hd: 4, hF: [12, -26], hB: [-14, -10], fF: [16, -38], fB: [-10, -24], sa: -150, sg: 60 },
-  lvtAirStaff: { hip: [0, -86], ln: 22, hd: -6, hF: [42, 10], hB: [-24, 8], fF: [20, -36], fB: [-12, -18], sa: 34, sg: 56, glow: 0.3 },
-  lvtAirKickW: { hip: [0, -88], ln: 10, hd: 4, hF: [26, -8], hB: [-24, 4], fF: [12, -52], fB: [-10, -30], sa: -110, sg: 84 },
-  lvtAirKick: { hip: [0, -86], ln: -20, hd: 4, hF: [22, -10], hB: [-30, 4], fF: [80, -26], fB: [-12, -34], sa: -120, sg: 84 },
-  lvtAirHammerW: { hip: [0, -90], ln: -22, hd: 14, hF: [8, -50], hB: [-6, -44], fF: [18, -36], fB: [-12, -22], sa: -170, sg: 64, sb: 30, sbw: 1 },
-  lvtAirHammer: { hip: [0, -86], ln: 34, hd: -8, hF: [40, 18], hB: [24, 10], fF: [-10, -46], fB: [-28, -32], sa: 52, sg: 64, sb: 30, sbw: 1, glow: 0.7 },
-}));
-
-MOVES.levi = {
-  L1: {
-    name: 'Toque de Cajado', s: 5, a: 3, r: 12,
-    anim: [[0, 'ready'], [3, 'lvtJabW', 'o'], [5, { p: 'lvtJab', gh: 0.4 }, 'snap'], [8, 'lvtJab'], [13, 'lvtJabEnd', 'o'], [20, 'ready', 'sine']],
-    vel: [[0, 0], [3, 240], [6, 0]],
-    hits: [{ f: 5, n: 3, seg: LVT_STAFF, pad: 16, dmg: 28, stun: 18, bstun: 11, kb: [190, 0], stop: 4, h: 'high', fx: 'lvtTap', sfx: 'lvtTap' }],
-    ev: [[5, 'lvtTapFx']],
-    cancel: ['L2', 'K', 'HF', 'HU', 'S', 'X'], cw: [5, 15],
-  },
-  L2: {
-    name: 'Chocalho', s: 6, a: 4, r: 13,
-    anim: [[0, 'lvtJab'], [3, { p: 'lvtRattleW', gh: 0.2 }, 'o'], [6, { p: 'lvtRattle', gh: 0.6 }, 'snap'], [10, 'lvtRattle'], [15, 'lvtRattleEnd', 'o'], [23, 'ready', 'sine']],
-    vel: [[0, 0], [3, 260], [7, 0]],
-    hits: [{ f: 6, n: 4, seg: LVT_STAFF, pad: 20, dmg: 26, stun: 21, bstun: 12, kb: [220, 0], stop: 5, h: 'mid', fx: 'lvtShell', sfx: 'lvtRattle' }],
-    ev: [[3, 'lvtShake'], [6, 'lvtArcFx']],
-    cancel: ['H', 'HF', 'HU', 'K', 'S', 'X'], cw: [6, 17],
-  },
-  // as duas mãos lá em cima e o cajado inteiro desce: o único golpe dela com peso
-  H: {
-    name: 'Cajado de Duas Mãos', s: 12, a: 4, r: 21,
-    anim: [[0, 'ready'], [6, { p: 'lvtSmashW', gh: 0.1 }, 'o'], [10, { p: 'lvtSmashW', hip: [-12, -72], hF: [8, -52] }, 'sine'], [12, { p: 'lvtSmash', gh: 1 }, 'snap'], [16, 'lvtSmash'], [25, 'lvtSmashEnd', 'o'], [37, 'ready', 'sine']],
-    vel: [[0, 0], [9, -40], [11, 380], [15, 80], [18, 0]],
-    hits: [{ f: 12, n: 4, seg: [LVT_STAFF, LVT_HAND], pad: 22, dmg: 60, stun: 26, bstun: 17, kb: [400, 0], stop: 9, h: 'high', fx: 'lvtStaffFx', sfx: 'lvtStaff', big: 1 }],
-    ev: [[6, 'lvtShake'], [12, 'lvtSmashFx']],
-    cancel: ['S', 'X'], cw: [12, 29],
-  },
-  HF: {
-    name: 'Estocada de Conchas', s: 13, a: 6, r: 20,
-    anim: [[0, 'ready'], [8, { p: 'lvtThrustW', gh: 0.2 }, 'o'], [11, { p: 'lvtThrustW', hip: [-18, -58] }], [13, { p: 'lvtThrust', gh: 1 }, 'snap'], [19, 'lvtThrust'], [27, 'lvtThrustEnd', 'o'], [39, 'ready', 'sine']],
-    vel: [[0, 0], [10, 0], [12, 780], [18, 380], [22, 0]],
-    hits: [{ f: 13, n: 6, seg: LVT_STAFF_SH, pad: 20, dmg: 60, stun: 28, bstun: 16, kb: [840, -150], stop: 9, wb: true, h: 'mid', fx: 'lvtShell', sfx: 'lvtStaff', big: 1, chip: 4 }],
-    ev: [[11, 'lvtStepFx'], [13, 'lvtThrustFx']],
-    cancel: ['S', 'X'], cw: [13, 29],
-  },
-  // a ponta raspa o chão e sobe: lança
-  HU: {
-    name: 'Cajado que Levanta', s: 10, a: 5, r: 21,
-    anim: [[0, 'ready'], [5, { p: 'lvtLiftW', gh: 0.2 }, 'o'], [10, { p: 'lvtLift', gh: 0.9 }, 'snap'], [13, 'lvtLiftTop'], [16, { p: 'lvtLiftTop', gh: 0.3 }], [26, { p: 'lvtFall', gh: 0 }, 'o'], [36, 'ready', 'sine']],
-    vel: [[0, 0], [5, 200], [10, 0]],
-    hits: [{ f: 10, n: 5, seg: [LVT_STAFF, LVT_HAND], pad: 24, dmg: 50, stun: 34, bstun: 14, kb: [50, -1080], stop: 7, h: 'mid', fx: 'lvtStaffFx', sfx: 'lvtStaff', big: 1, jp: 0 }],
-    ev: [[5, 'lvtScrape'], [10, 'lvtLiftFx']],
-    jc: true, cancel: ['S', 'X'], cw: [10, 26],
-  },
-  K: {
-    name: 'Joelho Magro', s: 7, a: 4, r: 14,
-    anim: [[0, 'ready'], [4, 'lvtKneeW', 'o'], [7, { p: 'lvtKnee', gh: 0.5 }, 'snap'], [11, 'lvtKnee'], [16, { p: 'lvtKneeEnd', gh: 0 }, 'o'], [25, 'ready', 'sine']],
-    vel: [[0, 0], [3, 300], [8, 0]],
-    hits: [{ f: 7, n: 4, seg: LVT_LEG_HIP, pad: 20, dmg: 44, stun: 18, bstun: 13, kb: [360, 0], stop: 6, h: 'mid', fx: 'lvtTap', sfx: 'lvtTap' }],
-    ev: [[7, 'lvtRobeFx']],
-    cancel: ['H', 'HF', 'HU', 'S', 'X'], cw: [7, 19],
-  },
-  KD: {
-    name: 'Rasteira de Túnica', s: 8, a: 5, r: 17,
-    anim: [[0, 'ready'], [4, 'lvtSweepW', 'o'], [8, { p: 'lvtSweep', gh: 0.6 }, 'snap'], [13, 'lvtSweep'], [21, 'lvtSweepW', 'o'], [30, 'ready', 'sine']],
-    vel: [[0, 0], [4, 200], [9, 0]],
-    hits: [{ f: 8, n: 5, seg: LVT_LEG, pad: 20, dmg: 42, stun: 20, bstun: 12, kb: [190, 0], kd: true, stop: 6, h: 'low', fx: 'lvtSplash', sfx: 'lvtWake' }],
-    ev: [[8, 'lvtSweepFx']],
-    cancel: ['S', 'X'], cw: [8, 21],
-  },
-  JL: {
-    name: 'Cajado Caído', s: 5, a: 4, r: 11, air: true, landLag: 4,
-    anim: [[0, 'lvtFall'], [3, 'lvtAirStaffW', 'o'], [5, { p: 'lvtAirStaff', gh: 0.6 }, 'snap'], [9, { p: 'lvtAirStaff', gh: 0.3 }], [20, { p: 'lvtFall', gh: 0 }, 'sine']],
-    hits: [{ f: 5, n: 4, seg: LVT_STAFF, pad: 18, dmg: 30, stun: 18, kb: [200, -160], akb: [180, -320], stop: 4, h: 'high', fx: 'lvtTap', sfx: 'lvtTap' }],
-    ev: [[5, 'lvtTapFx']],
-    cancel: ['JK', 'JH', 'JS'], cw: [5, 16],
-  },
-  JK: {
-    name: 'Pé Leve', s: 6, a: 6, r: 11, air: true, landLag: 5,
-    anim: [[0, 'lvtFall'], [3, 'lvtAirKickW', 'o'], [6, { p: 'lvtAirKick', gh: 0.6 }, 'snap'], [12, { p: 'lvtAirKick', gh: 0.3 }], [23, { p: 'lvtFall', gh: 0 }, 'sine']],
-    hits: [{ f: 6, n: 6, seg: LVT_LEG_HIP, pad: 20, dmg: 38, stun: 20, kb: [300, -120], akb: [280, -320], stop: 5, h: 'high', fx: 'lvtTap', sfx: 'lvtTap' }],
-    ev: [[6, 'lvtRobeFx']],
-    cancel: ['JH', 'JS'], cw: [6, 18],
-  },
-  // o chocalho cai como martelo: as conchas batem e espalham água
-  JH: {
-    name: 'Chocalho Martelo', s: 8, a: 7, r: 13, air: true, landLag: 9,
-    anim: [[0, 'lvtFall'], [4, { p: 'lvtAirHammerW', gh: 0.2 }, 'o'], [8, { p: 'lvtAirHammer', gh: 0.9 }, 'snap'], [15, { p: 'lvtAirHammer', gh: 0.4 }], [28, { p: 'lvtFall', gh: 0 }, 'sine']],
-    impulse: [[8, 420, 120]],
-    hits: [{ f: 8, n: 7, seg: [LVT_STAFF, LVT_HAND], pad: 22, dmg: 52, stun: 22, kb: [240, -200], akb: [160, 880], gb: true, stop: 8, h: 'high', fx: 'lvtShell', sfx: 'lvtRattle', big: 1 }],
-    ev: [[4, 'lvtShake'], [8, 'lvtSmashFx']],
-  },
-};
-
-// ---------- a serpente que sobe: projéteis do palco ----------
-// Cada subida é um projétil no ponto da serpente (`worldOut`: a posição já é a do mundo). Ele bate na janela dele e,
-// enquanto ela está fora d'água, confere a caixa do corpo contra os golpes do rival (lvtGuardBody).
-const LVT_PDEF = { worldOut: true, noClash: true, noReflect: true, pierce: true };
-// Mordida: a esteira ferve 14 quadros; ela sobe reta (90 de largura, 420 de altura) e fica 30 quadros exposta
-PROJ.lvtBite = Object.assign({}, LVT_PDEF, {
-  life: LVT_BITE_WARN + LVT_BITE_UP, hits: 9, rehit: 99,
-  hit: { dmg: 62, stun: 36, bstun: 14, kb: [40, -1120], akb: [40, -1020], stop: 9, h: 'mid', fx: 'lvtBite', sfx: 'lvtBite', big: 1, chip: 6 },
-  box: P => [P.x - LVT_BITE_W / 2, -LVT_BITE_H, LVT_BITE_W, LVT_BITE_H],
-  init(M, P, F) { P.x = F.lvtX; P.y = 0; P.vx = 0; P.face = F.face; lvtExpose(F, 'bite', LVT_BITE_WARN + LVT_BITE_UP, P.x); emit(M, 'lvtWarn', F, { px: P.x, n: LVT_BITE_WARN }); },
-  step(M, P) { lvtGuardBody(M, P, P.t > LVT_BITE_WARN ? [P.x - 50, -380, 100, 380] : null); },
-  active: P => !P.dead && P.t > LVT_BITE_WARN && P.t <= LVT_BITE_WARN + 8,
-});
-// Arco: salta do ponto dela até a Tiamara, a 1500 por segundo, num arco baixo; 50 em tudo no caminho. Afunda nela e volta
-// por baixo d'água até onde estava (lvtHomeT, no lvtOnTick)
-PROJ.lvtArc = Object.assign({}, LVT_PDEF, {
-  life: 60, hits: 1,
-  hit: { dmg: 50, stun: 30, bstun: 14, kb: [300, -520], akb: [280, -560], stop: 8, h: 'mid', fx: 'lvtSplash', sfx: 'lvtArc', big: 1, chip: 5 },
-  box: P => [P.x - 60, P.y - 80, 120, 150],
-  init(M, P, F) {
-    P.x0 = F.lvtX; P.x1 = clamp(F.x, -LVT_X_MAX, LVT_X_MAX); P.x = P.x0; P.y = -40;
-    const d = Math.abs(P.x1 - P.x0);
-    P.n = Math.max(8, Math.round(d / LVT_ARC_V * 60)); P.h = 90 + d * 0.12; P.life = P.n + 1;
-    P.face = sgn(P.x1 - P.x0) || F.face; P.vx = P.face * LVT_ARC_V;
-    lvtExpose(F, 'arc', P.n, P.x0, P.x1, P.h);
-  },
-  step(M, P) {
-    if (P.lvtKill) { lvtGuardBody(M, P); return; }
-    const u = Math.min(1, P.t / P.n), px = P.x, py = P.y;
-    P.x = lerp(P.x0, P.x1, u); P.y = -(40 + Math.sin(Math.PI * u) * P.h);
-    P.vx = (P.x - px) / DT || P.face; P.vy = (P.y - py) / DT;
-    lvtGuardBody(M, P, [P.x - 60, P.y - 60, 120, 120]);
-  },
-  active: P => !P.dead && P.t < P.n,
-});
-// Dorso: o corpo dela sobe embaixo da Tiamara (só a hurtbox: quem bate é o cajado dela)
-PROJ.lvtRide = Object.assign({}, LVT_PDEF, {
-  life: 30, hits: 0,
-  init(M, P, F) { P.x = F.x; P.y = 0; lvtExpose(F, 'ride', 30, F.x); },
-  step(M, P) {
-    if (P.lvtKill) { lvtGuardBody(M, P); return; }
-    const F = M.fighters[P.owner], top = Math.min(-60, F.y + 10);
-    if (P.t < 18) P.x = F.x;
-    lvtGuardBody(M, P, [P.x - 50, top, 100, -top]);
-  },
-  active: () => false,
-});
-// Cauda: varre o chão 200 para cada lado do ponto da serpente, baixo, com quique
-PROJ.lvtTail = Object.assign({}, LVT_PDEF, {
-  life: 26, hits: 9, rehit: 99,
-  hit: { dmg: 58, stun: 30, bstun: 14, kb: [160, -560], akb: [160, -560], gb: true, stop: 8, h: 'low', fx: 'lvtTail', sfx: 'lvtTail', big: 1, chip: 4 },
-  box: P => [P.x - 200, -86, 400, 86],
-  init(M, P, F) { P.x = F.lvtX; P.y = 0; P.vx = 0; P.face = F.face; lvtExpose(F, 'tail', 26, P.x); },
-  step(M, P) { lvtGuardBody(M, P, P.t > 4 ? [P.x - 200, -90, 400, 90] : null); },
-  active: P => !P.dead && P.t > 4 && P.t <= 11,
-});
-// Olhar de Cima: a cabeça aparece e cospe um jato vertical fino (altura 600)
-PROJ.lvtSpit = Object.assign({}, LVT_PDEF, {
-  life: 26, hits: 9, rehit: 99,
-  hit: { dmg: 36, stun: 24, bstun: 12, kb: [60, -760], akb: [60, -720], stop: 6, h: 'mid', fx: 'lvtSpitFx', sfx: 'lvtSpit', chip: 3 },
-  box: P => [P.x - 24, -600, 48, 600],
-  init(M, P, F) { P.x = F.lvtX; P.y = 0; P.vx = 0; P.face = F.face; lvtExpose(F, 'spit', 26, P.x); },
-  step(M, P) { lvtGuardBody(M, P, P.t > 6 ? [P.x - 40, -120, 80, 120] : null); },
-  active: P => !P.dead && P.t > 6 && P.t <= 13,
-});
-// a cabeça da Queda no Dorso: sobe embaixo de onde ela quicou
-PROJ.lvtHead = Object.assign({}, LVT_PDEF, {
-  life: 22, hits: 9, rehit: 99,
-  hit: { dmg: 44, stun: 30, bstun: 13, kb: [80, -900], akb: [80, -880], stop: 7, h: 'mid', fx: 'lvtBite', sfx: 'lvtBite', big: 1, chip: 4 },
-  box: P => [P.x - 55, -240, 110, 240],
-  init(M, P, F) { P.x = F.lvtX; P.y = 0; P.vx = 0; P.face = F.face; lvtExpose(F, 'head', 22, P.x); },
-  step(M, P) { lvtGuardBody(M, P, [P.x - 50, -220, 100, 220]); },
-  active: P => !P.dead && P.t <= 7,
-});
+// troca de lado, de f0 a f1, num arco de altura `peak` (0 = dá a volta andando); na parede fica do lado de cá
+function lvtCross(M, F, O, f, f0, f1, gap, peak) {
+  if (f < f0 || f > f1) return;
+  const lim = lvtLim();
+  if (f === f0 || F.lvtVf !== f - 1) {
+    const Q = lvtFoe(O), side = lvtSide(Q.x - F.x, F.face);
+    let tx = Q.x + side * gap;
+    if (Math.abs(tx) > lim) tx = Q.x - side * gap;
+    F.lvtVx0 = F.x; F.lvtVtx = mgClamp(tx, -lim, lim);
+  }
+  F.lvtVf = f;
+  const u = (f - f0 + 1) / (f1 - f0 + 1);
+  lvtGo(F, F.lvtVx0 + (F.lvtVtx - F.lvtVx0) * lvtSm(u), -peak * 4 * u * (1 - u));
+  if (f === f1) F.face = lvtSide(lvtFoe(O).x - F.x, -F.face);
+}

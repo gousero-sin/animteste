@@ -35,6 +35,9 @@ for (const id of ['reaper', 'monk']) {
   });
 }
 
+// queda num quadro só que nenhuma velocidade dá (a mais rápida anda uns 40): é o golpe que pôs o corpo no chão
+const SCRIPT_DROP = 500;
+
 function step(match, view, inputs = [0, 0]) {
   S.stepMatch(match, inputs);
   view.step(match.fighters[0], match.hitstop > 0);
@@ -82,7 +85,9 @@ for (const id of ['reaper', 'storm', 'ice', 'ninja', 'monk']) {
   });
 }
 
-for (const [id, move] of [['reaper', 'SN'], ['storm', 'X']]) {
+// quem larga a arma hoje: a Carreira de Cova do Ceifador (a foice cai de ponta à frente dele) e a Chave Lançada do Mestre
+// dos Portais. No porte 4.5 a foice deixou de ser atirada no especial e a lança da Tempestade não sai mais da mão
+for (const [id, move] of [['reaper', 'KCF'], ['gate', 'SN'], ['gate', 'SU']]) {
   test(`${id} esconde a arma ao lançar e a recupera depois`, () => {
     const { match, F, view } = fighter(id);
     match.fighters[1].x = 900;
@@ -99,6 +104,22 @@ for (const [id, move] of [['reaper', 'SN'], ['storm', 'X']]) {
     assert.ok(restored, `${id}: arma deveria reaparecer após o lançamento`);
   });
 }
+
+test('reaper e storm: fora da Carreira de Cova, a arma nunca some da mão num golpe', () => {
+  for (const [id, except] of [['reaper', ['KCF']], ['storm', []]]) {
+    for (const [slot, move] of Object.entries(S.CHARS[id].moves)) {
+      if (except.includes(slot)) continue;
+      const { match, F, view } = fighter(id);
+      match.fighters[1].x = 900;
+      if (move.air) { F.y = -300; F.st = 'air'; F.anim = 'fall'; F.aseq++; }
+      S.startMove(match, F, slot, 0);
+      for (let i = 0; i < move.total + 20; i++) {
+        step(match, view);
+        assert.ok(view.S.tip && view.S.butt, `${id}.${slot} quadro ${i}: a arma sumiu`);
+      }
+    }
+  }
+});
 
 for (const id of ['reaper', 'storm', 'ice', 'ninja', 'monk']) {
   test(`${id} executa todos os golpes no motor 3.0 com corpo e arma estáveis`, () => {
@@ -120,9 +141,11 @@ for (const id of ['reaper', 'storm', 'ice', 'ninja', 'monk']) {
         view.step(F, false);
         assertFiniteSkeleton(view, `${id}.${slot} quadro 0`);
         const seenFrames = new Set([0]);
-        let lastFrame = 0, landed = false;
+        let lastFrame = 0, landed = false, dropped = false;
         for (let i = 0; i < move.total + 10; i++) {
+          const y0 = F.y;
           step(match, view);
+          if (F.y - y0 > SCRIPT_DROP) dropped = true;
           assertFiniteSkeleton(view, `${id}.${slot} quadro ${i}`);
           if (F.mv !== slot) { landed = match.events.some(e => e.type === 'land' && e.slot === 0); break; }
           lastFrame = Math.max(lastFrame, F.mf);
@@ -132,8 +155,9 @@ for (const id of ['reaper', 'storm', 'ice', 'ninja', 'monk']) {
         for (let f = 0; f <= lastFrame; f++) {
           assert.ok(seenFrames.has(f), `${slot}: quadro ${f} não foi apresentado`);
         }
-        // Alguns golpes de chão saltam e terminam no pouso por definição (landEnds).
-        const endedOnLanding = !move.air && move.landEnds && landed;
+        // Alguns golpes de chão saltam e terminam no pouso por definição (landEnds). No ar, daquela altura, só pousa
+        // quem o próprio golpe leva ao chão de uma vez (o Cair na Sombra do ninja), e só depois do preparo.
+        const endedOnLanding = move.landEnds && landed && (!move.air || (dropped && lastFrame >= move.s - 1));
         assert.ok(lastFrame >= move.total - 2 || endedOnLanding,
           `${slot}: terminou cedo no quadro ${lastFrame} de ${move.total}`);
       } catch (error) {

@@ -1,0 +1,45 @@
+{
+  "id": "recife",
+  "nome": "Recife na Maré Baixa",
+  "music": {
+    "caption": "instrumental fighting game stage theme, tropical percussion fighting theme, marimba and steel drum melody, congas and shakers, bright reef at low tide, energetic, clean mix, loopable, no vocals",
+    "bpm": 126,
+    "keyscale": "G major",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "mare",
+      "prompt": "gentle waves lapping over rocky tide pools, water trickling, distant surf, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.55
+    }
+  ],
+  "events": [
+    {
+      "name": "gaivota",
+      "prompt": "seagull calling near the beach, no music",
+      "seconds": 4,
+      "every": [
+        14,
+        28
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "onda",
+      "prompt": "single small wave splashing over reef rocks, no music",
+      "seconds": 5,
+      "every": [
+        9,
+        20
+      ],
+      "gain": 0.4
+    }
+  ]
+}

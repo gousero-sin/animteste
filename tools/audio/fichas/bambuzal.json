@@ -1,0 +1,45 @@
+{
+  "id": "bambuzal",
+  "nome": "Bambuzal sob Chuva",
+  "music": {
+    "caption": "instrumental fighting game stage theme, wuxia bamboo forest theme, shakuhachi-like bamboo flute, guqin plucks, soft taiko and wood blocks, A minor pentatonic, rainy bamboo grove, focused and tense, clean mix, loopable, no vocals",
+    "bpm": 124,
+    "keyscale": "A minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "chuva",
+      "prompt": "steady rain falling on bamboo leaves in a dense forest, water dripping, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.6
+    }
+  ],
+  "events": [
+    {
+      "name": "bambu",
+      "prompt": "tall bamboo stalks knocking together in the wind, no music",
+      "seconds": 4,
+      "every": [
+        10,
+        22
+      ],
+      "gain": 0.45
+    },
+    {
+      "name": "trovao",
+      "prompt": "distant soft thunder roll, no music",
+      "seconds": 7,
+      "every": [
+        20,
+        36
+      ],
+      "gain": 0.4
+    }
+  ]
+}

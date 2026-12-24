@@ -12,73 +12,81 @@ const PRP_FLOOR_BOUNCE = 0.36;
 const PRP_WALL_BOUNCE = 0.52;
 const PRP_HIT_SPEED = 240;
 
-// Catálogo de objetos por cenário (todos os 11 cenários).
-// Campos: kind, name, w, h, metal (controlável com bônus magnético), mat ('metal'|'stone'|'wood'|'ceramic'|'crystal'), mass, dmg, hp.
+// teto de usos do item na mão (src/engine/itens.js): golpes de quem golpeia, defesas de quem defende; o resto é uso único
+function prpItemUses(sp) {
+  if (sp.use === 'swing' || sp.use === 'shield') return Math.min(5, Math.max(3, 2 + sp.hp + (sp.metal ? 1 : 0)));
+  return 1;
+}
+
+// Catálogo de objetos por cenário (todos os 13 cenários).
+// Campos: kind, name, w, h, metal (controlável com bônus magnético), mat ('metal'|'stone'|'wood'|'ceramic'|'crystal'), mass, dmg, hp,
+// use (item na mão, src/engine/itens.js: 'throw' arremessa, 'swing' golpeia, 'shield' defende, 'trap' arma no chão) e,
+// nas armadilhas, trap ('boom' explode, 'fire' incendeia).
 const STAGE_PROPS = {
   temple: [
-    { kind: 'templeLantern', name: 'Lanterna de Pedra', w: 42, h: 64, metal: true, mat: 'stone', mass: 1.1, dmg: 22, hp: 2 },
-    { kind: 'templeUrn', name: 'Vaso do Templo', w: 38, h: 52, metal: false, mat: 'ceramic', mass: 0.85, dmg: 18, hp: 1 },
-    { kind: 'templeBrazier', name: 'Incensário de Bronze', w: 46, h: 48, metal: true, mat: 'metal', mass: 1.15, dmg: 24, hp: 2 },
+    { kind: 'templeLantern', name: 'Lanterna de Pedra', w: 42, h: 64, metal: true, mat: 'stone', mass: 1.1, dmg: 22, hp: 2, use: 'swing' },
+    { kind: 'templeUrn', name: 'Vaso do Templo', w: 38, h: 52, metal: false, mat: 'ceramic', mass: 0.85, dmg: 18, hp: 1, use: 'throw' },
+    { kind: 'templeBrazier', name: 'Incensário de Bronze', w: 46, h: 48, metal: true, mat: 'metal', mass: 1.15, dmg: 24, hp: 2, use: 'trap', trap: 'fire' },
   ],
   storm: [
-    { kind: 'stormRod', name: 'Para-raios Partido', w: 28, h: 74, metal: true, mat: 'metal', mass: 0.95, dmg: 24, hp: 2 },
-    { kind: 'stormCrate', name: 'Caixa Ferrada', w: 50, h: 48, metal: true, mat: 'wood', mass: 1.0, dmg: 20, hp: 2 },
-    { kind: 'stormRock', name: 'Rocha do Penhasco', w: 46, h: 40, metal: false, mat: 'stone', mass: 1.2, dmg: 22, hp: 2 },
+    { kind: 'stormRod', name: 'Para-raios Partido', w: 28, h: 74, metal: true, mat: 'metal', mass: 0.95, dmg: 24, hp: 2, use: 'swing' },
+    { kind: 'stormCrate', name: 'Caixa Ferrada', w: 50, h: 48, metal: true, mat: 'wood', mass: 1.0, dmg: 20, hp: 2, use: 'shield' },
+    { kind: 'stormRock', name: 'Rocha do Penhasco', w: 46, h: 40, metal: false, mat: 'stone', mass: 1.2, dmg: 22, hp: 2, use: 'throw' },
   ],
   lava: [
-    { kind: 'lavaIngot', name: 'Lingote Incandescente', w: 48, h: 34, metal: true, mat: 'metal', mass: 1.25, dmg: 26, hp: 2 },
-    { kind: 'lavaBasalt', name: 'Bloco de Basalto', w: 48, h: 44, metal: false, mat: 'stone', mass: 1.25, dmg: 22, hp: 2 },
-    { kind: 'lavaChain', name: 'Âncora de Forja', w: 44, h: 52, metal: true, mat: 'metal', mass: 1.3, dmg: 25, hp: 2 },
+    { kind: 'lavaIngot', name: 'Lingote Incandescente', w: 48, h: 34, metal: true, mat: 'metal', mass: 1.25, dmg: 26, hp: 2, use: 'trap', trap: 'fire' },
+    { kind: 'lavaBasalt', name: 'Bloco de Basalto', w: 48, h: 44, metal: false, mat: 'stone', mass: 1.25, dmg: 22, hp: 2, use: 'throw' },
+    { kind: 'lavaChain', name: 'Âncora de Forja', w: 44, h: 52, metal: true, mat: 'metal', mass: 1.3, dmg: 25, hp: 2, use: 'swing' },
   ],
   abismo: [
-    { kind: 'abismoCrystal', name: 'Cristal do Abismo', w: 38, h: 64, metal: false, mat: 'crystal', mass: 0.95, dmg: 22, hp: 1 },
-    { kind: 'abismoCenser', name: 'Turíbulo Sombrio', w: 42, h: 52, metal: true, mat: 'metal', mass: 1.05, dmg: 24, hp: 2 },
-    { kind: 'abismoPillar', name: 'Fragmento de Coluna', w: 46, h: 54, metal: false, mat: 'stone', mass: 1.2, dmg: 22, hp: 2 },
+    { kind: 'abismoCrystal', name: 'Cristal do Abismo', w: 38, h: 64, metal: false, mat: 'crystal', mass: 0.95, dmg: 22, hp: 1, use: 'trap', trap: 'boom' },
+    { kind: 'abismoCenser', name: 'Turíbulo Sombrio', w: 42, h: 52, metal: true, mat: 'metal', mass: 1.05, dmg: 24, hp: 2, use: 'swing' },
+    { kind: 'abismoPillar', name: 'Fragmento de Coluna', w: 46, h: 54, metal: false, mat: 'stone', mass: 1.2, dmg: 22, hp: 2, use: 'throw' },
   ],
   beco: [
-    { kind: 'becoTrash', name: 'Lata de Lixo', w: 44, h: 58, metal: true, mat: 'metal', mass: 0.9, dmg: 22, hp: 2 },
-    { kind: 'becoHydrant', name: 'Tampa de Ferro', w: 44, h: 40, metal: true, mat: 'metal', mass: 1.15, dmg: 24, hp: 2 },
-    { kind: 'becoCrate', name: 'Caixote do Beco', w: 50, h: 46, metal: false, mat: 'wood', mass: 0.85, dmg: 18, hp: 1 },
+    { kind: 'becoTrash', name: 'Lata de Lixo', w: 44, h: 58, metal: true, mat: 'metal', mass: 0.9, dmg: 22, hp: 2, use: 'trap', trap: 'fire' },
+    { kind: 'becoHydrant', name: 'Tampa de Ferro', w: 44, h: 40, metal: true, mat: 'metal', mass: 1.15, dmg: 24, hp: 2, use: 'shield' },
+    { kind: 'becoCrate', name: 'Caixote do Beco', w: 50, h: 46, metal: false, mat: 'wood', mass: 0.85, dmg: 18, hp: 1, use: 'throw' },
   ],
   necropole: [
-    { kind: 'necroUrn', name: 'Vaso Canópico', w: 38, h: 56, metal: true, mat: 'ceramic', mass: 0.95, dmg: 22, hp: 1 },
-    { kind: 'necroScarab', name: 'Escudo de Bronze', w: 46, h: 48, metal: true, mat: 'metal', mass: 1.1, dmg: 24, hp: 2 },
-    { kind: 'necroBlock', name: 'Bloco de Arenito', w: 48, h: 42, metal: false, mat: 'stone', mass: 1.2, dmg: 21, hp: 2 },
+    { kind: 'necroUrn', name: 'Vaso Canópico', w: 38, h: 56, metal: true, mat: 'ceramic', mass: 0.95, dmg: 22, hp: 1, use: 'throw' },
+    { kind: 'necroScarab', name: 'Escudo de Bronze', w: 46, h: 48, metal: true, mat: 'metal', mass: 1.1, dmg: 24, hp: 2, use: 'shield' },
+    { kind: 'necroBlock', name: 'Bloco de Arenito', w: 48, h: 42, metal: false, mat: 'stone', mass: 1.2, dmg: 21, hp: 2, use: 'throw' },
   ],
   acrecao: [
-    { kind: 'acrecaoShard', name: 'Meteorito Ferroso', w: 46, h: 44, metal: true, mat: 'metal', mass: 1.2, dmg: 25, hp: 2 },
-    { kind: 'acrecaoRing', name: 'Estabilizador Orbital', w: 48, h: 46, metal: true, mat: 'metal', mass: 1.0, dmg: 24, hp: 2 },
-    { kind: 'acrecaoCrystal', name: 'Prisma Gravitacional', w: 36, h: 58, metal: false, mat: 'crystal', mass: 0.85, dmg: 22, hp: 1 },
+    { kind: 'acrecaoShard', name: 'Meteorito Ferroso', w: 46, h: 44, metal: true, mat: 'metal', mass: 1.2, dmg: 25, hp: 2, use: 'throw' },
+    { kind: 'acrecaoRing', name: 'Estabilizador Orbital', w: 48, h: 46, metal: true, mat: 'metal', mass: 1.0, dmg: 24, hp: 2, use: 'shield' },
+    { kind: 'acrecaoCrystal', name: 'Prisma Gravitacional', w: 36, h: 58, metal: false, mat: 'crystal', mass: 0.85, dmg: 22, hp: 1, use: 'trap', trap: 'boom' },
   ],
   lunar: [
-    { kind: 'lunarProbe', name: 'Painel de Sonda', w: 52, h: 44, metal: true, mat: 'metal', mass: 0.9, dmg: 23, hp: 2 },
-    { kind: 'lunarRock', name: 'Rocha Lunar', w: 46, h: 38, metal: false, mat: 'stone', mass: 1.05, dmg: 20, hp: 2 },
-    { kind: 'lunarCanister', name: 'Cilindro de Oxigênio', w: 32, h: 56, metal: true, mat: 'metal', mass: 0.95, dmg: 24, hp: 2 },
+    { kind: 'lunarProbe', name: 'Painel de Sonda', w: 52, h: 44, metal: true, mat: 'metal', mass: 0.9, dmg: 23, hp: 2, use: 'shield' },
+    { kind: 'lunarRock', name: 'Rocha Lunar', w: 46, h: 38, metal: false, mat: 'stone', mass: 1.05, dmg: 20, hp: 2, use: 'throw' },
+    { kind: 'lunarCanister', name: 'Cilindro de Oxigênio', w: 32, h: 56, metal: true, mat: 'metal', mass: 0.95, dmg: 24, hp: 2, use: 'trap', trap: 'boom' },
   ],
   recife: [
-    { kind: 'recifeAnchor', name: 'Âncora Enferrujada', w: 48, h: 56, metal: true, mat: 'metal', mass: 1.25, dmg: 25, hp: 2 },
-    { kind: 'recifeCoral', name: 'Coral Calcificado', w: 46, h: 48, metal: false, mat: 'crystal', mass: 0.9, dmg: 19, hp: 1 },
-    { kind: 'recifeAmphora', name: 'Ânfora Submersa', w: 38, h: 54, metal: false, mat: 'ceramic', mass: 0.85, dmg: 18, hp: 1 },
+    { kind: 'recifeAnchor', name: 'Âncora Enferrujada', w: 48, h: 56, metal: true, mat: 'metal', mass: 1.25, dmg: 25, hp: 2, use: 'swing' },
+    { kind: 'recifeCoral', name: 'Coral Calcificado', w: 46, h: 48, metal: false, mat: 'crystal', mass: 0.9, dmg: 19, hp: 1, use: 'throw' },
+    { kind: 'recifeAmphora', name: 'Ânfora Submersa', w: 38, h: 54, metal: false, mat: 'ceramic', mass: 0.85, dmg: 18, hp: 1, use: 'throw' },
   ],
   quebramar: [
-    { kind: 'quebraBollard', name: 'Cabeço de Ferro', w: 42, h: 54, metal: true, mat: 'metal', mass: 1.2, dmg: 25, hp: 2 },
-    { kind: 'quebraBarrel', name: 'Barril Cintado', w: 46, h: 56, metal: true, mat: 'wood', mass: 1.0, dmg: 22, hp: 2 },
-    { kind: 'quebraBuoy', name: 'Boia do Cais', w: 44, h: 44, metal: false, mat: 'wood', mass: 0.8, dmg: 18, hp: 2 },
+    { kind: 'quebraBollard', name: 'Cabeço de Ferro', w: 42, h: 54, metal: true, mat: 'metal', mass: 1.2, dmg: 25, hp: 2, use: 'swing' },
+    { kind: 'quebraBarrel', name: 'Barril Cintado', w: 46, h: 56, metal: true, mat: 'wood', mass: 1.0, dmg: 22, hp: 2, use: 'trap', trap: 'boom' },
+    { kind: 'quebraBuoy', name: 'Boia do Cais', w: 44, h: 44, metal: false, mat: 'wood', mass: 0.8, dmg: 18, hp: 2, use: 'throw' },
   ],
   conves: [
-    { kind: 'convesCannonball', name: 'Bala de Canhão', w: 38, h: 38, metal: true, mat: 'metal', mass: 1.35, dmg: 26, hp: 2 },
-    { kind: 'convesLantern', name: 'Lampião de Latão', w: 34, h: 50, metal: true, mat: 'metal', mass: 0.85, dmg: 21, hp: 1 },
-    { kind: 'convesBarrel', name: 'Barril do Convés', w: 46, h: 56, metal: true, mat: 'wood', mass: 1.0, dmg: 22, hp: 2 },
+    { kind: 'convesCannonball', name: 'Bala de Canhão', w: 38, h: 38, metal: true, mat: 'metal', mass: 1.35, dmg: 26, hp: 2, use: 'throw' },
+    { kind: 'convesLantern', name: 'Lampião de Latão', w: 34, h: 50, metal: true, mat: 'metal', mass: 0.85, dmg: 21, hp: 1, use: 'swing' },
+    { kind: 'convesBarrel', name: 'Barril do Convés', w: 46, h: 56, metal: true, mat: 'wood', mass: 1.0, dmg: 22, hp: 2, use: 'trap', trap: 'boom' },
   ],
   santuario: [
-    { kind: 'sntCandelabra', name: 'Candelabro de Latão', w: 36, h: 66, metal: true, mat: 'metal', mass: 0.95, dmg: 23, hp: 2 },
-    { kind: 'sntRelic', name: 'Astrolábio Místico', w: 44, h: 54, metal: true, mat: 'metal', mass: 1.05, dmg: 25, hp: 2 },
-    { kind: 'sntLectern', name: 'Pedestal de Grimório', w: 46, h: 58, metal: false, mat: 'wood', mass: 1.0, dmg: 20, hp: 2 },
+    { kind: 'sntCandelabra', name: 'Candelabro de Latão', w: 36, h: 66, metal: true, mat: 'metal', mass: 0.95, dmg: 23, hp: 2, use: 'swing' },
+    { kind: 'sntRelic', name: 'Astrolábio Místico', w: 44, h: 54, metal: true, mat: 'metal', mass: 1.05, dmg: 25, hp: 2, use: 'shield' },
+    { kind: 'sntLectern', name: 'Pedestal de Grimório', w: 46, h: 58, metal: false, mat: 'wood', mass: 1.0, dmg: 20, hp: 2, use: 'trap', trap: 'fire' },
   ],
   lux: [
-    { kind: 'luxStand', name: 'Balde de Champanhe', w: 36, h: 62, metal: true, mat: 'metal', mass: 0.9, dmg: 22, hp: 2 },
-    { kind: 'luxStool', name: 'Banqueta Art-Deco', w: 42, h: 56, metal: true, mat: 'metal', mass: 1.0, dmg: 23, hp: 2 },
-    { kind: 'luxDecanter', name: 'Mesa de Cristal', w: 44, h: 52, metal: false, mat: 'crystal', mass: 0.85, dmg: 21, hp: 1 },
+    { kind: 'luxStand', name: 'Balde de Champanhe', w: 36, h: 62, metal: true, mat: 'metal', mass: 0.9, dmg: 22, hp: 2, use: 'throw' },
+    { kind: 'luxStool', name: 'Banqueta Art-Deco', w: 42, h: 56, metal: true, mat: 'metal', mass: 1.0, dmg: 23, hp: 2, use: 'swing' },
+    { kind: 'luxDecanter', name: 'Mesa de Cristal', w: 44, h: 52, metal: false, mat: 'crystal', mass: 0.85, dmg: 21, hp: 1, use: 'shield' },
   ],
 };
 
@@ -129,6 +137,15 @@ function prpSpawnOne(M, x, specIdx) {
     hitCD: 0,
     magBoost: 0,
     dead: false,
+    // item na mão (src/engine/itens.js): dono (-1 = no chão), armadilha armada por, usos e reserva do escudo
+    itmUse: sp.use || 'throw',
+    itmTrap: sp.use === 'trap' ? (sp.trap === 'fire' ? 'fire' : 'boom') : '',
+    itmBy: -1,
+    itmArm: -1,
+    itmArmT: 0,
+    itmUses: prpItemUses(sp),
+    itmPool: 90 + 40 * sp.hp + (sp.metal ? 30 : 0),
+    itmDmg: 0,
   };
   M.props.push(pr);
   M.events.push({ type: 'prpSpawn', slot: 0, id: pr.id, kind: pr.kind, mat: pr.mat, metal: pr.metal, x: pr.x, y: pr.y });
@@ -141,9 +158,12 @@ function propsInit(M) {
   M.props = [];
   M.propSeq = M.propSeq || 0;
   M.propNextT = PRP_RESPAWN_MIN;
+  // itens na mão (src/engine/itens.js): só com `items: true` na partida e com props no cenário
+  M.itm = { on: false, act: [null, null], cd: [0, 0], fire: [] };
   const sid = M.opts && M.opts.stage;
   if (!sid || M.opts.props === false) { M.stageId = null; return; }
   M.stageId = STAGE_PROPS[sid] ? sid : 'temple';
+  M.itm.on = !!M.opts.items;
   // Dois objetos discretos nos flancos (longe dos spawns iniciais ±230), garantindo ao menos um metálico.
   const cat = prpCatalog(M.stageId);
   const metalIdx = Math.max(0, cat.findIndex(c => c.metal));
@@ -185,6 +205,8 @@ function propsHeldBy(M, slot) {
 
 function propGrab(M, pr, F, dx, dy, life = 300) {
   if (!pr || pr.dead) return false;
+  // o ímã rouba o item da mão de quem o segura e desarma a armadilha (src/engine/itens.js)
+  if (pr.itmBy >= 0 || pr.itmArm >= 0) { if (M.itm && pr.itmBy >= 0) M.itm.act[pr.itmBy] = null; pr.itmBy = -1; pr.itmArm = -1; }
   pr.heldBy = F.slot;
   pr.thrownBy = -1;
   pr.holdDx = dx;
@@ -210,7 +232,9 @@ function propLaunch(M, pr, F, vx, vy, o = {}) {
   pr.bounces = 0;
   pr.magBoost = o.magBoost !== undefined ? o.magBoost : (pr.metal ? 1.55 : 1.2);
   if (pr.y > -8) pr.y = -18;
-  M.events.push({ type: 'prpThrow', slot: F.slot, id: pr.id, kind: pr.kind, metal: pr.metal, px: pr.x, py: pr.y - pr.h * 0.5, vx, vy });
+  const ev = { type: 'prpThrow', slot: F.slot, id: pr.id, kind: pr.kind, metal: pr.metal, px: pr.x, py: pr.y - pr.h * 0.5, vx, vy };
+  if (o.itm) ev.itm = 1; // arremesso de item na mão (src/engine/itens.js): sem aura magnética no efeito
+  M.events.push(ev);
   return true;
 }
 
@@ -260,6 +284,14 @@ function prpCheckKnock(M, pr) {
   }
 }
 
+// tipo do prop como fonte de contato: os ganchos dos lutadores leem PROJ[P.type] sem guarda, então o tipo precisa existir
+// (antes, um prop voando contra a Chapeuzinho Verde, o Sanctum ou o Caranguejo derrubava a partida)
+function prpSourceType(pr) {
+  const type = 'prp_' + pr.kind;
+  if (typeof PROJ !== 'undefined' && !PROJ[type]) PROJ[type] = { noReflect: true, noClash: true, solid: false, hits: 1, prop: true };
+  return type;
+}
+
 function prpCheckHitFighter(M, pr) {
   if (pr.thrownBy < 0 || pr.heldBy >= 0) return;
   const speed = Math.hypot(pr.vx, pr.vy);
@@ -271,7 +303,8 @@ function prpCheckHitFighter(M, pr) {
     const p = overlapBox(pbox, hu);
     if (!p) continue;
     const boost = pr.magBoost > 0 ? pr.magBoost : 1;
-    const dmg = Math.round(pr.dmg * boost);
+    // item arremessado da mão (src/engine/itens.js): dano fixo
+    const dmg = pr.itmDmg > 0 ? pr.itmDmg : Math.round(pr.dmg * boost);
     const dir = sgn(pr.vx) || A.face;
     const hit = Object.assign({}, HIT_DEFAULTS, {
       idx: 0, dmg, stun: pr.magBoost > 1 ? 22 : 16, bstun: pr.magBoost > 1 ? 14 : 10,
@@ -281,7 +314,7 @@ function prpCheckHitFighter(M, pr) {
       fx: pr.metal ? 'hit' : 'hit', sfx: pr.metal ? 'prpMetalHit' : 'prpHit',
       dir,
     });
-    applyContact(M, A, D, hit, p, { id: pr.id, type: 'prp_' + pr.kind, owner: A.slot, x: pr.x, y: pr.y, vx: pr.vx, vy: pr.vy, face: dir, hits: 1, dead: false });
+    applyContact(M, A, D, hit, p, { id: pr.id, type: prpSourceType(pr), owner: A.slot, x: pr.x, y: pr.y, vx: pr.vx, vy: pr.vy, face: dir, hits: 1, dead: false });
     prpBreak(M, pr, 'hit', dir);
     return;
   }
@@ -307,11 +340,14 @@ function prpMaybeRespawn(M) {
 
 function propsStep(M) {
   if (!M.stageId) return;
+  if (M.itm && M.itm.on) itmTick(M);
   const lim = ARENA.half - ARENA.wallPad - 24;
   for (const pr of M.props) {
     if (pr.dead) continue;
     pr.age++;
     if (pr.hitCD > 0) pr.hitCD--;
+    // item na mão ou armadilha armada (src/engine/itens.js): segue o dono ou espera o golpe no chão
+    if (pr.itmBy >= 0 || pr.itmArm >= 0) { itmStep(M, pr); continue; }
     if (pr.heldBy >= 0) {
       const H = M.fighters[pr.heldBy];
       const lost = !H || H.hp <= 0 || H.st === 'hitstun' || H.st === 'juggle' || H.st === 'ko' || H.st === 'koDown' || H.st === 'frozen' || H.st === 'grabbed';
@@ -354,6 +390,8 @@ function propsStep(M) {
       pr.y = 0;
       if (pr.vy > 180) {
         pr.bounces++;
+        // item arremessado da mão: uso único, quebra ao tocar o chão
+        if (pr.itmDmg > 0) { prpBreak(M, pr, 'ground', sgn(pr.vx) || 1); continue; }
         if (pr.thrownBy >= 0 && (pr.vy > 480 || pr.bounces >= 2)) {
           pr.hp--;
           if (pr.hp <= 0) { prpBreak(M, pr, 'ground', sgn(pr.vx) || 1); continue; }

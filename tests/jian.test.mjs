@@ -117,8 +117,9 @@ test('sem espadas, os especiais que enviam não saem e a recusa aparece; ↑ esp
 });
 
 test('círculo: rebate o projétil gastando uma espada, que crava longe', () => {
-  // versão final: o especial do gelo refeito não é projétil; o ofuda do Exorcista é o tiro reto do teste
-  const M = match('exorcist', 420);
+  // o jato da Maré é o tiro rebatível do teste (o ofuda do Exorcista refeito tem noReflect: ver o teste seguinte)
+  assert.ok(!S.PROJ.tdeJet.noReflect, 'o tiro do teste precisa ser rebatível');
+  const M = match('tide', 420);
   const [A, B] = M.fighters;
   steps(M, 1, I.SPECIAL | I.LEFT); steps(M, 8);
   assert.ok(A.feiRing, 'o círculo fechou');
@@ -126,9 +127,22 @@ test('círculo: rebate o projétil gastando uma espada, que crava longe', () => 
   const rh = ev.find(e => e.type === 'feiRingHit');
   assert.ok(rh, 'segurou o projétil');
   assert.ok(ev.some(e => e.type === 'reflect' && e.slot === 0), 'rebateu');
+  assert.ok(hits(ev).some(e => e.mv === 'tdeJet'), 'o tiro voltou e acertou quem atirou');
   assert.equal(avail(A), 4);
   assert.ok(A.feiSw.some(s => s.st === 'stuck' || s.st === 'back'), 'a espada foi arrancada');
   void B;
+});
+
+test('círculo: o projétil que não se rebate (noReflect) é desfeito, também gastando uma espada', () => {
+  assert.ok(S.PROJ.xrcOfuda.noReflect);
+  const M = match('exorcist', 420);
+  const [A] = M.fighters, hp = A.hp;
+  steps(M, 1, I.SPECIAL | I.LEFT); steps(M, 8);
+  const ev = steps(M, 1, 0, I.SPECIAL).concat(steps(M, 60));
+  assert.ok(ev.some(e => e.type === 'projEnd' && e.ptype === 'xrcOfuda' && e.why === 'ring'), 'desfez');
+  assert.ok(ev.some(e => e.type === 'feiRingHit') && !ev.some(e => e.type === 'reflect'));
+  assert.equal(A.hp, hp, 'não tomou dano');
+  assert.equal(avail(A), 4);
 });
 
 test('círculo: segura o golpe de corpo (sem dano) e gasta uma espada; sem espadas, abre', () => {

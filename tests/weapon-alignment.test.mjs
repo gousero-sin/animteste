@@ -75,16 +75,20 @@ test('em um chute a arma continua seguindo a física, sem ser presa à pose de c
   assert.ok(Math.hypot(dx, dy) > 10, 'a foice deve manter a própria inércia no chute');
 });
 
-test('a foice lançada permanece oculta e volta à mão depois do projétil', () => {
-  const { M, F, view, run } = setup('reaper', 1);
-  assert.equal(api.startMove(M, F, 'SN', 0), true);
-  run(16);
-  assert.equal(view.S.tip, undefined);
-  assert.ok(M.projectiles.some(p => p.type === 'cfSickle'));
-  run(28);
-  assert.ok(view.S.tip && view.S.butt);
-  assert.ok(segmentDistance(view.S.hF, view.S.butt, view.S.tip) < 9);
-});
+// a foice não é mais atirada como projétil (porte 4.5): na Carreira de Cova ele a larga, e ela cai de ponta à frente. A
+// arma que voa como projétil é a Chave-Mestra do Mestre dos Portais
+for (const [id, move, proj] of [['reaper', 'KCF', null], ['gate', 'SN', 'prtKey']]) {
+  test(`${id}.${move}: a arma que sai da mão permanece oculta e volta à mão depois`, () => {
+    const { M, F, view, run } = setup(id, 1);
+    assert.equal(api.startMove(M, F, move, 0), true);
+    run(16);
+    for (let i = 0; i < 8; i++) { run(1); assert.equal(view.S.tip, undefined, `quadro ${F.mf}: a arma continua fora da mão`); }
+    if (proj) assert.ok(M.projectiles.some(p => p.type === proj), 'a arma voa como projétil');
+    run(28);
+    assert.ok(view.S.tip && view.S.butt, 'a arma voltou');
+    assert.ok(segmentDistance(view.S.hF, view.S.butt, view.S.tip) < 9, 'a mão segura o cabo');
+  });
+}
 
 for (const id of ['reaper', 'storm']) {
   for (const face of [1, -1]) {

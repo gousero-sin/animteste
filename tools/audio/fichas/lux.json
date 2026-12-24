@@ -1,0 +1,45 @@
+{
+  "id": "lux",
+  "nome": "Cobertura Lux",
+  "music": {
+    "caption": "instrumental fighting game stage theme, neo-noir jazz fighting theme, upright bass walking line, brushed drums, grand piano, muted trumpet, C minor, Art Deco penthouse at night, smooth and dangerous, clean mix, loopable, no vocals",
+    "bpm": 112,
+    "keyscale": "C minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "cidade",
+      "prompt": "city night ambience from a rooftop penthouse, distant traffic, soft wind, faint sirens far away, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.45
+    }
+  ],
+  "events": [
+    {
+      "name": "cristais",
+      "prompt": "crystal chandelier pieces tinkling gently, no music",
+      "seconds": 4,
+      "every": [
+        12,
+        26
+      ],
+      "gain": 0.35
+    },
+    {
+      "name": "taca",
+      "prompt": "clinking of two champagne glasses, no music",
+      "seconds": 2,
+      "every": [
+        18,
+        34
+      ],
+      "gain": 0.35
+    }
+  ]
+}

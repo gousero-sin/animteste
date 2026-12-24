@@ -35,7 +35,7 @@ function createMatch(opts) {
 function startRound(M) {
   M.fighters.forEach((F, i) => {
     const keepMeter = F.meter;
-    const fresh = createFighter(F.slot, F.char, i === 0 ? -START_X : START_X, i === 0 ? 1 : -1);
+    const fresh = createFighter(F.slot, mxBaseChar(F), i === 0 ? -START_X : START_X, i === 0 ? 1 : -1);
     Object.assign(F, fresh);
     if (M.round > 1) F.meter = keepMeter;
     go(F, 'intro');
@@ -51,6 +51,8 @@ function startRound(M) {
   M.perfect = false;
   M.ruleS = M.ruleId ? STAGE_RULES[M.ruleId].init(M) : null;
   if (typeof propsInit === 'function') propsInit(M);
+  if (typeof fixturesInit === 'function') fixturesInit(M);
+  if (typeof obsInit === 'function') obsInit(M);   // obstáculos sólidos e paredes com efeito (src/engine/obstaculos.js)
   if (M.skipIntro) beginFight(M);
   else M.events.push({ type: 'roundStart', slot: 0, round: M.round, x: 0, y: 0 });
 }
@@ -70,7 +72,7 @@ function resolvePush(M) {
   const skip = F => F.noPush || F.st === 'koDown' || F.st === 'ko' || F.st === 'down' || F.st === 'cine' || F.st === 'cineVictim' || F.st === 'grabbed';
   if (!skip(A) && !skip(B)) {
     const wA = 28 * charOf(A).R.s * sizeOf(A), wB = 28 * charOf(B).R.s * sizeOf(B);
-    const overlapY = A.y > -130 && B.y > -130;
+    const overlapY = A.y > pisoY(A) - 130 && B.y > pisoY(B) - 130 && pisoY(A) === pisoY(B);
     const dx = B.x - A.x;
     const minD = wA + wB;
     if (overlapY && Math.abs(dx) < minD) {
@@ -154,18 +156,18 @@ function roundOutro(M) {
     M.fighters.forEach((F, i) => {
       if (i === w) return;
       F.mv = null; F.vx = 0;
-      if (F.y >= 0) go(F, 'timeLose');
+      if (F.y >= pisoY(F)) go(F, 'timeLose');
     });
   }
   if (w >= 0 && !M.victoryShown && M.phaseT >= 80) {
     const W = M.fighters[w];
     if (['idle', 'walk', 'land', 'block', 'brake'].includes(W.st) || M.phaseT > 170) {
-      if (W.y >= 0) {
+      if (W.y >= pisoY(W)) {
         W.mv = null; W.vx = 0;
         faceOpponent(W, M.fighters[1 - w]);
         go(W, 'victory');
         M.victoryShown = true;
-        M.events.push({ type: 'victory', slot: w, x: W.x, y: W.y, char: W.char });
+        M.events.push({ type: 'victory', slot: w, x: W.x, y: W.y, char: mxBaseChar(W) });
       }
     }
   }
@@ -215,10 +217,13 @@ function stepMatch(M, inputs) {
   resolvePush(M);
   chainTether(M);
   solidPush(M);
+  if (typeof obsStep === 'function') obsStep(M);
   projStep(M);
   combatStep(M);
   if (typeof propsStep === 'function') propsStep(M);
+  if (typeof fixturesStep === 'function') fixturesStep(M);
   if (R) R.tick(M, M.ruleS);
+  if (typeof obsSettle === 'function') obsSettle(M);
   for (const F of M.fighters) histPush(F);
   if (M.phase === 'fight') {
     if (!M.training) M.timer = Math.max(0, M.timer - 1);

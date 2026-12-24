@@ -1,0 +1,49 @@
+{
+  "id": "acrecao",
+  "tema": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.301,
+        "loop_s": 79.35
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.614,
+        "loop_s": 85.21
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 320,
+        "ataques": 0.24
+      },
+      {
+        "seed": 1001,
+        "desvio_ms": 0,
+        "ataques": 0.24
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "cosmo": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "lasca": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "pulso": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

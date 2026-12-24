@@ -1,0 +1,44 @@
+{
+  "id": "bambuzal",
+  "tema": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.345,
+        "loop_s": 77.39
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.215,
+        "loop_s": 79.41
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 0,
+        "ataques": 0.46
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "chuva": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "bambu": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "trovao": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

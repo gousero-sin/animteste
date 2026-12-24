@@ -1,0 +1,49 @@
+{
+  "id": "lava",
+  "tema": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.32,
+        "loop_s": 83.35
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.473,
+        "loop_s": 85.4
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 30,
+        "ataques": 0.09
+      },
+      {
+        "seed": 1001,
+        "desvio_ms": 0,
+        "ataques": 0.16
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "magma": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "erupcao": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "vapor": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function simFiles() {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const all = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-  const presentation = /src\/(fx|audio|ui|v2|v3|v4|vendor|stages|scene)\/|fighters\/(view|draw|draw-[a-z-]+|ragdoll)\.js|engine\/(camera|display|stage|render)\.js|main\.js/;
+  const presentation = /src\/(fx|audio|ui|v2|v3|v4|v5|vendor|stages|scene|relevo)\/|matrix\/mx-(view|kit|shader|host-view|draw)[a-z-]*\.js|assets\/relevo\/|fighters\/(view|draw|draw-[a-z-]+|ragdoll)\.js|engine\/(camera|display|stage|render)\.js|main\.js/;
   return all.filter(f => !presentation.test(f));
 }
 
@@ -40,5 +40,5 @@ export function playMatch(S, { p1, p2, s1 = 'aggressive', s2 = 'defensive', l1, 
     if (onFrame) onFrame(M);
     f++;
   }
-  return { M, frames: f, counts, winner: M.winner, wins: M.wins.slice(), rounds: M.history };
+  return { M, frames: f, counts, winner: M.winner, wins: Array.from(M.wins), rounds: M.history }; // Array.from: cópia no contexto do teste (o .slice() devolveria um array do contexto vm, que o deepStrictEqual recusa)
 }

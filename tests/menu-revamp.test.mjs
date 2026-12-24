@@ -69,8 +69,12 @@ test('layout da SelectScreen preserva >= 45 px no contrato retrato e zero sobrep
       const viewH = (L.cards.h - 6 * (L.cards.viewRows - 1)) / L.cards.viewRows;
       assert.ok(viewH >= 60, `${c.name}: altura visual na janela ${viewH.toFixed(1)} < 60`);
     } else {
-      assert.ok(L.preview.x + L.preview.w <= L.info.x + 0.5, `${c.name}: preview sobrepõe info em paisagem`);
-      assert.ok(L.preview.y + L.preview.h <= L.tabs.y + 0.5, `${c.name}: preview sobrepõe tabs em paisagem`);
+      // seleção neochinesa (6/12/2026, pedido do usuário): em paisagem 'preview' é o palco do lutador em foco,
+      // na coluna inteira à esquerda; dossiê, abas e a lista de nomes ficam na coluna da direita, nessa ordem
+      for (const key of ['info', 'tabs', 'cards']) {
+        assert.ok(L.preview.x + L.preview.w <= L[key].x + 0.5, `${c.name}: palco sobrepõe ${key} em paisagem`);
+      }
+      assert.ok(L.info.y + L.info.h <= L.tabs.y + 0.5, `${c.name}: info sobrepõe tabs em paisagem`);
       assert.ok(L.tabs.y + L.tabs.h <= L.cards.y + 0.5, `${c.name}: tabs sobrepõe cards em paisagem`);
     }
   }
@@ -107,7 +111,7 @@ test('abas de coleção: CRISOL oculta se vazia na fase 1 e ativa automaticament
   S49.SelectScreen.lastCur = -1;
 
   const ch49 = S49.SelectScreen.chapters();
-  assert.deepEqual([...ch49.map(c => c.id)], ['all', 'monges', 'marciais', 'arcanos', 'sombras', 'mergies', 'lendas', 'crisol', 'ocean', 'cosmos']);
+  assert.deepEqual([...ch49.map(c => c.id)], ['all', 'monges', 'marciais', 'arcanos', 'sombras', 'mergies', 'lendas', 'crisol', 'ocean', 'cosmos', 'multigods', 'fenomenos']);
   const crisol = ch49.find(c => c.id === 'crisol');
   assert.equal(crisol.indices.length, 5);
   assert.equal(S49.ROSTER_ORDER[crisol.indices[0]], 'pirra');

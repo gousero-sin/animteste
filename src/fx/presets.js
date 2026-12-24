@@ -15,9 +15,13 @@ function bloodRGB() {
   const k = Math.random();
   return [(150 + k * 55) | 0, (4 + k * 14) | 0, (18 + k * 16) | 0];
 }
+// alvo sem sangue (look.bloodless: barro, pedra, metal): enquanto o efeito de um golpe nele roda, é a cor [r, g, b]
+// das lascas e do pó que substituem o sangue; null no resto do tempo (fxBloodlessFor, em src/fx/present.js)
+let FX_BLOODLESS = null;
 // spray realista em camadas: névoa fina e rápida, gotas, gotas grandes (que viram poças) e,
 // nos golpes fortes, um jato estreito na direção do golpe
 function bloodSpray(x, y, n, dir, speed = 480, spread = 70) {
+  if (FX_BLOODLESS) { chipSpray(x, y, n, dir, speed, spread, FX_BLOODLESS); return; }
   const base = (dir > 0 ? -15 : 195) * DEG, sp = spread * DEG;
   const emit = (count, o) => {
     for (let k = 0; k < count; k++) {
@@ -32,6 +36,12 @@ function bloodSpray(x, y, n, dir, speed = 480, spread = 70) {
   emit(n, { v: 1, size: 3.6, life: 3, drag: 0.45, grav: 1550 });                              // gotas
   emit(Math.max(1, Math.round(n / 4)), { v: 0.6, size: 6.2, life: 3, drag: 0.3, grav: 1750, spread: 0.6 }); // gotas grandes
   if (n >= 6) emit(Math.round(n / 2), { v: 1.7, size: 2.6, life: 2.4, drag: 0.6, grav: 1350, spread: 0.18 }); // jato
+}
+// o lugar do sangue num alvo sem sangue: lascas que quicam e um pó na cor do material
+function chipSpray(x, y, n, dir, speed, spread, rgb) {
+  const d = dir > 0 ? -15 : 195;
+  Particles.burst(PT.SHARD, x, y, Math.max(2, Math.round(n * 1.2)), { dir: d, spread: spread + 40, speed: speed * 0.9, size: 5, life: 1.1, drag: 0.4, grav: 1450, spin: 24, w: 9, h: 7, rgb });
+  Particles.burst(PT.DUST, x, y, Math.max(2, Math.round(n * 0.8)), { dir: d, spread: spread + 60, speed: speed * 0.35, size: 14, life: 0.7, alpha: 0.4, grow: 1.6, drag: 3, rgb });
 }
 function shards(x, y, n, dir, speed = 560, spread = 130, size = 8) {
   Particles.burst(PT.SHARD, x, y, n, { dir, spread, speed, size, life: 1.1, drag: 0.4, grav: 1350, spin: 26, w: 12, h: 10 });

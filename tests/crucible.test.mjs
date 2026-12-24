@@ -29,15 +29,16 @@ const ownerOf = f => NEW.find(id => new RegExp(`^src/(fighters|moves|fx|audio)/(
 const S = loadSim();
 
 // ---------------------------------------------------------------- elenco e Menu 4.5
-test('os cinco estão no fim de ROSTER_ORDER (49 mestres), têm cenário de casa e ativam a aba CRISOL no Menu 4.5', () => {
+test('os cinco estão juntos em ROSTER_ORDER, seguidos das Mergies, têm cenário de casa e ativam a aba CRISOL no Menu 4.5', () => {
   const R = vm.runInNewContext(`${read('src/ui/menus.js')}\n;${read('src/ui/select.js')}\n;({ ROSTER_ORDER, HOME_STAGE, RANDOM_CARD, SelectScreen, TITLE_UPGRADE })`,
     { SCREENS: {}, CHARS: S.CHARS, Display: { W: 1280, H: 720, portrait: false } });
   assert.equal(R.TITLE_UPGRADE, 'THE EMBER CRUCIBLE');
-  // versão final: 49 − os cinco removidos + as cinco Mergies no fim + o Monge da Névoa = 50
-  assert.equal(R.ROSTER_ORDER.length, 50);
-  assert.equal(R.RANDOM_CARD, 50);
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-10, -5)], NEW);
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-5)], ['sanctum', 'magnus', 'dormam', 'samael', 'decker']);
+  // os cinco e, logo depois, as cinco Mergies; os lutadores seguintes entraram no fim da lista. O cartão aleatório vem
+  // depois do último, e o elenco não encolhe (eram 50 na versão final)
+  assert.ok(R.ROSTER_ORDER.length >= 50);
+  assert.equal(R.RANDOM_CARD, R.ROSTER_ORDER.length);
+  const o = R.ROSTER_ORDER.indexOf(NEW[0]);
+  assert.deepEqual([...R.ROSTER_ORDER.slice(o, o + 10)], [...NEW, 'sanctum', 'magnus', 'dormam', 'samael', 'decker']);
   assert.equal(new Set(R.ROSTER_ORDER).size, R.ROSTER_ORDER.length, 'id repetido no elenco');
   for (const id of R.ROSTER_ORDER) assert.ok(S.CHARS[id], `${id} está no elenco mas não existe`);
   for (const id of NEW) assert.equal(R.HOME_STAGE[id], HOME[id], `cenário de casa de ${id}`);

@@ -1,0 +1,44 @@
+{
+  "id": "telhados",
+  "tema": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.463,
+        "loop_s": 84.0
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.136,
+        "loop_s": 89.11
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 0,
+        "ataques": 0.51
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "telhado": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "gongo": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "telha": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

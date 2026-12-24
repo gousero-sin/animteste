@@ -1,0 +1,44 @@
+{
+  "id": "santuario",
+  "tema": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.409,
+        "loop_s": 88.0
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.984,
+        "loop_s": 80.0
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 10,
+        "ataques": 0.24
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "salao": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "pagina": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "cristal": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

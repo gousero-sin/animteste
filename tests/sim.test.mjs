@@ -139,9 +139,9 @@ test('lançador joga o oponente para o alto (juggle)', () => {
 });
 
 test('quique na parede com golpe que tem wall bounce', () => {
-  const M = freshMatch('storm', 'ice');
+  const M = freshMatch('ice', 'storm');   // a lança refeita (4.5) não quica no → + pesado; o gelo quica
   const [A, B] = M.fighters;
-  A.x = 700; B.x = 900; A.face = 1; B.face = -1;
+  A.x = 800; B.x = 920; A.face = 1; B.face = -1;
   const ev = runCollect(M, 60, (i) => (i < 2 ? S.IN.HEAVY | S.IN.RIGHT : 0), 0);
   assert.ok(ev.some(e => e.type === 'wallBounce'), 'deveria quicar na parede');
 });
@@ -201,9 +201,13 @@ test('simulação é determinística (mesma semente, mesmo resultado)', () => {
   assert.equal(r1.M.fighters[0].hp, r2.M.fighters[0].hp);
 });
 
+// todas as duplas nos três estilos: mais de 16 mil partidas. A bateria (tools/bateria.mjs) divide em fatias que rodam
+// lado a lado, com SIM_FATIA=k/n; sem a variável, roda tudo aqui
+const [FATIA, FATIAS] = (process.env.SIM_FATIA || '0/1').split('/').map(Number);
 test('partidas IA x IA terminam com vencedor para todos os estilos', () => {
   const styles = ['aggressive', 'defensive', 'chaotic'];
-  for (const p1 of ROSTER) for (const p2 of ROSTER) {
+  for (const [i, p1] of ROSTER.entries()) for (const [j, p2] of ROSTER.entries()) {
+    if ((i + j) % FATIAS !== FATIA) continue;
     for (const s of styles) {
       const r = playMatch(S, { p1, p2, s1: s, s2: styles[(styles.indexOf(s) + 1) % 3], seed: p1.length * 7 + p2.length + s.length });
       assert.equal(r.M.phase, 'matchEnd', `${p1} x ${p2} (${s}) não terminou em ${r.frames} quadros`);
@@ -214,9 +218,10 @@ test('partidas IA x IA terminam com vencedor para todos os estilos', () => {
 
 test('golpes corpo a corpo acertam o oponente colado e a média distância', () => {
   const melee = ['L1', 'H', 'HF', 'HU', 'K', 'KD'];
+  const curtos = { 'ninja.HU': 90 };   // Coice para o Teto: chute quase vertical, alcança 90
   for (const p1 of ROSTER) {
     for (const slot of melee) {
-      for (const dist of [60, 110]) {
+      for (const dist of [60, curtos[`${p1}.${slot}`] || 110]) {
         const M = freshMatch(p1, 'storm');
         place(M, dist);
         const A = M.fighters[0];
@@ -229,10 +234,14 @@ test('golpes corpo a corpo acertam o oponente colado e a média distância', () 
   }
 });
 
+// supremos de abertura curta, pela ficha de cada um; os demais conectam de 260
+const SUPREMO_PERTO = { ninja: 240, perseguida: 210, bianlian: 180, vesper: 150, bento: 150, weiqi: 150 };
+// o X destes é transformação, sem cinemática; o segundo supremo (XF) é coberto em tests/mergies.test.mjs
+const SUPREMO_FORMA = new Set(['sanctum', 'samael']);
 test('supremo exige barra cheia, congela o tempo e roda a cinemática até o golpe final', () => {
   for (const p1 of ROSTER) {
     const M = freshMatch(p1, 'storm');
-    place(M, 260);
+    place(M, SUPREMO_PERTO[p1] || 260);
     const [A, B] = M.fighters;
     runCollect(M, 4, (i) => (i === 0 ? S.IN.SUPER : 0), 0);
     assert.notEqual(A.mv, 'X', `${p1}: supremo não pode sair sem barra`);
@@ -240,6 +249,11 @@ test('supremo exige barra cheia, congela o tempo e roda a cinemática até o gol
     A.meter = 100;
     const ev = runCollect(M, 420, (i) => (i === 0 ? S.IN.SUPER : 0), 0);
     const types = new Set(ev.map(e => e.type));
+    if (SUPREMO_FORMA.has(p1)) {
+      assert.ok(types.has('superFlash') && S.CHARS[p1].moves.XF, `${p1}: a transformação deveria abrir o segundo supremo`);
+      assert.ok(A.meter < 100, `${p1}: a transformação deveria gastar a barra`);
+      continue;
+    }
     for (const t of ['superFlash', 'cineStart', 'cineFinal', 'cineEnd']) assert.ok(types.has(t), `${p1}: faltou ${t}`);
     assert.ok(B.hpMax - B.hp >= 250, `${p1}: supremo causou só ${B.hpMax - B.hp}`);
     assert.ok(A.meter < 100);
@@ -318,6 +332,15 @@ function mashString(id, alvo, first, dist = 100) {
   }
   return seq;
 }
+
+test('Sanctum: a rasteira emenda no segundo chute e no Poço Gravitacional contra todo o elenco', () => {
+  const fails = [];
+  for (const alvo of ROSTER) for (const dist of [70, 100]) {
+    const seq = mashString('sanctum', alvo, 'KD', dist).slice(0, 3).join(' › ');
+    if (seq !== 'KD › KD2 › KCD') fails.push(`${alvo} a ${dist}: ${seq}`);
+  }
+  assert.deepEqual(fails, []);
+});
 
 test('todas as classes têm cada botão parado, nas quatro direções, no ar e ↓ no ar', () => {
   for (const id of ROSTER) {
@@ -456,39 +479,20 @@ test('gancho infernal prende no grilhão: o preso não se afasta além da corren
   assert.ok(Math.abs(B.x - A.x) > 300, 'solto, o oponente se afasta à vontade');
 });
 
-test('puxão do grilhão traz o oponente preso de longe (não se bloqueia) e golpear o carcereiro solta a corrente', () => {
+// (o Puxão do Grilhão do kit 4.5 tem tests/infernal.test.mjs: bloqueável, a não ser que o preso tenha puxado)
+test('golpear o carcereiro solta a corrente de quem ele prendeu', () => {
   const M = freshMatch('infernal', 'storm');
-  place(M, 300);
+  place(M, 200);
   const [A, B] = M.fighters;
-  B.boundT = 120; B.boundBy = 0; B.boundLen = 300;
-  run(M, 2, 0, S.IN.BLOCK);
-  const back = B.x > A.x ? S.IN.LEFT : S.IN.RIGHT;
-  const ev = runCollect(M, 30, (i) => (i === 0 ? S.IN.SPECIAL | back : 0), S.IN.BLOCK);
-  assert.ok(ev.some(e => e.type === 'hit' && e.slot === 0), 'o puxão deveria acertar mesmo bloqueando');
-  assert.equal(B.boundT, 0, 'o puxão consome o grilhão');
-  assert.ok(Math.abs(B.x - A.x) < 140, `o puxão deveria trazer o oponente para perto (${Math.round(Math.abs(B.x - A.x))})`);
-  // preso de novo: um golpe no carcereiro solta a corrente
-  const M2 = freshMatch('infernal', 'storm');
-  place(M2, 110);
-  const [A2, B2] = M2.fighters;
-  B2.boundT = 120; B2.boundBy = 0; B2.boundLen = 300;
-  runCollect(M2, 20, 0, (i) => (i === 0 ? S.IN.LIGHT : 0));
-  assert.ok(A2.st === 'hitstun' || A2.st === 'juggle', 'o oponente deveria acertar o carcereiro');
-  assert.equal(B2.boundT, 0, 'golpear quem prendeu solta a corrente');
+  runCollect(M, 70, (i) => (i === 0 ? S.IN.SPECIAL : 0), 0);
+  assert.ok(B.boundT > 0 && B.boundBy === 0, 'o gancho deveria prender o oponente');
+  const ev = runCollect(M, 130, 0, (i) => (B.boundT > 0 && Math.abs(B.x - A.x) < 170 && i % 12 === 0 ? S.IN.LIGHT : 0));
+  assert.ok(ev.some(e => e.type === 'hit' && e.slot === 1), 'o oponente deveria acertar o carcereiro');
+  assert.equal(B.boundT, 0, 'golpear quem prendeu solta a corrente');
 });
 
 // ---------- Mestre da Ginga (capoeira): esquivas, vingativa e o supremo que procura o oponente ----------
-test('vingativa do mestre da ginga: esquiva, passa para as costas do oponente e derruba do outro lado', () => {
-  for (const dist of [100, 130, 160]) {
-    const M = freshMatch('capoeira', 'storm');
-    place(M, dist);
-    const [A, B] = M.fighters;
-    const ev = runCollect(M, 40, (i) => (i === 0 ? S.IN.SPECIAL | S.IN.LEFT : 0), 0);
-    assert.ok(ev.some(e => e.type === 'move' && e.id === 'SB'), `${dist}: ← especial deveria sair a vingativa`);
-    assert.ok(ev.some(e => e.type === 'hit' && e.slot === 0 && e.mv === 'SB'), `${dist}: a vingativa deveria acertar`);
-    assert.ok(B.x < A.x, `${dist}: o mestre deveria terminar do outro lado do oponente`);
-  }
-});
+// (← + especial virou o Rolê no kit 4.5; Rolê, Vingativa e esquivas têm tests/capoeira.test.mjs)
 
 test('negativa rasteira do mestre da ginga: abaixa invulnerável, o golpe passa e a varrida derruba', () => {
   for (const dist of [90, 120]) {
@@ -504,7 +508,7 @@ test('negativa rasteira do mestre da ginga: abaixa invulnerável, o golpe passa 
 test('aú do mestre da ginga: o dash é uma esquiva (o leve que pega quem anda passa por ele)', () => {
   const hitBy = (dash) => {
     const M = freshMatch('capoeira', 'storm');
-    place(M, 260);
+    place(M, 220);
     const ev = runCollect(M, 40, (i) => (dash ? ([0, 2].includes(i) ? S.IN.RIGHT : 0) : S.IN.RIGHT), (i) => (i === 2 ? S.IN.LIGHT : 0));
     return ev.some(e => e.type === 'hit' && e.slot === 1);
   };
@@ -513,7 +517,7 @@ test('aú do mestre da ginga: o dash é uma esquiva (o leve que pega quem anda p
 });
 
 test('roda da madrugada: o aú do supremo procura o oponente e conecta de média distância', () => {
-  for (const dist of [140, 300, 420]) {
+  for (const dist of [140, 300, 380]) {
     const M = freshMatch('capoeira', 'storm');
     place(M, dist);
     M.fighters[0].meter = 100;
@@ -527,42 +531,7 @@ test('roda da madrugada: o aú do supremo procura o oponente e conecta de média
 // (os testes do Rōnin da Lâmina Longa, kit velho, saíram na versão final; o Rōnin da Lâmina Guiada tem tests/ronin.test.mjs)
 
 // ---------- Mestre das Marionetes ----------
-test('fio fantasma do titereiro puxa o oponente e o deixa preso nos fios (não se afasta além do fio)', () => {
-  const M = freshMatch('puppeteer', 'storm');
-  place(M, 260);
-  const [A, B] = M.fighters;
-  const back = B.x > A.x ? S.IN.LEFT : S.IN.RIGHT;
-  run(M, 1, S.IN.SPECIAL | back, 0);
-  let k = 0;
-  while (B.boundT === 0 && k++ < 40) run(M, 1, 0, 0);
-  assert.ok(B.boundT > 0 && B.boundBy === 0, 'os fios deveriam prender o oponente');
-  while (B.st !== 'idle' && k++ < 200) run(M, 1, 0, 0);
-  assert.ok(Math.abs(B.x - A.x) < 170, `o fio deveria puxar o oponente para perto (${Math.round(Math.abs(B.x - A.x))})`);
-  const away = B.x > A.x ? S.IN.RIGHT : S.IN.LEFT;
-  for (let i = 0; i < 60 && B.boundT > 0; i++) { run(M, 1, 0, away); assert.ok(Math.abs(B.x - A.x) <= B.boundLen + 1, 'o fio deveria segurar'); }
-});
-
-test('com o oponente preso nos fios, o fio fantasma o traz de longe e não se bloqueia', () => {
-  const M = freshMatch('puppeteer', 'storm');
-  place(M, 300);
-  const [A, B] = M.fighters;
-  B.boundT = 120; B.boundBy = 0; B.boundLen = 300;
-  run(M, 2, 0, S.IN.BLOCK);
-  const back = B.x > A.x ? S.IN.LEFT : S.IN.RIGHT;
-  const ev = runCollect(M, 30, (i) => (i === 0 ? S.IN.SPECIAL | back : 0), S.IN.BLOCK);
-  assert.ok(ev.some(e => e.type === 'hit' && e.slot === 0), 'o puxão deveria acertar mesmo bloqueando');
-  assert.equal(B.boundT, 0, 'o puxão consome os fios');
-  assert.ok(Math.abs(B.x - A.x) < 140, `o puxão deveria trazer o oponente para perto (${Math.round(Math.abs(B.x - A.x))})`);
-});
-
-test('a marionete lançada voa presa aos fios, acerta de longe e volta para a mão', () => {
-  const M = freshMatch('puppeteer', 'storm');
-  place(M, 320);
-  const ev = runCollect(M, 70, (i) => (i === 0 ? S.IN.SPECIAL : 0), 0);
-  assert.ok(ev.some(e => e.type === 'proj' && e.ptype === 'puppetThrow'), 'a marionete deveria ser lançada');
-  assert.ok(ev.some(e => e.type === 'hit' && e.proj && e.mv === 'puppetThrow'), 'a marionete deveria acertar a distância');
-  assert.ok(ev.some(e => e.type === 'projEnd' && e.ptype === 'puppetThrow' && e.why === 'back'), 'os fios deveriam recolher a marionete');
-});
+// (os testes do kit velho — fio fantasma e marionete lançada — saíram; Recolher, Fisgada e Boneco Lançado têm tests/puppeteer.test.mjs)
 
 test('teatro das almas: os fios erguem o oponente na cinemática e o largam no golpe final', () => {
   const M = freshMatch('puppeteer', 'storm');

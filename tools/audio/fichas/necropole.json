@@ -1,0 +1,45 @@
+{
+  "id": "necropole",
+  "nome": "Necrópole Dourada",
+  "music": {
+    "caption": "instrumental fighting game stage theme, Egyptian maqam Hijaz melody on oud and ney flute, darbuka and riq frame drum saidi rhythm, ancient desert tomb at sunset, mysterious and driving, clean mix, loopable, no vocals",
+    "bpm": 120,
+    "keyscale": "D minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "deserto",
+      "prompt": "warm desert wind blowing sand over ancient stone ruins at dusk, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.5
+    }
+  ],
+  "events": [
+    {
+      "name": "areia",
+      "prompt": "short trickle of sand pouring from stone onto stone floor, no music",
+      "seconds": 5,
+      "every": [
+        10,
+        22
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "gongo",
+      "prompt": "distant deep metal gong hit inside a stone tomb, long reverb, no music",
+      "seconds": 7,
+      "every": [
+        20,
+        36
+      ],
+      "gain": 0.45
+    }
+  ]
+}

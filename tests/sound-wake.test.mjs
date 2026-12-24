@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = fs.readFileSync(path.join(root, 'src/audio/sound.js'), 'utf8');
 
-const makeNode = () => ({ gain: { value: 0 }, threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect() {} });
+// parâmetros com agenda (filtros, atrasos e envios do som 3D usam setTargetAtTime/setValueAtTime)
+const makeParam = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+const makeNode = () => ({ gain: makeParam(), frequency: makeParam(), Q: makeParam(), delayTime: makeParam(), pan: makeParam(), threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect() {}, disconnect() {} });
 
 class FakeContext {
   constructor() {
@@ -39,6 +41,9 @@ class FakeContext {
   createGain() { return makeNode(); }
   createDynamicsCompressor() { return makeNode(); }
   createConvolver() { return makeNode(); }
+  createBiquadFilter() { return makeNode(); }
+  createDelay() { return makeNode(); }
+  createStereoPanner() { return makeNode(); }
 }
 
 function load() {

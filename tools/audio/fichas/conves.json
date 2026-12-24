@@ -1,0 +1,45 @@
+{
+  "id": "conves",
+  "nome": "Convés ao Amanhecer",
+  "music": {
+    "caption": "instrumental fighting game stage theme, sea shanty adventure fighting theme, fiddle and accordion melody, bodhran frame drum, driving rhythm, sailing ship at dawn, bold and swashbuckling, clean mix, loopable, no vocals",
+    "bpm": 138,
+    "keyscale": "D minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "mar",
+      "prompt": "ocean waves against a wooden sailing ship hull, creaking timber, wind in the sails and rigging, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.6
+    }
+  ],
+  "events": [
+    {
+      "name": "gaivota",
+      "prompt": "seagulls calling above the sea, no music",
+      "seconds": 5,
+      "every": [
+        12,
+        26
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "mastro",
+      "prompt": "heavy wooden mast creaking and ropes straining, no music",
+      "seconds": 5,
+      "every": [
+        10,
+        22
+      ],
+      "gain": 0.4
+    }
+  ]
+}

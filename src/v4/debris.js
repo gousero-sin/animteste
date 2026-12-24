@@ -10,6 +10,8 @@ const K4_DEBRIS_SLIDE = 0.72;
 const K4_DEBRIS_FADE = 0.22;    // último trecho da vida em que a peça encolhe
 const K4_OUTLINE = 1.2;         // tamanho da casca de tinta
 const K4_FOV = 30;
+const K4_CLICK_PER_STEP = 2;    // cliques de lasca por passo, no máximo (uma chuva de peças não metralha)
+const K4_CLICK_MIN_VY = 140;    // velocidade de queda mínima para o primeiro pouso soar
 
 const DEBRIS_SHAPES = {
   shard: T => { const g = new T.OctahedronGeometry(0.62, 0); g.scale(0.5, 1.15, 0.28); return g; },
@@ -36,7 +38,7 @@ const DEBRIS_SHAPES = {
 };
 
 const Debris = {
-  T: null, scene: null, camera: null, kinds: {}, total: 0, dummy: null, toon: null, ink: null,
+  T: null, scene: null, camera: null, kinds: {}, total: 0, dummy: null, toon: null, ink: null, clicks: 0,
 
   init(T) {
     this.T = T;
@@ -110,6 +112,7 @@ const Debris = {
   step(dt) {
     const wall = typeof WALL_FACE !== 'undefined' ? WALL_FACE : 1e9;
     let total = 0;
+    this.clicks = 0;
     for (const k in this.kinds) {
       const K = this.kinds[k], L = K.items;
       for (let i = L.length - 1; i >= 0; i--) {
@@ -124,6 +127,7 @@ const Debris = {
         if (q.y < floor && !q.floats) {
           q.y = floor;
           if (q.onLand) { q.onLand(q.x, q); q.onLand = null; }
+          if (!q.landed) { q.landed = true; this.click(q, k); }
           q.vy = Math.abs(q.vy) * K4_DEBRIS_REST;
           q.vx *= K4_DEBRIS_SLIDE; q.vz *= K4_DEBRIS_SLIDE;
           q.wx *= 0.55; q.wy *= 0.55; q.wz *= 0.55;
@@ -135,6 +139,13 @@ const Debris = {
       this.sync(K);
     }
     this.total = total;
+  },
+
+  // som do primeiro pouso de cada peça (sfx-relevo.js, debrisClick), com o timbre da forma e o x do mundo
+  click(q, kind) {
+    if (this.clicks >= K4_CLICK_PER_STEP || -q.vy < K4_CLICK_MIN_VY || typeof Sound === 'undefined') return;
+    this.clicks++;
+    Sound.sfx('debrisClick', Math.min(0.8, 0.2 + -q.vy / 2400) * Math.min(1.2, q.size / 14), { x: q.x, kind, size: q.size });
   },
 
   sync(K) {

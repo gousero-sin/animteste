@@ -21,12 +21,13 @@ const ctx = vm.createContext({ console: { log() {}, error() {}, warn() {} }, loc
 const code = [...simFiles(), ...views].map(f => `// ---- ${f}\n${read(f)}`).join('\n;\n');
 const K = vm.runInContext(`${code}\n;({ buildRoster, CHARS, createMatch, stepMatch, startMove, sampleAnim, sampleSkel, jointAt, moveOf, PX, NP, IN,
   V4: FighterViewV4, V45: FighterViewV45, MOTION45, m45Squash, SKEL_JOINTS,
-  hot: { m45Squash, m45KeepFeet, m45PlantFeet, m45FeetToward, m45TipToward, anticEnvelope: AnticLayer.prototype.envelope, bhLensSkel, IdleLayer, m45SettleStep: M45_SETTLE.prototype.m45Settle },
-  bhCoreAt: typeof bhCoreAt !== 'undefined' ? bhCoreAt : null, bhFrame: typeof bhFrame !== 'undefined' ? bhFrame : null, clearCache: () => { M45_CACHE.clear(); if (typeof NAU_DRIFT_CACHE !== 'undefined') NAU_DRIFT_CACHE.clear(); } })`,
+  hot: { m45Squash, m45KeepFeet, m45PlantFeet, m45FeetToward, m45TipToward, anticEnvelope: AnticLayer.prototype.envelope, IdleLayer, m45SettleStep: M45_SETTLE.prototype.m45Settle },
+  clearCache: () => { M45_CACHE.clear(); if (typeof NAU_DRIFT_CACHE !== 'undefined') NAU_DRIFT_CACHE.clear(); } })`,
 ctx, { filename: 'motor45-regressoes.js' });
 K.buildRoster();
 
-const NEW5 = ['holy', 'pulsar', 'nauta', 'astra', 'peri'];
+// sem o Holy: ele passou ao motor 5.0 em 22/12/2026
+const NEW5 = ['pulsar', 'nauta', 'astra', 'peri'];
 const FEET = [['fF', 'fF.1'], ['fB', 'fB.1']];
 
 // um golpe de chão do começo ao fim, longe do oponente; mede o pé que a POSE mantém no chão (canal y >= -2)
@@ -62,7 +63,7 @@ function groundMoves(id) {
 
 // antes da correção (out/cosmos/revisao/pe-solto.txt): holy H 187u, HF 159u; astra H 177u, HF 126u, HB 138u, K2 104u;
 // nauta HD 164u, HF 136u; peri H 78u, K2 83u; pulsar K2 87u — com o 4.0 entre 5u e 49u nos mesmos golpes
-const WORST = [['holy', 'H'], ['holy', 'HF'], ['astra', 'H'], ['astra', 'HF'], ['astra', 'HB'], ['nauta', 'HD'], ['nauta', 'HF'],
+const WORST = [['astra', 'H'], ['astra', 'HF'], ['astra', 'HB'], ['nauta', 'HD'], ['nauta', 'HF'],
   ['nauta', 'SF'], ['peri', 'H'], ['peri', 'K2'], ['pulsar', 'K2'], ['pulsar', 'KF'], ['pulsar', 'KF2'],
   ['nauta', 'LD']];   // rasteira: o snap derrubava o quadril 56u num quadro e a perna de trás virava (61u na recuperação)
 
@@ -90,7 +91,7 @@ test('pés plantados: nenhum golpe de chão dos cinco solta o pé muito além do
 });
 
 test('pés plantados: a contra-pose continua viva nos quatro casos da revisão (tronco recua, quadril senta)', () => {
-  for (const [id, mvId] of [['holy', 'H'], ['astra', 'H'], ['nauta', 'HD'], ['peri', 'H']]) {
+  for (const [id, mvId] of [['astra', 'H'], ['nauta', 'HD'], ['peri', 'H']]) {
     const a = footRun(K.V4, id, mvId), b = footRun(K.V45, id, mvId);
     assert.ok(b.lift <= a.lift + 15, `${id} ${mvId}: pé a ${b.lift.toFixed(0)}u no 4.5, 4.0 a ${a.lift.toFixed(0)}u`);
     // o tronco recua mais que no 4.0 em algum quadro do preparo
@@ -334,7 +335,7 @@ test('misturador: terminada a mistura simples, os canais não inerciais são exa
 // (as duas faces) e com contato (o hitstop começa nesse quadro e congela o desenho dele). Régua relativa ao 4.0: o corpo
 // em cadeia herdado já chega 10-55u atrasado sem contato; tolerância de 12u (meia mão/pé) acima disso.
 const CRIT = [['astra', 'H'], ['astra', 'LB'], ['astra', 'LU'], ['nauta', 'LF'], ['nauta', 'LU'], ['nauta', 'LD'], ['nauta', 'KB'],
-  ['nauta', 'H'], ['pulsar', 'HU'], ['holy', 'LU'], ['holy', 'KF'], ['holy', 'KB'], ['holy', 'H'], ['peri', 'H'], ['peri', 'HF']];
+  ['nauta', 'H'], ['pulsar', 'HU'], ['peri', 'H'], ['peri', 'HF']];
 function firstActive(Cls, id, mvId, face, near) {
   const C = K.CHARS[id], mv = C.moves[mvId];
   const M = K.createMatch({ p1: id, p2: 'storm', seed: 3, skipIntro: true });
@@ -416,18 +417,4 @@ test('m45Squash sem closure dá o mesmo esqueleto (área conservada, pontos repe
   const e1 = mv(ref.staffPts[1]);
   assert.ok(Math.abs(S.staffPts[1][0] - e1[0]) < 1e-9 && Math.abs(S.staffPts[1][1] - e1[1]) < 1e-9);
   assert.equal(S.staffPts[0], S.butt);
-});
-
-test('lente do Holy sem vetores novos: mesmo núcleo do bhCoreAt, juntas mexidas no lugar, pontas paradas nos ativos', () => {
-  const M = K.createMatch({ p1: 'holy', p2: 'storm', seed: 3, skipIntro: true });
-  const [F, B] = M.fighters; F.x = -300; B.x = 300; F.bhMass = 90;
-  const view = new K.V45(F, 0); view.foe = B;
-  for (let i = 0; i < 20; i++) { K.stepMatch(M, [0, 0]); view.step(F, false); }
-  const S = view.S, c = K.bhCoreAt(S, K.bhFrame(S)), R = 80 * S.R.s;
-  // junta perto do núcleo: é puxada para ele, no mesmo vetor
-  const keep = S.eF; S.eF[0] = c[0] + 20; S.eF[1] = c[1];
-  K.hot.bhLensSkel(view, F, S);
-  assert.equal(S.eF, keep, 'a lente trocou o vetor da junta');
-  assert.ok(S.eF[0] < c[0] + 20 && S.eF[0] > c[0], `a junta não foi puxada para o núcleo (${S.eF[0] - c[0]})`);
-  assert.ok(R > 20);
 });

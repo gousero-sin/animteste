@@ -1,6 +1,9 @@
 // Equilíbrio do elenco: partidas IA x IA entre todos os pares, com os três estilos.
 // Mostra a taxa de vitória de cada classe, os combos fluidos que a IA fechou e a mobilidade.
 // uso: node tools/equilibrio.mjs [partidas por par = 2] [--nivel dificil] [--regra pvvList|pvvTide|pvvBreak]
+//      [--palco <cenário>] [--itens <cenário>] [--elenco monk,tide,...]
+// --palco: as partidas no cenário (com os props soltos, sem itens na mão); --itens: idem com os itens na mão ligados
+// (src/engine/itens.js; a IA de nível 6 a 9 pega e usa); --elenco: só esses lutadores
 import { loadSim, playMatch } from '../tests/harness.mjs';
 
 const S = loadSim();
@@ -15,9 +18,17 @@ if (rule) {
   if (base({ p1: 'monk', p2: 'monk', rule }).ruleId !== rule) { console.error('regra desconhecida:', rule); process.exit(1); }
   console.log(`regra de palco: ${rule}`);
 }
-const roster = Object.keys(S.CHARS), styles = ['aggressive', 'defensive', 'chaotic'];
+// cenário com props (e itens na mão, com --itens): sem as duas opções, nada muda
+const palco = args.indexOf('--itens') >= 0 ? args[args.indexOf('--itens') + 1] : args.indexOf('--palco') >= 0 ? args[args.indexOf('--palco') + 1] : null;
+if (palco) {
+  const items = args.indexOf('--itens') >= 0, base = S.createMatch;
+  S.createMatch = o => base(Object.assign({}, o, { stage: palco, items }));
+  console.log(`cenário ${palco}, itens na mão ${items ? 'ligados' : 'desligados'}`);
+}
+const only = args.indexOf('--elenco') >= 0 ? args[args.indexOf('--elenco') + 1].split(',') : null;
+const roster = Object.keys(S.CHARS).filter(id => !only || only.includes(id)), styles = ['aggressive', 'defensive', 'chaotic'];
 const FIN = new Set(['LC', 'LCF', 'LCD', 'LCU', 'LCB', 'KC', 'KCF', 'KCD', 'KCU', 'KCB']);
-const wins = {}, games = {}, fins = {}, mob = { airdash: 0, wallJump: 0 };
+const wins = {}, games = {}, fins = {}, mob = { airdash: 0, wallJump: 0, itmPick: 0, itmUse: 0 };
 for (const id of roster) { wins[id] = 0; games[id] = 0; fins[id] = 0; }
 let matches = 0;
 for (const p1 of roster) for (const p2 of roster) {
@@ -41,3 +52,4 @@ for (const id of roster) {
   console.log(`  ${id.padEnd(7)} vitórias ${String(Math.round(wins[id] / games[id] * 100)).padStart(3)}%   combos fluidos por partida ${(fins[id] / games[id]).toFixed(1)}`);
 }
 console.log(`mobilidade por partida: dash no ar ${(mob.airdash / matches).toFixed(1)}  pulo na parede ${(mob.wallJump / matches).toFixed(1)}`);
+if (palco) console.log(`itens por partida: pegos ${(mob.itmPick / matches).toFixed(2)}  usados ${(mob.itmUse / matches).toFixed(2)}`);

@@ -1,0 +1,22 @@
+{
+  "id": "temple",
+  "nome": "Templo Nevado",
+  "music": {
+    "caption": "instrumental Chinese wuxia game battle theme, guzheng fast plucked arpeggios, dizi bamboo flute lead melody, erhu countermelody, taiko drums and small cymbals, D major pentatonic, snowy mountain temple, heroic and airy, steady driving rhythm, clean mix, loopable, no vocals",
+    "bpm": 132,
+    "keyscale": "D major",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier taiko drums, double-time percussion, louder erhu, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    { "name": "vento", "prompt": "gentle wind blowing over a snowy mountain temple courtyard, soft snowfall, faint distant wind chimes, calm, no music, no voices, high quality field recording", "seconds": 45, "gain": 0.55 }
+  ],
+  "events": [
+    { "name": "sino", "prompt": "a single deep bronze temple bell toll far away in the mountains, long natural reverb tail, no music", "seconds": 8, "every": [18, 34], "gain": 0.5 },
+    { "name": "carrilhao", "prompt": "short gust of wind shaking small metal wind chimes, close, no music", "seconds": 5, "every": [12, 26], "gain": 0.45 }
+  ]
+}

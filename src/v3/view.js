@@ -230,12 +230,13 @@ class FighterViewV3 extends FighterViewV2 {
   }
 }
 
-// cada personagem escolhe o motor da vista (2 = corpo físico, 3 = corpo em cadeia + pano, 4 = Kairos);
-// ?motor=3 ou ?motor=4 na URL força esse motor no elenco inteiro (para comparar)
-const VIEW_FORCED = typeof location !== 'undefined' ? (/[?&]motor=(45|[34])/.exec(location.search) || [])[1] : null;
+// cada personagem escolhe o motor da vista (2 = corpo físico, 3 = corpo em cadeia + pano, 4 = Kairos, 4.5 = Kinesis,
+// 5 = MoveGo); ?motor=3, 4, 45 ou 5 na URL força esse motor no elenco inteiro (para comparar)
+const VIEW_FORCED = typeof location !== 'undefined' ? (/[?&]motor=(45|[345])/.exec(location.search) || [])[1] : null;
 function makeFighterView(F, slot) {
   const C = CHARS[F.char];
   const eng = VIEW_FORCED ? Number(VIEW_FORCED) : (C && C.engine) || 1;
+  if (eng === 5 && typeof FighterViewV5 !== 'undefined') return new FighterViewV5(F, slot);
   if ((eng === 4.5 || eng === 45) && typeof FighterViewV45 !== 'undefined') return new FighterViewV45(F, slot);
   if (eng >= 4 && typeof FighterViewV4 !== 'undefined') return new FighterViewV4(F, slot);
   if (eng >= 3) return new FighterViewV3(F, slot);

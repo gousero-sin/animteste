@@ -1,0 +1,44 @@
+{
+  "id": "beco",
+  "tema": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.955,
+        "loop_s": 75.0
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.852,
+        "loop_s": 75.0
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 0,
+        "ataques": 0.61
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "chuvafina": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "lampiao": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "sino": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

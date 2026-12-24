@@ -1,0 +1,44 @@
+{
+  "id": "recife",
+  "tema": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.113,
+        "loop_s": 83.76
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.207,
+        "loop_s": 83.76
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 0,
+        "ataques": 0.29
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "mare": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "gaivota": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "onda": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

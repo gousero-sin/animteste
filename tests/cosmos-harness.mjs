@@ -1,6 +1,6 @@
 // The Cosmos Upgrade: carrega a simulação como o loadSim (tests/harness.mjs), mas sem os arquivos de simulação dos
 // OUTROS lutadores novos. Assim o teste de um lutador em obra não cai por causa de um arquivo alheio também em obra.
-// uso: import { loadCosmos } from './cosmos-harness.mjs'; const S = loadCosmos('holy');
+// uso: import { loadCosmos } from './cosmos-harness.mjs'; const S = loadCosmos('pulsar');
 import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { simFiles } from './harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const COSMOS_IDS = ['holy', 'pulsar', 'nauta', 'astra', 'peri'];
+export const COSMOS_IDS = ['pulsar', 'nauta', 'astra', 'peri'];
 
 // arquivos de simulação do index.html, tirando os dos lutadores novos que não são `id`
 export function cosmosFiles(id) {

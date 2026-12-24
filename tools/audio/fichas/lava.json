@@ -1,0 +1,45 @@
+{
+  "id": "lava",
+  "nome": "Arena de Lava",
+  "music": {
+    "caption": "instrumental fighting game stage theme, slow heavy war drums, deep low brass, ominous choir pads without words, A phrygian, volcanic arena, menacing and powerful, clean mix, loopable, no vocals",
+    "bpm": 118,
+    "keyscale": "A minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "magma",
+      "prompt": "bubbling lava pool and low volcanic rumble, hissing steam vents, crackling fire, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.55
+    }
+  ],
+  "events": [
+    {
+      "name": "erupcao",
+      "prompt": "distant volcanic eruption boom with falling rocks, no music",
+      "seconds": 8,
+      "every": [
+        18,
+        34
+      ],
+      "gain": 0.5
+    },
+    {
+      "name": "vapor",
+      "prompt": "sharp hiss of steam venting from a rock crack, no music",
+      "seconds": 4,
+      "every": [
+        9,
+        20
+      ],
+      "gain": 0.4
+    }
+  ]
+}

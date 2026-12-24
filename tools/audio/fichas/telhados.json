@@ -1,0 +1,45 @@
+{
+  "id": "telhados",
+  "nome": "Telhados da Cidade Proibida",
+  "music": {
+    "caption": "instrumental fighting game stage theme, imperial Chinese fighting theme, erhu and dizi lead, big drums and gongs, guzheng runs, rooftops of the Forbidden City at dusk, majestic and fast, clean mix, loopable, no vocals",
+    "bpm": 140,
+    "keyscale": "D major",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "telhado",
+      "prompt": "wind over tiled palace rooftops at dusk, birds far away, banners flapping, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.5
+    }
+  ],
+  "events": [
+    {
+      "name": "gongo",
+      "prompt": "large palace gong struck once far away, long reverb, no music",
+      "seconds": 8,
+      "every": [
+        20,
+        36
+      ],
+      "gain": 0.45
+    },
+    {
+      "name": "telha",
+      "prompt": "roof tile sliding and clattering, no music",
+      "seconds": 3,
+      "every": [
+        12,
+        24
+      ],
+      "gain": 0.4
+    }
+  ]
+}

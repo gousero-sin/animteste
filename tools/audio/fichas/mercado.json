@@ -1,0 +1,45 @@
+{
+  "id": "mercado",
+  "nome": "Mercado Noturno",
+  "music": {
+    "caption": "instrumental fighting game stage theme, Chinese night market fighting theme, pipa and suona melody, yangqin, lively drums and small gongs, festive and fast, lantern street at night, clean mix, loopable, no vocals",
+    "bpm": 136,
+    "keyscale": "G major",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "feira",
+      "prompt": "bustling Asian night market crowd murmur without clear words, sizzling food stalls, wooden carts, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.5
+    }
+  ],
+  "events": [
+    {
+      "name": "fogos",
+      "prompt": "small firecrackers popping in the distance, no music",
+      "seconds": 4,
+      "every": [
+        16,
+        30
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "panela",
+      "prompt": "sizzle of wok frying on a street stall, no music",
+      "seconds": 4,
+      "every": [
+        10,
+        22
+      ],
+      "gain": 0.4
+    }
+  ]
+}

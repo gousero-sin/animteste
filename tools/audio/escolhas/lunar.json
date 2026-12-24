@@ -1,0 +1,44 @@
+{
+  "id": "lunar",
+  "tema": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.309,
+        "loop_s": 80.74
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.274,
+        "loop_s": 82.7
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 0,
+        "ataques": 0.52
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "lua": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "radio": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "impacto": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

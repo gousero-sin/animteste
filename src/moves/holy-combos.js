@@ -1,391 +1,183 @@
-// BlackHoly — sequências de leve e de chute (etapa 2 e combo fluido de cada direção). Em todos, o oponente termina PERTO:
-// o último golpe crava no chão (gb) ou dá um quique curto; só o Passo que Dobra o Chão joga longe, na parede.
-// Leve: → Passo que Dobra o Chão (três passos arrastados, o chão encolhe sob o oponente a cada um e o ombro fecha);
-// ↓ Poeira de Estrela (a mão no chão levanta o pó em espiral nos tornozelos dele e a palma crava); ↑ Disco de Pé (a
-// auréola vira roda de pé e leva o oponente para cima; ele sobe por dentro dela e desce martelando); ← Volta pelo Lado
-// Escuro (encolhe até virar um ponto, reaparece atrás e estica o oponente de volta por onde passou).
-// Chute: parado Auréola Girante (cinco chutes baixos com a auréola na cintura, como um bambolê de brasa); → Lente (o
-// chute empurra, a imagem do oponente dobra em arco e os três chutes pegam "os três"); ↓ Maré Baixa (rasteira, o
-// oponente fica esticado no chão em direção a ele e o calcanhar desce); ↑ Fora do Plano (joelho, os dois sobem na
-// coluna do jato polar e ele desce com os dois pés); ← Órbita Capturada (giro: o oponente dá meia volta em torno dele,
-// rente ao corpo, e sai do outro lado com o coice).
+// Holy — os dez combos fluidos. Em cada um uma roda diferente entra na coreografia, no espaço de verdade: o roteiro a
+// carrega (bhPut) e ela passa por trás e pela frente dos dois.
+// Leve: parado Colar de Ofanim (a pequena desce no pescoço do rival, aperta e o cospe longe); → Procissão (três cálamos com
+// a média rolando ao lado · parede); ↓ Mó do Abismo (a grande deita e mói os dois tornozelos · derruba); ↑ Elevador do
+// Trono (a média sobe com o rival dentro · lança); ← Passagem (o rival, preso no aro da grande, passa por cima dele e desce
+// atrás · troca de lado).
+// Chute: parado Serra dos Olhos (o chute gira a pequena e ela serra · empurra); → Biga (entra na média e atropela ·
+// parede); ↓ Degrau Quebrado (a média despenca e prega · derruba); ↑ Roda-Gigante (o aro da grande leva o rival ao topo e o
+// calcanhar o manda de volta · quica); ← Eclipse (some no próprio vão e sai do outro lado · troca de lado).
 'use strict';
 
-Object.assign(CHAR_DEFS.holy.poses, bhPoses({
-  // ---------- etapas 2 ----------
-  bhStep2W: { hip: [-10, -76], ln: 26, hd: 16, hF: [30, 20], hB: [-8, 28], fF: [34, 0], fB: [-40, 0], aux: 0, nk: 0 },
-  bhStep2: { hip: [26, -70], ln: 36, hd: 8, hF: [14, 30], hB: [62, -10], fF: [76, 0], fB: [-40, 0], aux: 0, nk: 4, glow: 0.4 },
-  bhLow2W: { hip: [-8, -58], ln: 34, hd: 18, hF: [20, 38], hB: [-4, 34], fF: [38, 0], fB: [-44, 0], aux: 0, nk: 0 },
-  bhLow2: { hip: [12, -46], ln: 48, hd: 10, hF: [-14, 30], hB: [62, 30], fF: [58, 0], fB: [-50, 0], aux: 0, nk: 0, glow: 0.3 },
-  bhLift2: { hip: [4, -94], ln: -10, hd: -14, hF: [44, -44], hB: [-22, 14], fF: [24, -40], fB: [-14, -22], aux: 4, nk: 0, glow: 0.6 },
-  bhReel2W: { hip: [-4, -80], ln: 14, hd: 12, hF: [52, -14], hB: [-20, 24], fF: [38, 0], fB: [-38, 0], aux: 3, nk: 0, pl: 40, pa: 0 },
-  bhReel2: { hip: [-16, -78], ln: -4, hd: 14, hF: [30, -4], hB: [-24, 20], fF: [30, 0], fB: [-46, 0], aux: 3, nk: 3, pl: 70, pa: 0, glow: 0.8 },
-  bhKnee2W: { hip: [-8, -84], ln: 18, hd: 14, hF: [20, 26], hB: [-14, 30], fF: [30, 0], fB: [-20, -34], aux: 1, nk: 0 },
-  bhKnee2: { hip: [10, -88], ln: 8, hd: 10, hF: [-8, 30], hB: [-22, 26], fF: [-14, 0], fB: [72, -58], aux: 1, nk: 1 },
-  bhHeel2W: { hip: [-8, -88], ln: 20, hd: 14, hF: [24, 22], hB: [-16, 30], fF: [26, -50], fB: [-22, 0], aux: 1, nk: 0 },
-  bhHeel2: { hip: [14, -86], ln: -12, hd: 18, hF: [6, 30], hB: [-30, 18], fF: [102, -40], fB: [-16, 0], aux: 1, nk: 1, glow: 0.3 },
-  bhSweep2W: { hip: [-4, -54], ln: 34, hd: 16, hF: [30, 36], hB: [-16, 30], fF: [34, 0], fB: [-36, 0] },
-  bhSweep2: { hip: [4, -38], ln: 46, hd: 10, hF: [36, 42], hB: [-30, 22], fF: [-30, 0], fB: [102, -6], aux: 0, nk: 0, glow: 0.3 },
-  bhAirKnee2: { hip: [4, -96], ln: -8, hd: 4, hF: [14, -26], hB: [-30, 12], fF: [56, -66], fB: [-12, -10], aux: 1, nk: 1, glow: 0.4 },
-  bhBackKick2W: { hip: [-4, -86], ln: 18, hd: 12, hF: [24, 22], hB: [-24, 22], fF: [30, -44], fB: [-14, 0] },
-  bhBackKick2: { hip: [6, -84], ln: 36, hd: 16, hF: [14, 32], hB: [-6, 34], fF: [22, 0], fB: [-100, -64], aux: 1, nk: 1 },
-
-  // ---------- leve →: Passo que Dobra o Chão ----------
-  bhFoldDrag: { hip: [8, -74], ln: 30, hd: 16, hF: [34, 22], hB: [-6, 32], fF: [54, 0], fB: [-36, 0], aux: 0, nk: 0 },
-  bhFoldA: { hip: [24, -70], ln: 36, hd: 8, hF: [63, -4], hB: [-10, 30], fF: [72, 0], fB: [-38, 0], aux: 0, nk: 0, glow: 0.5 },
-  bhFoldB: { hip: [24, -70], ln: 36, hd: 8, hF: [10, 30], hB: [62, -6], fF: [72, 0], fB: [-38, 0], aux: 0, nk: 4, glow: 0.5 },
-  bhCloseW: { hip: [-12, -74], ln: 52, hd: 30, hF: [16, 12], hB: [12, 16], fF: [40, 0], fB: [-40, 0], aux: 1, nk: 1, glow: 1 },
-  bhClose: { hip: [30, -66], ln: 42, hd: 6, hF: [26, 22], hB: [-30, 20], fF: [76, 0], fB: [-42, 0], aux: 1, nk: 1, glow: 1 },
-  bhCloseEnd: { hip: [22, -70], ln: 36, hd: 16, hF: [34, 34], hB: [-14, 34], fF: [70, 0], fB: [-42, 0], aux: 0, nk: 0, glow: 0.2 },
-
-  // ---------- leve ↓: Poeira de Estrela ----------
-  bhDustOn: { hip: [10, -44], ln: 52, hd: 12, hF: [62, 32], hB: [-20, 26], fF: [56, 0], fB: [-48, 0], aux: 4, nk: 0, glow: 0.8 },
-  bhDustSwirl: { hip: [6, -50], ln: 44, hd: 14, hF: [56, 28], hB: [30, 36], fF: [52, 0], fB: [-46, 0], aux: 3, nk: 3, pl: 40, pa: 60, glow: 0.7 },
-  bhDustSwirlB: { hip: [8, -48], ln: 46, hd: 12, hF: [40, 38], hB: [54, 24], fF: [52, 0], fB: [-46, 0], aux: 3, nk: 3, pl: 40, pa: 120, glow: 0.7 },
-  bhStarW: { hip: [-6, -92], ln: -10, hd: -14, hF: [22, -60], hB: [6, -60], fF: [40, 0], fB: [-40, 0], aux: 4, nk: 4, glow: 1 },
-  bhStarPalm: { hip: [20, -46], ln: 50, hd: 14, hF: [62, 34], hB: [50, 40], fF: [60, 0], fB: [-52, 0], aux: 4, nk: 4, glow: 1 },
-  bhStarEnd: { hip: [12, -52], ln: 44, hd: 18, hF: [46, 40], hB: [36, 44], fF: [56, 0], fB: [-50, 0], aux: 0, nk: 0, glow: 0.2 },
-
-  // ---------- leve ↑: Disco de Pé ----------
-  bhWheelOn: { hip: [6, -88], ln: -6, hd: -12, hF: [40, -46], hB: [-20, 10], fF: [28, -30], fB: [-16, -14], aux: 4, nk: 0, pl: 40, pa: -90, glow: 1 },
-  bhWheelA: { hip: [4, -90], ln: 4, hd: -8, hF: [56, -24], hB: [-26, 6], fF: [24, -36], fB: [-18, -16], aux: 4, nk: 0, pl: 50, pa: -30, glow: 0.8 },
-  bhWheelB: { hip: [4, -90], ln: 6, hd: -6, hF: [20, -56], hB: [44, -30], fF: [26, -34], fB: [-18, -18], aux: 4, nk: 4, pl: 50, pa: -150, glow: 0.8 },
-  bhWheelTop: { hip: [0, -96], ln: -14, hd: -16, hF: [18, -60], hB: [0, -60], fF: [18, -44], fB: [-12, -30], aux: 4, nk: 4, glow: 1 },
-  bhWheelHammer: { hip: [0, -84], ln: 48, hd: 24, hF: [50, 40], hB: [36, 46], fF: [14, -30], fB: [-14, -16], aux: 1, nk: 1, glow: 1 },
-
-  // ---------- leve ←: Volta pelo Lado Escuro ----------
-  bhShrinkW: { hip: [-4, -74], ln: 40, hd: 26, hF: [20, 6], hB: [16, 10], fF: [24, 0], fB: [-26, 0], aux: 3, nk: 3, glow: 0.8 },
-  bhShrink: { hip: [0, -40], ln: 60, hd: 36, hF: [12, 6], hB: [10, 8], fF: [12, 0], fB: [-12, 0], aux: 4, nk: 4, glow: 1, vis: 0.4 },
-  bhPoint: { hip: [0, -30], ln: 64, hd: 40, hF: [6, 4], hB: [6, 4], fF: [6, 0], fB: [-6, 0], aux: 4, nk: 4, glow: 1, vis: 0 },
-  bhEmerge: { hip: [-6, -76], ln: 30, hd: 20, hF: [36, -6], hB: [18, 4], fF: [32, 0], fB: [-36, 0], aux: 3, nk: 3, glow: 1, vis: 1 },
-  bhStretch: { hip: [-16, -78], ln: -8, hd: 14, hF: [56, -10], hB: [-18, 14], fF: [30, 0], fB: [-46, 0], aux: 3, nk: 0, pl: 80, pa: 0, glow: 1 },
-  bhDarkPushW: { hip: [-14, -74], ln: 34, hd: 22, hF: [14, 4], hB: [10, 8], fF: [34, 0], fB: [-44, 0], aux: 4, nk: 4, glow: 1 },
-  bhDarkPush: { hip: [24, -70], ln: 28, hd: 2, hF: [63, -8], hB: [58, 6], fF: [70, 0], fB: [-42, 0], aux: 4, nk: 4, glow: 1 },
-
-  // ---------- chute parado: Auréola Girante ----------
-  bhHulaA: { hip: [6, -80], ln: 16, hd: 14, hF: [30, 20], hB: [-24, 22], fF: [78, -16], fB: [-22, 0], aux: 0, nk: 0, glow: 0.5 },
-  bhHulaB: { hip: [6, -80], ln: 16, hd: 14, hF: [-20, 24], hB: [28, 20], fF: [-20, 0], fB: [80, -18], aux: 0, nk: 0, glow: 0.5 },
-  bhHulaMid: { hip: [2, -84], ln: 12, hd: 12, hF: [40, 6], hB: [-36, 8], fF: [30, 0], fB: [-30, 0], aux: 0, nk: 0, glow: 0.8 },
-  bhHulaFinW: { hip: [-10, -86], ln: 30, hd: 22, hF: [18, 14], hB: [14, 18], fF: [28, -36], fB: [-24, 0], aux: 1, nk: 1, glow: 1 },
-  bhHulaFin: { hip: [12, -82], ln: -6, hd: 16, hF: [-4, 28], hB: [-34, 14], fF: [100, -24], fB: [-20, 0], aux: 1, nk: 1, glow: 1 },
-
-  // ---------- chute →: Lente ----------
-  bhLensPush: { hip: [12, -84], ln: 2, hd: 14, hF: [16, 26], hB: [-26, 22], fF: [96, -40], fB: [-22, 0], aux: 0, nk: 0, glow: 0.4 },
-  bhLensA: { hip: [10, -86], ln: -6, hd: 12, hF: [10, 28], hB: [-30, 18], fF: [98, -58], fB: [-18, 0], aux: 1, nk: 1, glow: 0.6 },
-  bhLensB: { hip: [10, -86], ln: -4, hd: 12, hF: [20, 22], hB: [-28, 20], fF: [-12, 0], fB: [96, -30], aux: 1, nk: 1, glow: 0.6 },
-  bhLensW: { hip: [-12, -88], ln: 34, hd: 24, hF: [16, 14], hB: [12, 18], fF: [26, -44], fB: [-26, 0], aux: 1, nk: 1, glow: 1 },
-  bhLensFin: { hip: [16, -84], ln: -14, hd: 18, hF: [4, 30], hB: [-34, 14], fF: [104, -46], fB: [-16, 0], aux: 1, nk: 1, glow: 1 },
-
-  // ---------- chute ↓: Maré Baixa ----------
-  bhLowSweep: { hip: [4, -38], ln: 48, hd: 10, hF: [40, 40], hB: [-26, 24], fF: [104, -2], fB: [-28, 0], aux: 3, nk: 0, glow: 0.5 },
-  bhLowPull: { hip: [-10, -50], ln: 40, hd: 16, hF: [56, 26], hB: [-20, 30], fF: [44, 0], fB: [-48, 0], aux: 3, nk: 3, pl: 70, pa: 20, glow: 1 },
-  bhLowPullB: { hip: [-14, -52], ln: 36, hd: 18, hF: [38, 24], hB: [-24, 28], fF: [42, 0], fB: [-50, 0], aux: 3, nk: 3, pl: 90, pa: 20, glow: 1 },
-  bhLowHeelUp: { hip: [-4, -94], ln: -12, hd: -2, hF: [26, -16], hB: [-30, -4], fF: [40, -146], fB: [-16, 0], aux: 1, nk: 1, glow: 0.8 },
-  bhLowHeel: { hip: [12, -66], ln: 30, hd: 16, hF: [38, 24], hB: [-26, 22], fF: [84, -4], fB: [-36, 0], aux: 1, nk: 1, glow: 1 },
-
-  // ---------- chute ↑: Fora do Plano ----------
-  bhPolarKnee: { hip: [6, -98], ln: -10, hd: 2, hF: [14, -26], hB: [-28, 12], fF: [52, -70], fB: [-10, -8], aux: 1, nk: 1, glow: 0.7 },
-  bhPolarRise: { hip: [0, -96], ln: -16, hd: -14, hF: [10, -60], hB: [-6, -60], fF: [16, -40], fB: [-12, -24], aux: 4, nk: 4, glow: 1 },
-  bhPolarKickA: { hip: [4, -92], ln: -24, hd: -4, hF: [16, -12], hB: [-30, 6], fF: [72, -78], fB: [-10, -14], aux: 1, nk: 1, glow: 0.8 },
-  bhPolarKickB: { hip: [4, -92], ln: -22, hd: -4, hF: [18, -10], hB: [-30, 4], fF: [10, -16], fB: [70, -76], aux: 1, nk: 1, glow: 0.8 },
-  bhPolarW: { hip: [0, -98], ln: 20, hd: 16, hF: [24, 10], hB: [-20, 14], fF: [16, -50], fB: [-12, -46], aux: 1, nk: 1, glow: 1 },
-  bhPolarStomp: { hip: [0, -88], ln: 10, hd: 14, hF: [34, 26], hB: [-26, 28], fF: [16, 4], fB: [-6, 2], aux: 1, nk: 1, glow: 1 },
-
-  // ---------- chute ←: Órbita Capturada ----------
-  bhOrbitSpin: { hip: [2, -82], ln: 14, hd: 12, hF: [44, 4], hB: [-40, 6], fF: [-10, 0], fB: [86, -26], aux: 3, nk: 3, glow: 0.6 },
-  bhOrbitCarry: { hip: [0, -80], ln: 20, hd: 18, hF: [50, -10], hB: [-30, 14], fF: [30, 0], fB: [-34, 0], aux: 3, nk: 3, pl: 60, pa: 90, glow: 1 },
-  bhOrbitCarryB: { hip: [0, -80], ln: 22, hd: 20, hF: [-20, 4], hB: [-48, -10], fF: [30, 0], fB: [-34, 0], aux: 3, nk: 3, pl: 60, pa: 180, glow: 1 },
-  bhCoiceW: { hip: [8, -84], ln: 40, hd: 24, hF: [28, 24], hB: [16, 28], fF: [34, 0], fB: [-14, -40], aux: 1, nk: 1, glow: 1 },
-  bhCoice: { hip: [-2, -84], ln: 44, hd: 20, hF: [24, 32], hB: [4, 34], fF: [30, 0], fB: [-104, -40], aux: 1, nk: 1, glow: 1 },
+Object.assign(BH_DEF.poses, bhPoses({
+  bhCollarW: { hip: [-4, -82], ln: 8, hd: 2, hF: [36, -44], hB: [30, -40], fF: [18, 0], fB: [-26, 0], aux: 3 },
+  bhCollar: { hip: [2, -80], ln: 12, hd: 0, hF: [50, -6], hB: [44, 8], fF: [22, 0], fB: [-28, 0] },
+  bhSpit: { hip: [14, -78], ln: 22, hd: -12, hF: [62, 0], hB: [56, 10], fF: [34, 0], fB: [-34, 0] },
+  bhGrindW: { hip: [-4, -64], ln: 26, hd: -4, hF: [34, 26], hB: [26, 30], fF: [22, 0], fB: [-28, 0] },
+  bhGrind: { hip: [4, -56], ln: 36, hd: -14, hF: [20, 44], hB: [44, 34], fF: [28, 0], fB: [-34, 0] },
+  bhHoist: { hip: [0, -91], ln: -10, hd: -24, hF: [32, -52], hB: [18, -58], fF: [8, 0], fB: [-11, 0] },
+  bhArcA: { hip: [-2, -86], ln: -6, hd: -14, hF: [46, -32], hB: [28, -40], fF: [18, 0], fB: [-22, 0] },
+  bhArcB: { hip: [0, -90], ln: -14, hd: -30, hF: [4, -63], hB: [-14, -60], fF: [10, 0], fB: [-14, 0] },
+  bhArcC: { hip: [2, -86], ln: -24, hd: -24, hF: [-40, -40], hB: [-48, -28], fF: [20, 0], fB: [-18, 0] },
+  bhRide: { hip: [6, -92], ln: 26, hd: -14, hF: [44, 10], hB: [-40, 2], fF: [16, -14], fB: [-28, -16] },
+  bhDropW: { hip: [-2, -88], ln: -8, hd: -10, hF: [38, -48], hB: [-20, 26], fF: [15, 0], fB: [-20, 0], aux: 3 },
+  bhDrop: { hip: [6, -68], ln: 30, hd: -4, hF: [48, 34], hB: [-34, 14], fF: [28, 0], fB: [-32, 0], aux: 3 },
+  bhHeelDn: { hip: [4, -96], ln: 16, hd: -6, hF: [32, -14], hB: [-36, -10], fF: [74, -58], fB: [-12, -34] },
+  bhFold: { hip: [0, -84], ln: 30, hd: 30, hF: [16, 20], hB: [14, 26], fF: [8, -10], fB: [-8, -10] },
 }));
 
-// segura o oponente atordoado à frente dele (ou acima), sempre de perto; no chão ele só fica no lugar
-function bhGrip(M, F, O, f, f0, f1, o = {}) {
-  if (f < f0 || f > f1 || !bhHeld(F, O)) return false;
-  const tx = F.x + F.face * (o.dx !== undefined ? o.dx : 80);
-  const ty = o.ground ? -2 : Math.min(-2, F.y + (o.dy !== undefined ? o.dy : -40));
-  bhHoldAt(O, tx, ty, o.k || 0.5, o.anim || null);
-  return true;
+const BH_CBOX = [0, -170, 152, 144], BH_CLOW = [0, -58, 162, 58], BH_CFIN = [-10, -180, 182, 160], BH_CHIGH = [-10, -290, 168, 260];
+const bhCutH = (f, box, dmg, o) => Object.assign({ f, n: 3, box, dmg, stun: 30, bstun: 14, kb: [40, 0], stop: 6, h: 'mid', fx: 'bhQuill', sfx: 'bhQuill' }, o);
+const bhEndH = (f, box, dmg, kb, o) => Object.assign({ f, n: 4, box, dmg, stun: 32, bstun: 18, kb, stop: 11, h: 'mid', fx: 'bhRim', sfx: 'bhRim', big: 2 }, o);
+// a roda i num lugar relativo a ele: dx à frente, dy da altura dos pés, giro em graus (espelhado pelo rosto)
+function bhBring(F, i, dx, dy, o) {
+  const f = F.face;
+  bhPut(F, i, { x: F.x + f * dx, y: F.y + dy, z: o.z || 0, s: o.s === undefined ? 1 : o.s, rx: bhD(o.rx || 0), ry: bhD(o.ry || 0) * f, rz: -bhD(o.rz || 0) * f, k: o.k || 0.4 });
 }
-// órbita capturada: o oponente dá meia volta em torno dele, rente ao corpo, da frente até as costas
-function bhOrbitSwing(M, F, O, f, f0, f1) {
-  if (f < f0 || f > f1 || !bhHeld(F, O)) return;
-  const u = Ease.io(clamp((f - f0) / (f1 - f0), 0, 1)), phi = u * Math.PI;
-  bhHoldAt(O, F.x + F.face * Math.cos(phi) * 92, -6 - Math.sin(phi) * 46, 0.6, 'bhSpiral');
-}
+const bhU = (f, a, b) => mgClamp((f - a) / (b - a), 0, 1);
+const bhS3 = u => u * u * (3 - 2 * u);
 
 Object.assign(MOVES.holy, {
-  // ---------- leve → ----------
-  LF2: {
-    name: 'Segundo Passo Dobrado', s: 6, a: 3, r: 15,
-    anim: [[0, 'bhSlide'], [2, { p: 'bhStep2W', gh: 0.2 }, 'o'], [6, { p: 'bhStep2', gh: 0.7 }, 'snap'], [9, { p: 'bhStep2', gh: 0.3 }], [16, { p: 'bhSlideEnd', gh: 0 }, 'o'], [24, 'ready', 'sine']],
-    vel: [[0, 0], [2, 520], [7, 200], [10, 0]],
-    hits: [{ f: 6, n: 3, seg: BH_BACK, pad: 20, dmg: 28, stun: 21, bstun: 11, kb: [190, 0], stop: 4, h: 'mid', fx: 'bhPalm', sfx: 'bhPalm' }],
-    ev: [[2, 'bhSlideDust']],
+  LC: {
+    name: 'Colar de Ofanim', multi: true, s: 6, a: 30, r: 18,
+    anim: [[0, 'bhCut2'], [3, 'bhCutW', 'o'], [6, { p: 'bhCut', gh: 0.4 }, 'snap'], [11, 'bhCollarW', 'o'], [17, { p: 'bhCollar', gh: 0.5 }, 'snap'], [28, { p: 'bhCollarW', hF: [30, 0], hB: [26, 8], glow: 0.5 }, 'sine'], [32, { p: 'bhSpit', gh: 1 }, 'snap'], [38, 'bhSpit'], [54, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 260], [7, 0]], wg: [[0, 'half'], [29, 'burst'], [42, 'half']],
+    hits: [bhCutH(6, BH_CBOX, 26), bhCutH(17, BH_CBOX, 28, { fx: 'bhRim', sfx: 'bhRim' }), bhEndH(32, BH_CFIN, 58, [760, -160])],
+    ev: [[5, 'bhSlashFx', { a0: -110, a1: 30, r: 98 }], [17, 'bhCollarFx'], [32, 'bhSpitFx']], cancel: ['X'], cw: [32, 44],
+    script(M, F, O, f) {
+      bhKeep(F, O, f, 7, 31, 108);
+      // desce por cima da cabeça, aperta no peito e estoura para a frente
+      if (f >= 4 && f <= 36) { const u = bhU(f, 7, 17), t = bhU(f, 17, 30), g = bhU(f, 31, 36); bhBring(F, 0, 108 + 150 * g, -250 + 130 * bhS3(u) - 10 * g, { rx: 78 - 10 * t, rz: 10 * mgSin(f * 0.6), s: 0.62 - 0.26 * t + 0.6 * g, k: 0.6 }); }
+    },
   },
-  // passo que dobra o chão: três passos arrastados; a cada um o chão encolhe sob o oponente e ele vem junto; o ombro fecha
   LCF: {
-    name: 'Passo que Dobra o Chão', s: 3, a: 31, r: 24, multi: true,
-    anim: [
-      [0, 'bhStep2'], [1, { p: 'bhSlideW', gh: 0.2 }, 'o'], [3, { p: 'bhFoldA', gh: 0.7 }, 'snap'], [6, 'bhFoldDrag', 'sine'],
-      [10, { p: 'bhFoldB', gh: 0.7 }, 'snap'], [13, 'bhFoldDrag', 'sine'], [17, { p: 'bhFoldA', gh: 0.7 }, 'snap'], [21, 'bhFoldDrag', 'sine'],
-      [25, { p: 'bhCloseW', gh: 0.5 }, 'o'], [31, { p: 'bhCloseW', hip: [-16, -72], ln: 56 }, 'sine'], [32, { p: 'bhCollapse', gh: 0.8 }, 'i2'],
-      [33, { p: 'bhClose', gh: 1 }, 'snap'], [38, 'bhClose'], [47, { p: 'bhCloseEnd', gh: 0 }, 'o'], [58, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [1, 260], [4, 120], [7, 220], [11, 120], [14, 220], [18, 120], [21, 160], [25, 0], [32, 0], [33, 540], [36, 140], [38, 0]],
-    hits: [
-      { f: 3, n: 3, seg: BH_PALM, pad: 22, dmg: 18, stun: 24, bstun: 9, kb: [60, 0], stop: 3, h: 'mid', fx: 'bhTap', sfx: 'bhTap' },
-      { f: 10, n: 3, seg: BH_BACK, pad: 22, dmg: 18, stun: 24, bstun: 9, kb: [60, 0], stop: 3, h: 'mid', fx: 'bhPalm', sfx: 'bhPalm' },
-      { f: 17, n: 3, seg: BH_PALM, pad: 24, dmg: 20, stun: 28, bstun: 10, kb: [40, 0], stop: 4, h: 'mid', fx: 'bhPalm', sfx: 'bhPalm' },
-      { f: 33, n: 4, seg: [BH_SHOULDER, BH_PALM], pad: 30, dmg: 62, stun: 36, bstun: 16, kb: [1050, -240], akb: [1050, -260], wb: true, stop: 10, h: 'mid', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[3, 'bhFoldStep'], [10, 'bhFoldStep'], [17, 'bhFoldStep'], [25, 'bhGather'], [32, 'bhCollapseFx'], [33, 'bhFoldClose']],
-    script(M, F, O, f) { bhGrip(M, F, O, f, 3, 30, { dx: 84, ground: true, k: 0.5, anim: 'hitMid' }); },
-    cancel: ['X'], cw: [34, 52],
+    name: 'Procissão', multi: true, s: 7, a: 33, r: 19,
+    anim: [[0, 'bhQuill2'], [4, 'bhQuillW', 'o'], [7, { p: 'bhQuill', gh: 0.6 }, 'snap'], [14, 'bhQuill'], [20, { p: 'bhQuill2', gh: 0.6 }, 'snap'], [27, 'bhQuill2'], [31, { p: 'bhSpearW', glow: 0.5 }, 'o'], [36, { p: 'bhQuill', gh: 1, hip: [28, -76] }, 'snap'], [42, 'bhQuill'], [59, { p: 'ready', gh: 0 }, 'sine']],
+    wg: [[0, 'half'], [30, 'spear'], [46, 'half']],
+    hits: [bhCutH(7, BH_CBOX, 26), bhCutH(20, BH_CBOX, 28), bhEndH(36, BH_CFIN, 60, [860, -120], { wb: true })],
+    ev: [[7, 'bhThrustFx', { x: 150, y: -110 }], [20, 'bhThrustFx', { x: 156, y: -118 }], [36, 'bhThrustFx', { x: 176, y: -104, big: 1 }]], cancel: ['X'], cw: [36, 48],
+    script(M, F, O, f) {
+      F.vx = F.face * (f < 4 ? 0 : f < 9 ? 520 : f < 16 ? 210 : f < 22 ? 520 : f < 32 ? 150 : f < 38 ? 640 : 0);
+      bhKeep(F, O, f, 8, 35, 108, 0.6);
+      // a média anda ao lado, no fundo, e cruza para a frente no último cálamo
+      if (f >= 3 && f <= 44) { const u = bhS3(bhU(f, 30, 38)); bhBring(F, 1, -30 + 170 * u, -118, { z: -150 + 190 * u, ry: 12 + 70 * u, s: 0.86, k: 0.35 }); }
+    },
   },
-
-  // ---------- leve ↓ ----------
-  LD2: {
-    name: 'Outro Toque no Chão', s: 6, a: 3, r: 15,
-    anim: [[0, 'bhGround'], [3, { p: 'bhLow2W', gh: 0.2 }, 'o'], [6, { p: 'bhLow2', gh: 0.7 }, 'snap'], [9, { p: 'bhLow2', gh: 0.3 }], [16, { p: 'bhLow2W', gh: 0 }, 'o'], [24, 'ready', 'sine']],
-    vel: [[0, 0], [2, 240], [7, 0]],
-    hits: [{ f: 6, n: 3, seg: BH_BACK, pad: 20, dmg: 26, stun: 21, bstun: 11, kb: [130, 0], stop: 4, h: 'low', fx: 'bhTap', sfx: 'bhTap' }],
-    ev: [[6, 'bhSweepFx']],
-  },
-  // poeira de estrela: a mão no chão levanta o pó em espiral nos tornozelos dele; dois acertos baixos e a palma crava
   LCD: {
-    name: 'Poeira de Estrela', s: 3, a: 31, r: 26, multi: true,
-    anim: [
-      [0, 'bhLow2'], [1, { p: 'bhGroundW', gh: 0.2 }, 'o'], [3, { p: 'bhDustOn', gh: 0.7 }, 'snap'], [7, 'bhDustOn'],
-      [10, { p: 'bhDustSwirl', gh: 0.6 }, 'snap'], [14, 'bhDustSwirlB', 'sine'], [17, { p: 'bhDustSwirl', gh: 0.6 }, 'snap'], [21, 'bhDustSwirlB', 'sine'],
-      [26, { p: 'bhStarW', gh: 0.4 }, 'o'], [31, { p: 'bhStarW', hip: [-6, -96] }, 'sine'], [33, { p: 'bhStarPalm', gh: 1 }, 'snap'], [39, 'bhStarPalm'], [49, { p: 'bhStarEnd', gh: 0 }, 'o'], [60, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [1, 240], [5, 40], [8, 0]],
-    hits: [
-      { f: 3, n: 4, seg: BH_PALM, pad: 22, dmg: 18, stun: 26, bstun: 9, kb: [40, 0], stop: 3, h: 'low', fx: 'bhTap', sfx: 'bhTap' },
-      { f: 10, n: 3, box: [20, -80, 170, 80], dmg: 20, stun: 26, bstun: 9, kb: [10, 0], stop: 3, h: 'low', fx: 'bhSpiral', sfx: 'bhAccrete' },
-      { f: 17, n: 3, box: [20, -80, 170, 80], dmg: 22, stun: 30, bstun: 10, kb: [10, 0], stop: 4, h: 'low', fx: 'bhSpiral', sfx: 'bhAccrete' },
-      { f: 33, n: 4, box: [10, -190, 200, 190], dmg: 60, stun: 36, bstun: 16, kb: [80, 950], akb: [80, 1050], kd: true, gb: true, stop: 10, h: 'high', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[3, 'bhDustRise'], [10, 'bhDustSpiral'], [17, 'bhDustSpiral'], [26, 'bhGather'], [33, 'bhStarCrash']],
+    name: 'Mó do Abismo', multi: true, s: 7, a: 32, r: 20,
+    anim: [[0, 'bhLowCut2'], [4, 'bhLowCutW', 'o'], [7, { p: 'bhLowCut', gh: 0.5 }, 'snap'], [13, 'bhLowCutW', 'o'], [18, { p: 'bhLowCut2', gh: 0.5 }, 'snap'], [26, { p: 'bhGrindW', glow: 0.4 }, 'o'], [34, { p: 'bhGrind', gh: 1 }, 'snap'], [41, 'bhGrind'], [59, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 240], [8, 0]], wg: [[0, 'half'], [24, 'sweepW'], [33, 'sweep'], [46, 'half']],
+    hits: [bhCutH(7, BH_CLOW, 26, { h: 'low' }), bhCutH(18, BH_CLOW, 26, { h: 'low' }), bhEndH(34, [-20, -96, 196, 96], 58, [240, -200], { kd: true, h: 'low' })],
+    ev: [[6, 'bhLowFx', { x: 132 }], [17, 'bhLowFx', { x: 138, back: 1 }], [22, 'bhGrindFx'], [34, 'bhMillFx']], cancel: ['X'], cw: [34, 46],
     script(M, F, O, f) {
-      if (f <= 6 && !(F.hitMask & 1)) chaseTo(F, O, 72, 700);
-      bhGrip(M, F, O, f, 4, 32, { dx: 86, ground: true, k: 0.4, anim: 'hitLow' });
+      bhKeep(F, O, f, 8, 33, 104);
+      if (f >= 5 && f <= 42) { const u = bhS3(bhU(f, 6, 22)), g = bhU(f, 30, 36); bhBring(F, 2, 60, -118 + 98 * u - 22 * g, { rx: 69 + 17 * u, rz: 7 * mgSin(f * 0.45), s: 0.9 - 0.25 * u + 0.3 * g, k: 0.5 }); }
     },
-    cancel: ['X'], cw: [34, 54],
   },
-
-  // ---------- leve ↑ ----------
-  LU2: {
-    name: 'Mão que Leva', s: 7, a: 4, r: 19, landEnds: true, landLag: 6,
-    anim: [[0, 'bhRiseHandTop'], [2, { p: 'bhCrouch', gh: 0.2 }, 'o'], [4, { p: 'bhTuck', gh: 0.5 }, 'o'], [7, { p: 'bhLift2', gh: 0.8 }, 'snap'], [11, { p: 'bhLift2', gh: 0.3 }], [20, { p: 'bhFall', gh: 0 }, 'sine'], [30, 'bhFall']],
-    script(M, F, O, f) {
-      if (f === 3) leapAfter(F, O, -780, 420);
-      if (f >= 3 && f <= 10) chaseTo(F, O, 64, 520);
-    },
-    hits: [{ f: 7, n: 4, seg: BH_PALM, pad: 24, dmg: 28, stun: 26, bstun: 12, kb: [60, -760], akb: [50, -780], stop: 4, h: 'mid', fx: 'bhUp', sfx: 'bhTap' }],
-    ev: [[3, 'bhArcFx']],
-  },
-  // disco de pé: a auréola vira roda vertical e leva o oponente para cima; ele sobe por dentro dela e desce martelando
   LCU: {
-    name: 'Disco de Pé', s: 3, a: 24, r: 24, multi: true, landEnds: true, landLag: 10,
-    anim: [
-      [0, 'bhLift2'], [1, { p: 'bhWheelOn', pl: 20 }, 'o'], [3, { p: 'bhWheelOn', gh: 0.8 }, 'snap'], [7, 'bhWheelOn'],
-      [9, { p: 'bhWheelA', gh: 0.7 }, 'snap'], [12, 'bhWheelB', 'sine'], [14, { p: 'bhWheelA', gh: 0.7 }, 'snap'], [18, 'bhWheelB', 'sine'],
-      [20, { p: 'bhWheelTop', gh: 0.3 }, 'o'], [22, { p: 'bhCollapse', gh: 0.8 }, 'i2'], [23, { p: 'bhWheelHammer', gh: 1 }, 'snap'], [28, 'bhWheelHammer'], [36, { p: 'bhFall', gh: 0 }, 'o'], [51, 'bhFall', 'sine'],
-    ],
-    impulse: [[1, -620, 40], [14, -400, 30], [26, 1100, 20]],
-    hits: [
-      { f: 3, n: 3, seg: [BH_PALM, BH_SIG], pad: 28, dmg: 18, stun: 28, kb: [30, -500], akb: [30, -500], stop: 3, h: 'mid', fx: 'bhUp', sfx: 'bhErupt' },
-      { f: 9, n: 2, seg: [BH_PALM, BH_SIG], pad: 28, dmg: 20, stun: 28, kb: [30, -480], akb: [30, -480], stop: 3, h: 'mid', fx: 'bhSpiral', sfx: 'bhPalm' },
-      { f: 14, n: 2, seg: [BH_PALM, BH_SIG], pad: 28, dmg: 22, stun: 28, kb: [30, -460], akb: [30, -460], stop: 3, h: 'mid', fx: 'bhSpiral', sfx: 'bhPalm' },
-      { f: 23, n: 4, seg: BH_BOTH, pad: 30, dmg: 62, stun: 40, kb: [140, 1150], akb: [140, 1150], gb: true, stop: 10, h: 'high', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[3, 'bhWheelFx'], [20, 'bhGather'], [23, 'bhWheelDrop']],
-    script(M, F, O, f) { bhGrip(M, F, O, f, 4, 22, { dx: 34, dy: -40, k: 0.45, anim: 'bhSpiral' }); },
-    cancel: ['X'], cw: [24, 38],
+    name: 'Elevador do Trono', multi: true, s: 7, a: 38, r: 22, jc: true,
+    anim: [[0, 'bhUpCut2'], [4, 'bhLiftW', 'o'], [7, { p: 'bhLift', gh: 0.5 }, 'snap'], [15, 'bhHoist', 'o'], [23, { p: 'bhHoist', gh: 0.4, hF: [26, -56] }, 'snap'], [34, 'bhLiftW', 'o'], [41, { p: 'bhLift', gh: 1, glow: 0.5 }, 'snap'], [48, 'bhLift'], [67, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 300], [8, 0]], wg: [[0, 'sweepW'], [5, 'lift'], [30, 'sweepW'], [39, 'lift'], [54, 'half']],
+    hits: [bhCutH(7, [0, -230, 142, 200], 26, { kb: [40, -460], akb: [40, -420], stun: 46 }), bhCutH(23, BH_CHIGH, 26, { kb: [20, -260], akb: [20, -260], stun: 46, fx: 'bhRim', sfx: 'bhRim' }), bhEndH(41, [-20, -320, 190, 290], 60, [120, -1080], { akb: [110, -1040] })],
+    ev: [[6, 'bhWingFx', { a0: 70, a1: -90, r: 130 }], [12, 'bhLiftFx'], [41, 'bhWingFx', { a0: 80, a1: -110, r: 160 }]], cancel: ['X'], cw: [41, 54],
+    script(M, F, O, f) {
+      if (f < 4 || f > 44) return;
+      const u = bhS3(bhU(f, 9, 34));
+      if (f >= 9 && f <= 40) { bhHold(F, O, 88, -70 - 92 * u, 0.4); if (f === 40) bhFree(O); }
+      bhBring(F, 1, 88, -150 - 92 * u - 60 * bhU(f, 40, 44), { rx: -74 + 10 * u, rz: 90, s: 0.8, k: 0.5 });
+    },
   },
-
-  // ---------- leve ← ----------
-  LB2: {
-    name: 'Mão que Volta', s: 8, a: 4, r: 17,
-    anim: [[0, 'bhDrift'], [3, { p: 'bhReel2W', gh: 0.2 }, 'o'], [8, { p: 'bhReel2', gh: 0.8 }, 'snap'], [11, { p: 'bhReel2', gh: 0.3 }], [16, { p: 'bhHookBack', gh: 0.3 }, 'o'], [29, { p: 'ready', gh: 0 }, 'sine']],
-    vel: [[0, 0], [3, 420], [8, 140], [10, 0], [14, -100], [18, 0]],
-    hits: [{ f: 8, n: 4, seg: BH_ARM_SIG, pad: 22, dmg: 28, stun: 26, bstun: 12, kb: [0, 0], pullTo: 84, stop: 4, h: 'mid', fx: 'bhPalm', sfx: 'bhPalm' }],
-    ev: [[8, 'bhHookArc']],
-  },
-  // volta pelo lado escuro: encolhe até virar um ponto, reaparece atrás dele e o estica de volta por onde passou
   LCB: {
-    name: 'Volta pelo Lado Escuro', s: 3, a: 35, r: 24, multi: true,
-    anim: [
-      [0, 'bhReel2'], [1, { p: 'bhTapW', gh: 0.2 }, 'o'], [3, { p: 'bhTap', gh: 0.6 }, 'snap'], [6, { p: 'bhShrinkW', gh: 0.6 }, 'o'],
-      [9, { p: 'bhShrink', gh: 0.9 }, 'i2'], [11, 'bhPoint', 'i2'], [14, 'bhPoint'], [15, { p: 'bhShrink', vis: 0.3 }, 'o'], [17, { p: 'bhEmerge', gh: 0.8 }, 'o'],
-      [20, { p: 'bhStretch', gh: 1 }, 'snap'], [25, { p: 'bhStretch', hip: [-20, -78] }, 'sine'],
-      [29, { p: 'bhDarkPushW', gh: 0.4 }, 'o'], [32, { p: 'bhDarkPushW', hip: [-18, -72] }, 'sine'], [34, { p: 'bhDarkPush', gh: 1 }, 'snap'], [40, 'bhDarkPush'], [48, { p: 'bhReleaseEnd', gh: 0 }, 'o'], [62, 'ready', 'sine'],
-    ],
-    noPush: [6, 22],
-    hits: [
-      { f: 3, n: 3, seg: BH_PALM, pad: 24, dmg: 20, stun: 44, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'bhTap', sfx: 'bhTap' },
-      { f: 20, n: 3, seg: BH_ARM_SIG, pad: 30, dmg: 22, stun: 40, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'bhSpiral', sfx: 'bhSpag', react: 'bhSpag' },
-      { f: 26, n: 3, seg: BH_ARM_SIG, pad: 30, dmg: 22, stun: 36, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'bhPalm', sfx: 'bhPalm' },
-      { f: 34, n: 4, seg: BH_BOTH, pad: 32, dmg: 60, stun: 34, bstun: 16, kb: [320, -400], akb: [320, -420], gb: true, stop: 10, h: 'mid', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[6, 'bhShrinkFx'], [17, 'bhEmergeFx'], [20, 'bhSpagFx'], [29, 'bhGather'], [34, 'bhReleaseFx']],
+    name: 'Passagem', multi: true, s: 7, a: 39, r: 19, noPush: [10, 42],
+    anim: [[0, 'bhHook2'], [4, 'bhHookW', 'o'], [7, { p: 'bhHook', gh: 0.5 }, 'snap'], [14, 'bhArcA', 'o'], [24, { p: 'bhArcB', gh: 0.4 }, 'sine'], [35, { p: 'bhArcC', gh: 0.4 }, 'sine'], [38, { p: 'bhWingW', glow: 0.4 }, 'snap'], [43, { p: 'bhWing', gh: 1 }, 'snap'], [49, 'bhWing'], [65, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0]], wg: [[0, 'slamW'], [5, 'hook'], [14, 'wide'], [36, 'slamW'], [42, 'slam'], [54, 'half']],
+    hits: [bhCutH(7, BH_CBOX, 26, { fx: 'bhWing', stun: 40, kb: [20, -340], akb: [20, -340] }), bhCutH(22, [-190, -330, 380, 330], 26, { fx: 'bhRim', sfx: 'bhRim', stun: 40, kb: [0, -200], akb: [0, -200] }), bhEndH(43, BH_CFIN, 60, [560, -200], { fx: 'bhWing', sfx: 'bhWing' })],
+    ev: [[6, 'bhWingFx', { a0: -40, a1: 60, r: 126, back: 1 }], [13, 'bhArcFx'], [42, 'bhWingFx', { a0: -110, a1: 40, r: 150 }]], cancel: ['X'], cw: [43, 54],
     script(M, F, O, f) {
-      bhGrip(M, F, O, f, 4, 13, { dx: 80, ground: true, k: 0.5, anim: 'hitMid' });
-      if (f === 13 && (F.hitMask & 1)) crossUp(M, F, O, 74, 'bhDarkCross');
-      bhGrip(M, F, O, f, 14, 32, { dx: 82, ground: true, k: 0.35, anim: 'bhSpag' });
+      F.vx = 0;
+      if (f === 1) F.bhSide0 = F.face;
+      const s0 = F.bhSide0 || F.face;
+      if (f >= 9 && f <= 42) {
+        const lim = bhLim(), u = bhS3(bhU(f, 10, 37)), a = 180 * u, c = mgCos(bhD(a)), h = mgSin(bhD(a));
+        // perto da parede de trás ele abre espaço
+        if (f > 12 && Math.abs(F.x - s0 * 120) > lim) F.vx = s0 * 260;
+        if (F.face === s0) bhHold(F, O, 112 * c, F.y - 66 - 150 * h, 0.6);
+        else bhHold(F, O, 112, F.y - 40, 0.6);
+        if (f === 38 && bhCanHold(F, O)) F.face = -s0;
+        if (f === 42) bhFree(O);
+      }
+      if (f >= 5 && f <= 45) { const g = F.face === s0 ? 1 : -1, u = bhS3(bhU(f, 10, 37)); bhBring(F, 2, 0, -128, { rx: 58, rz: g * (180 * u - (g < 0 ? 180 : 0)), s: 0.88, k: 0.5 }); }
     },
-    cancel: ['X'], cw: [35, 52],
   },
-
-  // ---------- chute parado ----------
-  K2: {
-    name: 'Joelho de Volta', s: 7, a: 4, r: 17,
-    anim: [[0, 'bhKnee'], [3, { p: 'bhKnee2W', gh: 0.2 }, 'o'], [7, { p: 'bhKnee2', gh: 0.7 }, 'snap'], [11, { p: 'bhKnee2', gh: 0.3 }], [18, { p: 'bhKneeEnd', gh: 0 }, 'o'], [28, 'ready', 'sine']],
-    vel: [[0, 0], [3, 280], [8, 120], [11, 0]],
-    hits: [{ f: 7, n: 4, seg: BH_HEEL_HIP, pad: 22, dmg: 38, stun: 23, bstun: 13, kb: [320, 0], stop: 5, h: 'mid', fx: 'bhKick', sfx: 'bhPalm' }],
-    ev: [[7, 'bhOrbitArc']],
-  },
-  // auréola girante: cinco chutes baixos e curtos; a auréola desce até a cintura e bate junto, como um bambolê de brasa
   KC: {
-    name: 'Auréola Girante', s: 3, a: 31, r: 22, multi: true,
-    anim: [
-      [0, 'bhKnee2'], [1, { p: 'bhHulaMid', gh: 0.3 }, 'o'], [3, { p: 'bhHulaA', gh: 0.7 }, 'snap'], [6, 'bhHulaMid', 'o'],
-      [8, { p: 'bhHulaB', gh: 0.7 }, 'snap'], [11, 'bhHulaMid', 'o'], [13, { p: 'bhHulaA', gh: 0.7 }, 'snap'], [16, 'bhHulaMid', 'o'],
-      [18, { p: 'bhHulaB', gh: 0.7 }, 'snap'], [21, 'bhHulaMid', 'o'], [26, { p: 'bhHulaFinW', gh: 0.5 }, 'o'], [31, { p: 'bhHulaFinW', hip: [-14, -88] }, 'sine'],
-      [33, { p: 'bhHulaFin', gh: 1 }, 'snap'], [38, 'bhHulaFin'], [46, { p: 'bhKneeEnd', gh: 0 }, 'o'], [56, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [1, 160], [4, 60], [8, 120], [10, 40], [13, 120], [15, 40], [18, 100], [21, 0], [32, 0], [33, 360], [36, 80], [38, 0]],
-    hits: [
-      { f: 3, n: 2, seg: BH_LEG, pad: 22, dmg: 16, stun: 24, bstun: 9, kb: [60, 0], stop: 3, h: 'low', fx: 'bhKick', sfx: 'bhTap' },
-      { f: 8, n: 2, seg: BH_HEEL, pad: 22, dmg: 18, stun: 24, bstun: 9, kb: [60, 0], stop: 3, h: 'low', fx: 'bhKick', sfx: 'bhTap' },
-      { f: 13, n: 2, seg: BH_LEG, pad: 24, dmg: 18, stun: 26, bstun: 9, kb: [50, 0], stop: 3, h: 'low', fx: 'bhSpiral', sfx: 'bhPalm' },
-      { f: 18, n: 2, seg: BH_HEEL, pad: 24, dmg: 20, stun: 30, bstun: 10, kb: [40, 0], stop: 4, h: 'low', fx: 'bhSpiral', sfx: 'bhPalm' },
-      { f: 33, n: 4, seg: BH_LEG_HIP, pad: 28, dmg: 62, stun: 36, bstun: 16, kb: [320, -420], akb: [320, -440], gb: true, stop: 10, h: 'mid', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[1, 'bhHaloDrop'], [26, 'bhGather'], [33, 'bhHaloRing']],
-    script(M, F, O, f) { bhGrip(M, F, O, f, 4, 30, { dx: 82, ground: true, k: 0.45, anim: 'hitLow' }); },
-    cancel: ['X'], cw: [34, 50],
+    name: 'Serra dos Olhos', multi: true, s: 8, a: 34, r: 18,
+    anim: [[0, 'bhKnee'], [4, 'bhKickW', 'o'], [8, { p: 'bhKick', gh: 0.5 }, 'snap'], [15, 'bhTurnW', 'o'], [21, { p: 'bhTurn', gh: 0.6 }, 'snap'], [29, 'bhKickW', 'o'], [34, { p: 'bhStrideW', glow: 0.4 }, 'sine'], [38, { p: 'bhStride', gh: 1 }, 'snap'], [44, 'bhStride'], [60, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 260], [9, 40], [34, 40], [35, 380], [40, 0]], wg: [[0, 'skirtUp'], [50, 'half']],
+    hits: [bhCutH(8, BH_CBOX, 32, { fx: 'bhHeel', sfx: 'bhHeel' }), bhCutH(21, BH_CBOX, 32, { fx: 'bhRim', sfx: 'bhSaw' }), bhEndH(38, BH_CFIN, 64, [660, -160], { sfx: 'bhSaw' })],
+    ev: [[8, 'bhHeelFx'], [14, 'bhSawFx'], [21, 'bhHeelFx', { b: 1 }], [38, 'bhHeelFx', { big: 1 }]], cancel: ['X'], cw: [38, 50],
+    script(M, F, O, f) {
+      bhKeep(F, O, f, 9, 37, 104);
+      // de perfil, girando como serra entre os dois
+      if (f >= 6 && f <= 44) { const u = bhU(f, 8, 21), g = bhU(f, 36, 42); bhBring(F, 0, 60 + 44 * u + 120 * g, -112 + 10 * mgSin(f * 0.7), { rx: 0, ry: 20 + 18 * mgSin(f * 0.35), s: 0.58 + 0.14 * g, k: 0.55, z: 30 }); }
+    },
   },
-
-  // ---------- chute → ----------
-  KF2: {
-    name: 'Calcanhar Duplo', s: 7, a: 5, r: 18,
-    anim: [[0, 'bhHeel'], [3, { p: 'bhHeel2W', gh: 0.2 }, 'o'], [7, { p: 'bhHeel2', gh: 0.7 }, 'snap'], [12, { p: 'bhHeel2', gh: 0.3 }], [19, { p: 'bhHeelW', gh: 0 }, 'o'], [30, 'ready', 'sine']],
-    vel: [[0, 0], [3, 480], [9, 200], [13, 0]],
-    hits: [{ f: 7, n: 5, seg: BH_LEG_HIP, pad: 22, dmg: 40, stun: 22, bstun: 13, kb: [360, 0], stop: 5, h: 'mid', fx: 'bhKick', sfx: 'bhHeavy' }],
-    ev: [[3, 'bhSlideDust']],
-  },
-  // lente: o chute empurra; a imagem dele dobra em arco em volta (dois reflexos) e os três chutes pegam "os três"
   KCF: {
-    name: 'Lente', s: 3, a: 31, r: 26, multi: true,
-    anim: [
-      [0, 'bhHeel2'], [1, { p: 'bhHeelW', gh: 0.2 }, 'o'], [3, { p: 'bhLensPush', gh: 0.7 }, 'snap'], [8, 'bhLensPush'],
-      [11, { p: 'bhLensA', gh: 0.7 }, 'snap'], [14, 'bhHulaMid', 'o'], [17, { p: 'bhLensB', gh: 0.7 }, 'snap'], [20, 'bhHulaMid', 'o'],
-      [25, { p: 'bhLensW', gh: 0.5 }, 'o'], [31, { p: 'bhLensW', hip: [-16, -90] }, 'sine'], [33, { p: 'bhLensFin', gh: 1 }, 'snap'], [38, 'bhLensFin'], [46, { p: 'bhHeelW', gh: 0 }, 'o'], [56, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [1, 240], [4, 80], [8, 0], [11, 160], [13, 0], [17, 140], [19, 0], [32, 0], [33, 380], [36, 80], [38, 0]],
-    hits: [
-      { f: 3, n: 3, seg: BH_LEG_HIP, pad: 22, dmg: 22, stun: 28, bstun: 10, kb: [160, 0], stop: 4, h: 'mid', fx: 'bhKick', sfx: 'bhPalm' },
-      { f: 11, n: 3, seg: BH_LEG_HIP, pad: 26, dmg: 24, stun: 28, bstun: 10, kb: [40, 0], stop: 4, h: 'mid', fx: 'bhKick', sfx: 'bhPalm' },
-      { f: 17, n: 3, seg: BH_HEEL_HIP, pad: 26, dmg: 26, stun: 30, bstun: 10, kb: [30, 0], stop: 4, h: 'mid', fx: 'bhKick', sfx: 'bhPalm' },
-      { f: 33, n: 4, seg: BH_LEG_HIP, pad: 30, dmg: 64, stun: 36, bstun: 16, kb: [300, -420], akb: [300, -440], gb: true, stop: 10, h: 'mid', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[3, 'bhLensBend'], [25, 'bhGather'], [33, 'bhLensBreak']],
-    script(M, F, O, f) { bhGrip(M, F, O, f, 9, 32, { dx: 92, ground: true, k: 0.4, anim: 'hitMid' }); },
-    cancel: ['X'], cw: [34, 50],
+    name: 'Biga', multi: true, s: 8, a: 35, r: 21,
+    anim: [[0, 'bhStep2'], [4, 'bhStrideW', 'o'], [8, { p: 'bhStride', gh: 0.6 }, 'snap'], [14, { p: 'bhRide', gh: 0.4 }, 'o'], [20, { p: 'bhRide', gh: 0.8, ln: 32 }, 'snap'], [32, { p: 'bhRide', ln: 14, glow: 0.5 }, 'sine'], [39, { p: 'bhRide', gh: 1, ln: 40 }, 'snap'], [46, { p: 'bhBrake', gh: 0.4 }, 'o'], [64, { p: 'ready', gh: 0 }, 'sine']],
+    wg: [[0, 'skirtUp'], [12, 'spear'], [46, 'half']],
+    hits: [bhCutH(8, BH_CBOX, 32, { fx: 'bhHeel', sfx: 'bhHeel' }), bhCutH(20, BH_CFIN, 32, { fx: 'bhRim', sfx: 'bhRim' }), bhEndH(39, BH_CFIN, 68, [920, -140], { wb: true })],
+    ev: [[8, 'bhHeelFx'], [13, 'bhRideFx'], [36, 'bhDustFx', { big: 1 }], [39, 'bhSpitFx']], cancel: ['X'], cw: [39, 50],
+    script(M, F, O, f) {
+      F.vx = F.face * (f < 4 ? 0 : f < 10 ? 460 : f < 15 ? 160 : f < 24 ? 560 : f < 34 ? 260 : f < 42 ? 780 : 0);
+      bhKeep(F, O, f, 9, 38, 116, 0.6);
+      // ele dentro da roda em pé, um pouco virada para se ver o corpo lá dentro
+      if (f >= 5 && f <= 45) bhBring(F, 1, 6, -122, { ry: 26 + 8 * mgSin(f * 0.4), s: 0.96, k: 0.5 });
+    },
   },
-
-  // ---------- chute ↓ ----------
-  KD2: {
-    name: 'Rasteira Funda', s: 5, a: 4, r: 17,
-    anim: [[0, 'bhSweep'], [2, { p: 'bhSweep2W', gh: 0.2 }, 'o'], [5, { p: 'bhSweep2', gh: 0.7 }, 'snap'], [9, { p: 'bhSweep2', gh: 0.3 }], [16, { p: 'bhSweep2W', gh: 0 }, 'o'], [26, 'ready', 'sine']],
-    vel: [[0, 0], [2, 300], [6, 60], [8, 0]],
-    hits: [{ f: 5, n: 4, seg: BH_HEEL, pad: 22, dmg: 36, stun: 24, bstun: 12, kb: [120, 0], stop: 5, h: 'low', fx: 'bhKick', sfx: 'bhPalm' }],
-    ev: [[5, 'bhSweepFx']],
-  },
-  // maré baixa: rasteira; o oponente fica esticado no chão em direção a ele (bhSpag) e o calcanhar desce
   KCD: {
-    name: 'Maré Baixa', s: 3, a: 28, r: 28, multi: true,
-    anim: [
-      [0, 'bhSweep2'], [1, { p: 'bhSweepW', gh: 0.2 }, 'o'], [3, { p: 'bhLowSweep', gh: 0.7 }, 'snap'], [7, 'bhLowSweep'],
-      [10, { p: 'bhLowPull', gh: 0.8 }, 'snap'], [14, 'bhLowPullB', 'sine'], [17, { p: 'bhLowPull', gh: 0.8 }, 'snap'], [21, 'bhLowPullB', 'sine'],
-      [24, { p: 'bhLowHeelUp', gh: 0.4 }, 'o'], [29, { p: 'bhLowHeelUp', hip: [-4, -96] }, 'sine'], [31, { p: 'bhLowHeel', gh: 1 }, 'snap'], [37, 'bhLowHeel'], [47, { p: 'bhCrouch', gh: 0 }, 'o'], [59, 'ready', 'sine'],
-    ],
-    vel: [[0, 0], [1, 260], [4, 0], [10, -60], [13, 0]],
-    hits: [
-      { f: 3, n: 4, box: [10, -140, 170, 140], dmg: 24, stun: 34, bstun: 10, kb: [20, 0], akb: [20, -120], stop: 4, h: 'low', fx: 'bhKick', sfx: 'bhPalm' },
-      { f: 10, n: 3, box: [10, -130, 190, 130], dmg: 24, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -80], stop: 4, h: 'low', fx: 'bhSpiral', sfx: 'bhSpag', react: 'bhSpag' },
-      { f: 17, n: 3, box: [10, -130, 190, 130], dmg: 26, stun: 32, bstun: 10, kb: [0, 0], akb: [0, -80], stop: 4, h: 'low', fx: 'bhSpiral', sfx: 'bhSpag', react: 'bhSpag' },
-      { f: 31, n: 4, box: [10, -170, 190, 170], dmg: 64, stun: 34, bstun: 16, kb: [80, 950], akb: [80, 1050], kd: true, gb: true, stop: 10, h: 'high', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[3, 'bhSweepFx'], [10, 'bhSpagFx'], [17, 'bhSpagFx'], [24, 'bhGather'], [31, 'bhLowTideCrash']],
+    name: 'Degrau Quebrado', multi: true, s: 7, a: 35, r: 20,
+    anim: [[0, 'bhHem2'], [4, 'bhHemW', 'o'], [7, { p: 'bhHem', gh: 0.5 }, 'snap'], [13, 'bhStampW', 'o'], [20, { p: 'bhStamp', gh: 0.5 }, 'snap'], [27, { p: 'bhDropW', glow: 0.5 }, 'o'], [34, { p: 'bhDropW', hF: [34, -52], glow: 0.7 }, 'sine'], [38, { p: 'bhDrop', gh: 1 }, 'snap'], [45, 'bhDrop'], [62, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 240], [8, 0]], wg: [[0, 'sweepW'], [6, 'sweep'], [15, 'skirtUp'], [26, 'wide'], [36, 'hammer'], [50, 'half']],
+    hits: [bhCutH(7, BH_CLOW, 32, { h: 'low', sfx: 'bhSweep' }), bhCutH(20, BH_CLOW, 30, { h: 'low', fx: 'bhHeel', sfx: 'bhHeel' }), bhEndH(38, [-10, -210, 186, 210], 64, [160, -220], { kd: true })],
+    ev: [[6, 'bhLowFx', { x: 146 }], [20, 'bhDustFx'], [38, 'bhThudFx', { x: 108 }]], cancel: ['X'], cw: [38, 50],
     script(M, F, O, f) {
-      if (f <= 6 && !(F.hitMask & 1)) chaseTo(F, O, 76, 720);
-      bhGrip(M, F, O, f, 4, 31, { dx: 92, dy: -18 - F.y, k: 0.4, anim: 'bhSpag' });
+      bhKeep(F, O, f, 8, 37, 106);
+      if (f >= 8 && f <= 46) { const u = bhS3(bhU(f, 8, 26)), g = bhU(f, 33, 38); bhBring(F, 1, 106, -118 - 210 * u + 218 * g * g, { rx: -63 + 12 * u, rz: 90 * u, s: 0.86, k: g > 0 ? 0.85 : 0.45 }); }
     },
-    cancel: ['X'], cw: [32, 48],
   },
-
-  // ---------- chute ↑ ----------
-  KU2: {
-    name: 'Joelho que Leva', s: 6, a: 4, r: 18, landEnds: true, landLag: 8,
-    anim: [[0, 'bhDeepKneeTop'], [2, { p: 'bhTuck', gh: 0.3 }, 'o'], [6, { p: 'bhAirKnee2', gh: 0.8 }, 'snap'], [10, { p: 'bhAirKnee2', gh: 0.3 }], [18, { p: 'bhFall', gh: 0 }, 'o'], [28, 'bhFall']],
-    script(M, F, O, f) { if (f === 2) leapAfter(F, O, -1150, 260); },
-    hits: [{ f: 6, n: 4, seg: BH_LEG_HIP, pad: 24, dmg: 38, stun: 30, kb: [60, -760], akb: [60, -820], stop: 5, h: 'mid', fx: 'bhKick', sfx: 'bhPalm' }],
-    ev: [[2, 'bhOrbitArc']],
-  },
-  // fora do plano: o joelho lança, os dois sobem na coluna do jato polar e ele desce com os dois pés
   KCU: {
-    name: 'Fora do Plano', s: 3, a: 27, r: 22, multi: true, landEnds: true, landLag: 10,
-    anim: [
-      [0, 'bhAirKnee2'], [1, { p: 'bhPolarRise', hF: [30, -20] }, 'o'], [3, { p: 'bhPolarKnee', gh: 0.7 }, 'snap'], [7, 'bhPolarRise', 'sine'],
-      [10, { p: 'bhPolarKickA', gh: 0.7 }, 'snap'], [14, 'bhPolarRise', 'o'], [17, { p: 'bhPolarKickB', gh: 0.7 }, 'snap'], [21, { p: 'bhPolarRise', gh: 0.2 }, 'o'],
-      [25, { p: 'bhPolarW', gh: 0.5 }, 'o'], [29, { p: 'bhPolarW', hip: [0, -100] }, 'sine'], [30, { p: 'bhPolarStomp', gh: 1 }, 'snap'], [36, 'bhPolarStomp'], [44, { p: 'bhFall', gh: 0 }, 'o'], [52, 'bhFall', 'sine'],
-    ],
-    impulse: [[1, -700, 30], [10, -420, 10], [17, -360, 10], [24, -300, 0], [31, 1000, 0]],
-    hits: [
-      { f: 3, n: 3, seg: BH_LEG_HIP, pad: 30, dmg: 24, stun: 28, kb: [20, -460], akb: [20, -460], stop: 3, h: 'mid', fx: 'bhKick', sfx: 'bhPalm' },
-      { f: 10, n: 2, seg: BH_LEG, pad: 26, dmg: 26, stun: 28, kb: [10, -420], akb: [10, -420], stop: 4, h: 'mid', fx: 'bhJet', sfx: 'bhJet' },
-      { f: 17, n: 2, seg: BH_HEEL, pad: 26, dmg: 28, stun: 28, kb: [10, -400], akb: [10, -400], stop: 4, h: 'mid', fx: 'bhJet', sfx: 'bhPalm' },
-      { f: 30, n: 4, seg: [BH_LEG, BH_HEEL], pad: 30, dmg: 64, stun: 36, kb: [80, 950], akb: [80, 1150], gb: true, stop: 10, h: 'high', fx: 'bhHuge', sfx: 'bhFall', big: 2 },
-    ],
-    ev: [[1, 'bhPolarColumn'], [25, 'bhGather'], [30, 'bhPolarDrop']],
-    script(M, F, O, f) { bhGrip(M, F, O, f, 4, 29, { dx: 28, dy: -62, k: 0.5, anim: 'bhSpiral' }); },
-    cancel: ['X'], cw: [31, 44],
-  },
-
-  // ---------- chute ← ----------
-  KB2: {
-    name: 'Coice de Retorno', s: 8, a: 4, r: 18,
-    anim: [[0, { p: 'ready', turn: 2 }], [3, { p: 'bhBackKick2W', turn: 2.5 }, 'i2'], [8, { p: 'bhBackKick2', turn: 3, gh: 0.7 }, 'snap'], [12, { p: 'bhBackKick2', turn: 3.1, gh: 0.3 }], [20, { p: 'ready', turn: 4, gh: 0 }, 'o'], [30, { p: 'ready', turn: 4 }]],
-    vel: [[0, 0], [3, 560], [8, 120], [10, 0]],
-    hits: [{ f: 8, n: 4, seg: [BH_HEEL, BH_LEG], pad: 26, dmg: 36, stun: 24, bstun: 15, kb: [0, 0], pullTo: 86, stop: 5, h: 'mid', fx: 'bhKick', sfx: 'bhHeavy' }],
-    ev: [[8, 'bhOrbitArc']],
-  },
-  // órbita capturada: giro; o oponente dá meia volta em torno dele, rente ao corpo, e sai do outro lado com o coice
-  KCB: {
-    name: 'Órbita Capturada', s: 3, a: 32, r: 26, multi: true,
-    anim: [
-      [0, { p: 'ready', turn: 0 }], [1, { p: 'bhKneeW', gh: 0.2 }, 'o'], [4, { p: 'bhOrbitSpin', gh: 0.8 }, 'snap'], [7, 'bhOrbitCarry', 'o'],
-      [12, { p: 'bhOrbitCarry', gh: 0.8 }, 'sine'], [17, { p: 'bhOrbitCarryB', gh: 0.8 }, 'sine'], [22, { p: 'bhOrbitCarryB', hip: [-2, -80] }],
-      [26, { p: 'bhCoiceW', gh: 0.5 }, 'o'], [30, { p: 'bhCoiceW', hip: [10, -82], ln: 44 }, 'sine'], [32, { p: 'bhCoice', gh: 1 }, 'snap'], [38, 'bhCoice'],
-      [46, { p: 'ready', turn: 1, gh: 0 }, 'o'], [60, { p: 'ready', turn: 1 }, 'sine'],
-    ],
-    vel: [[0, 0], [1, 180], [5, 0], [31, 0], [32, -200], [35, 0]],
-    noPush: [3, 30],
-    hits: [
-      { f: 4, n: 3, seg: BH_HEEL_HIP, pad: 24, dmg: 24, stun: 44, bstun: 12, kb: [0, 0], stop: 4, h: 'mid', fx: 'bhKick', sfx: 'bhPalm' },
-      { f: 12, n: 2, box: [-140, -200, 280, 200], dmg: 24, stun: 40, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'bhSpiral', sfx: 'bhSpag' },
-      { f: 18, n: 2, box: [-140, -200, 280, 200], dmg: 26, stun: 40, bstun: 10, kb: [0, 0], stop: 4, h: 'mid', fx: 'bhSpiral', sfx: 'bhSpag' },
-      { f: 32, n: 4, box: [-220, -200, 210, 200], dmg: 66, stun: 34, bstun: 16, kb: [340, -420], akb: [340, -440], gb: true, stop: 10, h: 'mid', fx: 'bhHuge', sfx: 'bhHeavy', big: 2 },
-    ],
-    ev: [[4, 'bhOrbitArc'], [7, 'bhCaptureFx'], [26, 'bhGather'], [32, 'bhCoiceFx']],
+    name: 'Roda-Gigante', multi: true, s: 8, a: 42, r: 22,
+    anim: [[0, 'bhBell2'], [4, 'bhBellW', 'o'], [8, { p: 'bhBell', gh: 0.5 }, 'snap'], [16, 'bhHoist', 'o'], [23, { p: 'bhRise', gh: 0.5 }, 'o'], [36, { p: 'bhStampW', hip: [0, -96], fB: [-6, -26], glow: 0.4 }, 'sine'], [45, { p: 'bhHeelDn', gh: 1 }, 'snap'], [52, 'bhHeelDn'], [72, { p: 'ready', gh: 0 }, 'sine']],
+    wg: [[0, 'skirtUp'], [14, 'lift'], [34, 'wide'], [44, 'hammer'], [56, 'glide']],
+    hits: [bhCutH(8, [0, -250, 146, 220], 32, { kb: [30, -460], akb: [30, -430], stun: 50, fx: 'bhHeel', sfx: 'bhHeel' }), bhCutH(23, [-30, -400, 230, 380], 30, { kb: [10, -220], akb: [10, -220], stun: 50, fx: 'bhRim', sfx: 'bhRim' }), bhEndH(45, [-60, -230, 240, 250], 64, [200, 700], { akb: [200, 900], gb: true, fx: 'bhHeel', sfx: 'bhHeel' })],
+    ev: [[8, 'bhHeelFx', { up: 1 }], [13, 'bhArcFx'], [45, 'bhHeelFx', { big: 1 }]], cancel: ['X'], cw: [45, 56],
     script(M, F, O, f) {
-      bhOrbitSwing(M, F, O, f, 6, 24);
-      if (f > 24 && f <= 32 && bhHeld(F, O)) bhHoldAt(O, F.x - F.face * 90, -22, 0.5, 'bhSpiral');
+      const a = 82 * bhS3(bhU(f, 10, 40)), c = mgCos(bhD(a)), h = mgSin(bhD(a));
+      F.vx = f >= 3 && f < 9 ? F.face * 300 : 0;
+      // ele sobe pelo eixo e encontra o rival no alto
+      if (f >= 24 && f <= 45 && bhCanHold(F, O)) { const u = bhS3(bhU(f, 23, 42)); bhGo(F, F.x, -168 * u); }
+      if (f >= 10 && f <= 44) { bhHold(F, O, 40 + 72 * c, -66 - 214 * h, 0.5); if (f === 44) bhFree(O); }
+      if (f >= 6 && f <= 48) bhPut(F, 2, { x: F.x + F.face * 30, y: -140, z: 0, s: 0.92, rx: bhD(56), ry: 0, rz: -bhD(a) * F.face, k: 0.5 });
     },
-    cancel: ['X'], cw: [33, 50],
+  },
+  KCB: {
+    name: 'Eclipse', multi: true, s: 7, a: 39, r: 19, noPush: [14, 36],
+    anim: [[0, 'bhStamp'], [3, 'bhStampW', 'o'], [7, { p: 'bhStamp', gh: 0.5 }, 'snap'], [13, 'bhFold', 'o'], [19, { p: 'bhFold', sq: 0.7, vis: 0.06 }, 'i2'], [34, { p: 'bhFold', sq: 0.7, vis: 0.06 }], [35, { p: 'bhOpen', gh: 0.5, sq: 1, vis: 1 }, 'snap'], [39, { p: 'bhTurnW', glow: 0.4 }, 'o'], [43, { p: 'bhTurn', gh: 1 }, 'snap'], [49, 'bhTurn'], [65, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0]], wg: [[0, 'skirtUp'], [12, 'cocoon'], [33, 'burst'], [44, 'half']],
+    hits: [bhCutH(7, BH_CBOX, 32, { stun: 44, fx: 'bhHeel', sfx: 'bhHeel' }), bhCutH(24, [-190, -190, 380, 180], 30, { stun: 40, fx: 'bhVoid', sfx: 'bhVoid' }), bhEndH(43, BH_CFIN, 66, [660, -160], { fx: 'bhHeel', sfx: 'bhHeel' })],
+    ev: [[7, 'bhHeelFx'], [14, 'bhEclipseFx'], [33, 'bhEclipseFx', { out: 1 }], [43, 'bhHeelFx', { b: 1, big: 1 }]], cancel: ['X'], cw: [43, 54],
+    script(M, F, O, f) {
+      F.vx = f >= 3 && f < 8 ? F.face * 260 : 0;
+      const ok = bhCanHold(F, O);
+      if (ok && f >= 8 && f <= 42) { O.vx = 0; O.x = bhFoe(O).x; O.noPush = 1; O.stunT = Math.max(O.stunT, O.sf + 8); if (f === 42) bhFree(O); }
+      if (ok && f === 20) {
+        const Q = bhFoe(O), side = bhSide(Q.x - F.x, F.face), lim = bhLim();
+        F.bhTo = clamp(Math.abs(Q.x + side * 104) > lim ? Q.x - side * 104 : Q.x + side * 104, -lim, lim);
+        F.bhFrom = F.x;
+      }
+      if (ok && f >= 20 && f <= 32 && F.bhTo !== undefined) { bhGo(F, F.bhFrom + (F.bhTo - F.bhFrom) * bhS3(bhU(f, 19, 32)), 0); if (f === 32) F.face = bhSide(bhFoe(O).x - F.x, -F.face); }
+      // a pequena de frente: a porta por onde ele entra e sai
+      if (f >= 9 && f <= 40) bhBring(F, 0, 0, -112, { rx: 0, ry: 0, s: f < 20 ? 1.05 - 0.75 * bhU(f, 12, 20) : f < 32 ? 0.3 : 0.3 + 0.8 * bhU(f, 32, 37), k: 0.5, z: 26 });
+    },
   },
 });

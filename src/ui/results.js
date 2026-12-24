@@ -1,5 +1,5 @@
-// Resultado da partida (Edição Crisol — Menu 4.5): replay em câmera lenta com barras de cinema,
-// seguido do painel heráldico do vencedor com medalhas de round e barras comparativas animadas.
+// Resultado da partida: replay em câmera lenta com barras de cinema em nanquim, seguido da folha de papel
+// com o veredito em selo (勝/敗/和), placar de rounds e barras comparativas animadas.
 'use strict';
 
 const REPLAY_LEAD = 110;
@@ -15,7 +15,7 @@ const ResultsScreen = {
     const M = G.M;
     this.sum = {
       winner: M.winner,
-      chars: M.fighters.map(F => F.char),
+      chars: M.fighters.map(F => mxBaseChar(F)),
       wins: M.wins.slice(),
       history: M.history.slice(),
       stats: G.stats ? G.stats.map(s => ({ ...s })) : newStats(),
@@ -27,12 +27,12 @@ const ResultsScreen = {
     const last = this.sum.history[this.sum.history.length - 1];
     this.canReplay = !!last && last.how === 'ko' && Replay.koFrame >= 0;
     const items = [
-      { label: 'REVANCHE IMEDIATA', icon: '⚔', hero: true, action: () => Screens.go(FightScreen, this.o) },
-      { label: 'TROCAR LUTADORES', icon: '◈', action: () => Screens.go(SelectScreen, { mode: this.o.mode || 'cpu' }) },
+      { label: 'REVANCHE IMEDIATA', seal: '戰', action: () => Screens.go(FightScreen, this.o) },
+      { label: 'TROCAR LUTADORES', seal: '選', action: () => Screens.go(SelectScreen, { mode: this.o.mode || 'cpu' }) },
     ];
-    if (this.canReplay) items.push({ label: 'REVER GOLPE FINAL', icon: '▶', action: () => this.startReplay() });
-    items.push({ label: 'MENU PRINCIPAL', icon: '◁', action: () => Screens.go(TitleScreen, {}) });
-    this.menu = new Menu(items, { back: () => Screens.go(TitleScreen, {}), accent: '#ff6229', step: 1.13 });
+    if (this.canReplay) items.push({ label: 'REVER GOLPE FINAL', seal: '回', action: () => this.startReplay() });
+    items.push({ label: 'MENU PRINCIPAL', seal: '終', action: () => Screens.go(TitleScreen, {}) });
+    this.menu = new Menu(items, { back: () => Screens.go(TitleScreen, {}), step: 1.1 });
     if (!(this.canReplay && this.startReplay())) this.toPanel();
   },
 
@@ -90,7 +90,7 @@ const ResultsScreen = {
     if (!W) return;
     const V = Display.view, z = RESULTS_ZOOM, s = V.h / 520 * z;
     const dx = Display.portrait ? 0 : V.w * 0.25 / s;
-    const dy = Display.portrait ? -V.h * 0.11 / s : 0;
+    const dy = Display.portrait ? V.h * 0.12 / s : 0;
     G.koCam = null;
     Camera.over = { x: W.x + dx, y: W.y - 150 + dy, z, w: 1 };
   },
@@ -123,41 +123,31 @@ const ResultsScreen = {
   },
 
   drawReplay(ctx) {
-    const D = Display, V = D.view, U = UI.U || UI.K;
+    const D = Display, V = D.view, U = UI.U || UI.K, N = NEO.C;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const bar = Math.max(40, V.h * 0.09);
-    ctx.fillStyle = 'rgba(10,10,16,0.94)';
+    ctx.fillStyle = N.ink;
     ctx.fillRect(V.x, V.y, V.w, bar);
     ctx.fillRect(V.x, V.y + V.h - bar, V.w, bar);
-    ctx.fillStyle = 'rgba(242,184,75,0.45)';
-    ctx.fillRect(V.x, V.y + bar - 1.5, V.w, 1.5);
-    ctx.fillRect(V.x, V.y + V.h - bar, V.w, 1.5);
-
     HUD.drawAnnouncements(ctx, V, Math.min(V.h / 1080, V.w / 1300));
-    const fs = Math.max(14, bar * 0.40);
-    if (Math.sin(this.t * 6) > -0.2) {
-      ctx.fillStyle = '#ff6229';
-      ctx.beginPath(); ctx.arc(V.x + fs * 1.15, V.y + bar / 2, fs * 0.28, 0, TAU); ctx.fill();
-    }
-    UI.text(ctx, 'REPLAY · GOLPE FINAL', V.x + fs * 1.85, V.y + bar / 2, fs, '#ffffff', {});
+    const fs = Math.max(14, bar * 0.4);
+    NEO.seal(ctx, V.x + fs * 1.2, V.y + bar / 2, bar * 0.62, '回');
+    NEO.text(ctx, 'REPLAY · GOLPE FINAL', V.x + fs * 2.1, V.y + bar / 2, fs, N.onInk, { fam: 'cond', weight: '800', track: 0.12 });
+    if (Math.sin(this.t * 6) > -0.2) { ctx.fillStyle = N.cinnabarHi; ctx.beginPath(); ctx.arc(V.x + V.w - fs * 10.8, V.y + bar / 2, fs * 0.22, 0, TAU); ctx.fill(); }
     const sp = G.speed * G.timeScale;
     const spText = sp < 0.6 ? `CÂMERA LENTA ${sp.toFixed(2).replace('.', ',')}×` : `${sp.toFixed(1).replace('.', ',')}×`;
     const ph = bar * 0.56;
-    UI.pill(ctx, spText, V.x + V.w - fs * 10.2, V.y + (bar - ph) / 2, ph, 'rgba(30,28,42,0.92)', sp < 0.6 ? '#ffe294' : '#e0deec', {
-      w: fs * 9.4, border: sp < 0.6 ? 'rgba(242,184,75,0.5)' : 'rgba(255,255,255,0.2)', fontK: 0.48,
-    });
+    UI.pill(ctx, spText, V.x + V.w - fs * 10.2, V.y + (bar - ph) / 2, ph, sp < 0.6 ? N.cinnabar : 'rgba(243,235,216,0.14)', N.paperHi, { w: fs * 9.4, fontK: 0.5, weight: '800' });
     const skipHint = typeof Touch !== 'undefined' && Touch.isTouchDevice() ? 'toque na tela para pular' : 'Enter ou Esc para pular';
-    UI.text(ctx, skipHint, V.x + V.w / 2, V.y + V.h - bar / 2, fs * 0.56, '#dedce8', { align: 'center', font: FONT_UI, weight: '700' });
+    NEO.text(ctx, skipHint, V.x + V.w / 2, V.y + V.h - bar / 2, fs * 0.66, N.onInkSoft, { fam: 'body', weight: '600', align: 'center' });
 
     if (D.portrait && D.H > V.y + V.h + 40 * U) {
-      const py = V.y + V.h, ph2 = D.H - py;
-      ctx.fillStyle = '#0b0b12'; ctx.fillRect(0, py, D.W, ph2);
-      if (typeof MenuFX !== 'undefined') MenuFX.embers(ctx, 0, py, D.W, ph2, 0.4);
-      const s = this.sum, c0 = CHARS[s.chars[0]], c1 = CHARS[s.chars[1]];
+      const py = V.y + V.h, ph2 = D.H - py, s = this.sum, c0 = CHARS[s.chars[0]], c1 = CHARS[s.chars[1]];
+      NEO.paperRect(ctx, 0, py, D.W, ph2);
       const H = this.headline();
-      UI.text(ctx, H.text, D.W / 2, py + ph2 * 0.32, 34 * U, '#ffffff', { align: 'center', stroke: INK, strokeW: 3 * U });
-      UI.text(ctx, `${c0.short}  ${s.wins[0]} × ${s.wins[1]}  ${c1.short}`, D.W / 2, py + ph2 * 0.52, 16 * U, '#ffe294', { align: 'center', font: FONT_UI, weight: '800' });
-      UI.button(ctx, 'PULAR REPLAY ▶', D.W * 0.2, py + ph2 * 0.66, D.W * 0.6, 38 * U, 'rgba(212,42,58,0.9)', () => { if (this.rt > 0.4) this.skipReplay(); }, { size: 0.46 });
+      NEO.text(ctx, H.text, D.W / 2, py + ph2 * 0.3, 34 * U, N.ink, { fam: 'song', weight: '900', align: 'center' });
+      NEO.text(ctx, `${c0.short}  ${s.wins[0]} × ${s.wins[1]}  ${c1.short}`, D.W / 2, py + ph2 * 0.5, 16 * U, N.cinnabar, { fam: 'cond', weight: '800', align: 'center', track: 0.08 });
+      UI.button(ctx, 'PULAR REPLAY', D.W * 0.2, py + ph2 * 0.64, D.W * 0.6, 40 * U, N.ink, () => { if (this.rt > 0.4) this.skipReplay(); }, { size: 0.46 });
     }
     UI.hit(0, 0, D.W, D.H, () => { if (this.rt > 0.4) this.skipReplay(); });
   },
@@ -170,130 +160,74 @@ const ResultsScreen = {
     return { text: `${s.labels[w]} VENCE!`, sub: name };
   },
 
+  // veredito: selo grande (勝 vitória, 敗 derrota, 和 empate), título em Song, placar e estatísticas
+  verdict() {
+    const s = this.sum, w = s.winner;
+    if (w < 0) return '和';
+    const vsCpu = this.o.mode === 'cpu' || (this.o.cpu && this.o.cpu[1] && !this.o.cpu[0]);
+    return vsCpu && w !== 0 ? '敗' : '勝';
+  },
+
   drawPanel(ctx) {
-    const D = Display, K = UI.K, U = UI.U || K, s = this.sum;
+    const D = Display, K = UI.K, U = UI.U || K, N = NEO.C, s = this.sum, P = D.portrait;
     const ap = Ease.o(clamp(this.pt / 0.42, 0, 1));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const portrait = D.portrait;
-    const P = portrait
-      ? { x: 0, y: D.H * 0.34, w: D.W, h: D.H * 0.66 }
-      : { x: D.W * 0.47, y: 0, w: D.W * 0.53, h: D.H };
-
-    const w = s.winner, C = w >= 0 ? CHARS[s.chars[w]] : null, accent = C ? C.look.accent : '#ff6229';
-
-    // painel oblíquo de laca com fio incandescente na borda de corte
-    ctx.save();
-    ctx.fillStyle = 'rgba(11,10,17,0.90)';
-    ctx.beginPath();
-    if (portrait) {
-      const cutY = 26 * U;
-      ctx.moveTo(0, P.y + cutY); ctx.lineTo(D.W, P.y); ctx.lineTo(D.W, D.H); ctx.lineTo(0, D.H);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = accent; ctx.lineWidth = Math.max(2, 3 * U);
-      ctx.beginPath(); ctx.moveTo(0, P.y + cutY); ctx.lineTo(D.W, P.y); ctx.stroke();
-    } else {
-      const sl = D.H * 0.14, x = P.x + (1 - ap) * P.w;
-      ctx.moveTo(x + sl, 0); ctx.lineTo(D.W, 0); ctx.lineTo(D.W, D.H); ctx.lineTo(x - sl * 0.2, D.H);
-      ctx.closePath(); ctx.fill();
-      const lg = ctx.createLinearGradient(x + sl, 0, x - sl * 0.2, D.H);
-      lg.addColorStop(0, accent); lg.addColorStop(0.55, '#ffe294'); lg.addColorStop(1, '#d42a3a');
-      ctx.strokeStyle = lg; ctx.lineWidth = Math.max(2, 3 * K);
-      ctx.beginPath(); ctx.moveTo(x + sl, 0); ctx.lineTo(x - sl * 0.2, D.H); ctx.stroke();
-    }
-    ctx.restore();
-
-    if (typeof MenuFX !== 'undefined') MenuFX.embers(ctx, P.x, P.y, P.w, P.h, 0.42 * ap);
-
-    ctx.save();
-    ctx.globalAlpha = ap;
-    const padL = portrait ? D.W * 0.06 : P.w * 0.13;
-    const padR = portrait ? D.W * 0.06 : P.w * 0.07;
-    const x0 = P.x + padL, cw = P.w - padL - padR;
-
-    if (C) {
-      ctx.save();
-      ctx.globalAlpha = 0.12 * ap;
-      ctx.font = `${Math.round(Math.min(P.h * 0.5, P.w * 0.65))}px ${GLYPH_FONT}`;
-      ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.fillStyle = accent;
-      ctx.fillText(C.glyph, P.x + P.w - padR * 0.4, P.y + P.h * 0.03);
+    const R = P ? { x: 0, y: D.H * 0.43, w: D.W, h: D.H * 0.57 } : { x: D.W * 0.48, y: 0, w: D.W * 0.52, h: D.H };
+    if (P) NEO.tornSheet(ctx, 0, R.y + (1 - ap) * R.h, D.W, R.h, 'top', 41);
+    else {
+      ctx.save(); ctx.translate(R.x + R.w, 0); ctx.scale(-1, 1);
+      NEO.tornSheet(ctx, -(1 - ap) * R.w * 1.1, 0, R.w, D.H, 'right', 43);
       ctx.restore();
     }
+    ctx.save();
+    ctx.globalAlpha = ap;
+    const padL = P ? D.W * 0.07 : R.w * 0.12, padR = P ? D.W * 0.07 : R.w * 0.08;
+    const x0 = R.x + padL, cw = R.w - padL - padR;
+    const H = this.headline(), V = this.verdict();
+    const ss = P ? 58 * U : Math.min(R.w * 0.2, 128 * K);
+    let y = R.y + (P ? 22 * U : R.h * 0.07);
+    NEO.seal(ctx, x0 + ss / 2, y + ss / 2, ss, V, { fill: V === '敗' ? N.ink : N.cinnabar, rot: -0.06 });
+    const ts = P ? 36 * U : Math.min(R.w * 0.11, 84 * K), hx = x0 + ss + (P ? 14 * U : 22 * K);
+    NEO.text(ctx, H.text, hx, y + ss * 0.42, ts, N.ink, { fam: 'song', weight: '900', maxW: x0 + cw - hx });
+    NEO.text(ctx, H.sub, hx, y + ss * 0.42 + ts * 0.78, P ? 12.5 * U : Math.max(13, 20 * K), N.cinnabar, { fam: 'cond', weight: '800', track: 0.1, maxW: x0 + cw - hx });
+    y += ss + (P ? 16 * U : 22 * K);
 
-    const H = this.headline();
-    const ts = portrait ? 36 * U : Math.min(P.w * 0.125, 86 * K);
-    let y = P.y + (portrait ? 38 * U : P.h * 0.095);
-    ctx.font = `${Math.round(ts)}px ${FONT_DISPLAY}`;
-    const rawW = ctx.measureText(H.text).width || 1;
-    const fit = Math.min(1, cw / (rawW + ts * 0.4));
-    UI.stroke(ctx, x0 - ts * 0.22, y - ts * 0.34 * fit, rawW * fit + ts * 0.55, ts * 0.64 * fit, accent, 0.38);
-    UI.text(ctx, H.text, x0, y, ts * fit, '#ffffff', { stroke: INK, strokeW: ts * 0.09 });
-    y += ts * 0.62 * fit + 6 * U;
-
-    const fs = portrait ? 13.5 * U : Math.max(14, Math.min(P.w / 27, 25 * K));
-    UI.text(ctx, C ? `${C.glyph}  ${H.sub}` : H.sub, x0, y, fs * 1.05, '#ffe294', { font: FONT_UI, weight: '800', maxW: cw });
-    y += fs * 1.5;
-
-    // placar central e medalhas dos rounds
-    const c0 = CHARS[s.chars[0]], c1 = CHARS[s.chars[1]];
-    UI.panel(ctx, x0, y - fs * 0.55, cw, fs * 2.55, { fill: 'rgba(20,19,30,0.88)', border: 'rgba(242,184,75,0.28)', cut: 7 * U, shadow: false });
-    const scoreTxt = `${c0.short}   ${s.wins[0]}  ×  ${s.wins[1]}   ${c1.short}`;
-    UI.text(ctx, scoreTxt, x0 + 12 * U, y + fs * 0.12, fs * 0.98, '#ffffff', { maxW: cw - 24 * U });
-
-    let rx = x0 + 10 * U;
-    const ry = y + fs * 1.05, mh = fs * 0.82;
+    // placar e selos de round
+    const fs = P ? 12.5 * U : Math.max(15, Math.min(R.w / 22, 30 * K)), c0 = CHARS[s.chars[0]], c1 = CHARS[s.chars[1]];
+    NEO.text(ctx, `${c0.short}  ${s.wins[0]} × ${s.wins[1]}  ${c1.short}`, x0, y, fs * 1.25, N.ink, { fam: 'cond', weight: '800', track: 0.06, maxW: cw });
+    let rx = x0;
+    const ry = y + fs * 1.05, mh = fs * 1.05;
     s.history.slice(0, 4).forEach(r => {
       const rw = r.winner < 0 ? null : CHARS[s.chars[r.winner]];
-      const tag = `R${r.round}: ${rw ? rw.short : 'EMP'} · ${r.perfect ? 'PERFEITO' : r.how === 'ko' ? 'K.O.' : 'TEMPO'}`;
-      const col = r.perfect ? '#ffe294' : (rw ? rw.look.accent : '#9e9ca8');
-      if (rx < x0 + cw - 50 * U) {
-        rx += UI.pill(ctx, tag, rx, ry, mh, 'rgba(10,10,16,0.82)', col, { border: 'rgba(255,255,255,0.16)', fontK: 0.62, padX: mh * 0.35 }) + 6 * U;
-      }
+      const tag = `R${r.round} · ${rw ? rw.short : 'EMPATE'} · ${r.perfect ? 'PERFEITO' : r.how === 'ko' ? 'K.O.' : 'TEMPO'}`;
+      if (rx < x0 + cw - 60 * U) rx += UI.pill(ctx, tag, rx, ry, mh, r.perfect ? N.cinnabar : N.ink, N.paperHi, { fontK: 0.6, padX: mh * 0.4, weight: '800' }) + 6 * U;
     });
-    y += fs * 2.55;
+    y = ry + mh + fs * 1.2;
 
-    // tabela comparativa com barras duplas
-    const rows = [
-      ['MAIOR COMBO', 'maxCombo'],
-      ['DANO CAUSADO', 'dmg'],
-      ['APAROS PERFEITOS', 'parries'],
-      ['QUEBRAS DE GUARDA', 'gbreaks'],
-      ['SUPREMOS', 'supremes'],
-    ];
-    const colA = x0 + cw * 0.55, colMid = x0 + cw * 0.75, colB = x0 + cw * 0.95;
-    UI.text(ctx, s.labels[0], colA, y, fs * 0.72, c0.look.accent || '#5fd6d0', { align: 'center', font: FONT_UI, weight: '800', maxW: cw * 0.22 });
-    UI.text(ctx, s.labels[1], colB, y, fs * 0.72, c1.look.accent || '#ff6229', { align: 'center', font: FONT_UI, weight: '800', maxW: cw * 0.22 });
-    y += fs * 0.95;
-
-    const rowStep = fs * 1.32;
-    const barHalf = cw * 0.095;
+    // tabela comparativa: J1 em nanquim, rival em cinábrio
+    const rows = [['MAIOR COMBO', 'maxCombo'], ['DANO CAUSADO', 'dmg'], ['APAROS PERFEITOS', 'parries'], ['QUEBRAS DE GUARDA', 'gbreaks'], ['SUPREMOS', 'supremes']];
+    const colA = x0 + cw * 0.56, colMid = x0 + cw * 0.76, colB = x0 + cw * 0.96, barHalf = cw * 0.1;
+    NEO.text(ctx, s.labels[0], colA, y, fs * 0.78, N.ink, { fam: 'cond', weight: '800', align: 'center', track: 0.08, maxW: cw * 0.2 });
+    NEO.text(ctx, s.labels[1], colB, y, fs * 0.78, N.cinnabar, { fam: 'cond', weight: '800', align: 'center', track: 0.08, maxW: cw * 0.2 });
+    y += fs * 1.05;
+    const rowStep = fs * 1.42;
     rows.forEach(([lab, key], ri) => {
       const k = Ease.o(clamp((this.pt - 0.32 - ri * STAT_STAGGER_S) / STAT_COUNT_S, 0, 1));
-      const A = s.stats[0][key], B = s.stats[1][key], a = Math.round(A * k), b = Math.round(B * k);
-      ctx.fillStyle = ri % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.03)';
-      ctx.fillRect(x0, y - fs * 0.52, cw, fs * 1.12);
-      UI.text(ctx, lab, x0 + 8 * U, y + fs * 0.04, fs * 0.70, '#dedce8', { font: FONT_UI, weight: '700', maxW: cw * 0.44 });
-      UI.text(ctx, String(a), colA, y + fs * 0.04, fs * 0.88, k >= 1 && A > B ? '#ffe294' : '#ffffff', { align: 'center' });
-      UI.text(ctx, String(b), colB, y + fs * 0.04, fs * 0.88, k >= 1 && B > A ? '#ffe294' : '#ffffff', { align: 'center' });
-
-      // barra comparativa espelhada no centro
-      const tot = Math.max(1, A + B);
-      const rA = (A / tot) * k, rB = (B / tot) * k;
-      const bh = Math.max(3 * U, fs * 0.26), by = y - bh / 2;
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      ctx.fillRect(colMid - barHalf, by, barHalf * 2, bh);
-      ctx.fillStyle = c0.look.accent || '#5fd6d0';
-      ctx.fillRect(colMid - barHalf * rA, by, barHalf * rA, bh);
-      ctx.fillStyle = c1.look.accent || '#ff6229';
-      ctx.fillRect(colMid, by, barHalf * rB, bh);
+      const A = s.stats[0][key], B = s.stats[1][key];
+      ctx.fillStyle = 'rgba(21,18,15,0.16)'; ctx.fillRect(x0, y + fs * 0.62, cw, Math.max(1, U));
+      NEO.text(ctx, lab, x0, y, fs * 0.8, N.ink2, { fam: 'cond', weight: '700', track: 0.08, maxW: cw * 0.44 });
+      NEO.text(ctx, String(Math.round(A * k)), colA, y, fs, N.ink, { fam: 'cond', weight: '800', align: 'center' });
+      NEO.text(ctx, String(Math.round(B * k)), colB, y, fs, N.cinnabar, { fam: 'cond', weight: '800', align: 'center' });
+      const tot = Math.max(1, A + B), bh = Math.max(4 * U, fs * 0.3), by = y - bh / 2;
+      ctx.fillStyle = 'rgba(21,18,15,0.1)'; ctx.fillRect(colMid - barHalf, by, barHalf * 2, bh);
+      ctx.fillStyle = N.ink; ctx.fillRect(colMid - barHalf * (A / tot) * k, by, barHalf * (A / tot) * k, bh);
+      ctx.fillStyle = N.cinnabar; ctx.fillRect(colMid, by, barHalf * (B / tot) * k, bh);
       y += rowStep;
     });
-
-    y += fs * 0.45;
-    const nItems = this.menu.items.length;
-    const remH = (P.y + P.h) - y - (portrait ? 16 * U : 22 * K);
-    const ih = Math.min(portrait ? 44 * U : 50 * K, remH / (nItems * 1.13));
-    this.menu.draw(ctx, x0 + cw / 2, y, cw, ih);
+    y += fs * 0.5;
+    const nItems = this.menu.items.length, footH = P ? 0 : 20 * K;
+    const ih = Math.min(P ? 40 * U : 62 * K, (R.y + R.h - y - footH - 10 * U) / (nItems * 1.1));
+    this.menu.draw(ctx, x0 - 10 * U, y, cw + 10 * U, ih, 'left');
     ctx.restore();
   },
 };

@@ -1,0 +1,45 @@
+{
+  "id": "quebramar",
+  "nome": "Quebra-Mar",
+  "music": {
+    "caption": "instrumental fighting game stage theme, powerful orchestral fighting theme, driving low strings, horns, big taiko hits, stormy sea breakwater, relentless and heroic, clean mix, loopable, no vocals",
+    "bpm": 140,
+    "keyscale": "C minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "ressaca",
+      "prompt": "heavy ocean surf crashing against a concrete breakwater, strong wind, sea spray, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.6
+    }
+  ],
+  "events": [
+    {
+      "name": "boia",
+      "prompt": "distant harbor bell buoy clanging, no music",
+      "seconds": 6,
+      "every": [
+        16,
+        32
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "estouro",
+      "prompt": "big wave crashing hard on concrete tetrapods, no music",
+      "seconds": 6,
+      "every": [
+        12,
+        24
+      ],
+      "gain": 0.5
+    }
+  ]
+}

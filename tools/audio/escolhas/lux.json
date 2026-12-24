@@ -1,0 +1,44 @@
+{
+  "id": "lux",
+  "tema": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.252,
+        "loop_s": 85.77
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.161,
+        "loop_s": 77.18
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 0,
+        "ataques": 0.33
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "cidade": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "cristais": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "taca": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

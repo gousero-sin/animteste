@@ -13,11 +13,16 @@ const G = {
   ai: [null, null], dummy: null, record: true, replaying: false,
   drawOrder: [1, 0], superUser: -1,
   debug: /[?&]debug/.test(location.search),
-  perf: { avg: 16.7, fps: 60, t0: 0, frames: 0, adaptT: 0, work: 0, workMax: 0, gaps: [] },
+  perf: { avg: 16.7, fps: 60, t0: 0, frames: 0, work: 0, workMax: 0 },
   stats: null, hintT: 0, matchOpts: null,
 };
 
-function onDisplayResize() { if (G.M) Camera.ready = false; if (typeof Touch !== 'undefined') Touch.layout(); }
+// was = vista anterior: se só a resolução mudou, a câmera acompanha; se a forma mudou, enquadra de novo
+function onDisplayResize(was) {
+  const V = Display.view, same = was && was.h > 1 && Math.abs(was.w / was.h - V.w / V.h) < 0.01;
+  if (G.M && same) Camera.rescale(V.h / was.h); else if (G.M) Camera.ready = false;
+  if (typeof Touch !== 'undefined') { Touch.layout(); if (was && was.W && was.H) Touch.rescale(Display.W / was.W, Display.H / was.H); }
+}
 
 function newStats() { return [0, 1].map(() => ({ maxCombo: 0, dmg: 0, parries: 0, gbreaks: 0, supremes: 0 })); }
 
@@ -30,12 +35,29 @@ function stageRuleOf(stage, query, data) {
   return stage && stage.rule && data.stageRules !== false ? stage.rule : null;
 }
 
+// elementos fixos do cenário (lustre, barril, gêiser): seguem a chave Regras de palco; ?fixos=0 / ?fixos=1 forçam
+// itens do cenário na mão (src/engine/itens.js): ligados junto com a chave "Regras de palco" (modo competitivo = sem
+// itens). No endereço, ?itens=0 desliga e ?itens=1 liga mesmo com a chave desligada; ?regra=0 também desliga
+function stageItemsOf(query, data) {
+  const q = query.get('itens');
+  if (q === '0') return false;
+  if (q === '1') return true;
+  if (query.get('regra') === '0') return false;
+  return data.stageRules !== false;
+}
+
+function fixturesOn(query, data) {
+  const q = query.get('fixos');
+  if (q === '0' || q === '1') return q === '1';
+  return data.stageRules !== false;
+}
+
 // partida: p1/p2 = personagens; cpu = [estilo P1 | null, estilo P2 | null]
 function startMatch(o) {
   // teclado inteiro para o jogador 1 quando o outro lado é CPU ou boneco de treino
   if (!o.keepInputMode) Input.mode = (o.cpu && o.cpu[1]) || o.training || o.dummy ? 'solo' : 'versus';
   G.stage = STAGES[o.stage] || STAGES.temple;
-  G.M = createMatch({ p1: o.p1, p2: o.p2, stage: G.stage.id, props: o.props, seed: o.seed || ((Math.random() * 1e9) | 0), training: o.training, skipIntro: o.skipIntro, labels: o.labels, winsNeeded: o.winsNeeded, rule: stageRuleOf(G.stage, new URLSearchParams(location.search), Settings.data) });
+  G.M = createMatch({ p1: o.p1, p2: o.p2, stage: G.stage.id, props: o.props, fixtures: o.fixtures !== undefined ? o.fixtures : fixturesOn(new URLSearchParams(location.search), Settings.data), seed: o.seed || ((Math.random() * 1e9) | 0), training: o.training, skipIntro: o.skipIntro, labels: o.labels, winsNeeded: o.winsNeeded, rule: stageRuleOf(G.stage, new URLSearchParams(location.search), Settings.data), items: o.items !== undefined ? !!o.items : stageItemsOf(new URLSearchParams(location.search), Settings.data) });
   G.views = G.M.fighters.map((F, i) => makeFighterView(F, i));
   G.ai = (o.cpu || [null, null]).map((s, i) => (s ? createAI(i, s, (Math.random() * 1e6) | 0, o.level || Settings.data.level) : null));
   G.dummy = o.dummy || null;
@@ -49,8 +71,11 @@ function startMatch(o) {
   if (G.stage.reset) G.stage.reset();
   HUD.reset(G.M);
   Camera.reset(o.view || Display.view, G.M);
+  // som 3D: acústica do cenário, passos e coração zerados (só apresentação)
+  if (typeof Som3D !== 'undefined') Som3D.matchStart(G);
   if (!o.silent) { Music.stop(true); Music.start(G.stage.id); }
   for (const e of G.M.events) Present.handle(e, G);
+  if (typeof Aquece !== 'undefined') Aquece.match(!!o.keepInputMode);
 }
 
 // um passo de 60 Hz da luta inteira (simulação + apresentação)
@@ -69,6 +94,7 @@ function weaponContactFx(e) {
 function stepPresented(inputs, view) {
   if (G.record) Replay.record(G.M, inputs);
   stepMatch(G.M, inputs);
+  if (typeof mxSyncViews === 'function') mxSyncViews(G);   // golpe emprestado: desenha o corpo do dono
   for (const e of G.M.events) if (!weaponContactFx(e)) Present.handle(e, G);
   const frozen = G.M.hitstop > 0;
   for (let i = 0; i < 2; i++) G.views[i].step(G.M.fighters[i], frozen);
@@ -125,7 +151,7 @@ function drawDebug(ctx) {
   if (G.M) {
     const [A, B] = G.M.fighters;
     ctx.fillText(`partículas ${Particles.n}  efeitos ${Effects.list.length}  projéteis ${G.M.projectiles.length}  ·  ${Biombo.info()}`, V.x + 20 * K, V.y + V.h - 112 * K);
-    ctx.fillText(`P1 ${A.st}/${A.mv || '-'}:${A.mf}  P2 ${B.st}/${B.mv || '-'}:${B.mf}  fase ${G.M.phase}`, V.x + 20 * K, V.y + V.h - 84 * K);
+    ctx.fillText(`P1 ${A.st}/${A.mv || '-'}:${A.mf}  P2 ${B.st}/${B.mv || '-'}:${B.mf}  fase ${G.M.phase}${typeof Relevo !== 'undefined' ? '  ·  ' + Relevo.info() : ''}${typeof MatrixView !== 'undefined' ? '  ·  ' + MatrixView.info() : ''}`, V.x + 20 * K, V.y + V.h - 84 * K);
   }
 }
 
@@ -164,21 +190,11 @@ function frame(ts) {
   p.avg = p.avg * 0.95 + dt * 0.05;
   p.frames++;
   if (ts - p.t0 >= 500) { p.fps = p.frames * 1000 / (ts - p.t0); p.frames = 0; p.t0 = ts; }
-  // resolução adaptativa: compara o intervalo médio com o da tela
-  p.gaps.push(dt);
-  p.adaptT += dt;
-  if (p.adaptT > 2000) {
-    p.adaptT = 0;
-    const g = p.gaps.slice().sort((a, b) => a - b);
-    p.gaps.length = 0;
-    const refresh = Math.min(16.7, g[Math.floor(g.length * 0.1)] || 16.7), mean = g.reduce((a, b) => a + b, 0) / Math.max(1, g.length);
-    if (!G.fixedQuality && ts > 4000) {
-      p.slowWin = mean > refresh * 1.3 ? (p.slowWin || 0) + 1 : 0;
-      p.fastWin = mean < refresh * 1.06 ? (p.fastWin || 0) + 1 : 0;
-      if (p.slowWin >= 2) { Display.adapt(99); p.slowWin = 0; }
-      else if (p.fastWin >= 4) { Display.adapt(0); p.fastWin = 0; }
-    }
-  }
+  // resolução adaptativa: só quando faltam quadros para os 60 e menos pixels resolvem
+  if (!G.fixedQuality && ts > 4000 && !Screens.trans) {
+    const q = Ritmo.tick(dt, Display.quality);
+    if (q) Display.setQuality(q);
+  } else if (Screens.trans) Ritmo.newScreen(); else Ritmo.rest();
   const t0 = performance.now();
   Screens.frame(dt, dt / 1000);
   const work = performance.now() - t0;

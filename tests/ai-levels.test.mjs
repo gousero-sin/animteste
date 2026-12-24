@@ -102,7 +102,8 @@ test('subir de nível vence de verdade (escada)', () => {
 
 test('o cérebro faz diferença: mesmo nível, com ele contra sem ele', () => {
   for (const lv of [6, 9]) {
-    const v = duel(lv, Object.assign({}, S.AI_LEVELS[lv], { iq: 0 }), 30, lv * 7);
+    // 90 lutas: com 30, o sorteio dos pares mudava a cada lutador novo e a margem de erro passava de 15 pontos
+    const v = duel(lv, Object.assign({}, S.AI_LEVELS[lv], { iq: 0 }), 90, lv * 7);
     assert.ok(v >= 0.65, `nível ${lv} com cérebro venceu só ${Math.round(v * 100)}%`);
   }
 });

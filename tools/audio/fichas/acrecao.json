@@ -1,0 +1,45 @@
+{
+  "id": "acrecao",
+  "nome": "Disco de Acreção",
+  "music": {
+    "caption": "instrumental fighting game stage theme, cosmic synthwave fighting theme, pulsing analog bass, wide pads, heavy electronic drums, black hole accretion disk, vast and dramatic, clean mix, loopable, no vocals",
+    "bpm": 124,
+    "keyscale": "F minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "cosmo",
+      "prompt": "deep space low drone rumble with subtle crackling energy, cosmic hum, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.45
+    }
+  ],
+  "events": [
+    {
+      "name": "lasca",
+      "prompt": "rock chunk cracking and breaking apart, low rumble, no music",
+      "seconds": 4,
+      "every": [
+        10,
+        22
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "pulso",
+      "prompt": "deep resonant gravitational pulse whoosh, no music",
+      "seconds": 5,
+      "every": [
+        14,
+        28
+      ],
+      "gain": 0.4
+    }
+  ]
+}

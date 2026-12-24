@@ -1,268 +1,134 @@
-// The Ocean Dawn — supremo de Tiamara: O LEVIATÃ INTEIRO. Ela ajoelha e canta; o mar atrás do palco sobe numa LOMBADA
-// do tamanho da tela (a água recua dos pés de todo mundo); a CABEÇA rompe a lombada, do tamanho de meio palco, com os olhos
-// de luz; o corpo vem atrás e dá uma VOLTA COMPLETA em volta da luta — passa por trás (mais alto), por cima e pela frente
-// (mais baixo, por cima dos lutadores) — levando o rival no anel; a cada volta a onda passa (24, 26, 28, 30). O ANEL FECHA
-// (40): o raio encolhe até apertar. Ela fecha a mão; a serpente MERGULHA com ele no chão e o CUSPE do alto (140, quica).
-// Depois a serpente volta inteira, 200 atrás dela (a simulação cura a ferida no CINE.lvtWhole.step).
-// O corpo gigante é uma curva calculada (sem física): a cabeça anda por um caminho que sai do mar, sobe e entra no anel;
-// cada um dos 40 nós fica um passo atrás no mesmo caminho. Cada pedaço do corpo é desenhado na camada de trás ou na da
-// frente pela profundidade dele no anel. Só apresentação: posições e danos estão em moves/levi-special.js.
+// Tiamara: o supremo A HORA DE COMER (só apresentação; posições e danos estão em CINE.lvtBocas, moves/levi-special.js).
+// O mar sobe atrás do palco. As cinco cabeças crescem até o tamanho de navios, saem da água em volta da câmera e olham para
+// baixo. Uma a uma mordem de cinco direções: Sal de cima à esquerda, Abismo do FUNDO, Veneno do outro lado, Trovão do alto,
+// Coral da frente, passando pela câmera. Por fim as cinco fecham juntas e a tela é vista de dentro da boca. Enquanto o
+// rival cai, Tiamara faz carinho no focinho da Coral.
+// As gigantes são as MESMAS cinco cabeças do corpo dela, em escala 4 (lvtGiantAt diz onde; lvtGiantsPose põe na cena).
 'use strict';
 
-const lvtXOn = M => M && M.cine && M.cine.id === 'lvtWhole';
-const lvtXF = env => env.M.cine.f + (env.alpha || 0);
-const LVT_X_N = 40, LVT_X_STEP = 46;
-const LVT_X_RING = 430, LVT_X_CY = -280, LVT_X_TILT = 0.32;
-// o centro do anel: onde a cena começou (o rival), guardado no evento lvtXSetup
-function lvtXCenter(M) { const c = M.cine; return [c.lvtCx !== undefined ? c.lvtCx : M.fighters[1 - c.a].x, LVT_X_CY]; }
-const lvtXSide = M => M.cine.lvtSide || 1;
-// o raio do anel: aberto, e fechando do quadro 240 ao 250
-const lvtXR = f => lerp(LVT_X_RING, 165, Ease.io(clamp((f - 240) / 10, 0, 1)));
-// o caminho: s de 0 (a saída do mar, atrás) a 640 (a entrada no anel) e, depois, o anel
-function lvtXPath(M, s, f) {
-  const [cx, cy] = lvtXCenter(M), sd = lvtXSide(M), R = lvtXR(f);
-  if (s < 640) {
-    const u = s / 640, E = [cx + sd * 980, 160], C = [cx + sd * 1150, -980], Q = [cx + sd * R, cy];
-    const x = (1 - u) * (1 - u) * E[0] + 2 * (1 - u) * u * C[0] + u * u * Q[0], y = (1 - u) * (1 - u) * E[1] + 2 * (1 - u) * u * C[1] + u * u * Q[1];
-    return [x, y, -1];
-  }
-  // o anel: começa do lado dela (θ = 0 ou π), sobe por trás (z < 0, mais alto) e desce pela frente (z > 0, mais baixo)
-  const th = (sd > 0 ? 0 : Math.PI) + sd * (s - 640) / R;
-  const z = -Math.sin(th) * sd;
-  return [cx + Math.cos(th) * R, cy - Math.sin(th) * sd * R * LVT_X_TILT, z];
+const LVT_XG = { on: false, cx: 0, side: 1, dx: 0 };
+const lvtXCine = M => (M && M.cine && M.cine.id === 'lvtBocas' ? M.cine : null);
+//               casa: x (do lado dela para o do rival), y, z, escala
+const LVT_GIANTS = [[-430, 430, -330, 3.5], [-30, 330, -820, 5], [560, 380, -300, 3.6], [330, 520, -560, 3.9], [-560, 190, 150, 2.7]];
+const LVT_GIANT_BASE = [-760, -190, 900, 720, -900];   // onde cada pescoço sai do mar
+const LVT_X_UP = 52, LVT_X_DOWN = 208;
+
+// onde está a gigante k no quadro f (coordenadas da vista 3D: y para cima)
+function lvtGiantAt(k, f) {
+  const [gx, gy, gz, s] = LVT_GIANTS[k], X = LVT_XG, t0 = LVT_X_UP + k * 6, up = Ease.o(clamp((f - t0) / 30, 0, 1)), down = Ease.i2(clamp((f - LVT_X_DOWN - k * 2) / 18, 0, 1)), w = f * 0.05 + k * 1.7;
+  const home = [X.cx + X.side * gx + Math.sin(w) * 22, lerp(-560, gy, up) + Math.sin(w * 1.3) * 16 - down * 1150, gz + Math.cos(w * 0.8) * 20];
+  const T = [X.dx, 105, 0], v = lvtNorm([T[0] - home[0], T[1] - home[1], T[2] - home[2]]), bite = LVT_X_BITES[k][0], fin = LVT_X_FINAL;
+  // o bote: recua, abre, chega no quadro exato do dano e volta
+  let u = 0, jaw = 0.12 + 0.05 * Math.sin(w * 2);
+  if (f < 90 && f > t0 + 16) jaw = Math.max(jaw, 0.95 * Math.sin(Math.PI * clamp((f - t0 - 16) / 24, 0, 1)));
+  const lunge = (at, wind, back) => { if (f < at - wind || f > at + back) return null; if (f < at - wind * 0.45) return -0.12 * Ease.sine((f - at + wind) / (wind * 0.55)); if (f <= at) return lerp(-0.12, 1, Ease.i2((f - at + wind * 0.45) / (wind * 0.45))); return 1 - Ease.sine(clamp((f - at - 3) / (back - 3), 0, 1)); };
+  const a = lunge(bite, 14, 17);
+  if (a !== null) { u = a; jaw = f < bite - 1 ? clamp((f - bite + 14) / 9, 0, 1) : f < bite + 4 ? 0.06 : 0.3; }
+  if (f >= 172) { const c = lunge(fin, 34, 14); if (c !== null) { u = c * 0.94; jaw = f < fin - 2 ? clamp((f - 174) / 12, 0, 1) : 0.05; } }
+  const reach = 70 * s, tip = [T[0] - v[0] * reach, T[1] - v[1] * reach, T[2] - v[2] * reach];
+  return { p: mxLerp3(home, tip, u), f: v, s: s * (1 - 0.14 * Math.max(0, u)), jaw, vis: up > 0.01 && down < 0.98, base: [X.cx + X.side * LVT_GIANT_BASE[k], -620, gz - 160] };
 }
-// onde está a cabeça (em s) em cada quadro: sai do mar no 92, entra no anel no 118 e dá a volta até o 240
-function lvtXHeadS(f) {
-  if (f < 92) return -200;
-  if (f < 118) return lerp(0, 640, Ease.o((f - 92) / 26));
-  return 640 + (f - 118) * 26;
+// a curva do pescoço da gigante: sai do mar e chega na nuca
+function lvtGiantNeck(q) {
+  const a = q.base, h = [q.p[0] - q.f[0] * 24 * q.s, q.p[1] - q.f[1] * 24 * q.s, q.p[2] - q.f[2] * 24 * q.s], c1 = [a[0], lerp(a[1], h[1], 0.75), a[2]], c2 = [h[0] - q.f[0] * 120 * q.s, h[1] - q.f[1] * 120 * q.s + 60, h[2] - q.f[2] * 120 * q.s], P = [];
+  for (let i = 0; i <= LVT_NECK_N; i++) P.push(lvtBez(a, c1, c2, h, i / LVT_NECK_N));
+  return P;
 }
-// os nós do corpo: [x, y, z, raio]; null para os que ainda estão no mar
-function lvtXNodes(M, f) {
-  const hs = lvtXHeadS(f), out = [];
-  for (let i = 0; i < LVT_X_N; i++) {
-    const s = hs - i * LVT_X_STEP;
-    if (s < 0) { out.push(null); continue; }
-    const p = lvtXPath(M, s, f), u = i / (LVT_X_N - 1);
-    out.push([p[0], p[1], p[2], lerp(70, 14, Math.pow(u, 1.1)) * (u < 0.05 ? 1.1 : 1)]);
+const lvtXGiants = M => { const c = lvtXCine(M); return c && c.f >= LVT_X_UP && c.f < 236 ? c : null; };
+// chamado pelo corpo 3D dela no lugar da pose comum
+function lvtGiantsPose(st, c) {
+  const f = c.M.cine.f + c.alpha;
+  for (const hd of st.heads) {
+    const k = hd.k, q = lvtGiantAt(k, f), nk = st.necks[k];
+    hd.g.visible = nk.tube.obj.visible = q.vis; if (hd.hood) hd.hood.visible = q.vis;
+    const P = lvtGiantNeck(q), face = q.f[0] < 0 ? -1 : 1;
+    nk.set(P, LVT_NECK_R.map(r => r * q.s), face); lvtAimHead(hd, c.K.T, q.p, q.f, q.s, 0); lvtPoseHead(hd, q.jaw, 0, [0, 0], c.t + k, null); lvtHoodOn(hd, c.K.T, P, q.f, q.s);
+    hd.ink.set(7); nk.ink.set(7); lvtSpinesOn(st.spines, k, P, LVT_NECK_R, q.vis ? q.s : 0, face);
   }
-  return out;
-}
-// um trecho contínuo do corpo gigante (os nós do mesmo lado do anel): contorno suavizado com a grossura de cada nó,
-// costas escuras, barriga clara, escamas de luz que correm e a crista de espinhos
-function lvtXRun(ctx, run, pal, k, time, i0) {
-  if (run.length < 2) return;
-  const SUB = 3, Q = catmullPts(run.map(p => [p[0], p[1]]), SUB), m = Q.length, L = [], Rr = [], B = [], D = [];
-  for (let j = 0; j < m; j++) {
-    const a = Math.min(run.length - 1, Math.floor(j / SUB)), b = Math.min(run.length - 1, a + 1), r = lerp(run[a][3], run[b][3], (j % SUB) / SUB);
-    const nn = lvtSide(Q[Math.max(0, j - 1)], Q[Math.min(m - 1, j + 1)], r), u = nn[1] < 0 ? 1 : -1;
-    L.push([Q[j][0] + nn[0], Q[j][1] + nn[1]]); Rr.push([Q[j][0] - nn[0], Q[j][1] - nn[1]]);
-    B.push([Q[j][0] - nn[0] * 0.5 * u, Q[j][1] - nn[1] * 0.5 * u]); D.push([Q[j][0] + nn[0] * 0.5 * u, Q[j][1] + nn[1] * 0.5 * u]);
-  }
-  const out = L.concat(Rr.reverse());
-  lvtFill(ctx, out, pal.base, null);
-  ctx.strokeStyle = pal.belly; ctx.lineWidth = run[0][3] * 0.45; poly(ctx, B); ctx.stroke();
-  ctx.strokeStyle = pal.deep; ctx.lineWidth = run[0][3] * 0.6; poly(ctx, D); ctx.stroke();
-  ctx.strokeStyle = pal.ink; ctx.lineWidth = 5; poly(ctx, out); ctx.closePath(); ctx.stroke();
-  // escamas (meias-luas) e as luzes que correm pelo corpo
-  ctx.strokeStyle = 'rgba(13,43,45,0.4)'; ctx.lineWidth = 2.4;
-  for (let j = SUB; j < m - 1; j += 2) {
-    const r = lerp(run[0][3], run[run.length - 1][3], j / m) * 0.4, ang = Math.atan2(Q[j - 1][1] - Q[j][1], Q[j - 1][0] - Q[j][0]);
-    ctx.beginPath(); ctx.arc(Q[j][0], Q[j][1], r, ang - 1.3, ang + 1.3); ctx.stroke();
-  }
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < run.length; i++) {
-    const g = Math.sin(time * 4 - (i0 + i) * 0.6);
-    if (g <= 0) continue;
-    ctx.fillStyle = `rgba(255,255,255,${0.5 * g * k})`; circle(ctx, D[i * SUB] ? D[Math.min(m - 1, i * SUB)][0] : run[i][0], D[Math.min(m - 1, i * SUB)][1], run[i][3] * 0.16); ctx.fill();
-  }
-  ctx.restore();
-  // a crista: espinhos nas costas, a cada dois nós
-  for (let i = 0; i < run.length - 1; i += 2) {
-    const a = run[i], b = run[i + 1], r = a[3], nn = lvtSide(a, b, 1), u = nn[1] < 0 ? 1 : -1, t = [b[0] - a[0], b[1] - a[1]], tl = Math.hypot(t[0], t[1]) || 1;
-    const base = [a[0] + nn[0] * r * 0.9 * u, a[1] + nn[1] * r * 0.9 * u], tip = [base[0] + nn[0] * r * 0.8 * u + t[0] / tl * r * 0.4, base[1] + nn[1] * r * 0.8 * u + t[1] / tl * r * 0.4];
-    lvtFill(ctx, [[base[0] - t[0] / tl * r * 0.3, base[1] - t[1] / tl * r * 0.3], tip, [base[0] + t[0] / tl * r * 0.3, base[1] + t[1] / tl * r * 0.3]], pal.deep, pal.ink, 2.4);
-  }
-}
-// a cabeça gigante (o desenho da cabeça normal, em escala)
-function lvtXHeadDraw(ctx, M, f, pal, time, nodes) {
-  const h = nodes[0], n1 = nodes[1] || [h[0] - 1, h[1], 0, 0], n2 = nodes[2] || n1;
-  const fake = { pts: [h, n1, n2], mouth: f >= 92 && f < 104 ? 1 : f >= 228 && f < 252 ? 0.8 : 0.35, glow: 1 };
-  ctx.save();
-  ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, 1e5 + 3); ctx.clip();
-  lvtDrawHead(ctx, fake, pal, time, f < 118 ? 5.2 : 3.6);
-  ctx.restore();
-}
-// a camada: z < 0 (atrás) ou z > 0 (na frente)
-function lvtXDrawBody(ctx, M, f, time, front) {
-  const nodes = lvtXNodes(M, f), A = M.fighters[M.cine.a], pal = lvtSerpPal(A, M);
-  // a partir do mergulho, o anel se desfaz para dentro do chão
-  const fade = 1 - clamp((f - 262) / 14, 0, 1);
-  if (fade <= 0.01) return;
-  ctx.save(); ctx.globalAlpha = fade; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, 1e5 + 3); ctx.clip();
-  // trechos contínuos do mesmo lado (da cauda para a cabeça: a cabeça fica por cima)
-  let run = [], i0 = 0;
-  const flush = () => { if (run.length > 1) lvtXRun(ctx, run.slice().reverse(), pal, fade, time, i0); run = []; };
-  for (let i = LVT_X_N - 1; i >= 0; i--) {
-    const a = nodes[i];
-    if (!a) { flush(); continue; }
-    const side = a[2] > 0;
-    if (side !== front) { if (run.length) { run.push(a); flush(); } continue; }
-    if (!run.length && i < LVT_X_N - 1 && nodes[i + 1]) run.push(nodes[i + 1]);
-    run.push(a); i0 = i;
-  }
-  flush();
-  ctx.restore();
-  if (nodes[0] && ((nodes[0][2] > 0) === front) && fade > 0.5) lvtXHeadDraw(ctx, M, f, pal, time, nodes);
+  st.spines.done();
 }
 
-// o mar atrás do palco: a lombada que sobe até a tela inteira e assenta; a espuma na crista
-FXD.lvtXScene = {
-  layer: 'back', life: 7,
+// ---------- o mar ----------
+// quanto o mar já subiu (0 a 1) e quanto a noite caiu
+const lvtSeaUp = f => Ease.sine(clamp((f - 12) / 44, 0, 1)) * (1 - Ease.sine(clamp((f - 214) / 34, 0, 1)));
+function lvtSeaBand(ctx, cx, y, amp, len, ph, fill, foam, w) {
+  const P = [], n = 44, L = 2300;
+  for (let i = 0; i <= n; i++) { const x = -L / 2 + i / n * L, q = (x / len + ph) % 1, u = q < 0 ? q + 1 : q, crest = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.7); P.push([cx + x, y - crest * amp]); }
+  poly(ctx, P.concat([[cx + L / 2, 700], [cx - L / 2, 700]])); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  lvtLine(ctx, P, LVT_FX_INK, w + 5); lvtLine(ctx, P, foam, w);
+  // a crista quebra: cachos de espuma só no alto da onda, e fios claros descendo pelo dorso
+  for (let c = Math.floor((-L / 2) / len) - 1; c <= L / 2 / len + 1; c++) {
+    const x = cx + (c + 0.5 - (ph % 1)) * len, h = y - amp;
+    ctx.fillStyle = foam; ctx.strokeStyle = LVT_FX_INK; ctx.lineWidth = w * 0.7;
+    for (const [dx, dy, r] of [[-0.62, 0.2, 0.13], [-0.36, 0.03, 0.2], [0, -0.03, 0.26], [0.34, 0.06, 0.18], [0.56, 0.22, 0.11]]) { circle(ctx, x + dx * amp, h + dy * amp, r * amp); ctx.fill(); ctx.stroke(); }
+    for (const [dx, dy, r] of [[-0.36, 0.08, 0.17], [0, 0.03, 0.23], [0.34, 0.1, 0.15]]) { circle(ctx, x + dx * amp, h + dy * amp, r * amp); ctx.fill(); }
+    ctx.globalAlpha *= 0.35; lvtLine(ctx, [[x - amp, h + amp * 0.75], [x - amp * 0.2, h + amp * 0.55], [x + amp * 0.8, h + amp * 0.85]], foam, w); lvtLine(ctx, [[x - amp * 0.3, h + amp * 1.05], [x + amp * 0.5, h + amp * 0.95], [x + amp * 1.3, h + amp * 1.2]], foam, w * 0.7); ctx.globalAlpha /= 0.35;
+  }
+}
+FXD.lvtXSea = {
+  layer: 'back', life: 9,
   draw(ctx, e, age, env) {
-    const M = env.M;
-    if (!lvtXOn(M)) { e.life = age; return; }
-    const f = lvtXF(env), [cx] = lvtXCenter(M), sd = lvtXSide(M);
-    const H = 900 * Ease.o(clamp((f - 40) / 50, 0, 1)) * (1 - 0.65 * clamp((f - 104) / 60, 0, 1)) * (1 - clamp((f - 300) / 40, 0, 1));
-    if (H > 4) {
-      const mid = cx + sd * 620, pts = [];
-      for (let i = 0; i <= 40; i++) { const x = cx - 2600 + i * 130, d = (x - mid) / 900; pts.push([x, -H * Math.exp(-d * d) - 30 + Math.sin(i * 0.9 + age * 3) * 6]); }
-      ctx.save();
-      const g = ctx.createLinearGradient(0, -H - 40, 0, 0);
-      g.addColorStop(0, 'rgba(18,61,63,0.92)'); g.addColorStop(0.6, 'rgba(31,90,90,0.75)'); g.addColorStop(1, 'rgba(31,90,90,0.15)');
-      ctx.fillStyle = g; poly(ctx, pts.concat([[cx + 2600, 0], [cx - 2600, 0]])); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.globalAlpha = 0.85; poly(ctx, pts); ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      for (let i = 2; i < 38; i += 3) { const p = pts[i]; circle(ctx, p[0], p[1] - 6 - Math.abs(Math.sin(i + age * 6)) * 10, 4); ctx.fill(); }
-      ctx.restore();
-    }
-    if (f >= 92) lvtXDrawBody(ctx, M, f, age, false);
+    const c = lvtXCine(env.M);
+    if (!c) { e.life = age; return; }
+    const f = c.f + (env.alpha || 0), u = lvtSeaUp(f), cx = LVT_XG.cx;
+    if (u < 0.01) return;
+    ctx.save(); ctx.globalAlpha = u; const g = ctx.createLinearGradient(0, -1300, 0, 0);
+    g.addColorStop(0, '#04121B'); g.addColorStop(0.55, '#0B3440'); g.addColorStop(1, '#17636B'); ctx.fillStyle = g; ctx.fillRect(cx - 2400, -1700, 4800, 1760);
+    // lua cheia atrás das cabeças
+    ctx.fillStyle = 'rgba(214,246,236,0.14)'; circle(ctx, cx, -640, 330); ctx.fill(); ctx.fillStyle = 'rgba(214,246,236,0.9)'; circle(ctx, cx, -640, 210); ctx.fill(); ctx.fillStyle = 'rgba(150,196,190,0.55)'; for (const [x, y, r] of [[-70, -40, 44], [60, 50, 60], [40, -96, 26], [-60, 90, 30]]) { circle(ctx, cx + x, -640 + y, r); ctx.fill(); }
+    ctx.restore();
+    lvtSeaBand(ctx, cx, lerp(120, -330, u), 74, 520, f * 0.006, '#0A2F3B', '#4F9E9C', 4); lvtSeaBand(ctx, cx, lerp(120, -220, u), 66, 430, -f * 0.009, '#104B58', '#7CCBC0', 5); lvtSeaBand(ctx, cx, lerp(120, -112, u), 54, 360, f * 0.013, '#187079', '#B9F0E0', 6);
+    if (lvtNo3D()) for (const k of [1, 3, 0, 2, 4]) { const q = lvtGiantAt(k, f), C = LVT_INK_2D[k]; if (!q.vis || f < LVT_X_UP) continue; const P = lvtGiantNeck(q).filter((_, i) => i % 2 === 0).map(p => [p[0], -p[1]]); lvtLine(ctx, P, LVT_FX_INK, 34 * q.s); lvtLine(ctx, P, C[0], 30 * q.s); lvtLine(ctx, P, C[1], 9 * q.s); lvtHead2D(ctx, k, q.p, q.f, q.s, q.jaw, 0); }
   },
 };
-// a frente do anel, a cabeça quando passa na frente, o mergulho e o cuspe
+// na frente: a lâmina de água nos pés e a boca por dentro
 FXD.lvtXFront = {
-  layer: 'front', life: 7,
+  layer: 'front', life: 9,
   draw(ctx, e, age, env) {
-    const M = env.M;
-    if (!lvtXOn(M)) { e.life = age; return; }
-    const f = lvtXF(env);
-    if (f >= 92) lvtXDrawBody(ctx, M, f, age, true);
-    // o cuspe: a cabeça sobe embaixo dele e abre a boca para baixo
-    if (f >= 284 && f < 312) {
-      const A = M.fighters[M.cine.a], D = M.fighters[1 - M.cine.a], pal = lvtSerpPal(A, M), u = clamp((f - 284) / 12, 0, 1), sd = lvtXSide(M);
-      const hx = D.x + sd * 40, hy = lerp(40, D.y + 120, Ease.o(u)) + (f > 300 ? (f - 300) * 30 : 0);
-      const pts = [[hx, hy], [hx - sd * 10, hy + 90], [hx - sd * 14, hy + 180]];
-      const fake = { pts: [[hx, hy], [hx + sd * 6, hy + 60], [hx + sd * 10, hy + 120]], mouth: f > 294 ? 1 : 0.4, glow: 1 };
-      ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, 1e5 + 3); ctx.clip();
-      ctx.lineCap = 'round'; ctx.strokeStyle = pal.ink; ctx.lineWidth = 120; poly(ctx, [[hx, hy + 30], [hx - sd * 14, 200]]); ctx.stroke();
-      ctx.strokeStyle = pal.base; ctx.lineWidth = 110; poly(ctx, [[hx, hy + 30], [hx - sd * 14, 200]]); ctx.stroke();
-      ctx.strokeStyle = pal.belly; ctx.lineWidth = 30; poly(ctx, [[hx + sd * 30, hy + 30], [hx + sd * 16, 200]]); ctx.stroke();
-      lvtDrawHead(ctx, fake, pal, age, 3.4);
-      ctx.restore();
-      void pts;
+    const c = lvtXCine(env.M);
+    if (!c) { e.life = age; return; }
+    const f = c.f + (env.alpha || 0), u = lvtSeaUp(f), cx = LVT_XG.cx;
+    if (u > 0.02) { ctx.save(); ctx.globalAlpha = 0.86 * u; lvtSeaBand(ctx, cx, lerp(90, 6, u), 22, 260, f * 0.018, 'rgba(31,143,134,0.8)', '#E6FFF6', 4); ctx.restore(); }
+    // a boca: a tela inteira entre duas arcadas; fecha em FINAL e se abre depois
+    if (f > 180 && f < 226) lvtMaw(ctx, f < LVT_X_FINAL ? Ease.i2(clamp((f - 180) / (LVT_X_FINAL - 180), 0, 1)) : 1 - Ease.o(clamp((f - LVT_X_FINAL - 3) / 17, 0, 1)));
+  },
+};
+function lvtMaw(ctx, k) {
+  const V = Display.view, W = V.w, H = V.h, n = 9;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, V.x, V.y); ctx.lineJoin = 'round';
+  for (const s of [-1, 1]) {
+    // a gengiva desce (ou sobe) até o meio; os dentes de cima e de baixo se encaixam
+    const base = s < 0 ? lerp(-H * 0.34, H * 0.36, k) : lerp(H * 1.34, H * 0.64, k), out = s < 0 ? -H * 0.4 : H * 1.4, gum = [];
+    for (let i = 0; i <= 24; i++) { const x = i / 24; gum.push([x * W, base + s * -1 * H * 0.12 * (1 - Math.pow(x * 2 - 1, 2)) * -1 + Math.sin(i * 1.9) * 5]); }
+    for (let i = 0; i < n; i++) {
+      const x = (i + (s < 0 ? 0.5 : 0)) / (n - (s < 0 ? 0 : 1)) * W, u = x / W * 2 - 1, y = base + s * H * 0.12 * (1 - u * u), L = H * (0.24 + 0.07 * (i % 2)) * (1 - 0.2 * Math.abs(u)), w = W / n * 0.42;
+      const T = [[x - w, y + s * 34], [x - w * 0.55, y - s * L * 0.55], [x, y - s * L], [x + w * 0.62, y - s * L * 0.5], [x + w, y + s * 34]];
+      lvtSoft(ctx, T, '#FFF4DC', LVT_FX_INK, 8); lvtLine(ctx, [[x - w * 0.5, y + s * 10], [x - w * 0.12, y - s * L * 0.6]], '#D9C7A0', w * 0.16);
     }
-  },
-};
-// o cuspe que derruba: tela em verde-mar e espuma, um jato que atravessa de cima para baixo
-FXD.lvtXSpitFx = {
-  layer: 'screen', life: 0.4,
-  draw(ctx, e, age) {
-    const k = age / e.life, W = ctx.canvas.width, H = ctx.canvas.height;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1 - k;
-    const x = W * (e.u || 0.5), y = lerp(-H * 0.2, H * 1.1, Ease.o(k));
-    const g = ctx.createLinearGradient(0, y - H * 0.8, 0, y);
-    g.addColorStop(0, 'rgba(200,242,232,0)'); g.addColorStop(1, 'rgba(255,255,255,0.9)');
-    ctx.fillStyle = g; ctx.fillRect(x - W * 0.05, y - H * 0.8, W * 0.1, H * 0.8);
-    ctx.fillStyle = '#ffffff'; circle(ctx, x, y, W * 0.06); ctx.fill();
-  },
-};
-
-// o golpe final (fx do acerto): o cuspe esmaga e a água estoura em coroa
-function lvtXHit(x, y, dir, dmg) {
-  lvtHitCore(x, y, dir, dmg, 2.2, 0);
-  lvtBurst(x, 1.8, 460);
-  Effects.spawn('ring', { p: [x, y], r0: 20, r1: 280, w: 9, color: LVT_WATER_RGB, life: 0.34 });
-  if (lvtK4()) { Kairos.wave(x, y, { amp: 42, r: 600, life: 0.45 }); Kairos.debris('lvtScale', x, y, 10, { speed: 900, size: 14, spread: 360, color: 0xbfeee6, z: 80, vz: 300, life: 1.6 }); }
-  Camera.shake(18, 0.45);
+    lvtShape(ctx, gum.concat([[W, out], [0, out]]), '#7E1F33', LVT_FX_INK, 9);
+    lvtLine(ctx, gum.map(p => [p[0], p[1] + s * 26]), '#B8405A', 16); lvtLine(ctx, gum.map(p => [p[0], p[1] + s * 74]), '#4E0F22', 30);
+  }
+  ctx.restore();
 }
-Object.assign(FXP.hitTypes, { lvtXHit: (x, y, dir, big, dmg) => lvtXHit(x, y, dir, dmg) });
 
-Object.assign(FXP.moves, {
-  // chama o supremo: o chocalho inteiro e a luz nas mãos
-  lvtXCallFx(F, view) {
-    if (view.extra) { view.extra.shake(2); view.extra.pulse = 1; }
-    const h = lvtHandOf(view, F);
-    Effects.spawn('ring', { p: h, r0: 160, r1: 10, w: 5, color: LVT_SCALE_RGB, life: 0.35 });
-    lvtSparkle(h[0], h[1], 8);
+Object.assign(FXP.hitTypes, {
+  // as cinco fecham: tudo ao mesmo tempo, cada uma com a sua luz
+  lvtXFinal: (x, y, dir, big, dmg) => {
+    lvtHitCore(x, y, dir, dmg, 2.3, 2);
+    if (lvtK4()) { Kairos.impactFrame(3, { ink: [11, 17, 24], paper: [255, 240, 214] }); Kairos.shot('final', { dir }); Kairos.bloom(0.5, 0.5); }
+    ScreenFX.doFlash(0.3, '214,246,236');
+    for (let k = 0; k < 5; k++) Effects.spawn('lvtJaws', { p: [x, y], k, r: 90 + k * 34, n: 6 + k, rot: k * TAU / 5, life: 0.34 + k * 0.05 });
+    lvtDropsAt(x, y, 30, -90, 980, 340, { size: 8, life: 0.9 }); lvtCrownAt(x, 210, 220, { n: 11, life: 0.6 }); lvtShards(x, y, 12, dir, [255, 123, 92], 720);
+    Effects.spawn('ring', { p: [x, y], r0: 40, r1: 440, w: 13, color: LVT_FX_HI, life: 0.42 }); Camera.shake(19, 0.5);
   },
 });
-
 Object.assign(FXP.events, {
-  // a cena nasce aqui: guarda o centro do anel e o lado
-  lvtXSetup(e, G) {
-    if (G.M.cine) { G.M.cine.lvtCx = e.cx; G.M.cine.lvtSide = e.side || 1; }
-    Effects.spawn('lvtXScene', { life: 7 });
-    Effects.spawn('lvtXFront', { life: 7 });
-  },
-  // a serpente volta inteira, atrás dela
-  lvtXHome(e) { lvtBurst(e.px, 0.8, 240); Sound.sfx('lvtReturn', 0.8); },
+  lvtXSetup(e) { Object.assign(LVT_XG, { on: true, cx: e.cx, side: e.side, dx: e.dx }); Effects.spawn('lvtXSea', { life: 9 }); Effects.spawn('lvtXFront', { life: 9 }); },
 });
-
 Object.assign(Supreme.extra, {
-  // ela canta: a música abaixa e o céu esfria para o verde-mar
-  lvtXSing(e, G, A) {
-    if (typeof Music !== 'undefined') Music.duck(0.3, 0.8);
-    Sound.sfx('lvtXSing', 1);
-    if (lvtK4()) Kairos.grade({ sat: 0.7, tint: [0.82, 1.06, 1.04], contrast: 1.08 }, 5.4, 0.85);
-    lvtSparkle(A.x, -120, 10);
-  },
-  // o mar incha: a água recua dos pés de todo mundo
-  lvtXSwell(e, G, A, D) {
-    Sound.sfx('lvtXSwell', 1);
-    for (const x of [A.x, D.x]) { lvtFoam(x, -3, 6, 300); Effects.spawn('lvtFoamRing', { x, r0: 20, r1: 180, w: 5, life: 0.8 }); }
-    Camera.shake(4, 1.2);
-  },
-  // a cabeça rompe a lombada, com os olhos de luz
-  lvtXHead(e, G) {
-    Sound.sfx('lvtXHead', 1);
-    const [cx] = lvtXCenter(G.M), sd = lvtXSide(G.M);
-    if (lvtK4()) { Kairos.wave(cx + sd * 900, -500, { amp: 30, r: 700, life: 0.6 }); Kairos.light(cx + sd * 700, -700, [255, 242, 168], 420, 1.4, 0.7); Kairos.bloom(0.6, 1); }
-    Camera.shake(14, 0.5);
-  },
-  lvtXCoil(e, G, A, D) { Sound.sfx('lvtWake', 0.8); lvtDrops(D.x, D.y - 100, 8, 500); },
-  // cada volta: a onda passa pela frente
-  lvtXRing(e, G, A, D) {
-    Sound.sfx('lvtXRing', 0.9);
-    Effects.spawn('ring', { p: [D.x, D.y - 90], r0: 260, r1: 120, w: 6, squash: 0.35, color: LVT_SCALE_RGB, life: 0.3 });
-    lvtDrops(D.x, D.y - 60, 6, 420);
-    if (lvtK4()) Kairos.chroma(0.2, 0.15);
-  },
-  // o anel fecha
-  lvtXClose(e, G, A, D) {
-    Sound.sfx('lvtXRing', 1.1);
-    if (lvtK4()) { Kairos.shot('push', { dir: A.face }); Kairos.wave(D.x, D.y - 100, { amp: 22, r: 420, life: 0.35 }); }
-    Camera.shake(10, 0.35);
-  },
-  // ela fecha a mão e a serpente mergulha com ele
-  lvtXDive(e, G, A, D) {
-    Sound.sfx('lvtXDive', 1);
-    lvtBurst(D.x + lvtXSide(G.M) * 80, 1.6, 420);
-    if (lvtK4()) Kairos.ramp(0.5, 0.5);
-  },
-  lvtXRise(e, G, A, D) { lvtBurst(D.x + lvtXSide(G.M) * 40, 1.4, 520); Sound.sfx('lvtBite', 1); },
-  // o cuspe do alto
-  lvtXSpit(e, G, A, D) {
-    Sound.sfx('lvtXSpit', 1);
-    Effects.spawn('lvtXSpitFx', { u: 0.5, life: 0.4 });
-    ScreenFX.doFlash(0.4, '200,242,232');
-    if (lvtK4()) { Kairos.impactFrame(3, { ink: [6, 30, 32], paper: [200, 242, 232] }); Kairos.shot('final', { dir: A.face }); Kairos.bloom(0.9, 0.5); }
-    void D;
-  },
-  lvtXCalm(e, G, A) {
-    if (typeof Music !== 'undefined') Music.duck(1, 1.2);
-    if (lvtK4()) Kairos.grade({ sat: 1, tint: [1, 1, 1], contrast: 1 }, 1, 0.8);
-    lvtFoam(A.x, -3, 6, 200);
-  },
+  lvtXSea(e, G, A) { if (typeof Music !== 'undefined') Music.duck(0.3, 0.9); Sound.sfx('lvtTide', 1); if (lvtK4()) Kairos.grade({ sat: 1.08, tint: [0.92, 1.02, 1.05], contrast: 1.06 }, 4, 0.6); Camera.shake(5, 0.8); lvtCrownAt(A.x, 150, 110, { n: 11, life: 0.6 }); },
+  lvtXRise() { Sound.sfx('lvtHorn', 0.9, { pitch: 0.72 }); for (let k = 0; k < 5; k++) lvtCrownAt(LVT_XG.cx + LVT_XG.side * LVT_GIANTS[k][0], 170, 200, { n: 9, life: 0.8 }); Camera.shake(8, 0.7); },
+  lvtXLunge(e) { const k = (e.o && e.o.k) || 0; Sound.sfx('lvtVoice' + k, 1.1, { pitch: 0.6 }); Sound.sfx('lvtSurge', 0.8, { pitch: 0.8 }); },
+  lvtXMaw() { Sound.sfx('lvtChorus', 1.1); Sound.sfx('lvtTide', 0.7, { pitch: 1.4 }); if (typeof Music !== 'undefined') Music.duck(0.15, 0.5); },
+  lvtXCalm() { Sound.sfx('lvtPurr', 0.8); if (typeof Music !== 'undefined') Music.duck(1, 1.6); if (lvtK4()) Kairos.grade({ sat: 1, tint: [1, 1, 1], contrast: 1 }, 1, 0.8); },
 });

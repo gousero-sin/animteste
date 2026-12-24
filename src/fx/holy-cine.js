@@ -1,134 +1,123 @@
-// The Cosmos Upgrade — supremo do BlackHoly: PONTO SEM RETORNO. A auréola abre e vira um disco de acreção do tamanho do
-// palco, deitado atrás dele; a luz do fundo entorta em anéis; o oponente é erguido e gira em volta do núcleo em espiral,
-// cada volta mais perto e mais esticado (quatro danos). Quando cruza o anel tudo para: tela preta, só um anel de fótons e
-// silêncio. Então o corpo dele abre de uma vez e cospe o oponente num jato. Só apresentação: o roteiro de posições e
-// danos está em moves/holy-special.js (CINE.bhNoReturn).
+// Holy: o supremo O CÉU ABRE OS OLHOS (só apresentação; posições e danos em CINE.bhCeu, moves/holy-special.js).
+// As três rodas saem do peito uma por uma, crescem e atravessam o rival (os três cortes); depois sobem, uma dentro da outra, e
+// se viram de frente para a câmera como um túnel de aros. No meio delas o céu rasga e uma PÁLPEBRA do tamanho do palco se
+// levanta. O olho procura, acha o rival, a íris afunda e vira buraco negro com disco; o rival é esticado para dentro. Tudo
+// fica preto e mudo. A pálpebra fecha, ele despenca do alto e as rodas descem em volta dele.
 'use strict';
 
-const bhCineOn = M => M && M.cine && M.cine.id === 'bhNoReturn';
-const bhCineF = env => env.M.cine.f + (env.alpha || 0);
-const bhCineCore = (M, c) => {
-  const views = typeof G !== 'undefined' ? G.views : null, v = views && views[c.a];
-  return v && v.extra && v.extra.core ? v.extra.core : [M.fighters[c.a].x, M.fighters[c.a].y - 130];
-};
+const BH_SKY_Z = -780, BH_SKY_R = 335;
+const bhXOn = M => M && M.cine && M.cine.id === 'bhCeu';
+const bhSpan = (f, a, b) => clamp((f - a) / (b - a), 0, 1);
 
-// o disco gigante: metade de trás (atrás de todo mundo) e metade da frente (layer 'front'), com a lente do fundo
-function bhCineDisk(ctx, p, R, t, heat, half, a) {
-  ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round';
-  const tilt = -0.12, a0 = half ? 0 : Math.PI, a1 = half ? Math.PI : TAU;
-  for (let i = 0; i < 4; i++) {
-    const r = R * (1 - i * 0.16);
-    ctx.strokeStyle = BH_INK; ctx.lineWidth = R * 0.09 + 6; ctx.beginPath(); ctx.ellipse(p[0], p[1], r, r * 0.2, tilt, a0, a1); ctx.stroke();
-    ctx.strokeStyle = `rgba(${i % 2 ? BH_EMBER_RGB : BH_GOLD_RGB},${0.55 + heat * 0.35})`; ctx.lineWidth = R * 0.06;
-    ctx.setLineDash([R * 0.2, R * 0.08]); ctx.lineDashOffset = -t * R * (0.5 + i * 0.3);
-    ctx.beginPath(); ctx.ellipse(p[0], p[1], r, r * 0.2, tilt, a0, a1); ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.restore();
+// ---------- o olho em 3D ----------
+function bhSkyBuild(K, root) {
+  const g = K.group({ parent: root }), T = K.T, eye = K.eyes([{ at: [0, 0, 0], scale: BH_SKY_R, lid: 1 }], { iris: 0x3f7fd9, skin: 0xb07f2e, white: 0xfbf2e0, parent: g });
+  // a moldura: aro grosso de ouro e cílios em lâmina, em leque de olho (compridos em cima, curtos embaixo)
+  const frame = K.solid(K.geo('bhCeuAro', T2 => new T2.TorusGeometry(BH_SKY_R * 1.05, 17, 10, 96)), BH_GOLD3, { ink: 4, inkColor: 0x140d08, emissive: 0x5a3206, emissiveI: 0.5, parent: g });
+  const lash = []; for (let i = 0; i < 40; i++) { const a = (i + 0.5) / 40 * Math.PI * 2, up = Math.max(0, Math.sin(a)), L = 80 + up * 130 + (i % 2) * 34, r = BH_SKY_R * 1.08 + L / 2; lash.push({ at: [Math.cos(a) * r, Math.sin(a) * r, -10], rot: [0, 0, a - Math.PI / 2], scale: [15, L, 7] }); }
+  const lashes = K.many(K.geo('bhCilio', T2 => new T2.ConeGeometry(1, 1, 4)), 0xefe7da, lash, { ink: 3, inkColor: 0x140d08, parent: g });
+  lashes.traverse(o => { o.frustumCulled = false; });
+  const hole = K.hole(1, 0xff8a3a, { hot:  0xffc27a, tilt: 0.3, roll: -0.25, parent: g }); hole.obj.position.z = BH_SKY_R + 14;
+  g.traverse(o => { o.layers.enableAll(); }); // criado depois do build do corpo: entra nas duas passadas
+  g.visible = false;
+  return { g, eye, frame, lashes, hole, lid: 1, x: 0, y: 0 };
 }
-FXD.bhXScene = {
-  layer: 'back', life: 6,
+function bhSkyOff(st) { st.skyO.g.visible = false; if (st.skyUsed) { st.skyUsed = false; for (const w of st.w) w.was = w.now = null; } }
+// a pálpebra por quadro: abre com um solavanco, arregala ao achar o rival, fecha de uma vez
+const bhSkyLid = f => (f < BH_X_OPEN ? 1 : f < BH_X_OPEN + 22 ? 1 - 0.86 * Ease.o(bhSpan(f, BH_X_OPEN, BH_X_OPEN + 22)) : f < BH_X_SEE ? 0.14 : f < BH_X_DARK ? 0.14 * (1 - bhSpan(f, BH_X_SEE, BH_X_SEE + 6)) : bhSpan(f, BH_X_SHUT - 2, BH_X_SHUT + 5));
+function bhSkyLook(f, A) {
+  const scan = bhSpan(f, BH_X_OPEN + 8, BH_X_SEE), see = bhSpan(f, BH_X_SEE, BH_X_SEE + 5), s = A.face;
+  return [lerp(Math.sin(scan * Math.PI * 2) * 0.62 * s, 0, see), lerp(-0.1 - 0.2 * Math.sin(scan * Math.PI), -0.62, see) * (1 - bhSpan(f, BH_X_PULL, BH_X_PULL + 14))];
+}
+function bhSkyStep(st, F, c, cine) { const o = st.sky(); st.skyUsed = true; o.lid = bhSkyLid(cine.f); st.t += c.dt; for (const w of st.w) { w.k += (1 - w.k) * 0.2; } }
+// onde cada roda está no quadro f: { x, y, z, s, q }
+function bhSkyWheel(T, i, f, A, D, cx, S) {
+  const cut = BH_X_CUTS[i][0], hx = (S.neck[0] + S.hip[0]) / 2, hy = (S.neck[1] + S.hip[1]) / 2, E = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z));
+  const out = Ease.o(bhSpan(f, cut - 14, cut + 2)), up = Ease.i2(bhSpan(f, cut + 4, 92 + i * 3)), end = Ease.i2(bhSpan(f, BH_X_FINAL - 16, BH_X_FINAL + 4)), home = Ease.sine(bhSpan(f, 250, 280));
+  const p0 = [hx, hy, 0], p1 = [cx, D.y - 90, 0], p2 = [cx, BH_X_CY, BH_SKY_Z + 60 + i * 26], p3 = [cx, -104, 0], L3 = (a, b, u) => a.map((v, k) => lerp(v, b[k], u));
+  let p = L3(L3(p0, p1, out), p2, up), s = lerp(lerp(1, 1.5 - i * 0.12, out), (BH_SKY_R * (1.55 + i * 0.42)) / BH_R[i], up);
+  s *= 1 + 0.05 * Math.sin(f * 0.08 + i * 2) * up;
+  const q = E(BH_FI[i], 0, -(20 + i * 50) * DEG * A.face).slerp(E(1.25 - i * 0.3, 0.3 * (i - 1), (f - cut) * 0.16), out).slerp(E(0, 0, 0), up);
+  if (end > 0) { p = L3(p, p3, end); s = lerp(s, 1.05, end); q.slerp(E([1.35, 1.1, 1.5][i], [0.3, -0.35, 0][i], 0), end); }
+  if (home > 0) { p = L3(p, p0, home); s = lerp(s, 1, home); q.slerp(E(BH_FI[i], 0, 0), home); }
+  return { p, s, q };
+}
+function bhSkyPose(st, F, S, c) {
+  const M = c.M, f = st.cine.f + (c.alpha || 0), A = F, D = M.fighters[1 - F.slot], cx = A.bhX0 !== undefined ? A.bhX0 : D.x, T = st.K.T, o = st.sky(), look = bhSkyLook(f, A), v = new T.Vector3();
+  for (let i = 0; i < 3; i++) {
+    const w = st.w[i], P = bhSkyWheel(T, i, f, A, D, cx, S), tun = bhSpan(f, 92, BH_X_PULL), hide = f >= BH_X_DARK + 4 && f < BH_X_SHUT;
+    w.spin += (i === 1 ? -1 : 1) * (0.011 + 0.02 * tun + 0.05 * bhSpan(f, BH_X_PULL, BH_X_DARK)) * (f > BH_X_FINAL ? 0.6 : 1);
+    v.set(P.p[0], -P.p[1], P.p[2]); w.rig.show(!hide); w.rig.put(v, P.q, P.s, w.spin, 1, f < 92 || f > BH_X_FINAL ? st.look : look, (j, a) => bhLid(st, i, j, a));
+  }
+  const on = f >= BH_X_OPEN - 6 && f < BH_X_FINAL - 4 && !(f >= BH_X_DARK + 4 && f < BH_X_SHUT);
+  o.g.visible = on; if (!on) return;
+  const grow = Ease.o(bhSpan(f, BH_X_OPEN - 6, BH_X_OPEN + 12)), gone = Ease.i2(bhSpan(f, BH_X_SHUT + 4, BH_X_FINAL - 4)), jolt = bhSpan(f, BH_X_SEE, BH_X_SEE + 3) * (1 - bhSpan(f, BH_X_SEE + 3, BH_X_SEE + 14));
+  o.g.position.set(cx, -BH_X_CY, BH_SKY_Z); o.g.scale.set((1 + jolt * 0.05) * (1 - gone * 0.5), Math.max(0.02, grow * (1 + jolt * 0.09) * (1 - gone)), 1);
+  o.eye.lid(0, bhSkyLid(f)); o.eye.look(look[0], look[1]); o.frame.rotation.z = f * 0.004; 
+  // a íris afunda: o buraco nasce no lugar da pupila e toma o olho
+  const h = Ease.o(bhSpan(f, BH_X_PULL - 8, BH_X_PULL + 22)) * (1 - bhSpan(f, BH_X_SHUT - 2, BH_X_SHUT + 3)), big = 1 + 0.9 * Ease.i2(bhSpan(f, BH_X_PULL + 22, BH_X_DARK));
+  o.hole.obj.scale.setScalar(Math.max(0.01, BH_SKY_R * 1.9 * h * big)); o.hole.obj.visible = h > 0.01; o.hole.u.roll.value = -0.25 + f * 0.006;
+}
+
+// ---------- 2D: a noite, o rasgo, o puxão e o escuro ----------
+FXD.bhXSky = {
+  layer: 'back', life: 9,
+  step(e, age, env) { const M = env.M; if (bhXOn(M)) e.f = M.cine.f; else { e.out = (e.out || 0) + 1; if (e.out > 14) e.life = age; } },
   draw(ctx, e, age, env) {
-    const M = env.M;
-    if (!bhCineOn(M)) { e.life = age; return; }
-    const c = M.cine, f = bhCineF(env), p = bhCineCore(M, c);
-    const open = clamp((f - 18) / 50, 0, 1), spit = clamp((f - 256) / 40, 0, 1), R = 120 + Ease.o(open) * 520 * (1 - spit * 0.6);
-    if (open <= 0) return;
-    // a lente: anéis de luz entortada no fundo, girando devagar
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 3; i++) {
-      const r = R * (0.5 + i * 0.35) + Math.sin(age * 1.4 + i) * 10;
-      ctx.strokeStyle = `rgba(${BH_RIM_RGB},${0.12 * open * (1 - spit)})`; ctx.lineWidth = 18 - i * 4;
-      ctx.beginPath(); ctx.ellipse(p[0], p[1], r, r * 0.92, age * 0.1 * (i % 2 ? -1 : 1), 0, TAU); ctx.stroke();
+    const f = (e.f || 0) + (env.alpha || 0), k = bhSpan(f, 4, 34) * (1 - bhSpan(f, BH_X_FINAL - 2, BH_X_FINAL + 26)); if (k <= 0.01) return;
+    ctx.save(); ctx.globalAlpha = k; const g = ctx.createLinearGradient(0, -1200, 0, 60); g.addColorStop(0, '#07040f'); g.addColorStop(0.62, '#1a0f33'); g.addColorStop(0.9, '#4a2348'); g.addColorStop(1, '#8a4630'); ctx.fillStyle = g; ctx.fillRect(e.cx - 2600, -2200, 5200, 2260);
+    // raios chapados que saem do olho
+    const ray = bhSpan(f, BH_X_OPEN - 4, BH_X_OPEN + 20) * (1 - bhSpan(f, BH_X_PULL, BH_X_PULL + 20)); if (ray > 0) { ctx.fillStyle = 'rgba(255,196,96,0.17)'; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + f * 0.004, b = 0.09 + (i % 3) * 0.03; ctx.beginPath(); ctx.moveTo(e.cx, e.cy); ctx.lineTo(e.cx + Math.cos(a - b) * 2200 * ray, e.cy + Math.sin(a - b) * 2200 * ray); ctx.lineTo(e.cx + Math.cos(a + b) * 2200 * ray, e.cy + Math.sin(a + b) * 2200 * ray); ctx.closePath(); ctx.fill(); } }
+    // o céu racha como louça antes de abrir
+    const cr = f < BH_X_DARK ? Ease.o(bhSpan(f, 84, BH_X_OPEN + 4)) : 0; if (cr > 0) {
+      const rr = rng(77); ctx.lineJoin = 'miter';
+      for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + (rr() - 0.5) * 0.24, L = (420 + rr() * 520) * cr, P = [[e.cx, e.cy]]; for (let j = 1; j <= 5; j++) { const q = a + (rr() - 0.5) * 0.3, r = L * j / 5; P.push([e.cx + Math.cos(q) * r * 1.25, e.cy + Math.sin(q) * r]); } const b = bhBand(P, [20, 17, 13, 9, 5, 0.6]); poly(ctx, b.out); ctx.closePath(); ctx.fillStyle = '#f7c06a'; ctx.fill(); ctx.strokeStyle = BH_FX_INK; ctx.lineWidth = 5; ctx.stroke(); }
     }
+    // sem WebGL: o olho em traço, para o golpe continuar legível
+    if (!bhM3() && f >= BH_X_OPEN - 6 && f < BH_X_FINAL - 4) bhSkyEye2D(ctx, e, f);
     ctx.restore();
-    bhCineDisk(ctx, p, R, age, open, false, open * (1 - spit));
   },
 };
+function bhSkyEye2D(ctx, e, f) {
+  const R = 270, h = R * 1.7 * (1 - bhSkyLid(f)), q = bhSpan(f, BH_X_PULL - 8, BH_X_PULL + 22); ctx.save(); ctx.translate(e.cx, e.cy);
+  for (let i = 0; i < 3; i++) { ctx.strokeStyle = BH_FX_INK; ctx.lineWidth = 26; circle(ctx, 0, 0, R * (1.3 + i * 0.3)); ctx.stroke(); ctx.strokeStyle = BH_C.gold; ctx.lineWidth = 16; ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-R * 1.1, 0); ctx.quadraticCurveTo(0, -h, R * 1.1, 0); ctx.quadraticCurveTo(0, h, -R * 1.1, 0); ctx.closePath(); ctx.fillStyle = '#fbf2e0'; ctx.fill(); ctx.strokeStyle = BH_FX_INK; ctx.lineWidth = 12; ctx.stroke(); ctx.clip();
+  ctx.fillStyle = q > 0 ? BH_C.disk : BH_C.iris; circle(ctx, 0, 20 * (1 - q), R * (0.42 + q * 0.4)); ctx.fill(); ctx.fillStyle = BH_FX_INK; circle(ctx, 0, 20 * (1 - q), R * (0.2 + q * 0.46)); ctx.fill(); ctx.restore();
+}
 FXD.bhXFront = {
-  layer: 'front', life: 6,
+  layer: 'front', life: 9,
+  step(e, age, env) { if (!bhXOn(env.M)) e.life = age; },
   draw(ctx, e, age, env) {
-    const M = env.M;
-    if (!bhCineOn(M)) { e.life = age; return; }
-    const c = M.cine, f = bhCineF(env), p = bhCineCore(M, c), D = M.fighters[1 - c.a];
-    const open = clamp((f - 18) / 50, 0, 1), spit = clamp((f - 256) / 40, 0, 1), R = 120 + Ease.o(open) * 520 * (1 - spit * 0.6);
-    if (open > 0) bhCineDisk(ctx, p, R, age, open, true, open * (1 - spit));
-    // a vítima em espiral: rastro de brasa atrás dela e o corpo esticando na direção do núcleo
-    if (f >= 60 && f < 256) {
-      const dx = p[0] - D.x, dy = p[1] - (D.y - 100), d = Math.hypot(dx, dy) || 1, k = clamp((f - 60) / 168, 0, 1);
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.5 + k * 0.4;
-      ctx.strokeStyle = BH_INK; ctx.lineWidth = 10 + k * 8; poly(ctx, [[D.x, D.y - 100], [D.x + dx / d * 60 * k, D.y - 100 + dy / d * 60 * k]]); ctx.stroke();
-      ctx.strokeStyle = `rgb(${BH_EMBER_RGB})`; ctx.lineWidth = 3 + k * 4; poly(ctx, [[D.x, D.y - 100], [D.x + dx / d * 60 * k, D.y - 100 + dy / d * 60 * k]]); ctx.stroke();
-    }
-  },
-};
-// cruzou o anel: tela preta, um anel só de fótons em volta do núcleo
-FXD.bhXBlack = {
-  layer: 'screen', life: 0.42,
-  draw(ctx, e, age) {
-    const k = age / e.life, W = ctx.canvas.width, H = ctx.canvas.height, a = k < 0.1 ? k / 0.1 : k > 0.8 ? (1 - k) / 0.2 : 1;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = '#020104'; ctx.fillRect(0, 0, W, H);
-    const r = Math.min(W, H) * (0.16 - k * 0.04);
-    ctx.strokeStyle = BH_RIM; ctx.lineWidth = Math.max(2, H / 260); circle(ctx, W / 2, H / 2, r); ctx.stroke();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(${BH_GOLD_RGB},0.4)`; ctx.lineWidth = H / 90; circle(ctx, W / 2, H / 2, r * 1.04); ctx.stroke();
+    const M = env.M; if (!bhXOn(M)) return;
+    const f = M.cine.f + (env.alpha || 0), D = M.fighters[1 - M.cine.a], pull = bhSpan(f, BH_X_PULL, BH_X_DARK); ctx.lineCap = 'round';
+    // o rival esticado: fitas da cor do disco sobem dele para o olho
+    if (pull > 0 && f < BH_X_DARK) { const rr = rng(31); for (let i = 0; i < 16; i++) { const o = (rr() - 0.5) * 150, u = (f * 0.05 + rr()) % 1, y0 = D.y - 30 - rr() * 130, a = lerp(y0, e.cy, u), b = lerp(y0, e.cy, Math.min(1, u + 0.2)), xa = lerp(D.x + o, e.cx, u), xb = lerp(D.x + o, e.cx, Math.min(1, u + 0.2)); ctx.globalAlpha = Math.sin(Math.PI * u) * Math.min(1, pull * 3); for (const [c, w] of [[BH_FX_INK, 8], [i % 3 ? BH_C.disk : BH_C.diskHi, 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(xa, a); ctx.lineTo(xb, b); ctx.stroke(); } } ctx.globalAlpha = 1; }
+    // o preto: a borda do buraco passa pela tela, um instante de nada, e a fenda da pálpebra abre de novo
+    const shut = bhSpan(f, BH_X_SHUT, BH_X_SHUT + 8), full = f >= BH_X_DARK && f < BH_X_SHUT, R = 2600;
+    if (f >= BH_X_DARK - 12 && f < BH_X_DARK) { const r = 900 * (1 - Ease.i2(bhSpan(f, BH_X_DARK - 12, BH_X_DARK))); ctx.fillStyle = '#050208'; ctx.beginPath(); ctx.rect(e.cx - R, e.cy - R, R * 2, R * 2); ctx.arc(e.cx, e.cy + 110, Math.max(0.1, r), 0, TAU, true); ctx.fill('evenodd'); ctx.strokeStyle = BH_C.disk; ctx.lineWidth = 9; circle(ctx, e.cx, e.cy + 110, Math.max(0.1, r)); ctx.stroke(); }
+    if (full) { ctx.fillStyle = '#050208'; ctx.fillRect(e.cx - R, e.cy - R, R * 2, R * 2); }
+    if (shut > 0 && shut < 1) { const h = 1500 * Ease.i2(shut), cy = e.cy + 160; ctx.fillStyle = '#050208'; ctx.beginPath(); ctx.rect(e.cx - R, cy - R, R * 2, R * 2); ctx.moveTo(e.cx - 1900, cy); ctx.quadraticCurveTo(e.cx, cy - h * 2, e.cx + 1900, cy); ctx.quadraticCurveTo(e.cx, cy + h * 2, e.cx - 1900, cy); ctx.fill('evenodd'); ctx.strokeStyle = BH_C.gold; ctx.lineWidth = 12 * (1 - shut) + 2; ctx.stroke(); }
   },
 };
 
-Object.assign(FXP.events, {
-  // a Massa toda vira dano: o número aparece em cima de quem vai pagar; a cena nasce aqui
-  bhXMass(e, G) {
-    const D = G.M.fighters[e.target];
-    Effects.spawn('bhXScene', { life: 6 });
-    Effects.spawn('bhXFront', { life: 6 });
-    if (e.extra > 0) Effects.spawn('bhTag', { p: [D.x, D.y - 260], text: `A MASSA TODA: ${e.extra}`, color: '#ffd27a', size: 34, life: 1.6 });
+Object.assign(FXP.hitTypes, {
+  bhXFinal: (x, y, dir, big, dmg) => {
+    bhHitCore(x, y, dir, dmg, 2.1, 2); if (bhK4()) { Kairos.impactFrame(3, { ink: [18, 13, 20], paper: [247, 240, 228] }); Kairos.shot('final', { dir }); Kairos.bloom(0.4, 0.5); }
+    ScreenFX.doFlash(0.26, BH_FX_POR); for (let i = 0; i < 5; i++) Effects.spawn('bhEye', { p: [x + (i - 2) * 86, y - 30 - (2 - Math.abs(i - 2)) * 46], r: 34 - Math.abs(i - 2) * 5, rot: (i - 2) * 0.3, life: 0.4 + i * 0.03 });
+    Effects.spawn('bhCrackle', { p: [x, -4], n: 11, r: 230, w: 13, rot: -Math.PI / 2, spread: 3, life: 0.44 }); bhPlume(x, y, 22, -90, 1000, 340, 34); bhShards(x, y, 16, dir, 760);
+    Effects.spawn('ring', { p: [x, y], r0: 40, r1: 460, w: 12, color: BH_FX_GOLD, life: 0.42 }); bhDustAt(x, 14); Camera.shake(18, 0.46);
   },
 });
-
+Object.assign(FXP.events, {
+  bhXSetup(e) { const o = { cx: e.cx, cy: e.cy, side: e.side, a: e.slot, life: 9 }; Effects.spawn('bhXSky', Object.assign({}, o)); Effects.spawn('bhXFront', Object.assign({}, o)); },
+});
 Object.assign(Supreme.extra, {
-  // a auréola abre: o ar para, a música cai
-  bhXOpen(e, G, A, D, av) {
-    if (typeof Music !== 'undefined') Music.duck(0.15, 0.6);
-    Sound.sfx('bhXOpen', 1);
-    if (bhK4()) { Kairos.grade({ sat: 0.55, tint: [1.08, 0.94, 0.86], contrast: 1.15 }, 2.2, 0.9); Kairos.ramp(0.7, 0.4); }
-    if (av && av.extra) { av.extra.pulse = 1; av.extra.scatter = 1; }
-  },
-  bhXHalo(e, G, A, D, av) { Sound.sfx('bhHalo', 1); const p = av && av.extra ? av.extra.haloC.slice() : [A.x, A.y - 200]; Effects.spawn('ring', { p, r0: 30, r1: 600, w: 10, color: BH_GOLD_RGB, life: 0.8 }); },
-  // a luz entorta: a tela inteira afunda para o núcleo
-  bhXBend(e, G, A, D, av) {
-    const p = av && av.extra ? av.extra.core.slice() : [A.x, A.y - 130];
-    Effects.spawn('bhInfall', { p, r: 420, n: 30, life: 0.8 });
-    if (bhK4()) { Kairos.wave(p[0], p[1], { amp: -36, r: 1000, life: 0.8 }); Kairos.chroma(0.5, 0.6); }
-  },
-  bhXLift(e, G, A, D) {
-    bhDust(D.x, 14, 300); bhSwirl(A.x, -40, 24, 520, { life: 1.4, pull: 1.4, flat: 0.3 });
-    if (bhK4()) Kairos.shot({ dur: 1.6, zoom: [[0, 0], [1.6, -0.08]], dutch: [[0, 0], [1.6, 3]] }, { dir: A.face });
-    Camera.shake(5, 1.2);
-  },
-  // cada volta: o estalo da maré (o dano vem do roteiro, com fx bhSpiral)
-  bhXSpiral(e, G, A, D) { Sound.sfx('bhXSpiral', 0.9); Effects.spawn('bhInfall', { p: [D.x, D.y - 100], r: 120, n: 10, life: 0.25 }); },
-  // cruzou o anel: tudo para
-  bhXCross(e, G) {
-    Sound.sfx('bhXCross', 1);
-    Effects.spawn('bhXBlack', { life: 0.42 });
-    if (bhK4()) { Kairos.ramp(0.25, 0.4); Kairos.impactFrame(1, { ink: [2, 1, 4], paper: [255, 233, 196] }); }
-    void G;
-  },
-  bhXSilence() { if (typeof Music !== 'undefined') Music.duck(0.02, 0.2); Sound.sfx('bhXSilence', 0.8); },
-  // o corpo abre de uma vez e cospe
-  bhXSpit(e, G, A, D, av) {
-    Sound.sfx('bhXSpit', 1); Sound.sfx('boom', 0.9);
-    const p = av && av.extra ? av.extra.core.slice() : [A.x, A.y - 130];
-    ScreenFX.doFlash(0.5, '255,233,196');
-    Effects.spawn('ring', { p, r0: 10, r1: 900, w: 16, color: BH_RIM_RGB, life: 0.6 });
-    bhEmbers(p[0], p[1], 40, 1200);
-    if (bhK4()) { Kairos.shot('final', { dir: A.face }); Kairos.chroma(0.9, 0.5); Kairos.bloom(0.9, 0.5); Kairos.light(p[0], p[1], [255, 233, 196], 900, 0.6, 1); }
-    Camera.shake(24, 0.6);
-    void D;
-  },
-  bhXGlow(e, G, A, D) { Effects.spawn('bhGroundRing', { x: D.x, r1: 600, w: 14, gold: true, life: 0.9 }); bhDust(D.x, 24, 800); Decals.crack(D.x, 160, 12, 8); Decals.scorch(D.x, 140, '40,20,10', 0.5); },
-  bhXSettle(e, G, A) { if (typeof Music !== 'undefined') Music.duck(1, 1.2); if (bhK4()) Kairos.grade({ sat: 1, tint: [1, 1, 1], contrast: 1 }, 1, 0.8); bhSwirl(A.x, -60, 8, 160, { life: 0.8 }); },
+  bhXRise() { if (typeof Music !== 'undefined') Music.duck(0.3, 3.4); Sound.sfx('bhChord', 1, { pitch: 0.5 }); if (bhK4()) Kairos.grade({ sat: 1.02, tint: [1, 0.97, 1.06], contrast: 1.05 }, 4, 0.5); },
+  bhXGrow(e) { const i = (e.o && e.o.i) || 0; Sound.sfx('bhSpin', 1, { pitch: 1.1 - i * 0.2 }); Sound.sfx('bhVoice', 1, { pitch: [1, 0.75, 0.5][i] }); Camera.shake(3, 0.2); },
+  bhXAlign() { Sound.sfx('bhGrind', 1, { pitch: 0.6 }); Sound.sfx('bhToll', 0.9, { pitch: 0.6 }); },
+  bhXOpen() { Sound.sfx('bhSkyRip', 1.1); Camera.shake(9, 0.5); if (bhK4()) Kairos.bloom(0.25, 0.4); },
+  bhXSee() { Sound.sfx('bhLid', 1.3, { pitch: 0.55 }); Sound.sfx('bhToll', 1, { pitch: 0.75 }); Camera.shake(8, 0.2); },
+  bhXPull() { Sound.sfx('bhInhale', 1.4, { pitch: 0.6 }); Sound.sfx('bhGather', 1); Camera.shake(5, 0.6); },
+  bhXDark() { /* mudo de propósito */ },
+  bhXShut() { Sound.sfx('bhSkyShut', 1.2); if (bhK4()) Kairos.grade({ sat: 1, tint: [1, 1, 1], contrast: 1 }, 1, 0.8); if (typeof Music !== 'undefined') Music.duck(1, 0.4); },
 });

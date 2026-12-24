@@ -1,0 +1,297 @@
+<!doctype html>
+<!-- Maquetes das três direções neochinesas (só para o plano; o jogo desenha em canvas).
+     abrir com ?d=a | b | c no Chromium/Safari do Mac (usa fontes de /Library/Fonts e as capturas de out/ui-neo/antes). -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Maquete UI neochinesa</title>
+<style>
+@font-face { font-family: 'Bodoni Neo'; src: url('file:///Library/Fonts/BodoniModa_72pt-Black.ttf'); font-weight: 900; }
+@font-face { font-family: 'Bodoni Neo'; src: url('file:///Library/Fonts/BodoniModa_28pt-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Song Neo'; src: url('file:///Library/Fonts/NotoSerifJP-Black.otf'); font-weight: 900; }
+@font-face { font-family: 'Song Neo'; src: url('file:///Library/Fonts/NotoSerifJP-Bold.otf'); font-weight: 700; }
+@font-face { font-family: 'Cond Neo'; src: url('file:///Library/Fonts/BarlowCondensed-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: 'Cond Neo'; src: url('file:///Library/Fonts/BarlowCondensed-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Cond Neo'; src: url('file:///Library/Fonts/BarlowCondensed-ExtraBold.ttf'); font-weight: 800; }
+@font-face { font-family: 'Body Neo'; src: url('file:///Library/Fonts/Barlow-Medium.ttf'); font-weight: 500; }
+@font-face { font-family: 'Body Neo'; src: url('file:///Library/Fonts/Barlow-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: 'Gothic Neo'; src: url('file:///Library/Fonts/LeagueGothic-Regular.ttf'); }
+@font-face { font-family: 'Brush Neo'; src: url('file:///Library/Fonts/YujiBoku-Regular.ttf'); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1280px; background: #000; font-family: 'Body Neo', sans-serif; }
+#frame { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+#hud { position: relative; width: 1280px; height: 210px; overflow: hidden; margin-top: 0; }
+.art { position: absolute; inset: 0; pointer-events: none; }
+kbd { font-family: 'Cond Neo'; font-weight: 700; font-size: 13px; padding: 1px 7px 2px; border-radius: 3px; display: inline-block; line-height: 16px; }
+.glyph { font-family: 'Brush Neo', serif; }
+
+/* --- estrutura comum ------------------------------------------------------- */
+header { position: absolute; left: 40px; right: 40px; top: 22px; height: 54px; display: flex; align-items: center; gap: 18px; }
+.back { display: flex; align-items: center; gap: 8px; font-family: 'Cond Neo'; font-weight: 700; font-size: 17px; letter-spacing: .06em; height: 36px; padding: 0 14px 0 8px; }
+.titleblock { flex: 1; display: flex; align-items: baseline; gap: 16px; }
+.kicker { font-family: 'Cond Neo'; font-weight: 700; font-size: 15px; letter-spacing: .18em; }
+h1 { font-size: 38px; line-height: 1; letter-spacing: .01em; }
+.matchup { display: flex; align-items: center; gap: 10px; font-family: 'Cond Neo'; font-weight: 700; font-size: 17px; letter-spacing: .06em; }
+.matchup .slot { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; }
+.matchup .slot .glyph { font-size: 20px; }
+.preview { position: absolute; left: 40px; top: 92px; width: 700px; height: 362px; overflow: hidden; }
+.preview .shot { position: absolute; inset: 0; background: url('../../../out/ui-neo/antes/selecao-paisagem.png') -45px -82px / 1280px 720px; }
+.cap { position: absolute; left: 0; bottom: 0; width: 520px; padding: 10px 18px 12px; }
+.cap b { display: block; font-family: 'Cond Neo'; font-weight: 800; font-size: 21px; letter-spacing: .04em; }
+.cap small { font-family: 'Cond Neo'; font-weight: 600; font-size: 16px; letter-spacing: .06em; }
+.arena { position: absolute; top: 6px; left: 6px; min-width: 190px; font-family: 'Cond Neo'; font-weight: 700; font-size: 14px; letter-spacing: .12em; padding: 4px 10px; display: flex; gap: 6px; align-items: center; }
+.dossier { position: absolute; left: 760px; top: 92px; width: 480px; height: 362px; padding: 20px 22px; }
+.dhead { display: flex; gap: 14px; align-items: center; }
+.seal { width: 64px; height: 64px; display: grid; place-items: center; font-size: 44px; flex: none; }
+.dname { font-size: 30px; line-height: 1.05; }
+.dtag { font-family: 'Cond Neo'; font-weight: 700; font-size: 15px; letter-spacing: .14em; margin-top: 4px; }
+.desc { font-size: 15px; line-height: 1.42; margin-top: 14px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin-top: 14px; }
+.stat label { font-family: 'Cond Neo'; font-weight: 700; font-size: 13px; letter-spacing: .14em; display: flex; justify-content: space-between; }
+.bar { height: 7px; margin-top: 4px; position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.specs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin-top: 14px; font-size: 14px; width: 100%; }
+.specs div { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+.specs em { font-style: normal; font-family: 'Cond Neo'; font-weight: 700; font-size: 13px; padding: 1px 6px; min-width: 52px; text-align: center; }
+.confirm { position: absolute; right: 22px; bottom: 18px; font-family: 'Cond Neo'; font-weight: 800; font-size: 16px; letter-spacing: .1em; height: 34px; padding: 0 12px; display: flex; gap: 8px; align-items: center; }
+.tabs { position: absolute; left: 40px; right: 40px; top: 472px; height: 34px; display: flex; align-items: center; gap: 4px; }
+.tab { font-family: 'Cond Neo'; font-weight: 700; font-size: 16px; letter-spacing: .1em; height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tab sup { font-size: 12px; opacity: .7; }
+.grid { position: absolute; left: 40px; right: 40px; top: 516px; height: 160px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.card .glyph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46px; padding-bottom: 14px; }
+.card span { position: relative; font-family: 'Cond Neo'; font-weight: 700; font-size: 14px; letter-spacing: .06em; text-align: center; padding: 3px 0 4px; }
+.card .tag { position: absolute; right: 4px; top: 4px; font-family: 'Cond Neo'; font-weight: 800; font-size: 11px; padding: 0 5px; }
+footer { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; display: flex; justify-content: center; align-items: center; gap: 22px; font-family: 'Cond Neo'; font-weight: 600; font-size: 15px; letter-spacing: .05em; }
+footer span { display: flex; gap: 7px; align-items: center; }
+.scrollhint { position: absolute; right: 40px; top: 680px; font-family: 'Cond Neo'; font-size: 13px; letter-spacing: .1em; }
+
+/* HUD */
+#hud .bgshot { position: absolute; inset: 0; background: url('../../../out/ui-neo/antes/versus-paisagem.png') 0 -380px / 1280px 720px; }
+.hbar { position: absolute; top: 18px; width: 500px; height: 26px; }
+.hbar.l { left: 52px; } .hbar.r { right: 52px; }
+.hname { position: absolute; top: 52px; font-family: 'Cond Neo'; font-weight: 800; font-size: 18px; letter-spacing: .08em; display: flex; gap: 8px; align-items: center; }
+.hname.l { left: 106px; } .hname.r { right: 106px; flex-direction: row-reverse; }
+.hseal { position: absolute; top: 10px; width: 44px; height: 44px; display: grid; place-items: center; font-size: 28px; }
+.hseal.l { left: 6px; } .hseal.r { right: 6px; }
+.timer { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 64px; height: 64px; display: grid; place-items: center; font-family: 'Cond Neo'; font-weight: 800; font-size: 34px; }
+.wins { position: absolute; top: 76px; display: flex; gap: 6px; } .wins.l { right: 680px; } .wins.r { left: 680px; }
+.wins i { width: 14px; height: 14px; display: block; }
+.meter { position: absolute; bottom: 14px; width: 330px; height: 14px; }
+.meter.l { left: 52px; } .meter.r { right: 52px; }
+.mlabel { position: absolute; bottom: 32px; font-family: 'Cond Neo'; font-weight: 800; font-size: 15px; letter-spacing: .12em; }
+.mlabel.l { left: 52px; } .mlabel.r { right: 52px; }
+.combo { position: absolute; left: 60px; top: 100px; display: flex; align-items: baseline; gap: 8px; }
+.combo b { font-family: 'Cond Neo'; font-weight: 800; font-size: 54px; line-height: .9; }
+.combo span { font-family: 'Cond Neo'; font-weight: 800; font-size: 18px; letter-spacing: .14em; }
+.legend { position: absolute; right: 14px; bottom: 6px; font-family: 'Cond Neo'; font-size: 12px; letter-spacing: .1em; opacity: .0; }
+
+/* ============ A · Papel de arroz e selo (宣纸) =============================== */
+body.a #frame { background: #ece3cf; color: #1a1612; }
+body.a .art { background:
+  radial-gradient(ellipse 60% 40% at 88% 104%, rgba(26,22,18,.16), transparent 70%),
+  radial-gradient(ellipse 42% 30% at 6% 100%, rgba(26,22,18,.10), transparent 70%),
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .22  0 0 0 .09 0'/></filter><rect width='400' height='400' filter='url(%23f)'/></svg>"); }
+body.a h1 { font-family: 'Song Neo'; font-weight: 900; color: #15120f; }
+body.a .kicker { color: #a3271d; }
+body.a .back { color: #15120f; border-bottom: 2px solid #15120f; }
+body.a kbd { background: #15120f; color: #ece3cf; }
+body.a .matchup .slot { border: 1.5px solid #15120f; }
+body.a .matchup .slot.on { background: #15120f; color: #f3ebd8; }
+body.a .matchup i { color: #a3271d; font-style: normal; font-size: 22px; }
+body.a .preview { border: 2px solid #15120f; box-shadow: 0 0 0 6px #ece3cf, 0 0 0 7.5px rgba(21,18,15,.5); }
+body.a .preview::before, body.a .preview::after { content: ''; }
+body.a .cap { background: linear-gradient(90deg, #ece3cf, #ece3cf 78%, rgba(236,227,207,0)); color: #15120f; }
+body.a .cap small { color: #a3271d; }
+body.a .arena { background: #15120f; color: #f3ebd8; }
+body.a .dossier { color: #15120f; }
+body.a .dossier::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; background: #15120f; }
+body.a .seal { background: #b3261e; color: #f8efe0; box-shadow: inset 0 0 0 3px #b3261e, inset 0 0 0 5px #f8efe0; transform: rotate(-3deg); }
+body.a .dname { font-family: 'Song Neo'; font-weight: 900; }
+body.a .dtag { color: #a3271d; }
+body.a .desc { color: #2d2720; }
+body.a .bar { background: rgba(21,18,15,.14); } body.a .bar i { background: #15120f; }
+body.a .specs em { border: 1.5px solid #15120f; } body.a .specs .sup em { background: #b3261e; border-color: #b3261e; color: #fff; }
+body.a .confirm { background: #b3261e; color: #fff; }
+body.a .tab { color: #4a4137; border-bottom: 2px solid transparent; }
+body.a .tab.on { color: #fff; background: #b3261e; }
+body.a .tab kbd { margin: 0 4px; }
+body.a .card { background: #f4ecdb; border: 1.5px solid rgba(21,18,15,.35); }
+body.a .card .glyph { color: rgba(21,18,15,.82); }
+body.a .card span { background: #15120f; color: #f3ebd8; }
+body.a .card.on { border: 2.5px solid #b3261e; background: #fff8ea; transform: translateY(-4px); box-shadow: 0 6px 0 rgba(21,18,15,.18); }
+body.a .card.on .glyph { color: #b3261e; }
+body.a .card.on span { background: #b3261e; }
+body.a .card .tag { background: #b3261e; color: #fff; }
+body.a footer { background: #15120f; color: #e6dcc6; }
+body.a footer kbd { background: #ece3cf; color: #15120f; }
+body.a .scrollhint { color: #6b6052; }
+body.a .hbar { background: rgba(21,18,15,.85); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+body.a .hbar i { position: absolute; top: 4px; bottom: 4px; }
+body.a .hbar .hp { background: #f3ebd8; } body.a .hbar .dmg { background: #b3261e; }
+body.a .hseal { background: #b3261e; color: #f8efe0; box-shadow: inset 0 0 0 2px #f8efe0; }
+body.a .timer { background: #f3ebd8; color: #15120f; border: 3px solid #15120f; border-radius: 50%; }
+body.a .hname { color: #15120f; text-shadow: 0 0 6px #f3ebd8, 0 0 2px #f3ebd8; }
+body.a .wins i { border: 2px solid #15120f; background: #f3ebd8; transform: rotate(45deg); } body.a .wins i.on { background: #b3261e; }
+body.a .meter { background: rgba(21,18,15,.8); } body.a .meter i { position: absolute; top: 3px; bottom: 3px; background: #c99a3c; }
+body.a .mlabel { color: #15120f; text-shadow: 0 0 6px #f3ebd8; }
+body.a .combo b { color: #b3261e; text-shadow: 2px 2px 0 #15120f; } body.a .combo span { color: #15120f; text-shadow: 0 0 6px #f3ebd8; }
+
+/* ============ B · Laca e folha de ouro (漆金) =============================== */
+body.b #frame { background: linear-gradient(170deg, #17100e 0%, #0e0a09 55%, #22100d 100%); color: #f2e9da; }
+body.b .art { background:
+  radial-gradient(ellipse 50% 60% at 50% 120%, rgba(190,60,40,.18), transparent 70%),
+  repeating-linear-gradient(0deg, transparent 0 47px, rgba(200,161,90,.05) 47px 48px),
+  repeating-linear-gradient(90deg, transparent 0 47px, rgba(200,161,90,.05) 47px 48px); }
+body.b h1 { font-family: 'Bodoni Neo'; font-weight: 900; color: #f2e9da; letter-spacing: .02em; }
+body.b .kicker { color: #c8a15a; }
+body.b .back { color: #f2e9da; border: 1px solid rgba(200,161,90,.6); }
+body.b kbd { background: transparent; color: #e6c98a; border: 1px solid rgba(200,161,90,.7); }
+body.b .matchup .slot { border: 1px solid rgba(200,161,90,.45); color: #e9dfcd; }
+body.b .matchup .slot.on { border-color: #c8a15a; background: rgba(200,161,90,.12); }
+body.b .matchup i { color: #c0392b; font-style: normal; font-size: 22px; }
+body.b .preview { border: 1px solid #c8a15a; outline: 1px solid rgba(200,161,90,.35); outline-offset: 5px; }
+body.b .cap { background: linear-gradient(90deg, #0e0a09, #0e0a09 78%, rgba(14,10,9,0)); }
+body.b .cap b { color: #f2e9da; } body.b .cap small { color: #c8a15a; }
+body.b .arena { background: rgba(14,10,9,.82); color: #e6c98a; border: 1px solid rgba(200,161,90,.5); }
+body.b .dossier { background: linear-gradient(180deg, rgba(40,20,16,.75), rgba(20,12,10,.85)); border: 1px solid rgba(200,161,90,.45); }
+body.b .dossier::before, body.b .dossier::after { content: ''; position: absolute; width: 18px; height: 18px; border: 2px solid #c8a15a; }
+body.b .dossier::before { left: -4px; top: -4px; border-right: 0; border-bottom: 0; }
+body.b .dossier::after { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
+body.b .seal { background: #c0392b; color: #fbe9d0; box-shadow: inset 0 0 0 3px #c0392b, inset 0 0 0 4.5px #fbe9d0; }
+body.b .dname { font-family: 'Bodoni Neo'; font-weight: 900; color: #f6eedf; }
+body.b .dtag { color: #4fa58c; }
+body.b .desc { color: #d9cfbf; }
+body.b .bar { background: rgba(242,233,218,.12); } body.b .bar i { background: linear-gradient(90deg, #9c7a3c, #e6c98a); }
+body.b .specs em { border: 1px solid rgba(200,161,90,.6); color: #e6c98a; } body.b .specs .sup em { background: #c0392b; border-color: #c0392b; color: #fff; }
+body.b .confirm { background: #c0392b; color: #fff; outline: 1px solid #e6c98a; outline-offset: 2px; }
+body.b .tab { color: #b9ab95; border-bottom: 1px solid rgba(200,161,90,.25); }
+body.b .tab.on { color: #fff; border-bottom: 3px solid #c0392b; background: rgba(192,57,43,.16); }
+body.b .tab kbd { margin: 0 4px; }
+body.b .card { background: linear-gradient(180deg, #24150f, #140d0b); border: 1px solid rgba(200,161,90,.28); }
+body.b .card .glyph { color: rgba(230,201,138,.55); }
+body.b .card span { background: rgba(10,7,6,.85); color: #eadfcc; border-top: 1px solid rgba(200,161,90,.4); }
+body.b .card.on { border: 2px solid #e6c98a; transform: translateY(-4px); box-shadow: 0 0 0 4px rgba(192,57,43,.35); }
+body.b .card.on .glyph { color: #e6c98a; } body.b .card.on span { background: #c0392b; color: #fff; }
+body.b .card .tag { background: #e6c98a; color: #140d0b; }
+body.b footer { background: rgba(8,6,5,.92); color: #d9cfbf; border-top: 1px solid rgba(200,161,90,.35); }
+body.b .scrollhint { color: #8c7f6c; }
+body.b .hbar { background: rgba(10,7,6,.88); border: 1px solid #c8a15a; }
+body.b .hbar i { position: absolute; top: 4px; bottom: 4px; }
+body.b .hbar .hp { background: linear-gradient(180deg, #fbf3e2, #d9c9a8); } body.b .hbar .dmg { background: #c0392b; }
+body.b .hseal { background: #c0392b; color: #fbe9d0; outline: 1px solid #e6c98a; outline-offset: 2px; }
+body.b .timer { background: #120c0a; color: #f2e9da; border: 2px solid #c8a15a; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+body.b .hname { color: #fff; text-shadow: 0 2px 4px #000, 0 0 2px #000; }
+body.b .wins i { border: 1.5px solid #c8a15a; background: rgba(10,7,6,.8); } body.b .wins i.on { background: #e6c98a; }
+body.b .meter { background: rgba(10,7,6,.85); border: 1px solid rgba(200,161,90,.7); } body.b .meter i { position: absolute; top: 3px; bottom: 3px; background: linear-gradient(90deg, #2f7f6c, #6fd1b3); }
+body.b .mlabel { color: #e6c98a; text-shadow: 0 2px 3px #000; }
+body.b .combo b { color: #e6c98a; text-shadow: 0 3px 0 #3a0d08, 0 0 8px #000; } body.b .combo span { color: #fff; text-shadow: 0 2px 3px #000; }
+
+/* ============ C · Guochao (国潮) ============================================ */
+body.c #frame { background: #12161a; color: #fff; }
+body.c .art { background:
+  radial-gradient(circle at 92% 12%, #d8322a 0 120px, transparent 121px),
+  radial-gradient(circle at 92% 12%, transparent 0 136px, rgba(232,190,80,.9) 137px 139px, transparent 140px),
+  linear-gradient(180deg, transparent 60%, rgba(30,120,100,.25)),
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><path d='M0 60a30 30 0 0 1 60 0a30 30 0 0 1 60 0M30 60a30 30 0 0 1 60 0' fill='none' stroke='%2321a37f' stroke-opacity='.12' stroke-width='2'/></svg>") 0 470px / 120px 60px repeat-x; }
+body.c h1 { font-family: 'Gothic Neo'; font-size: 52px; letter-spacing: .02em; color: #fff; text-transform: uppercase; }
+body.c .kicker { color: #12161a; background: #e8be50; padding: 3px 8px; }
+body.c .back { color: #fff; background: #21a37f; }
+body.c kbd { background: #fff; color: #12161a; }
+body.c .matchup .slot { background: #1f262c; }
+body.c .matchup .slot.on { background: #d8322a; }
+body.c .matchup i { color: #e8be50; font-style: normal; font-size: 22px; }
+body.c .preview { clip-path: polygon(0 0, 100% 0, 100% 88%, 95% 100%, 0 100%); border-left: 6px solid #d8322a; }
+body.c .cap { background: #12161a; } body.c .cap b { color: #fff; } body.c .cap small { color: #e8be50; }
+body.c .arena { background: #e8be50; color: #12161a; }
+body.c .dossier { background: #1b2126; border-top: 6px solid #21a37f; }
+body.c .seal { background: #d8322a; color: #fff; border-radius: 50%; }
+body.c .dname { font-family: 'Gothic Neo'; font-size: 42px; text-transform: uppercase; letter-spacing: .02em; }
+body.c .dtag { color: #21a37f; }
+body.c .desc { color: #d5dde2; }
+body.c .bar { background: #2a333a; } body.c .bar i { background: #e8be50; }
+body.c .specs em { background: #2a333a; color: #e8be50; } body.c .specs .sup em { background: #d8322a; color: #fff; }
+body.c .confirm { background: #e8be50; color: #12161a; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding: 0 18px; }
+body.c .tab { color: #9fb0ba; background: #1b2126; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding: 0 14px; }
+body.c .tab.on { color: #12161a; background: #e8be50; }
+body.c .tab.k { background: transparent; clip-path: none; padding: 0 2px; }
+body.c .card { background: #1b2126; }
+body.c .card .glyph { color: #2e3a42; }
+body.c .card span { background: #232b31; color: #fff; }
+body.c .card.on { background: #d8322a; transform: translateY(-4px); }
+body.c .card.on .glyph { color: #fff; } body.c .card.on span { background: #12161a; color: #e8be50; }
+body.c .card .tag { background: #e8be50; color: #12161a; }
+body.c footer { background: #0c0f12; color: #c9d3d9; }
+body.c .scrollhint { color: #6d7e88; }
+body.c .hbar { background: #12161a; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+body.c .hbar.r { clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%); }
+body.c .hbar i { position: absolute; top: 4px; bottom: 4px; }
+body.c .hbar .hp { background: #fff; } body.c .hbar .dmg { background: #d8322a; }
+body.c .hseal { background: #d8322a; color: #fff; border-radius: 50%; box-shadow: 0 0 0 3px #e8be50; }
+body.c .timer { background: #e8be50; color: #12161a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+body.c .hname { color: #fff; background: #12161a; padding: 2px 10px; }
+body.c .wins i { background: #12161a; border-radius: 50%; } body.c .wins i.on { background: #e8be50; }
+body.c .meter { background: #12161a; } body.c .meter i { position: absolute; top: 3px; bottom: 3px; background: #21a37f; }
+body.c .mlabel { color: #12161a; background: #e8be50; padding: 0 6px; }
+body.c .combo b { color: #e8be50; -webkit-text-stroke: 2px #12161a; } body.c .combo span { color: #fff; background: #d8322a; padding: 0 6px; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div class="art"></div>
+  <header>
+    <div class="back"><kbd>Esc</kbd> VOLTAR</div>
+    <div class="titleblock"><h1>Escolha seu lutador</h1><span class="kicker">J1 · PASSO 1 DE 3</span></div>
+    <div class="matchup"><span class="slot on"><b class="glyph">垂</b>GRAVIDADE</span><i>×</i><span class="slot">CPU · ?</span></div>
+  </header>
+  <section class="preview"><div class="shot"></div>
+    <div class="arena"><b class="glyph">寺</b>TEMPLO NEVADO</div>
+    <div class="cap"><b>Combo fluido · Contar as contas</b><small>LEVE › LEVE › LEVE  (acertando)</small></div>
+  </section>
+  <aside class="dossier">
+    <div class="confirm"><kbd>Enter</kbd> ESCOLHER</div>
+    <div class="dhead"><div class="seal glyph">垂</div><div><div class="dname">Monge da Gravidade</div><div class="dtag">PRESSÃO &amp; COMBOS</div></div></div>
+    <p class="desc">Tira o rival do prumo: cada golpe afasta o centro de gravidade dele dos pés. Desce pesado e pousa preso.</p>
+    <div class="stats">
+      <div class="stat"><label>VIDA<span>78</span></label><div class="bar"><i style="width:78%"></i></div></div>
+      <div class="stat"><label>FORÇA<span>84</span></label><div class="bar"><i style="width:84%"></i></div></div>
+      <div class="stat"><label>VELOCIDADE<span>32</span></label><div class="bar"><i style="width:32%"></i></div></div>
+      <div class="stat"><label>MOBILIDADE<span>28</span></label><div class="bar"><i style="width:28%"></i></div></div>
+    </div>
+    <div class="specs">
+      <div><em>ESP</em>Ferro em Arco</div><div><em>→ ESP</em>Muralha que Anda</div>
+      <div><em>↓ ESP</em>Calço</div><div><em>↑ ESP</em>Colher o Tornozelo</div>
+      <div><em>← ESP</em>Balança Vazia</div><div class="sup"><em>SUPREMO</em>O Mundo Fora do Prumo</div>
+    </div>
+  </aside>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="grid" id="grid"></div>
+  <div class="scrollhint">1–20 DE 52 · ROLE COM ↓</div>
+  <footer>
+    <span><kbd>← → ↑ ↓</kbd> Mestre</span><span><kbd>Q</kbd><kbd>E</kbd> Categoria</span><span><kbd>Enter</kbd> Escolher</span><span><kbd>R</kbd> Aleatório</span><span><kbd>Esc</kbd> Voltar</span>
+  </footer>
+</div>
+<div id="hud">
+  <div class="bgshot"></div>
+  <div class="hbar l"><i class="dmg" style="left:28%;right:4px"></i><i class="hp" style="left:36%;right:4px"></i></div>
+  <div class="hbar r"><i class="dmg" style="left:4px;right:6%"></i><i class="hp" style="left:4px;right:12%"></i></div>
+  <div class="hseal l glyph">垂</div><div class="hseal r glyph">雷</div>
+  <div class="timer">72</div>
+  <div class="hname l">MONGE DA GRAVIDADE <small>J1</small></div><div class="hname r">LANÇA DA TEMPESTADE <small>CPU 5</small></div>
+  <div class="wins l"><i class="on"></i><i></i></div><div class="wins r"><i></i><i></i></div>
+  <div class="combo"><b>7</b><span>GOLPES · 112</span></div>
+  <div class="mlabel l">ESPECIAL</div><div class="mlabel r">SUPREMO PRONTO</div>
+  <div class="meter l"><i style="left:3px;width:58%"></i></div><div class="meter r"><i style="right:3px;left:3px"></i></div>
+</div>
+<script>
+const d = (new URLSearchParams(location.search).get('d') || 'a');
+document.body.className = d;
+const tabs = [['TODOS', 51], ['MONGES', 6], ['MARCIAIS', 8], ['ARCANOS', 8], ['SOMBRAS', 4], ['MERGIES', 8], ['LENDAS', 2], ['CRISOL', 5], ['OCEANO', 5], ['COSMOS', 5]];
+const T = document.getElementById('tabs');
+T.innerHTML = '<span class="tab k"><kbd>Q</kbd></span>' + tabs.map(([n, c], i) => `<span class="tab${i === 0 ? ' on' : ''}">${n}<sup>${c}</sup></span>`).join('') + '<span class="tab k"><kbd>E</kbd></span>';
+const R = [['GELO','冰'],['TEMPESTADE','雷'],['CEIFADOR','血'],['LAVA','炎'],['SOMBRA','影'],['GRAVIDADE','垂'],['VENTO','風'],['NÉVOA','霧'],['CERRAÇÃO','霧'],['EXORCISTA','封'],['INFERNO','獄'],['GINGA','舞'],['RŌNIN','勢'],['MARIONETE','傀'],['HORAS','時'],['CAOS','骰'],['PORTAIS','扉'],['CHAPEUZINHO','月'],['CROWN','冠'],['CONSTANTINO','咒']];
+document.getElementById('grid').innerHTML = R.map(([n, g], i) => `<div class="card${i === 5 ? ' on' : ''}"><b class="glyph">${g}</b>${i === 5 ? '<em class="tag">J1</em>' : ''}<span>${n}</span></div>`).join('');
+</script>
+</body>
+</html>

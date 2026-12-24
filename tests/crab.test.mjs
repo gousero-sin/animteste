@@ -565,9 +565,11 @@ test('a IA usa a mecânica: casca absorvendo, bolhas, cascas novas, Largar a Cas
   const helm = aiSees('monk', (M, A, B) => { A.x = -80; B.x = 80; wear(A, 2); A.crbNext = 9999; A.hp = A.hpMax = A.crbMark = 9000; B.hp = B.hpMax = 9000; },
     (e) => e.type === 'crbHelmet' && e.slot === 0, 900);
   assert.ok(helm, 'a armadura do capacete não apareceu');
-  // búzio: o ofuda do Exorcista volta para o dono (versão final: o gelo refeito não atira)
-  const refl = aiSees('exorcist', (M, A, B) => { A.x = -300; B.x = 300; A.crbNext = 9999; A.hp = A.hpMax = A.crbMark = 9000; B.hp = B.hpMax = 9000; },
-    (e) => e.type === 'crbReflect' && e.slot === 0, 1800, 'defensive');
+  // búzio: o raio da Sanctum volta para o dono. O ofuda do Exorcista refeito tem noReflect e não serve de tiro aqui; a
+  // Sanctum atira várias vezes por round, então o búzio pega um tiro antes de a casca trocar (4 de 6 sementes medidas)
+  assert.ok(!S.PROJ.sncBolt.noReflect, 'o tiro do teste precisa ser rebatível');
+  const refl = aiSees('sanctum', (M, A, B) => { A.x = -300; B.x = 300; A.crbNext = 9999; A.hp = A.hpMax = A.crbMark = 9000; B.hp = B.hpMax = 9000; },
+    (e) => e.type === 'crbReflect' && e.slot === 0 && e.ptype === 'sncBolt', 1800, 'defensive');
   assert.ok(refl, 'o búzio não devolveu projétil');
 });
 

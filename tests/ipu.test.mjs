@@ -156,7 +156,10 @@ test('a bolha estoura com o desgaste da defesa (chip): o golpe defendido que tir
 });
 
 test('troca (os dois acertam no mesmo quadro): a bolha tem o mesmo destino com ele no slot 0 e no slot 1', () => {
-  const trade = (slot, foe = 'storm', fb = I.LIGHT, d = 8, dist = 120) => {
+  // o atraso do rival sai dos dados: os dois golpes ficam ativos no mesmo quadro mesmo se a partida de um deles mudar
+  // (o leve da Tempestade refeita sai no 6, saía no 7)
+  const trade = (slot, foe = 'storm', fb = I.LIGHT, dist = 120) => {
+    const d = C.moves.HD.hits[0].f - S.CHARS[foe].moves[fb === I.KICK ? 'K' : 'L1'].hits[0].f;
     const M = S.createMatch({ p1: slot ? foe : 'ipu', p2: slot ? 'ipu' : foe, seed: 3, skipIntro: true });
     const A = M.fighters[slot], B = M.fighters[1 - slot];
     A.x = slot ? dist / 2 : -dist / 2; B.x = -A.x; A.face = slot ? -1 : 1; B.face = -A.face; S.stepMatch(M, [0, 0]);
@@ -176,14 +179,15 @@ test('troca (os dois acertam no mesmo quadro): a bolha tem o mesmo destino com e
     return out;
   };
   const r0 = trade(0), r1 = trade(1);
+  assert.ok(Number.isInteger(r0.hitF.ipu), 'o Caldo acertou');
   assert.equal(r0.hitF.ipu, r0.hitF.foe, 'é troca de verdade');
   assert.equal(r0.bub, 0, 'o golpe nele vence a bolha');
   assert.deepEqual(r0, r1, 'slot 0 e slot 1 terminam iguais (bolha, fôlego, Ar, espera e eventos)');
   assert.equal(r0.deep, 1, 'o Fôlego Fundo guardado não se gasta numa bolha que não entrou');
   assert.ok(!r0.ev.some(e => e.endsWith('ipuBubbleOn') || e.endsWith('ipuBubblePop')), r0.ev.join(' '));
   // a mesma troca contra outros rivais e alcances (Caldo × leve do monk a 160, Caldo × chute do ninja a 100)
-  for (const [foe, fb, d, dist] of [['monk', I.LIGHT, 10, 160], ['ninja', I.KICK, 9, 100]]) {
-    const q0 = trade(0, foe, fb, d, dist), q1 = trade(1, foe, fb, d, dist);
+  for (const [foe, fb, dist] of [['monk', I.LIGHT, 160], ['ninja', I.KICK, 100]]) {
+    const q0 = trade(0, foe, fb, dist), q1 = trade(1, foe, fb, dist);
     assert.equal(q0.hitF.ipu, q0.hitF.foe, `${foe}: é troca de verdade`);
     assert.deepEqual(q0, q1, `${foe}: slot 0 e slot 1 terminam iguais`);
     assert.equal(q0.deep, 1, `${foe}: o Fôlego Fundo fica guardado`);

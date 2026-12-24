@@ -656,13 +656,19 @@ test('caído, o mastro deita paralelo ao chão e o topo fica acima do piso', () 
   const [F, B] = M.fighters; F.x = -60; B.x = 60;
   const view = K.makeFighterView(F, 0);
   for (let i = 0; i < 10; i++) { K.stepMatch(M, [0, 0]); view.step(F, false); }
-  K.startMove(M, B, 'HD', 0);
-  let down = 0;
+  // a Ceifa do Conto derruba (o HD da Tempestade refeita, Cravar a Terra, só empurra)
+  assert.ok(K.CHARS.storm.moves.KD.hits.some(h => h.kd), 'o golpe do teste precisa derrubar');
+  K.startMove(M, B, 'KD', 0);
+  let down = 0, floored = 0;
   for (let i = 0; i < 120; i++) {
     K.stepMatch(M, [0, 0]); view.step(F, M.hitstop > 0);
+    if (F.st === 'down') floored++;
     if (view.extra.mast.down > 0.95) { down++; const top = Math.min(view.extra.mast.top[1], view.extra.mast.ya[1], view.extra.mast.yb[1]); assert.ok(top >= -60, `deitado: topo em ${top}`); }
   }
+  assert.ok(floored > 0, 'ele foi ao chão');
   assert.ok(down > 0, 'deitou');
+  const { base, top } = view.extra.mast;
+  assert.ok(view.extra.mast.down < 0.5 && base[1] - top[1] > 60, 'de pé de novo, o mastro volta a subir');
 });
 
 // cordão e mala nunca esticam: o comprimento do caminho fica perto do nominal nas descidas rápidas (LCU, KCU, JSD)

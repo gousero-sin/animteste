@@ -1,0 +1,44 @@
+{
+  "id": "conves",
+  "tema": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.41,
+        "loop_s": 86.91
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.661,
+        "loop_s": 80.0
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 10,
+        "ataques": 0.47
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "mar": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "gaivota": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "mastro": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

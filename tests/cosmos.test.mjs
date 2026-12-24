@@ -13,9 +13,10 @@ import { loadSim, simFiles, playMatch } from './harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const NEW = ['holy', 'pulsar', 'nauta', 'astra', 'peri'];
-const PREFIX = { holy: 'bh', pulsar: 'pls', nauta: 'nau', astra: 'ast', peri: 'cmt' };
-const HOME = { holy: 'acrecao', pulsar: 'acrecao', nauta: 'lunar', astra: 'lunar', peri: 'acrecao' };
+// o Holy saiu daqui em 22/12/2026: refeito no 5.0 + 3DMatrix, com testes próprios (tests/holy.test.mjs, holy-vista)
+const NEW = ['pulsar', 'nauta', 'astra', 'peri'];
+const PREFIX = { pulsar: 'pls', nauta: 'nau', astra: 'ast', peri: 'cmt' };
+const HOME = { pulsar: 'acrecao', nauta: 'lunar', astra: 'lunar', peri: 'acrecao' };
 const FULL_SET = ['L1', 'L2', 'H', 'HF', 'HU', 'K', 'KD', 'SN', 'SF', 'SD', 'SU', 'JL', 'JK', 'JH', 'X',
   'LF', 'LU', 'LD', 'LB', 'HD', 'HB', 'KF', 'KU', 'KB', 'SB', 'JLD', 'JHD', 'JKD', 'JSD', 'JS', 'LC',
   'LF2', 'LD2', 'LU2', 'LB2', 'K2', 'KF2', 'KD2', 'KU2', 'KB2', 'LCF', 'LCD', 'LCU', 'LCB', 'KC', 'KCF', 'KCD', 'KCU', 'KCB'];
@@ -29,20 +30,20 @@ const ownerOf = f => NEW.find(id => new RegExp(`^src/(fighters|moves|fx|audio)/(
 const S = loadSim();
 
 // ---------------------------------------------------------------- elenco e seleção
-test('os cinco estão no fim de ROSTER_ORDER, nessa ordem, e têm cenário de casa', () => {
+test('os cinco estão juntos em ROSTER_ORDER, nessa ordem, antes das levas seguintes, e têm cenário de casa', () => {
   const R = vm.runInNewContext(`${read('src/ui/menus.js')}\n;${read('src/ui/select.js')}\n;({ ROSTER_ORDER, HOME_STAGE, RANDOM_CARD })`,
     { SCREENS: {}, Display: { W: 390, H: 844, portrait: true } });
-  // The Ocean Dawn e The Ember Crucible puseram cinco cada depois deles; as Mergies, mais cinco no fim (versão final).
+  // depois deles, nesta ordem, The Ocean Dawn, The Ember Crucible e as Mergies, cinco de cada; os lutadores de depois
+  // entram no fim ou ao lado de um parente (a Sigma ficou logo depois do Peri), sem abrir nenhum dos grupos
   const MERGIES = ['sanctum', 'magnus', 'dormam', 'samael', 'decker'];
   const OCEAN = ['alga', 'koi', 'crab', 'ipu', 'levi'];
   const CRUCIBLE = ['pirra', 'vitra', 'merc', 'kane', 'pavio'];
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-20, -15)], NEW);
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-15, -10)], OCEAN);
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-10, -5)], CRUCIBLE);
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-5)], MERGIES);
-  assert.equal(R.ROSTER_ORDER.length, 50, 'elenco de 50 (versão final)');
+  const groups = [['holy', ...NEW], OCEAN, CRUCIBLE, MERGIES], at = groups.map(g => R.ROSTER_ORDER.indexOf(g[0]));
+  groups.forEach((g, i) => assert.deepEqual([...R.ROSTER_ORDER.slice(at[i], at[i] + g.length)], g, `grupo de ${g[0]}`));
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'as levas na ordem em que saíram');
+  assert.ok(R.ROSTER_ORDER.length >= 50, 'o elenco não encolhe (eram 50 na versão final)');
   assert.equal(new Set(R.ROSTER_ORDER).size, R.ROSTER_ORDER.length, 'id repetido no elenco');
-  assert.equal(R.RANDOM_CARD, 50, 'o cartão aleatório vem depois dos 50');
+  assert.equal(R.RANDOM_CARD, R.ROSTER_ORDER.length, 'o cartão aleatório vem depois do último');
   for (const id of R.ROSTER_ORDER) assert.ok(S.CHARS[id], `${id} está no elenco mas não existe`);
   for (const id of NEW) assert.equal(R.HOME_STAGE[id], HOME[id], `cenário de casa de ${id}`);
 });
@@ -106,9 +107,9 @@ test('os arquivos de movimento só chamam a API do 4.5 com guarda (os testes com
 });
 
 // o dano total de cada supremo é o que o docs/COMBOS.md diz (§39 a §43), com o lutador no slot 0 e no slot 1
-// BlackHoly: 270 + mín(40; 0,4 × Massa) — com a Massa de começo de round (30), 282; Pulsara: 270 da cena + 24 da abertura;
+// Pulsara: 270 da cena + 24 da abertura;
 // Nauta: 280; Astra: 270 da cena + 30 da abertura; Peri: 270
-const SUPER_TOTAL = { holy: 282, pulsar: 294, nauta: 280, astra: 300, peri: 270 };
+const SUPER_TOTAL = { pulsar: 294, nauta: 280, astra: 300, peri: 270 };
 function superDamage(id, slot, prep) {
   const M = S.createMatch(slot ? { p1: 'storm', p2: id, seed: 3, skipIntro: true } : { p1: id, p2: 'storm', seed: 3, skipIntro: true });
   const A = M.fighters[slot], B = M.fighters[1 - slot];
@@ -127,7 +128,6 @@ function superDamage(id, slot, prep) {
 }
 test('o dano de cada supremo é o documentado, nos dois slots', () => {
   for (const id of NEW) for (const slot of [0, 1]) assert.equal(superDamage(id, slot), SUPER_TOTAL[id], `${id} no slot ${slot}`);
-  assert.equal(superDamage('holy', 0, A => { A.bhMass = 100; }), 310, 'BlackHoly com Massa 100: 270 + 40');
 });
 
 // ---------------------------------------------------------------- nomes globais
@@ -236,8 +236,8 @@ function stageContext() {
     const SFX = {};
     const Kairos = new Proxy({}, { get: () => () => {} });
     const Sound = { sfx() {}, ready: false };`;
-  const files = ['src/engine/math.js', 'src/engine/stage.js', 'src/audio/synth.js', 'src/audio/music.js', 'src/v4/phys.js', 'src/scene/biombo.js',
-    ...INDEX.filter(f => f.startsWith('src/stages/'))];
+  const files = ['src/engine/math.js', 'src/engine/stage.js', 'src/audio/synth.js', 'src/audio/music.js', 'src/v4/phys.js',
+    ...INDEX.filter(f => f.startsWith('src/scene/')), ...INDEX.filter(f => f.startsWith('src/stages/'))];
   const code = stub + files.map(f => `// ---- ${f}\n` + read(f)).join('\n;\n') +
     '\n;({ STAGES, STAGE_ORDER, SONGS, SFX, DT, AW: AcrecaoWorld, LW: LunarWorld, acrReset: acrWorldReset, lunReset: lunWorldReset })';
   return vm.runInContext(code, vm.createContext({ console, Math }), { filename: 'stages-bundle.js' });
@@ -245,8 +245,9 @@ function stageContext() {
 const ST = stageContext();
 
 test('os dois cenários estão no carrossel (11 cenários com os três da Ocean Dawn), com música própria e voz', () => {
-  // 13 desde as Mergies (santuario e lux)
-  assert.equal(ST.STAGE_ORDER.length, 13,`carrossel com ${ST.STAGE_ORDER.join(', ')}`);
+  // 13 antigos desde as Mergies (santuario e lux); os nascidos no Bastidor (F5 em diante: mercado, telhados) somam por cima
+  const bastidor = ST.STAGE_ORDER.filter(id => ST.STAGES[id].bastidor);
+  assert.equal(ST.STAGE_ORDER.length - bastidor.length, 13, `carrossel com ${ST.STAGE_ORDER.join(', ')}`);
   for (const id of ['acrecao', 'lunar']) {
     assert.ok(ST.STAGE_ORDER.includes(id), `${id} fora do carrossel`);
     const st = ST.STAGES[id];

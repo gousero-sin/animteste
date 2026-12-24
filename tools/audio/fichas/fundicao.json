@@ -1,0 +1,45 @@
+{
+  "id": "fundicao",
+  "nome": "Fundição a Vapor",
+  "music": {
+    "caption": "instrumental fighting game stage theme, industrial steampunk fighting theme, heavy anvil percussion, chugging cellos, brass stabs, mechanical rhythm, steam foundry, powerful, clean mix, loopable, no vocals",
+    "bpm": 130,
+    "keyscale": "E minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "fabrica",
+      "prompt": "industrial foundry ambience, steam engines pumping, gears turning, distant hammering on metal, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.55
+    }
+  ],
+  "events": [
+    {
+      "name": "vapor",
+      "prompt": "loud steam valve release hiss, no music",
+      "seconds": 4,
+      "every": [
+        9,
+        20
+      ],
+      "gain": 0.45
+    },
+    {
+      "name": "bigorna",
+      "prompt": "heavy hammer striking an anvil, metallic ring, no music",
+      "seconds": 3,
+      "every": [
+        12,
+        24
+      ],
+      "gain": 0.45
+    }
+  ]
+}

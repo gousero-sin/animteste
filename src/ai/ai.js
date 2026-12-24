@@ -190,6 +190,43 @@ function aiInput(AI, M) {
     const bits = aiStageRule(AI, M, F, O, dist, true);
     if (bits !== undefined) return bits;
   }
+  // elementos fixos do cenário (níveis 6 a 9): sai de baixo do lustre caindo, do barril aceso e do gêiser que avisa
+  if (M.fixS && cfg.iq) {
+    const bits = aiFixtureDodge(AI, M, F, O, dist);
+    if (bits !== undefined) return bits;
+    // e usa o canhão e a alavanca contra o rival quando a peça está entre os dois (src/engine/fixos-novos.js)
+    const use = aiFixtureUse(AI, M, F, O);
+    if (use !== undefined) return use;
+  }
+  // cordas, tirolesa e pêndulo (src/ai/ai-cordas.js): pendurada decide sempre; no chão, só nos níveis 6 a 9
+  if (M.crdS && typeof crdAi === 'function') {
+    const bits = crdAi(AI, M, F, O, dist);
+    if (bits !== undefined) return bits;
+  }
+  // plataformas e beirada (src/ai/ai-plataformas.js): pendurada decide sempre; subir, descer e fugir nos níveis 6 a 9
+  if (M.pltS && typeof pltAi === 'function') {
+    const bits = pltAi(AI, M, F, O, dist);
+    if (bits !== undefined) return bits;
+  }
+  // obstáculos e paredes com efeito (níveis 6 a 9, src/engine/obstaculos.js): passa pela barricada, se esconde atrás
+  // da coluna, sai de baixo dela tombando e sai da parede perigosa e do beiral rachado
+  if (M.obsS && cfg.iq && typeof obsAiStep === 'function') {
+    const bits = obsAiStep(AI, M, F, O, dist);
+    if (bits !== undefined) return bits;
+  }
+  // A segunda entrada de Mei vem durante o próprio preparo; a linha de Qiu é um aviso de chão.
+  if (F.char === "bianlian") {
+    if (F.st === "parried" && AI.blnLastParry !== F.aseq) {
+      AI.blnLastParry = F.aseq;
+      AI.blnParries = (AI.blnParries || 0) + 1;
+    }
+    const prep = travessiaAiPrep(AI, F, O, dist);
+    if (prep !== undefined) return prep;
+  }
+  if (O.char === "weiqi") {
+    const response = wqiAiRespond(AI, F, O);
+    if (response !== undefined) return response;
+  }
   if (AI.combo) return aiComboStep(AI, M, F, O);
   if (AI.plan.length) {
     const step = AI.plan[0];
@@ -232,6 +269,11 @@ function aiInput(AI, M) {
     if (bits !== undefined) return bits;
     const wary = aiGrabWary(AI, M, F, O, dist);
     if (wary !== undefined) return wary;
+    // itens do cenário (src/engine/itens.js, níveis 6 a 9 e só com itens ligados): pegar, usar, fugir e punir
+    if (M.itm && M.itm.on) {
+      const item = itmAi(AI, M, F, O, dist);
+      if (item !== undefined) return item;
+    }
   }
 
   // ---- mecânica própria: o lutador pode decidir antes do resto (undefined = segue o plano normal) ----
@@ -298,6 +340,18 @@ function aiInput(AI, M) {
     if (r < 0.55) { AI.blockUntil = M.frame + 16; return IN.BLOCK; }
     AI.plan = [{ bits: IN.UP | fwd, n: 3 }, { bits: fwd, n: 14 }, { bits: IN.KICK, n: 2 }];
     return 0;
+  }
+
+  // ---- poder 3D perto (src/matrix/mx-world.js): aparo no tempo, bloqueio ou saída para trás ----
+  if (mxAll(M).length) {
+    const near = mxDanger(M, F.slot);
+    if (near.d < 64 && R() < 0.05 + cfg.parry * 0.2) {
+      const r = R();
+      if (r < cfg.parry * 0.5) { AI.parryAt = M.frame + 1; return 0; }
+      if (r < 0.75) { AI.blockUntil = M.frame + 12; return IN.BLOCK; }
+      AI.plan = [{ bits: IN.DASH | (near.E.x >= F.x ? IN.LEFT : IN.RIGHT), n: 2 }, { bits: 0, n: 6 }];
+      return 0;
+    }
   }
 
   // ---- punição ----

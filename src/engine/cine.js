@@ -81,7 +81,7 @@ function cineStep(M) {
   if (c.f === S.final.f) {
     const h = Object.assign({}, HIT_DEFAULTS, { idx: 0, g: 0, akb: null, noScale: true }, S.final.hit);
     if (!h.akb) h.akb = h.kb;
-    setState(D, 'juggle'); D.y = Math.min(D.y, -2);
+    setState(D, 'juggle'); D.y = Math.min(D.y, pisoY(D) - 2);
     // o golpe final empurra para longe do atacante (pela posição, não pela face: há roteiros que terminam com o rival
     // atrás dele). Colados no mesmo x (o mergulho do Koi cai em cima do rival), a diferença é ruído de ponto flutuante
     // que muda de sinal conforme o slot; aí vale a face da cinemática. Sem direção o kb x sumia e o rival caía sobre ele
@@ -92,8 +92,8 @@ function cineStep(M) {
   }
   if (c.f >= c.len) {
     M.cine = null;
-    if (A.st === 'cine') { A.vx = 0; go(A, A.y < 0 ? 'air' : 'land', A.y < 0 ? 'fall' : 'land'); A.landLag = 14; }
-    if (D.st === 'cineVictim') { D.stunT = 30; go(D, 'juggle', 'airHit'); D.vy = -300; D.y = Math.min(D.y, -2); }
+    if (A.st === 'cine') { A.vx = 0; go(A, A.y < pisoY(A) ? 'air' : 'land', A.y < pisoY(A) ? 'fall' : 'land'); A.landLag = 14; }
+    if (D.st === 'cineVictim') { D.stunT = 30; go(D, 'juggle', 'airHit'); D.vy = -300; D.y = Math.min(D.y, pisoY(D) - 2); }
     emit(M, 'cineEnd', A, { target: D.slot });
   }
 }

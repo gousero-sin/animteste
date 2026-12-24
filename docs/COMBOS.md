@@ -20,12 +20,14 @@ a lista de verificação, com os comandos na ordem, e os problemas que já apare
   e só se **conectou** (acertou ou foi bloqueado). O combo fluido exige **acerto** (`confirmed`).
 - Níveis: leve (1) < chute (2) < pesado (3) < especial (4) < supremo (5). Um golpe que conectou
   emenda em outro de nível **igual ou maior**. Cada golpe sai **uma vez por sequência**.
+  Exceção no chão: **soco e chute emendam um no outro nas duas ordens** (chute › soco também), então
+  qualquer mistura de três toques de `J` e `L` que acerte fecha um combo fluido.
 - Os combos fluidos têm nível 0: terminam a sequência (só emendam no supremo, via `cancel: ['X']`).
 
 ### Fila de entrada
 - Os toques feitos desde o começo da sequência ficam numa fila (até 30 quadros) e são usados **na
   ordem em que vieram**. É isso que faz o 3º toque valer mesmo quando ele chega antes de o 2º golpe
-  conectar (o normal no ritmo humano). Detalhes em `src/engine/fighter.js` (`pressedAt`, `startMove`).
+  conectar (o normal no ritmo humano). Entre soco e chute sai sempre o toque mais antigo. Detalhes em `src/engine/fighter.js` (`pressedAt`, `startMove`).
 
 ### Sequências (a mesma entrada 3 vezes)
 Definidas em `src/moves/common.js` (`STRING_NEXT`, `STRING_FIN`):
@@ -282,7 +284,7 @@ Música: `SONGS.<id> = {...}` no mesmo arquivo (ver `src/audio/music.js`). Sem i
 Opcional: `wallEdge: false` no cenário tira o traço reto da face da parede (quando `wall` desenha a própria face).
 Os lutadores são quase pretos: a faixa onde eles ficam precisa de fundo claro ou médio. Cenário escuro só no alto da tela.
 Opcional: `skyStops: [[pos, [r, g, b]], ...]` dá mais tons ao céu; `ownSky: true` pula o céu padrão quando `art` já pinta a vista inteira.
-Fundo novo deve usar o motor Biombo (§4f): camada estática pintada a cada quadro custa caro na GPU.
+Fundo novo deve usar o motor Biombo (§4f): camada estática pintada a cada quadro custa caro na GPU. Cenário novo nasce no Bastidor (§4j).
 
 ## 4e. IA: estilos e níveis de 1 a 9
 
@@ -398,8 +400,8 @@ if (typeof defineMotion === 'function') defineMotion('<id>', {
   `land`, `dash`, `hitstun`, `block`, `air` (fora delas, o nome da animação). Valor: meia-vida em quadros.
 - As poses citadas no perfil (`air.*`, `loco.brake`, `idle.alert.pose`) e as animações `fid.*` são poses e `anims` normais
   do `CHAR_DEFS.<id>`. O gesto `fid.*` toca como camada aditiva sobre a guarda: anime a partir de `'ready'`.
-- Os `hooks` resolvem o que é próprio do lutador sem mexer no motor (a Nauta troca de corpo no `pre`, o BlackHoly puxa as
-  juntas para o núcleo no `skel`, a Pulsara segura a cabeça na pirueta no `post`).
+- Os `hooks` resolvem o que é próprio do lutador sem mexer no motor (a Nauta troca de corpo no `pre`, a
+  Pulsara segura a cabeça na pirueta no `post`).
 
 **Garantias** (testadas em `tests/motor45.test.mjs` e `tests/motor45-regressoes.test.mjs`, este medindo o esqueleto
 desenhado no mundo, `view.S`, quadro a quadro):
@@ -490,6 +492,646 @@ Camada gráfica comum dos cenários do mar. Só apresentação: nenhum dos três
   para o elenco inteiro sem editar lutador.
 - Capturas e custo: `tools/scenarios-espelho.mjs` (`espelho`, `espelhoRelogio`, `espelhoMolhado`, `espelhoFilme`,
   `espelhoMare`; rodado direto mede com Chromium + Metal). Testes: `tests/espelho.test.mjs`.
+
+## 4j. Motor de cenários 2.0 "Bastidor" (`src/engine/bastidor.js`, `src/scene/bastidor-view.js`, `src/audio/stage-audio.js`)
+
+Cenário novo vira ficha de dados; cenário antigo ganha blocos novos sem reescrever a arte. Duas metades, como as regras de palco:
+a que muda a luta fica na simulação (os testes carregam a simulação sem os arquivos de cenário), o resto é vista.
+
+**Simulação** — `src/palco/<id>.js` (carrega depois de `src/engine/sim.js`, que define `ARENA`, e das regras de palco):
+```js
+definePalco({ id: 'mercado',
+  propsMode: 'replace',          // padrão em cenário novo; 'append' (padrão em cenário antigo) soma ao STAGE_PROPS de antes
+  props: [{ kind, name, w, h, metal, mat: 'metal|stone|wood|ceramic|crystal', mass, dmg, hp, use: 'throw|swing|shield|trap' }],
+  zones: [{ kind: 'hazard|ledge|water|fixture', x0, x1, ...números/textos }],
+});
+palcoOf(id); palZonesAt(id, x, kind)   // leitura para regras, itens e elementos fixos
+```
+O catálogo precisa de ao menos um prop metálico (Magnus). `use` decide o item na mão (§4k); armadilha leva `trap: 'boom' | 'fire'` (padrão `boom`). As zonas viram elementos fixos (abaixo) pelo `type` ou pelo `name`.
+
+**Vista** — `src/stages/<id>.js`:
+```js
+defineStage2({ id, name, glyph, sky, ink,               // obrigatórios
+  layers: [{ p: 0..1, key, box: [x, y, w, h], paint(ctx) | img: 'assets/...png', soft, haze, alpha, op, res, live }],
+  // alpha: número ou fn(time, st); live(ctx, f, time, st, cam, V): o que se move NESSA profundidade (engrenagem atrás da coluna)
+  art(ctx, cam, V, time, st) {},                         // o que se move, por cima das camadas
+  walls: { mat: 'plain' | material da WALL_LIB, edge: false, ...opções do material } | { art: fn },
+  audio: { music, intense, musicGain, ambience: [{ src, gain }], events: [{ src: [...], every: [mín, máx], gain }] },
+  weather, wind, floor, front, step, onEvent, reset, rule, skyStops, ownSky,   // iguais ao defineStage (§4d)
+});
+extendStage('temple', { walls: {...}, audio: {...} });   // cenário antigo: só walls e audio
+defineWallMat('pedra', (ctx, s, x0, time, ink, o) => {}); // material novo para a biblioteca de paredes
+```
+- Camadas vão de longe para perto (ordenadas por `p`) e cada uma é uma folha do Biombo com chave `<id>:<key>` (regras do §4f).
+  Camada `img` só é pintada depois que a imagem chega (senão a folha ficaria vazia).
+- Ficha errada falha no carregamento com mensagem `Bastidor: cenário "<id>": ...` (campo desconhecido, `props` na vista, camada sem `paint` nem `img`, material inexistente).
+
+**Áudio gravado** (`StageAudio`): Web Audio com buffers decodificados, loop exato no fim gravado (`meta.frames`) e volume em rampa.
+O arquivo é Ogg Opus em base64 dentro de um script (`<nome>.ogg.js` → `StageAudioData.add`), carregado por `<script>` sob demanda,
+porque por `file://` o Web Audio não lê arquivo. Ficam decodificados só o cenário atual e o anterior. A `Music`
+chama `StageAudio.start/stop/duck/update`, então nenhuma tela muda. Opção **Estilo da música**: Gravada (`auto`: tema gravado
+onde houver, senão o sintetizado), Sintetizada (`synth`), Phonk. A ambiência toca em todos os estilos e segue o volume dos
+efeitos; o tema segue o da música; tema tenso entra em cruzamento de 1,6 s com a vida baixa (`Music.intensity` 2).
+Arquivo que não carrega vira aviso único e a música volta para a síntese. Formato: Opus (medido no Safari 27 e no Chromium: comprimento exato; o AAC sobra 752 amostras e o loop pula), em
+`assets/audio/<id>/`; a ficha cita `tema.ogg` e o jogo carrega `tema.ogg.js`. Gerado por `tools/audio/` (ver `tools/audio/LEIA.md`).
+
+Testes: `tests/bastidor.test.mjs` (impressão digital igual com e sem o Bastidor, catálogo novo e `append`, zonas, fichas erradas,
+camadas, paredes, `extendStage`, fades, tema tenso, sons esparsos, arquivo quebrado e a `Music`).
+
+**Elementos fixos** (simulação em `src/engine/fixos.js`, prefixo `fix`; desenho e efeitos em `src/fx/fixos.js`; sons em
+`src/audio/sfx-fixos.js`). Vêm das zonas `fixture` do `definePalco`, com `type` e `look`:
+- `lustre` (looks `sino`, `candelabro`, `lustre-cristal`, `braseiro`): pendurado a `h` do chão sobre `x0..x1`; cada quique na parede
+  `side` o balança (`fixShake`); no `need`-ésimo (padrão 2) cai (`fixDrop`) e acerta quem está embaixo no chão (40, lança). Volta
+  a ficar pendurado depois de 25 s.
+- `barril` (`barril-polvora`, `barril-oleo`, `botijao`): no centro de `x0..x1`; golpe ativo, item arremessado ou projétil acende o
+  pavio (`fixFuse`, 0,7 s) e ele explode (`fixBoom`): raio 190, dano 34, lança para longe. Volta depois de 20 s.
+- `geiser` (`geiser-lava`, `geiser-agua`, `jato-plasma`, `fenda`, `jato-gas`): primeira erupção em `first`, depois a cada `every`
+  quadros, com aviso 1,6 s antes (`fixWarn`); quem está no chão em cima é lançado uma vez por erupção (16).
+- Regras comuns (as das regras de palco): dano fixo com piso de 1 de vida, nunca mexe em quem está em combo, agarrado, em
+  cinemática ou invulnerável; quem defende só é empurrado. Só rodam com `opts.fixtures` (o jogo liga com a chave **Regras de
+  palco**; `?fixos=0|1` força). Sem a opção a luta é idêntica à de antes. Estado em `M.fixS` (só números e textos, para o replay).
+- IA de nível 6+ (`aiFixtureDodge`): perto da hora, decide uma vez por perigo pela inteligência e sai da área.
+- Cenários antigos com elemento fixo (`src/palco/fixos-antigos.js`): sino no Templo, candelabro no Santuário, lustre de cristal na
+  Cobertura Lux, braseiro na Necrópole; barril de pólvora no Convés, de óleo no Quebra-Mar, botijão no Beco; gêiser de lava na
+  Arena de Lava, de água no Recife, jato de plasma no Disco de Acreção, fenda no Abismo, jato de gás no Mar da Serenidade.
+- Cenários novos do Bastidor declaram a zona pelo `name` e `FIX_BY_NAME` traduz (`type` explícito sempre vence):
+  - `brasa` (`fogareiro`, Mercado): quem cai derrubado em cima queima (6), com espera de 5 s (`fixBurn`).
+  - `liso` (`oleo`, `poca`, `telhasSoltas`): golpe ou defesa em quem está no chão da zona empurra `1 + slip` vezes mais
+    longe (`slip`, ou `slide`/100; teto 0,9) (`fixSlip`).
+  - `varal` (Mercado): quem é lançado acima de `reach` bate nas lanternas (4) (`fixLantern`).
+  - `gongo` (Telhados): corpo arremessado passando ou golpe forte perto toca; quem está no raio é empurrado para longe,
+    sem dano; espera de 4 s (`fixGong`).
+  - `geiser` com `period` (`vapor`, Fundição): segue o relógio da partida (`M.frame`), o mesmo da vista: aviso em
+    `[0, warn)` depois de `offset`, sopro em `[warn, warn + on)`; dano `dmg`, sobe com `lift`.
+  - `cadinho` (Fundição): `hits` golpes, itens arremessados ou corpos lançados no cadinho pendurado o tombam (`fixRattle`,
+    `fixSpill`); a poça queima e faz pular quem pisa (6 a cada 0,75 s) por 3 s; uma vez por round (`fixScald`, `fixCool`).
+  - `fonte` (`barraca`, `mastro`, `colmo`): golpe ou item arremessado nela solta o prop `spawn`/`drop` no chão, um de
+    cada vez, com espera de 10 s; pode passar em um do limite de props (`fixRelease`).
+  - O desenho desses fica com o próprio cenário (cada `onEvent` trata os `fix*`); `src/fx/fixos.js` só põe partícula, tremor e som.
+- Fichas `src/palco/*.js` carregam depois de `src/engine/sim.js` (que define `ARENA`) e das regras de palco.
+
+**Cenários novos** (fichas de design em `docs/cenarios-update/fichas/`; simulação em `src/palco/<id>.js`, vista em
+`src/stages/<id>*.js`): **Mercado Noturno** (`mercado`, 市: lanternas no varal, fogareiro, óleo, barraca; parede de tijolo
+cinza), **Telhados da Cidade Proibida** (`telhados`, 瓦: gongo, telhas soltas, mastro; crepúsculo que anda com o round;
+parede de telha), **Bambuzal sob Chuva** (`bambuzal`, 竹: poças, colmos que se cortam; parede de bambu) e **Fundição a
+Vapor** (`fundicao`, 鑄: grades de vapor em ciclo, cadinho pendurado; parede de metal enferrujado). Testes:
+`tests/{mercado,telhados,bambuzal,fundicao}.test.mjs`; capturas `node tools/shot.mjs fixosNovos:<id> out/x.png --cols 4`.
+
+**Elementos fixos novos, fase 1** (simulação em `src/engine/fixos-novos.js`, prefixo `fxn`; zonas em `src/palco/fixos-novos.js`
+por `fxnZonas(id, zonas)`, registro à parte do `definePalco`; vista 2D em `src/fx/fixos-novos.js`; 3D em `src/fx/relevo-fixos.js`
+com os modelos de `tools/relevo/pecas/fixos.py`; sons em `src/audio/sfx-fixos-novos.js`). Mesmas regras dos antigos: aviso antes
+de todo perigo, dano pequeno com piso de 1 de vida, ninguém em `FIX_SKIP` é tocado, os dois lados iguais, só com as **Regras de
+palco**, estado em `M.fixS`.
+
+| Tipo | Cenário | Como funciona |
+|---|---|---|
+| `raio` (para-raios) | Tempestade | A cada 12 s (primeiro aos 10 s), 100 quadros de aviso (anel no chão, ponta acesa) e o raio: 10 de dano e lançamento em 150 de raio; quem segura item de metal é puxado de 480. |
+| `vento` (biruta) | Tempestade | Rajada de 2,5 s a cada 10 s (primeira aos 7 s), alternando o lado: empurra lutador solto (chão 150, ar 270 por s), projétil e item. |
+| `canhao` | Convés | Golpe forte, item ou projétil acende o pavio (40 quadros); a bala corre na horizontal e acerta os dois lados (16, lançamento); acende barris no caminho; recarga 15 s. |
+| `portal` | Abismo, Acreção | Entrar correndo (330 por s ou mais) sai na outra boca, mesmo sentido; projéteis e itens passam uma vez. |
+| `espelho` (espelho/cristal) | Lux, Santuário, Abismo | Rebate projétil comum (troca o dono) e item arremessado; racha em 3, se refaz em 25 s. |
+| `areia` | Necrópole | Parado afunda (até 90 quadros), anda a 60 % e pula baixo; pular sai. |
+| `gravidade` | Lunar, Acreção | Metade da gravidade para quem está no ar por vontade própria (e itens); malabarismo não muda (FIX_SKIP). |
+| `gelo` | Templo | A velocidade persegue a do passo com aderência 0,07: anda e freia escorregando. |
+| `esteira` | Fundição | Leva quem está no chão a 120 por s; golpear o motor inverte. |
+| `alavanca` | Fundição, Lux, Quebra-Mar | Golpe liga/desliga o alvo: vapor da grade (`dis`), lustre (cai) ou comporta (abre). |
+| `comporta` | Quebra-Mar | Aberta pela alavanca: 54 quadros de bolhas, jato de 36 quadros (10, lançamento alto). |
+
+IA de nível 6 a 9: sai da faixa do raio e da comporta, pula a bala do canhão, sai da areia, e usa o canhão e a alavanca quando o rival
+está na mira (`aiFixtureUse`). Testes: `tests/fixos-novos.test.mjs` (simulação, IA, determinismo) e `tests/relevo-fixos.test.mjs`
+(3D seguindo uma luta, orçamento); capturas `node tools/shot.mjs fase1:<id> out/fase1/<id>.png --cols 3`.
+
+**Obstáculos sólidos e paredes que mudam a luta, fase 3** (simulação em `src/engine/obstaculos.js`, prefixo `obs`; zonas e
+paredes em `src/palco/obstaculos.js` por `obsZonas(id, zonas)` e `obsParedes(id, {left, right})`; ganchos em `stepMatch`:
+`obsStep` logo depois do `solidPush` e `obsSettle` no fim do quadro, `obsInit` no início do round; vista 2D em
+`src/fx/obstaculos.js`; 3D em `src/fx/relevo-obstaculos.js` com os modelos de `tools/relevo/pecas/obstaculos.py`; sons em
+`src/audio/sfx-obstaculos.js`). Só com as **Regras de palco**, estado em `M.obsS` (números e textos), dano com piso de 1 de
+vida, os dois lados iguais. O corpo sólido empurra todo mundo menos quem está agarrado ou em cinemática (`grabbed`, `cine`,
+`cineVictim`), e o efeito de parede não pega quem saiu de agarrão ou supremo até pousar. Ninguém termina o quadro dentro
+de um sólido (o lado vem da posição do quadro anterior; perto da parede, o empurrão vira para o outro lado), e a peça
+quebrada só se refaz com o lugar livre.
+
+| Peça | Cenário (x) | Como funciona |
+|---|---|---|
+| Barricada (70 × 130) | Beco (400), Mercado (−400), Quebra-Mar (−690) | Segura quem anda e o empurrão; pulo passa por cima. Projétil comum e item arremessado batem nela. Golpe ativo (uma vez por golpe), projétil, item ou corpo quicando contam: quebra no 3º e solta o item do cenário (caixote, boia). Remonta em 15 s. |
+| Coluna (56 × 400) | Necrópole (−380, obelisco), Santuário (370), Templo (400) | Fica um passo atrás da faixa: quem anda passa na frente, quem está no ar bate. Segura todo projétil. Quique como na parede (vale o `wb`), e no ar dá para agarrar e pular dela dos dois lados. Racha no 2º quique e tomba no 4º para o lado do corpo: 36 quadros de queda com faixa de aviso, depois 10 de dano e lançamento para quem está solto no chão nos 340 da queda (defendendo, só é empurrado). Reerguida em 20 s. |
+| Muro baixo | Templo (−640, mureta), Recife (−440, rocha) | Segura quem anda e o projétil abaixo do topo (70 e 64); quem pula e o projétil alto passam. |
+| Parede elástica | Bambuzal (as duas) | Quique sai com vx × 1,55 e vy × 1,3; o pulo na parede com vx × 1,2 e vy × 1,12. |
+| Parede que rasga | Mercado (direita), Telhados (esquerda) | Biombo de papel: rasga no 2º quique (estado 1) e no 4º (estado 2); rasgada não devolve, o corpo para e cai junto dela. |
+| Parede perigosa | Lava (as duas, brasa), Beco e Tempestade (direita, cerca elétrica) | Quique tira 5; agarrado nela por 24 quadros queima 3 e solta (espera 60). |
+| Ring out | Quebra-Mar (esquerda, mar), Telhados (direita, beiral) | O parapeito/beiral aguenta 2 quiques (racha, e a parede do cenário racha junto); vencido, o próximo joga para fora: 40 de dano, volta caindo no cais (x = ±300) ou subindo pela beirada, invulnerável até pousar e mais 20 quadros; recarga 5 s. No Quebra-Mar com a Arrebentação, com a onda recuando ou passando, o mar leva mesmo com o parapeito inteiro. |
+
+IA de nível 6 a 9 (`obsAiStep`, chamada em `src/ai/ai.js` só com `M.obsS`): sai de baixo da coluna tombando, passa para trás da
+coluna quando vem projétil, pula a barricada ou chega junto e quebra com o pesado, e sai da parede perigosa e do beiral
+rachado (por cima do rival se ele fecha o caminho). Testes: `tests/obstaculos.test.mjs` (zonas, luta igual sem a chave e sem
+os arquivos, cada peça e parede, piso de vida, combo intocado, slots espelhados, determinismo, IA); capturas
+`node tools/shot.mjs fase3:<id> out/fase3/<id>.png --cols 3`. Fosso e água funda (§2.7) ficaram para depois.
+
+**Cordas, tirolesa e pêndulos, fase 2** (simulação em `src/engine/cordas.js`, prefixo `crd`; zonas em `src/palco/cordas.js`
+por `crdZonas(id, zonas)`; entra embrulhando `fixturesInit` e `fixturesStep`, então roda no fim do quadro, depois dos elementos
+fixos; vista 2D em `src/fx/cordas.js`; 3D em `src/fx/relevo-cordas.js` com os modelos de `tools/relevo/pecas/cordas.py`; sons
+em `src/audio/sfx-cordas.js`; IA em `src/ai/ai-cordas.js`). Só com as **Regras de palco**, estado em `M.crdS` (números e
+textos), dano com piso de 1 de vida, nada mexe em quem está em combo, agarrado ou em cinemática, os dois lados iguais.
+A corda e o peso são pêndulos só de números (g = 2000; a corda segurada usa o comprimento até a mão, a solta 2/3 dele).
+
+| Comando | Teclado / controle | Toque |
+|---|---|---|
+| Agarrar a corda ou o cabo | No ar (pulo ou dash no ar), segurar ↑ (ou pulo) com as mãos encostando nela (raio 36, a 70 ou mais da âncora) | Segurar PULAR no ar perto dela |
+| Balançar | ← / → (a força vale na direção do arco) | Direcional |
+| Escorregar | ↓ (180 por segundo; na ponta solta) | Direcional para baixo |
+| Saltar | ↑ ou pulo depois de 6 quadros pendurado: sai com a velocidade do balanço, mais 62% do pulo do lutador e um empurrão para o lado apertado | PULAR |
+| Golpe | Qualquer golpe aéreo: solta e já sai golpeando (não há golpe novo de corda) | Botões de golpe |
+
+| Peça | Cenário (x) | Como funciona |
+|---|---|---|
+| Corda pendurada | Convés (−560, cordame do moitão), Bambuzal (420, cipó), Fundição (40, corrente do guindaste) | Âncora no alto (y −720/−740), 460 a 480 de comprimento. Pendurado, o lutador segue a pega (pés 204 × escala abaixo da mão); a parede segura o balanço. Levar golpe, ser agarrado ou entrar em cinemática solta (a corda leva o tranco do golpe). Pendurado 300 quadros (5 s), a mão cansa e solta. Sem reagarrar por 24 quadros. Ângulo até 66°, velocidade de saída até 1150. |
+| Corda que rompe | Abismo (180, presa numa rocha flutuante) | Igual à corda, mas arrebenta 150 quadros (2,5 s) depois de agarrada ou com um golpe forte nela, e quem está pendurado cai junto. Volta em 600 quadros (10 s). |
+| Tirolesa | Mercado (varal do sobrado em −940, altura 560, até a estaca em 280), Telhados (cabo do beiral em 940 até −280) | O guidão corre 40 abaixo do cabo. Entra a 220 (ou com o embalo do pulo), acelera com 2000 × inclinação menos 80 de atrito, até 950. No batente (altura 220) ou com os pés no chão, solta com o embalo e um pulinho de 300. ↓ larga, o pulo salta (50% do pulo), o golpe sai como golpe aéreo e o que ele acertar nos 26 quadros seguintes vai com o **dobro do empurrão** (até 1800). |
+| Peso no pêndulo | Convés (330, âncora, raio 54), Fundição (−600, gancho da ponte rolante), Templo (−560, sino do pórtico) | Parado, o peso fica na altura do peito (ao alcance do golpe em pé, por baixo de quem pula). Golpe no peso dá 460 (fraco) ou 880 (forte: golpe grande, de parada 7 ou mais, ou de 14 de dano ou mais), item arremessado 670, projétil 590, no sentido de quem bateu (espera de 18 quadros entre batidas). Passando a 400 ou mais, acerta quem estiver no arco (os dois lados, quem bateu também): 8 de dano × velocidade/700 (até 12), lançamento 460 × o mesmo fator para o lado do balanço, 26 de atordoamento; o peso perde 45% da velocidade. Defendendo, só 2 de arranhão e 70 de empurrão. Espera de 40 quadros por lutador. |
+
+IA: pendurada, qualquer nível solta a mão do ↑ que a levou e salta depois de um tempo; nos níveis 6 a 9 escolhe entre atacar
+por cima (embala para o rival e solta com golpe, ↓ + chute quando ele está embaixo) e fugir (embala para longe e salta), e na
+tirolesa chuta quem está no caminho. No chão, nos níveis 6 a 9: roda o peso adiante (sem golpes) e, se ele vai chegar nela,
+pula na hora certa (chegando entre 15 e 24 quadros) e fica sem dash nem golpe no ar até ele passar, espera parada (sem começar
+golpe longo) ou defende; golpeia o peso parado entre ela e o rival com o rival no arco e recua; agarra a corda com o rival
+perto (fugir ou cair por cima) e pega a tirolesa com o rival lá embaixo. Testes: `tests/cordas.test.mjs` (zonas, luta igual
+sem a chave e sem os arquivos, agarrar dos dois lados, balanço, salto com impulso, ↓, golpe solta, golpe aéreo saindo, cansaço,
+corda que rompe, tirolesa e chute dobrado, peso acertando os dois lados, piso de vida, combo intocado, defesa, IA); capturas
+`node tools/shot.mjs fase2:<id> out/fase2/<id>.png --cols 3` (`tools/scenarios-fase2.mjs`).
+
+
+**Editor de cenário** (`?editor=cenario[&stage=<id>]`, `src/ui/editor-cenario.js`): abre uma luta de treino parada com um painel
+(Esc esconde). Ajusta ao vivo `p` e `alpha` das camadas do Bastidor, troca o material da parede, cria e arrasta zonas no chão
+(borda ou corpo; cópia local, a luta não muda), mostra o catálogo de props com miniatura, mistura o áudio gravado (ganhos, tocar
+um evento, forçar o tema tenso) e exporta o trecho da ficha para colar em `src/stages/<id>.js` e `src/palco/<id>.js`.
+
+Testes: `tests/fixos.test.mjs` (zonas dos 12 cenários antigos e dos 4 novos, luta igual sem a opção e sem os arquivos, cada
+tipo, piso de vida, combo intocado, dica e esquiva da IA, vapor no relógio da vista, determinismo e cópia do estado).
+
+### Paredes vivas
+
+**O que é.** As paredes do fim da arena deixaram de ser um retângulo pintado. Cada uma é um **material** da biblioteca
+(`WALL_LIB`, registrado com `defineWallMat`) com profundidade: face, face de dentro recuando para o fundo (espessura
+`T`, projeção oblíqua como a do chão), sombra no chão, luz de recorte, textura e traço de nanquim. A paleta sai da tinta
+e do céu do cenário (`tone` misturado à tinta por `blend`) ou da opção `color`. Tudo é pintado **uma vez** em folhas do
+Biombo; o quadro só copia folhas.
+
+**Arquivos.**
+- `src/scene/paredes.js`: o motor (`Paredes`, `defineParede`, ajudantes `par*`: rachadura, buraco com cratera, entulho,
+  lascas, sombra, aguada).
+- `src/scene/paredes-mats.js`: `stone` (blocos aparelhados, `snow`), `rock` (rocha bruta em estratos, `wet`, `glow`
+  com veios acesos), `brick` (`bw`, `bh`), `tile` (telhas vidradas em escama penduradas).
+- `src/scene/paredes-mats2.js`: `wood` (tábuas em pé, vigas, poste, rodapé de pedra; `lacquer`, `plinth`,
+  `planks: 'h'` para tábuas deitadas), `bamboo`, `metal` (chapas rebitadas, `rust`), `glass` (caixilho, `frame`),
+  `paper` (shōji; `frame`, `seal`, `leaves`).
+- `src/stages/palco-paredes.js`: os 13 cenários antigos (`PAREDES_PALCO` + `extendStage`).
+- `plain` continua existindo (a de antes).
+
+**Três estados.** `inteira (0) → rachada (1) → muito rachada (2)`. O dano acumula por lado; passa de estado em
+`PAR_LIMIT = [1, 2.4]`. Cada estado é uma folha própria do Biombo (`parede:<cenário>:<material>:<opções>:<e|d>:base`,
+`:alto`, `:d1`, `:d2`, `:glow`), **sem `time` dentro**: a chave é o que muda. A folha do estado seguinte é pré-pintada
+invisível (`alpha 0`) para a troca não custar no quadro do baque; ao chegar em 2 a folha `:d1` sai da memória.
+As marcas de golpe (estrela, rasgo, mossa, teia, lasca; até 14 por parede, as mais velhas saem) e o estado ficam até o
+fim do round; `roundStart` e `reset` do cenário zeram.
+
+**De onde vem o dano (eventos da simulação, lidos na apresentação).** O Bastidor encadeia `Paredes.onEvent/step/reset`
+depois dos ganchos do próprio cenário (`basLive`; estender de novo troca, não empilha).
+
+| evento | efeito |
+|---|---|
+| `wallBounce` (lutador; projétil com `ptype` é ignorado) | força da velocidade de volta (`vin = |vx|/0.42`, k = vin/1300 em 0.5..1.5): dano `0.5 + 0.5k`, marca, lascas e som. Um baque forte já racha |
+| `hit` com o alvo colado na parede | golpe pesado (`big ≥ 1` ou `dmg ≥ 10`): `0.06 + 0.1·big + 0.004·dmg`; KO: 1.1 + tremor, brilho e pó |
+| `cineHit` / `cineFinal` colados na parede | 0.18 / 1.1 + reação |
+| `superFlash`, `roundKO` | tremor da parede, brilho aditivo na borda e pó caindo do alto (as duas paredes) |
+| `koLand` colado na parede | poeira no pé |
+
+**Partículas por material.** `burst(x, y, dir, k, K, side)` de cada material, com `Particles` (DUST, DEBRIS, SPARK, GLOW,
+SHARD, STREAK, EMBER) e, quando faz sentido, `Kairos.debris` (rock, plank, shard). Pedra e rocha soltam lasca e pó;
+madeira e bambu, farpa; metal, faísca e brilho; vidro, caco; papel, flocos; telha, caco vidrado; lava, brasa.
+Som do estado novo (`sound`) e do baque (`hitSound`), todos já existentes em `sfx-props.js`.
+
+**Modo keep (parede própria mantida).** `extendStage(id, { walls: { mat, keep: true, ... } })` mantém a arte do
+cenário e põe por cima só o dano (recortado à face, sem pintar ar), as marcas, o tremor (a arte própria treme junto) e o
+brilho. O traço padrão da face continua o do cenário.
+
+**Ficha de material** (`defineParede(nome, ficha)`; obrigatórios `tone`, `paint`, `damage`, `mark`):
+`tone` [r,g,b], `blend` (quanto da tinta do cenário entra), `T` (espessura, padrão 30), `opts` (opções próprias
+aceitas), `palette(P, st, o)`, `layout(K)` (sorteio com `K.rr(tag)`), `paint(c, K)`, `damage(c, K, n)`,
+`mark(rr, u, y, k, K)`, `burst(x, y, dir, k, K, side)`, `glow(c, K)` (folha acesa que pulsa, só com `o.glow`), `sound`, `hitSound`.
+Opções comuns a todos: `mat, keep, edge, crack (false = não racha), debris, particles, dust, sides (1 ou -1: só um
+lado vivo), color, rim, blend, res`. Opção desconhecida gera `console.warn`; material inexistente gera erro.
+
+**Os 13 cenários.**
+
+| cenário | parede | por quê |
+|---|---|---|
+| temple | `stone` + neve | parede padrão trocada por blocos aparelhados com neve nas juntas |
+| storm | `rock` molhada | rocha bruta com escorridos |
+| lava | `rock` escura com veios acesos (`glow`) | os veios pulsam na folha `:glow`; brasa no baque |
+| beco | `brick` keep (44×20, casando com os tijolos do beco) | o beco já solta tijolo e entulho: sem partículas próprias |
+| lunar | `rock` keep cinza | regolito; sem partículas (o cenário tem as dele) |
+| recife | `wood` keep, `planks: 'h'` | casco de tábuas deitadas |
+| quebramar | `stone` keep, `sides: 1` | só o farol racha; à esquerda são tetrápodes |
+| santuario | `wood` keep laca escura | |
+| lux | `stone` keep mármore negro | |
+| necropole | `stone` keep, `crack: false` | já tem rachaduras acesas próprias que crescem com o baque: aqui só tremor, brilho e pó |
+| acrecao | `metal` keep, `crack: false` | idem |
+| conves | **fora** | a "parede" é cordame e amurada, que racham pela regra Balanço (simulação, `pvvList`); rachadura só de vista brigaria com a da regra |
+| abismo | **fora** | o pilar é feito de blocos soltos que a física de apresentação empurra e gira (`abismoPillarHit`); uma folha parada descolaria dos blocos |
+
+**Custo** (Chromium com Metal, M1 Pro, 1920×1080, `node tools/paredes-perf.mjs`): `drawWalls` 0,10–0,12 ms por
+quadro em média com paredes novas (p95 0,2 ms; antes 0,04–0,06 ms), 0,08–0,10 ms nas de keep. Picos: a primeira
+pintura das folhas (3–7 ms, uma vez por round/cenário) e a pré-pintura da folha seguinte no baque que muda de estado
+(~1,3 ms, uma vez). Memória: ~15 MB por cenário em luta (a escala pedida ao Biombo tem teto de 2,4 px por unidade; a
+metade de cima da parede, que some em aguada, vai em meia resolução).
+
+**Como ver.**
+- `node --test tests/paredes.test.mjs` (impressão digital igual com e sem; estados sobem e zeram; materiais; 13 cenários).
+- `node tools/shot.mjs paredesMat out/paredes/materiais.png --cols 6 --scale 0.35` (9 materiais × 3 estados).
+- `node tools/shot.mjs "paredesTour:0:<ids>:1" out/paredes/antes-depois.png --cols 6 --scale 0.3`.
+- `node tools/shot.mjs "paredesZoom:<ids>:1,2:1.3:1" out/paredes/palcos-dano.png --cols 6 --scale 0.3`.
+- `node tools/shot.mjs paredesLuta:temple out/paredes/luta-templo.png --cols 4 --scale 0.45` (quiques de verdade + supremo).
+- Prévia de um material num cenário qualquer: `Paredes.preview('temple', 'glass')`; `Paredes.preview(null)` volta.
+
+## 4k. Itens do cenário (`src/engine/itens.js`, desenho em `src/fx/props.js`)
+
+Qualquer lutador pega um prop caído perto do pé e o usa conforme o `use` do catálogo (`STAGE_PROPS` em `src/engine/props.js`,
+ou `props` de uma ficha `definePalco`). Fica todo na simulação, com o prefixo `itm`. O estado mora em `M.itm` e nos campos
+`itm*` de cada prop, só números e textos, então o replay (structuredClone) copia tudo.
+
+### Comando
+
+| Ação | Teclado, 1 jogador | Teclado, versus (A / B) | Controle | Toque |
+|---|---|---|---|---|
+| Pegar o prop do pé / soltar o item | ↓ + Defesa (S ou ↓, com R, U ou Espaço) | S + R / ↓ + U | baixo + R1 ou L2 (RB ou LT) | botão de contexto **PEGAR** / **SOLTAR** |
+| Usar o item | Pesado (G ou K) | G / K | △ (Y) | PESADO |
+| Variante forte (golpe forte ou arremesso por cima) | ↑ + Pesado | W + G / ↑ + K | cima + △ (Y) | alavanca para cima + PESADO |
+
+- Os dois seguros, com um deles apertado nos últimos 4 quadros. Sem prop no pé, ↓ + Defesa continua sendo a defesa de
+  sempre, inclusive a guarda agachada contra o Monge da Gravidade. Nenhum golpe de lutador usa os dois juntos.
+- Só pega no chão (neutro, andando, correndo, freando, aterrissando ou defendendo). O rival precisa estar a 150 px ou mais.
+  O prop precisa estar parado no chão, a até 46 px + meia largura dele do pé. Com dois props, pega o mais perto.
+- Se um projétil ou prop arremessado pelo rival estiver a menos de 320 px, ↓ + Defesa defende em vez de pegar.
+- Com item na mão, só o Pesado muda. Leve, chute, especial, supremo, pulo e dash continuam sendo do lutador. Com o escudo,
+  nem o Pesado muda (o escudo é passivo).
+- **Toque:** o botão PEGAR fica escondido e só aparece com um prop no pé; com o item na mão, ele vira SOLTAR. O botão manda ↓ + Defesa no mesmo quadro.
+  Ele fica junto do BLOQUEAR, menor que os botões de golpe. `itmTouchLabel(M, slot)` devolve o rótulo ou `null`.
+
+### Usos (`use` do catálogo)
+
+| `use` | O que faz | Números |
+|---|---|---|
+| `throw` | Arremessa com o mesmo voo e o mesmo contato dos props lançados (`propLaunch`), marcado com `itm`. Pesado sai reto; ↑ + Pesado sai em arco. Quebra no acerto ou ao bater no chão. | Dano fixo = dano do prop + 14. Uso único. |
+| `swing` | Golpe com o item na mão: alcance maior que o dos golpes normais e dano fixo, sem escala de combo. Pesado é rápido; ↑ + Pesado é forte e empurra mais. Quebra no último golpe. | Pesado: 22 quadros, ativo do 7 ao 10, 1,5 × dano do prop. ↑ + Pesado: 30 quadros, ativo do 11 ao 14, 1,9 ×. Alcance 170 + 0,8 × altura do prop. Usos: 3 a 5 (2 + vida + metal). |
+| `shield` | Passivo. Defender com ele na mão tira o raspão e 70% do desgaste de estamina, empurra menos e não quebra a guarda. Cada defesa gasta um uso e o dano dela sai da reserva. | Reserva 90 + 40 × vida + 30 se metal. Usos: 3 a 5. |
+| `trap` | Pesado arma o item no chão à frente. Ele detona quando um golpe ativo, um projétil ou um prop voando passa por cima dele, e o próprio dono pode detonar com um chute. O dono não se machuca. Apaga em 12 s. | `boom`: 55 de dano em 130 px, imbloqueável, derruba. `fire`: 30 de dano em 115 px e chão queimando por 150 quadros (5 a cada 25 quadros a menos de 95 px, sem nunca baixar a vida para menos de 1). |
+
+- **Cair da mão:** o item cai no chão, inteiro, quando o portador leva um golpe de 80 ou mais, é lançado, derrubado, agarrado
+  ou nocauteado, ou tem a guarda quebrada. O ímã (`propGrab`, Magnus) rouba o item da mão e desarma a armadilha.
+- **Aparo:** aparar o golpe com item deixa quem golpeou atordoado (34 quadros).
+- **Pausa:** depois de pegar, soltar ou usar há 12 quadros sem poder pegar nem usar de novo.
+
+### Catálogo (os 39 props dos 13 cenários)
+
+| Cenário | Prop | Nome | `use` | Dano do prop | Com o item |
+|---|---|---|---|---|---|
+| temple | templeLantern | Lanterna de Pedra | swing | 22 | 5 golpes de 33 / 42 |
+| temple | templeUrn | Vaso do Templo | throw | 18 | 32 |
+| temple | templeBrazier | Incensário de Bronze | trap (fire) | 24 | 30 + queima |
+| storm | stormRod | Para-raios Partido | swing | 24 | 5 golpes de 36 / 46 |
+| storm | stormCrate | Caixa Ferrada | shield | 20 | 5 defesas, reserva 200 |
+| storm | stormRock | Rocha do Penhasco | throw | 22 | 36 |
+| lava | lavaIngot | Lingote Incandescente | trap (fire) | 26 | 30 + queima |
+| lava | lavaBasalt | Bloco de Basalto | throw | 22 | 36 |
+| lava | lavaChain | Âncora de Forja | swing | 25 | 5 golpes de 38 / 48 |
+| abismo | abismoCrystal | Cristal do Abismo | trap (boom) | 22 | 55, derruba |
+| abismo | abismoCenser | Turíbulo Sombrio | swing | 24 | 5 golpes de 36 / 46 |
+| abismo | abismoPillar | Fragmento de Coluna | throw | 22 | 36 |
+| beco | becoTrash | Lata de Lixo | trap (fire) | 22 | 30 + queima |
+| beco | becoHydrant | Tampa de Ferro | shield | 24 | 5 defesas, reserva 200 |
+| beco | becoCrate | Caixote do Beco | throw | 18 | 32 |
+| necropole | necroUrn | Vaso Canópico | throw | 22 | 36 |
+| necropole | necroScarab | Escudo de Bronze | shield | 24 | 5 defesas, reserva 200 |
+| necropole | necroBlock | Bloco de Arenito | throw | 21 | 35 |
+| acrecao | acrecaoShard | Meteorito Ferroso | throw | 25 | 39 |
+| acrecao | acrecaoRing | Estabilizador Orbital | shield | 24 | 5 defesas, reserva 200 |
+| acrecao | acrecaoCrystal | Prisma Gravitacional | trap (boom) | 22 | 55, derruba |
+| lunar | lunarProbe | Painel de Sonda | shield | 23 | 5 defesas, reserva 200 |
+| lunar | lunarRock | Rocha Lunar | throw | 20 | 34 |
+| lunar | lunarCanister | Cilindro de Oxigênio | trap (boom) | 24 | 55, derruba |
+| recife | recifeAnchor | Âncora Enferrujada | swing | 25 | 5 golpes de 38 / 48 |
+| recife | recifeCoral | Coral Calcificado | throw | 19 | 33 |
+| recife | recifeAmphora | Ânfora Submersa | throw | 18 | 32 |
+| quebramar | quebraBollard | Cabeço de Ferro | swing | 25 | 5 golpes de 38 / 48 |
+| quebramar | quebraBarrel | Barril Cintado | trap (boom) | 22 | 55, derruba |
+| quebramar | quebraBuoy | Boia do Cais | throw | 18 | 32 |
+| conves | convesCannonball | Bala de Canhão | throw | 26 | 40 |
+| conves | convesLantern | Lampião de Latão | swing | 21 | 4 golpes de 32 / 40 |
+| conves | convesBarrel | Barril do Convés | trap (boom) | 22 | 55, derruba |
+| santuario | sntCandelabra | Candelabro de Latão | swing | 23 | 5 golpes de 35 / 44 |
+| santuario | sntRelic | Astrolábio Místico | shield | 25 | 5 defesas, reserva 200 |
+| santuario | sntLectern | Pedestal de Grimório | trap (fire) | 20 | 30 + queima |
+| lux | luxStand | Balde de Champanhe | throw | 22 | 36 |
+| lux | luxStool | Banqueta Art-Deco | swing | 23 | 5 golpes de 35 / 44 |
+| lux | luxDecanter | Mesa de Cristal | shield | 21 | 3 defesas, reserva 130 |
+
+São 14 de arremesso, 9 de golpe, 9 armadilhas e 7 escudos. Prop novo (em `STAGE_PROPS` ou em `definePalco`) precisa de `use`.
+Armadilha diz `trap: 'boom'` ou `'fire'` (o padrão do Bastidor é `boom`). `trap` em prop que não é armadilha é erro de ficha.
+
+### IA
+
+- Do nível 6 ao 9 (`itmAi`, chamado no bloco `cfg.iq` de `src/ai/ai.js`):
+  - pega item do seu lado da arena quando o rival está longe;
+  - usa conforme o `use`: golpeia de perto, arremessa entre 200 e 640 px e arma a armadilha de longe, recuando depois;
+  - chuta a própria armadilha com o rival em cima;
+  - respeita o item do rival: defende ou recua do golpe com item (depois do atraso de reação do nível), pune a recuperação,
+    defende o arremesso e sai de cima de armadilha e de fogo.
+- Os níveis 1 a 5 não mudam: nunca pegam item e ignoram os do rival.
+- `AI.noItems = true` faz uma CPU de nível alto ignorar os itens. Serve para medir o equilíbrio.
+
+### Chave Regras de palco e modo competitivo
+
+`createMatch({ items })` liga os itens. O `src/main.js` decide com `stageItemsOf(query, Settings.data)`:
+
+- ligados por padrão;
+- desligados com a chave **Regras de palco** desligada (`stageRules: false`, o modo competitivo);
+- `?itens=0` ou `?regra=0` desligam; `?itens=1` força ligados (capturas).
+
+Sem cenário ou com `props: false` também não há itens. Desligados, nada de `itens.js` roda e a luta é idêntica à de antes.
+
+### Determinismo
+
+- Tudo vive na simulação. Os quadros e o sorteio da IA usam `aiRand`, e não há `Math.random` em lugar nenhum.
+- Luta em que ninguém pega item tem a mesma impressão digital com e sem itens.
+- As animações (`itmPick`, `itmSwingL`, `itmSwingH`, `itmThrow`, `itmPlace`) só são compiladas quando alguém pega o primeiro item.
+- Golpe com item e explosão são fontes com tipo próprio (`itm_swing`, `itm_boom`, `itm_fire`). Os ganchos dos lutadores
+  veem `PROJ[tipo]` sem quebrar.
+
+### Desenho (vista)
+
+- Todo desenho de prop e de item passa por `drawPropArt(ctx, kind, t, opts)` em `src/fx/props.js`. Primeiro ela tenta o
+  sprite renderizado (`drawPropSprite`, de `src/fx/prop-sprites.js`); enquanto o sprite não carregou, usa o nanquim do `PRP_ART`.
+- O ponto da mão vem de `PropSprites.meta(kind).grip` quando o sprite o declara; senão, da conta por uso: golpe perto da base,
+  escudo e arremesso pelo meio.
+- Item na mão (`itmFxHeld`): preso à mão da frente do esqueleto de qualquer motor de vista (`env.skels`), girando com o
+  antebraço. O golpe deixa um rastro entre a mão e a ponta. O escudo fica de pé e brilha na defesa. A armadilha armada
+  mostra um anel piscando (vermelho na explosão, laranja no fogo, mais rápido no fim). O fogo vai na camada da frente.
+- Eventos: `itmPick`, `itmDrop`, `itmUse`, `itmSwing`, `itmArm`, `itmGuard`, `itmBoom`, `itmBurn`, e mais o `prpThrow` com `itm: 1` e os `prpBreak`
+  (`worn`, `shield`, `boom`, `fire`, `fizzle`).
+
+### Testes e medição
+
+- `tests/itens.test.mjs` cobre:
+  - o catálogo;
+  - pegar e soltar;
+  - cada uso e a quebra;
+  - o aparo;
+  - a queda da mão e o ímã;
+  - as armadilhas (dono imune, fogo sem nocaute, apagar, projétil);
+  - a IA (6+ pega e respeita, 1 a 5 nunca);
+  - a chave;
+  - determinismo e replay;
+  - a impressão digital sem item;
+  - o botão de toque.
+- `node tools/itens-robos.mjs [n] [--elenco a,b] [--cenarios x,y] [--nivel 6] [--so robos|ia] [--eventos]` mede no espelho:
+  - um robô Coletor (pega e usa todo item) contra um Puro (nunca pega), com o mesmo roteiro de golpes;
+  - a IA com itens contra a IA sem itens.
+- `node tools/equilibrio.mjs [n] --nivel 6 --itens <cenário> [--elenco a,b]` faz o equilíbrio do elenco com os itens ligados
+  (`--palco <cenário>` faz o mesmo com eles desligados, para comparar).
+- Capturas: `node tools/shot.mjs itens:<cenário>:<p1>:<p2> out/x.png --motor 3|4|45|5 --cols 4` e
+  `node tools/shot.mjs itensToque:<cenário> out/x.png --portrait --cols 2` (`tools/scenarios-itens.mjs`).
+
+### Usos novos da fase 4 (`src/engine/itens-novos.js`, prefixo `itn`)
+
+Os itens novos só existem com os itens **e** a chave Regras de palco (`opts.fixtures`): ficam num catálogo separado
+(`ITN_PROPS`, fichas em `src/palco/itens-novos.js`), e o `STAGE_PROPS` antigo não muda. Com a chave, o 2º prop de cada
+rodada desses cenários é trocado pelo item novo da vez (`ITN_PROPS[id][(rodada − 1) % n]`). O estado novo mora em `M.itn`
+(só números) e nos campos `itn*` dos props. Sem a chave, a impressão digital é a mesma de antes, com ou sem estes arquivos.
+
+| `use` | Itens (cenários) | Pesado | ↑ + Pesado | Números |
+|---|---|---|---|---|
+| `hook` | Gancho com Corrente (Fundição), Croque de Abordagem (Convés) | lança a corrente reta e puxa o rival até a sua frente | alcance maior e pega quem está no ar | 32 quadros, ativo do 10 ao 15; alcance 400 / 470 px; 8 de dano, 30 de atordoamento; puxão de 16 quadros até 92 px à frente (48 px/quadro); na defesa, só arrasta 50 px. 3 lançamentos; gasto, quebra na mão. |
+| `glide` | Guarda-chuva de Papel (Mercado, Bambuzal) | no chão: estocada (o golpe de item de sempre); no ar: mergulho com a ponta para baixo | — | Segurar ↑ caindo limita a queda a 150 px/s, com reserva de 240 quadros (o guarda-chuva rasga quando acaba). Mergulho: desce a 980 px/s, avança 240 px/s, 16 de dano, aterrissa em 16 quadros; gasta 60 da reserva. |
+| `eat` | Cesto de Bao (Mercado), Vaporeira de Bolinhos (Bambuzal) | come | — | 66 quadros, cura no 54: 15 de vida, nunca acima do máximo. Apanhou antes do 54: o bao cai da mão e não cura. Uso único. |
+| `smoke` | Bomba de Fumaça (Beco) | quebra a bomba no chão | — | Nuvem de 170 px por 130 quadros; quem usou fica escondido por até 120 quadros (≈ 2 s). Atacar, apanhar, cair ou ser preso revela na hora. |
+| `net` | Rede de Pesca (Convés, Quebra-Mar) | arremessa reto | arremessa em arco | Pega quem não está invulnerável, em agarrão, cena ou outra rede: prende 80 quadros (mínimo 24); cada botão apertado tira 7. O preso solta o item que tinha. |
+| `ball` | Pedra-pomes Lunar (Lua), Coco (Recife) | arremessa reto | arremessa em arco | 12 de dano; quica até 6 vezes (chão 0,8, parede 0,92) sem quebrar e acerta quem passar a mais de 300 px/s; depois de quicar na parede acerta também o dono (o chão de vida é 1). 2 arremessos. |
+
+- **Comando:** igual ao dos outros itens (Pesado / ↑ + Pesado). Planar é segurar ↑ no ar com o guarda-chuva na mão.
+- **Nunca mexe** em quem está em combo de agarrão, cena (`cine`, `cineVictim`) ou já preso; a vida nunca vai abaixo de 1
+  pelos eventos e pelo quique no dono. Os dois lados usam as mesmas contas (testes de simetria).
+- **IA (níveis 6 a 9, `src/ai/ai-itens-novos.js`):** usa cada item na hora certa (gancho de longe, rede e bola no meio,
+  fumaça encurralada ou perdendo, come só longe ou com o rival caído, planar e mergulhar por cima). Respeita os do rival:
+  pune quem come, defende ou recua do gancho, pula a rede. Presa na rede, aperta botões (mais rápido quanto maior o nível).
+  Na fumaça, mira onde o rival sumiu (`M.itn.ghost`), não onde ele está.
+- **Desenho (`src/fx/itens-novos.js`):** os itens são sprites pré-renderizados (`assets/props/itens/`, da mesma geometria
+  das peças 3D de `tools/relevo/pecas/itens.py`), mais dois desenhos de estado: guarda-chuva aberto (planando) e rede aberta
+  (voando e presa em quem pegou). A corrente do gancho vai da mão à ponta; o escondido fica com 14% do corpo e sem sombra.
+- **Sons** (`src/audio/sfx-itens-novos.js`): `itnChain`, `itnHookBite`, `itnUmbrella`, `itnEat`, `itnSmoke`, `itnNet`,
+  `itnNetTear`, `itnBounce` (mais os de evento e clima, na §4m).
+- **Testes:** `node --test tests/itens-novos.test.mjs`. **Capturas:** `node tools/shot.mjs fase4:<cenário> out/fase4/<cenário>.png --cols 3`
+  (`tools/scenarios-fase4.mjs`; `fase4:<cenário>:plano` desliga o Relevo 3D).
+
+## 4l. Som 3D: posição, materiais e acústica (`src/audio/som3d.js`, `sfx-foley.js`, `sfx-relevo.js`)
+
+Tudo é apresentação: a simulação não lê nada disto (o teste `tests/som3d.test.mjs` confere que nenhum arquivo de
+simulação cita `Sound.`, `Som3D` ou `som3d`). A opção **SOM 3D** (Opções, logo depois de CENÁRIO 3D) liga e desliga
+estéreo por posição e acústica do cenário juntos; fica em `Settings.data.som3d` (padrão ligado) e chega ao áudio por
+`Sound.setSpace(on)`. Desligado, tudo volta ao centro e ao reverb antigo; foley, passos, coração e tic continuam.
+
+### Posição estéreo
+
+`Sound.sfx(nome, ganho, { x })` com `x` do mundo cria, por chamada, uma cadeia própria (ganho → passa-baixa → pan)
+que desemboca em `X.sfx`. O SFX recebe um `X` derivado (`Object.create(Sound.X)`) com `sfx` trocado, então nenhum som
+precisa mudar. `aNoise`, `aTone` e `pluck` anotam o fim em `X.span`; a cadeia é solta (`Sound.reap`, pelo relógio do
+áudio) depois do último nó, ou no mínimo 2,5 s depois do toque (sons com nós crus, como `H` e `woodCreak`, não
+anotam sozinhos: `woodCreak` chama `aSpan`). Mais de 96 cadeias vivas: saem as mais antigas. O limite de vozes
+(18 em 0,2 s) e o intervalo mínimo por nome (30 ms) continuam valendo. Sons `ui*` ficam sempre no centro.
+`sound.js` funciona sozinho (sem `som3d.js`, como em pacotes de teste em vm): sem as tabelas, tudo toca no centro
+com a sala padrão.
+
+`som3dPlace(x, cx, meiaLargura)` → `{ pan, gain, lp }`, com `cx = Camera.x` e meia largura `Display.view.w / 2 / Camera.s`:
+
+| posição relativa (1 = borda da tela) | pan | volume | passa-baixa |
+|---|---|---|---|
+| 0 (centro) | 0 | 1 | aberto (20 kHz) |
+| 1 (borda) | ±0,7 | 1 | aberto |
+| 1,15 a 2,4 | 0,7 a 0,8 | cai suave até 0,55 | fecha até 2,6 kHz |
+| além | ±0,8 (nunca 100% de um lado) | 0,55 | 2,6 kHz |
+
+Em `src/fx/present.js`, `sfxAt(nome, ganho, x, o)` passa o `x` de todo som de luta com posição (acertos e elementos em
+`e.px`, bloqueio, quebra de guarda, aparo, armadura, choque, reflexo, projéteis, pouso, pulo, dash, freada, parede,
+quiques, queda, KO no chão, teleporte, queimadura, whoosh do golpe no `F.x`). Ficam no centro só o trovão do céu, o
+gongo da rodada, "LUTEM", o KO e a vitória. Peças do cenário 3D usam `R.sfx(nome, ganho, x)` (`src/v4/relevo.js`).
+
+### Foley por material e passos
+
+`foleyAt(tipo, x, ganho)` em `present.js` → `Som3D.foley` → `SFX.foley<Tipo>` com o material do cenário. Tipos:
+`Land` (pouso), `Jump` (impulso do pulo no chão; pulo no ar não pisa), `Step` (passo, dash, levantada), `Slide`
+(freada), `Fall` (queda, quique no chão, KO no chão: baque e o corpo assentando), `Wall` (parede: agarrar, pular,
+quicar; usa o material da parede). Cada material (`SOM3D_MATS`) é uma receita de camadas: baque grave, contato
+filtrado, estalinhos espalhados, ressonância (madeira, metal, telha, vidro, bambu), respingo e bolhas (água, lama),
+arrasto. Altura varia a cada toque (±8%) e o pé esquerdo/direito muda um pouco o tom.
+
+| cenário | chão | parede | | cenário | chão | parede |
+|---|---|---|---|---|---|---|
+| temple | neve | pedra | | recife | agua | madeira |
+| storm | lama | pedra | | quebramar | pedra | pedra |
+| lava | pedra | pedra | | santuario | madeira | madeira |
+| necropole | areia | pedra | | lux | marmore | marmore |
+| abismo | pedra | pedra | | mercado | pedra | tijolo |
+| beco | agua (poças) | tijolo | | telhados | telha | telha |
+| acrecao | vidro | metal | | bambuzal | lama | bambu |
+| lunar | regolito | pedra | | fundicao | metal | metal |
+| conves | madeira | madeira | | (outro) | pedra | pedra |
+
+Cenário novo: acrescente a linha em `SOM3D_STAGE_MAT` e em `SOM3D_ROOMS` (o teste exige os dois para todo id de
+`defineStage`/`defineStage2`).
+
+**Passos** (`Som3D.step`, chamado por `Present.frame` a cada passo de 60 Hz, nunca pela simulação): lutador em
+`walk` ou `run` no chão anda a distância; um passo a cada ~78 u andando ou ~90 u correndo (±8%), o primeiro logo no
+começo, pés alternados (±6 u no x). Deslocamento de mais de 40 u num passo (teleporte, reposição) não vira rajada.
+
+### Acústica do cenário
+
+`Som3D.matchStart(G)` (em `startMatch`) chama `Sound.setRoom(id)`. Cada preset de `SOM3D_ROOMS` gera uma resposta a
+impulso estéreo uma vez (`som3dIRData`: ruído com queda, filtro que fecha ao longo da cauda, pré-atraso, reflexões
+iniciais diferentes em cada ouvido) e guarda em `Sound.irCache`. A troca cria um ConvolverNode novo (o antigo é
+solto). Em paralelo: eco curto (DelayNode com retorno filtrado) e ressonância de chapa (filtro pente curto).
+`dryLp` abafa o som direto. A música continua no reverb antigo.
+
+| preset | cauda | brilho | pré | mix | extra |
+|---|---|---|---|---|---|
+| padrao | 2,2 s | 0,6 | 10 ms | 0,2 | (o som de antes) |
+| temple | 2,0 | 0,45 | 20 ms | 0,16 | eco da montanha 430 ms |
+| storm | 1,3 | 0,42 | 10 ms | 0,12 | |
+| lava | 2,8 | 0,38 | 25 ms | 0,2 | |
+| necropole | 1,7 | 0,7 | 20 ms | 0,13 | eco do vale 310 ms |
+| abismo | 5,6 | 0,18 | 60 ms | 0,3 | vazio enorme e escuro |
+| beco | 1,3 | 0,58 | 8 ms | 0,17 | eco curto 110 ms entre as paredes |
+| acrecao | 6,2 | 0,14 | 80 ms | 0,32 | vazio enorme e escuro |
+| lunar | 4,6 | 0,12 | 70 ms | 0,24 | som direto abafado (7 kHz) |
+| conves | 1,1 | 0,55 | 6 ms | 0,11 | |
+| recife | 2,1 | 0,16 | 30 ms | 0,22 | submerso: som direto a 4,3 kHz |
+| quebramar | 1,4 | 0,5 | 12 ms | 0,12 | |
+| santuario | 4,3 | 0,74 | 35 ms | 0,3 | salão gótico |
+| lux | 1,5 | 0,85 | 12 ms | 0,17 | mármore e vidro |
+| mercado | 1,2 | 0,6 | 8 ms | 0,14 | eco 85 ms |
+| telhados | 1,8 | 0,6 | 15 ms | 0,14 | eco dos pátios 240 ms |
+| bambuzal | 1,4 | 0,34 | 12 ms | 0,14 | |
+| fundicao | 3,2 | 0,7 | 20 ms | 0,26 | chapa metálica (7,1 ms, retorno 0,62) |
+
+### Mixagem dinâmica
+
+Barramentos: efeitos → passa-baixa → queda → master (com os envios para as salas); música (síntese e o
+`StageAudio`, que agora sai em `Sound.bed`) → passa-baixa → queda → master. `Som3D.frame(G)` (todo quadro do
+`FightScreen`) calcula o submerso por `G.timeScale` (`som3dSubmerge`: 1 → 0, 0,25 ou menos → 1; nocaute em câmera
+lenta, no mínimo 0,85) e `Sound.mix(sub)` fecha os efeitos até 650 Hz e a música até 800 Hz, com queda de 22% e 28%;
+desce rápido (0,08 s) e volta devagar (0,35 s). A pausa (`Sound.muffle`, em `PauseScreen.enter`/`exit`) abafa só a
+música (620 Hz). Sair da luta zera o submerso.
+
+**Coração**: na fase `fight`, se a menor vida estiver abaixo de 20%, `heartbeat` ("tum-tum" grave com um harmônico
+para alto-falante pequeno) a cada 1,05 s perto do limite até 0,5 s quase sem vida (`som3dHeartGap`), no centro.
+**Tic do combo**: cada `hit` com `e.combo` ≥ 3 (o mesmo número que a HUD mostra) toca `comboTick`, um bloco de madeira
+que sobe um semitom por acerto (até 14 semitons, `som3dComboStep`).
+
+### Biblioteca do cenário 3D (`src/audio/sfx-relevo.js`)
+
+Nomes fixos (contrato com `docs/relevo/RELEVO.md`), todos com altura e timbre aleatórios a cada toque e aceitando `x`.
+Pico e duração medidos num OfflineAudioContext do Chromium com ganho 1, sem compressor (4 toques cada):
+
+| som | o que é | pico | duração |
+|---|---|---|---|
+| `bellToll` | sino grande de bronze: badalo, 10 parciais de sino com batimento | 0,75–0,78 | 5,4–6,0 s |
+| `chime` | sininho de vento: 2 a 4 tubos pentatônicos | 0,14–0,26 | 1,5–1,8 s |
+| `lanternRattle` | estalinhos de madeira, papel e armação | 0,14–0,19 | 0,2 s |
+| `bambooKnock` | tubo oco ressonante, às vezes batida dupla | 0,37–0,40 | 0,15 s |
+| `clothFlap` | 2 ou 3 estalos de pano com o "vupt" grave | 0,26–0,43 | 0,3–0,5 s |
+| `chainRattle` | elos batendo (cliques de Q alto) | 0,21 | 0,4 s |
+| `metalClank` | chapa grossa: modos inarmônicos e baque | 0,61–0,75 | 0,7 s |
+| `tileClatter` | telha trinca e os cacos quicam cada vez mais perto | 0,53–0,72 | 0,4–0,6 s |
+| `waterSplash` | tapa, borrifo, ploc e bolhas | 0,34–0,50 | 0,3 s |
+| `glassTink` | cristal com batimento, às vezes segundo toque | 0,21–0,24 | 0,7 s |
+| `stoneGrind` | pedra arrastando: ronco marrom e aspereza | 0,48–0,56 | 0,8–1,1 s |
+| `woodCreak` | atrito em pulsos por formantes de madeira | 0,25–0,27 | 0,5 s |
+| `steamHiss` | estouro e chiado que fecha de banda | 0,46–0,51 | 0,8–1,0 s |
+| `debrisClick` | lasca no chão; timbre pela forma (`o.kind`), tom pelo tamanho | 0,05–0,20 | < 0,05 s |
+
+`debrisClick` toca no primeiro pouso de cada peça do Kairos (`Debris.click` em `src/v4/debris.js`), no máximo 2 por
+passo e só com queda acima de 140 u/s; o `x` é o da peça no mundo.
+
+### Verificar
+
+- `node --test tests/som3d.test.mjs` (posição, tabelas cobrindo todos os cenários, respostas a impulso, passos,
+  coração, combo, os 14 sons e o foley contra um AudioContext falso, cadeias espaciais, limite de vozes, salas,
+  mixagem, lascas do Kairos e as ligações com o menu e o `index.html`).
+- `node tools/shot.mjs relevo:temple out/som/x.png` não pode imprimir "ERROS NA PÁGINA".
+
+## 4m. Eventos de item e clima (fase 4, `src/engine/itens-novos.js`)
+
+Tudo pelo relógio da luta (`M.itnS.t`, quadros de fase `fight`), sem sorteio. Só com a chave Regras de palco; os eventos
+que soltam item pedem também os itens ligados. Estado mínimo em `M.itnS = { t, ev, cl }` (números e textos).
+
+| Cenário | O quê | Regra |
+|---|---|---|
+| Convés | Caixa de carga cai do mastro | Aos 900 quadros e depois a cada 1500: aviso de 70 quadros (sombra no chão e corda rangendo) no ponto mais longe dos dois lutadores, entre −460, −140, 140 e 460. Cai de 900 px de altura; acertar dá 10 de dano e lança (na defesa, 3 de raspão e empurra 60 px). Ao bater, solta uma Rede ou um Croque. |
+| Beco | Item jogado da janela | Aos 1100 quadros e depois a cada 1300: a janela (x −300 ou 300, alternando) abre 40 quadros antes e joga uma Bomba de Fumaça ou um caixote. |
+| Mercado | Plateia: vendedor joga um bao | Depois de 600 quadros, se um lutador está 35% de vida abaixo do outro, o vendedor do lado dele joga um Cesto de Bao que cai 130 px atrás dele (longe do rival) e assenta onde cai. Espera 1500 quadros para o próximo. |
+| Bambuzal | Chuva forte | Aos 1500 quadros a chuva engrossa e, em 300 quadros, o chão todo fica levemente liso: a aderência cai até 22% (o deslize do gelo, mais fraco), só em neutro, andando, correndo, freando, aterrissando, defendendo e no dash. |
+| Templo | Neve que acumula | Faixas de 50 px de −1000 a 1000 começam com 0,2 e juntam 1/1500 por quadro onde ninguém pisa; o pé amassa (0,006 por quadro na faixa e metade nas vizinhas). Acima de 0,55 a neve é funda e o passo encolhe até 58%. Não junta neve na placa de gelo da fase 1 (o vento varre). |
+| Abismo, Beco | Lampião que quebra | Golpe ativo, prop arremessado ou projétil na caixa do lampião (44 × 70) quebra; fica apagado 900 quadros e acende de novo. **Só visual:** o escuro deixa luz em volta dos dois lutadores e a IA não é afetada (decidido para não dar vantagem escondida a ninguém). |
+
+- **Desenho:** a caixa de carga e o lampião (inteiro e quebrado) são modelos 3D do Relevo (`src/fx/relevo-itens-novos.js`);
+  sem o Relevo, saem em nanquim 2D. A origem de cada item novo vira enfeite 3D no fundo (vaporeiras e guarda-chuva da
+  barraca, rede e croque, gancho, pedras-pomes, cocos). Chuva (riscos e poças), neve (monte por faixa e flocos), janela e
+  escuro são 2D em `src/fx/itens-novos.js`.
+- **Sons:** `itnCrateCreak`, `itnCrateFall`, `itnCrateLand`, `itnShutter`, `itnVendor`, `itnRain`, `itnSnowStep`,
+  `itnLampBreak`, `itnLampLit`.
+- **Eventos:** `itnCrateWarn`, `itnCrateDrop`, `itnCrateHit`, `itnCrateLand`, `itnWindowOpen`, `itnWindowToss`,
+  `itnVendorToss`, `itnRainHeavy`, `itnSnowStep`, `itnSnowDeep`, `itnLampBreak`, `itnLampLit`.
+- **Dica para a IA:** a sombra da caixa entra em `fixturesHint` como perigo, e a IA sai de baixo.
+
+## 4n. Plataformas de mão única e beirada (fase 5, `src/engine/plataformas.js`)
+
+Só com as **Regras de palco**. Sem a chave, `M.pltS` é `null` e o caminho do código é o mesmo de antes (as impressões
+digitais antigas não mudam). Prefixo `plt`. Os ganchos ficam em arquivos próprios: zonas em `src/palco/plataformas.js`,
+IA em `src/ai/ai-plataformas.js`, 2D em `src/fx/plataformas.js`, 3D em `src/fx/relevo-plataformas.js` (modelos de
+`tools/relevo/pecas/plataformas.py`) e sons em `src/audio/sfx-plataformas.js`.
+
+| Cenário | Plataforma | Faixa | Topo |
+|---|---|---|---|
+| Telhados | Beiral de telhas vidradas sobre viga laqueada e esteios | x −440 a −110 | 240 |
+| Beco | Patamar da escada de incêndio (grade de ferro, guarda-corpo, lance até o chão) | x −330 a −130 | 240 |
+
+- **O chão como função:** em `fighter.js`, `pisoY(F)` devolve `F.pltG || 0`, e `integrate` pergunta `pltFloor(M, F, y)`.
+  Neutro, aparar, fim de golpe e quique no chão usam `pisoY`, e `combat.js`, `cine.js` e `sim.js` também (agarrão, defesa,
+  "no ar", limites de y, fim da cinemática, empurrão só no mesmo nível). Sem plataforma, os dois dão 0.
+- **Referencial local:** quem está num topo roda o passo inteiro com o y deslocado, como se o topo fosse o chão. Isso vale
+  para o rival no mesmo topo, o histórico e os projéteis, e os eventos voltam ao y absoluto. Assim os roteiros de
+  lutador que supõem chão em 0 funcionam em cima sem mudar nenhum. O `combatStep` também roda no referencial quando os
+  dois estão no mesmo topo. Projétil nascido num referencial guarda `pltB` e anda nele. Projétil "núcleo" (sólido e
+  longe do mundo) põe cada lutador no referencial dele.
+- **Mão única:** sobe pulando por baixo e pousa ao descer. **↓ + pulo** desce pelo topo (14 quadros sem pousar). Andar
+  além da borda cai (`pltEdge`).
+- **Beirada:** caindo perto da borda, com as mãos na altura do topo, agarra (`ST.ledge`, até 210 quadros). **Para dentro**
+  sobe (`ST.ledgeUp`, 18 quadros, 12 invulneráveis), **↑** salta (86% do pulo), **↓ ou para fora** larga, e golpe recebido
+  solta. Depois de largar, só agarra de novo após 36 quadros. Não agarra se os pés ficariam a menos de 18 do chão.
+- **Projéteis rasteiros:** nascem no topo de quem está em cima e caem ao passar da borda. Projétil em arco vindo de
+  baixo atravessa o topo.
+- **Props e itens:** caem e repousam no topo (quicam 36%).
+- **Supremo com cinemática:** se o roteiro cabe no topo (folga de 24), roda no nível. Se não cabe, os lutadores descem ao
+  chão ao longo do primeiro trecho. Ninguém fica abaixo do chão.
+- **Sombra:** a elipse vai para o topo quando o lutador está sobre ele (`pltShadowY`).
+- **IA (níveis 6 a 9):** sobe atrás do rival (anda até a borda e faz o pulo duplo), usa a beirada (sobe, sai com golpe
+  ou larga se o rival espera na borda), desce com chute sobre quem está embaixo e foge do topo com pouca vida.
+- **Eventos:** `pltLand`, `pltDrop`, `pltEdge`, `pltLedge`, `pltClimb`, `pltClimbed`, `pltLedgeOff`, `pltProp`, `pltCine`.
+- **Sons:** `pltTile` (telha), `pltStep` (passo no telhado), `pltCreak`, `pltGrab`, `pltClimb`.
+- **Limites conhecidos:** o boneco da Marionetista é uma entidade de chão (cai até o chão de verdade). O KCB do Flux
+  dá 95 de dano em cima contra 132 no chão. Armadilhas armadas do topo vão para o chão (`itmArmNow`). Perigos de chão não
+  alcançam o topo. O 3D só cobre o Relevo (motores 3.0 e 4.0 sem as plataformas).
+
+Testes: `tests/plataformas.test.mjs`. Medição do elenco: `node tools/plataformas-elenco.mjs [ids] [--json saída]`.
+Captura: `node tools/shot.mjs fase5:telhados out/fase5/telhados.png --cols 3` (também `fase5:beco`, `-2d` e `-ia`).
 
 ## 5. Antes da verificação — tudo isto precisa estar pronto
 
@@ -1830,40 +2472,39 @@ ou menos). Testes: `tests/edict.test.mjs`. Capturas: `node tools/shot.mjs edict`
 `edictPerto`, `edictCena`, `edictSelecao`, `edictLutas`, `edictFilme:<golpe>:<passo>`, `edictFluido:<combo>:<passo>`,
 `vitrine:edict`, `cordas:edict`).
 
-## 39. BlackHoly, o Santo do Vazio (motor 4.5)
+## 39. Holy, o Serafim do Vazio (`holy`, motor 5.0 MoveGo + 3DMatrix, casa `acrecao`)
 
-Motor 4.5 (`engine: 4.5`), prefixo `bh`. Um buraco negro que tomou forma de gente e é venerado como santo. Alto, magro e curvado para dentro, como quem é dobrado pelo próprio centro. A cabeça é um disco preto sem rosto com o anel de fótons em volta e a auréola de acreção, larga, inclinada e cor de brasa, passando por trás e pela frente; o corpo é preto com um fio de luz no contorno (o traço é o brilho); no peito, o núcleo, onde o contorno afunda. Mãos longas, dedos abertos. A arma do rig é `sigil` (o polo: de onde sai o jato, onde a maré estica). Mãos (`aux` frente, `nk` trás): 0 dedos abertos pendentes, 1 punho, 2 bênção (dois dedos), 3 garra de maré, 4 palma com o disco aceso. Peças físicas (`draw-holy-rig.js`): a auréola é um `OrbitSwarm` de 14 grãos achatado e inclinado, que abre no golpe, acelera com a Massa e perde grãos quando ele apanha; o manto são três `strip` de `look.cloth` (nuca e ombros) com as pontas atraídas para o núcleo (o pano cai para dentro, não para baixo); a estola é um `PhysRope` de 8 nós com as duas pontas dobrando para o peito. Desenho em `draw-holy.js`, perfil de movimento em `draw-holy-motion.js`; efeitos em `fx/holy.js`, `fx/holy-combo.js` e `fx/holy-cine.js`; sons em `audio/sfx-holy.js`. Reações próprias de quem apanha (em `GENERIC_ANIMS`): `bhSpag` (esticado na horizontal em direção a ele) e `bhSpiral` (deitado no ar, girando em espiral).
+Ficha: `docs/3dmatrix/ficha-holy.md` (tabela dos 49 golpes, decisões e medidas). Prefixo `bh`. Um serafim de porcelana e ouro com seis
+asas de penas duras, auréola partida e um buraco negro no lugar do peito. O rosto fica de olhos cobertos e só se abre no golpe forte e
+no supremo. Em volta dele giram três rodas de olhos em 3D (raios 92, 128 e 166), por trás e pela frente do corpo.
 
-**Mecânica: Horizonte e Massa.** Tudo é estado da simulação, em `moves/holy.js`. Ele nunca puxa de longe e não mexe em peso nem gravidade de ninguém.
+**Mecânica: as três RODAS.** Um círculo inclinado cruza o plano da luta em dois pontos opostos, e é só lá que ele corta.
+- **Acordar:** cada especial acorda uma roda por 300 quadros e escolhe a inclinação: 0° corta na frente e atrás, 90° em cima e embaixo.
+  Corte de 16, bloqueável, um a cada 48 quadros por roda. Dormindo, não acerta.
+- **Reinclinar:** segurar o especial de uma roda já acordada a gira até a direção do manche e corta no caminho.
+- **Coro:** com as três acordadas, `HD` as alinha num disco que corta o círculo inteiro (84, quebra de guarda, 26 quadros de aviso).
+  Depois elas dormem.
+- **Resposta do rival:** golpe forte ou derrubada faz dormir a roda mais nova. Entre os dois pontos há sempre um corredor livre.
+- **HUD:** três arcos com a inclinação real e o tempo acordado; o rótulo avisa `CORO PRONTO`.
 
-- **Massa** (`F.bhMass`, 0 a 100; o round começa com 30). Cada golpe dele que acerta dá Massa uma vez: leve, chute ou combo fluido 6, pesado 12; bloqueado, 3 (projéteis e especiais não dão). Só o resultado `hit` conta como acerto: golpe contra-atacado (`counter`, a postura de contra-golpe do oponente), aparado ou na armadura não dá Massa, não zera a evaporação e não marca o oponente. **Radiação Hawking:** perde 0,5 por ponto de dano que leva e, depois de 3 segundos sem acertar, evapora 3 por segundo.
-- **Horizonte:** círculo em volta dele, de raio `110 + 1,6 × Massa` (110 a 270). Dentro dele, a velocidade horizontal do oponente **que o afasta** perde a fração `0,25 + 0,004 × Massa` (25% a 65%): andar, correr, dash e pulo para trás, e o empurrão dos golpes dele. Aproximar, subir e descer ficam intactos; parado, ninguém sai do lugar. Corrige a posição no `afterState`, lendo só o histórico (`histAt`, como o Peri): o oponente no fim dos dois últimos quadros e o próprio BlackHoly no último. Devolve a fração do afastamento que o oponente fez por conta própria no quadro anterior (descontada a devolução do próprio Horizonte), uma vez por quadro gravado; por isso o freio age com um quadro de atraso e dá o mesmo resultado com ele no slot 0 ou no 1. Fica de fora com os corpos encostados, num salto de mais de 40 num quadro (teleporte, portal) e a menos de 60 da parede do lado de lá. Nunca age em cinemática e nunca no atordoamento causado por outro lutador; arremesso de propósito (`wb`, fim de combo) larga o oponente por 24 quadros. Vale igual nos dois lados e no espelho (dois BlackHoly: cada Horizonte vale para o outro).
-- **Bloqueio:** quem está no Horizonte não recua ao bloquear golpe dele: a pressão continua (e o oponente também fica colado para punir).
-- **Gastos:** `SN` e `JS` 15; `HD` 40; `SB` leva tudo acima de 20. Sem Massa, o golpe não sai e a recusa aparece (evento `bhDry`, tag SEM MASSA).
-- **HUD e palco:** `look.hudDraw` desenha a Massa como um disco que enche; `look.hudLabel`: MASSA n, HORIZONTE ABERTO · MASSA n, EVAPORANDO · MASSA n, SEM MASSA. No chão, o Horizonte é uma elipse fina sempre visível (desenho próprio, sem Kairos), que acende quando o oponente está dentro.
+**Especiais:** `SN` Roda dos Olhos (vai ao fundo e volta, dois cortes) · `SF` Carro de Fogo (giroscópio, engole um projétil) · `SD` Prato
+do Abismo (baixo, dos dois lados) · `SU` Escada do Trono (antiaéreo) · `SB` Seis Asas Fechadas (guarda que abre cortando) · `HD` Coro ·
+`HB` Horizonte (puxa até 130 u) · `JS` Queda do Trono · `JSD` Estrela Morta.
 
-| comando | golpe | o que faz |
-|---|---|---|
-| especial | **Jato Relativístico** | Gasta 15. Feixe fino e reto que sai do polo e atravessa o palco: 50. O único golpe de longe dele. |
-| → + especial | **Queda Horizontal** | Tomba de lado na direção do oponente, acelerando: dois acertos. Com 50 ou mais de Massa, armadura no avanço. |
-| ↓ + especial | **Acreção** | Segurar: junta 22 de Massa por segundo, a auréola acelera e o pó do palco espirala para ele. Vulnerável; mínimo de 20 quadros. |
-| ↑ + especial | **Erupção do Disco** | Anti-aéreo: o disco vira de pé entre as mãos e sobe. Invulnerável nos quadros 1 a 7. |
-| ← + especial | **Radiação Hawking** | Solta toda a Massa acima de 20 num estouro dos dois lados; o único empurrão dele: 30 + 0,6 por ponto gasto. |
-| ↓ + pesado | **Espaguetificar** | Gasta 40 e só pega quem estava no Horizonte quando a mão abriu: a maré estica o oponente (`bhSpag`) e solta, 96. Com 80 ou mais de Massa, não se bloqueia. |
-| ← + pesado | **Mão que Não Solta** | Gancho de costas da mão que traz o oponente de perto (`pullTo: 90`). |
-| no ar: especial | **Jato de Cima** | Gasta 15. O feixe em diagonal para baixo até o chão. |
-| no ar: ↓ + especial | **Queda Livre** | Encolhe em volta do núcleo e cai reto, acelerando; a cratera do pouso acerta dos dois lados. |
-| supremo, com barra cheia | **Ponto Sem Retorno** | `CINE.bhNoReturn`, ver abaixo. |
+**Combos fluidos (dez):** `LC` Colar de Ofanim · `LCF` Procissão · `LCD` Mó do Abismo · `LCU` Elevador do Trono · `LCB` Passagem (troca de
+lado) · `KC` Serra dos Olhos · `KCF` Biga · `KCD` Degrau Quebrado · `KCU` Roda-Gigante · `KCB` Eclipse (some no próprio vão e sai do
+outro lado).
 
-Golpes de corpo: `L1` Dedo de Maré, `L2` Palma Curva, `H` Colapso de Ombro (o corpo inteiro dobra no núcleo um quadro antes e solta de uma vez), `HF` Peso do Centro, `HU` Arco do Disco (lançador), `K` Joelho de Órbita, `KD` Rasteira de Sombra, `LF` Passo Dobrado, `LU` Mão que Sobe, `LD` Toque no Chão, `LB` Costas da Mão, `KF` Calcanhar Pesado, `KU` Joelho Fundo, `KB` Coice Curvo. No ar: `JL` Palma Caída, `JK` Pé em Arco, `JH` Martelo de Massa, `JLD` Dedo que Desce, `JHD` Queda de Núcleo, `JKD` Pisão Curvo. Etapas 2: `LF2` Segundo Passo Dobrado, `LD2` Outro Toque no Chão, `LU2` Mão que Leva, `LB2` Mão que Volta, `K2` Joelho de Volta, `KF2` Calcanhar Duplo, `KD2` Rasteira Funda, `KU2` Joelho que Leva, `KB2` Coice de Retorno.
+**Supremo, O Céu Abre um Olho** (285 de dano): as rodas crescem até sair da tela, o céu abre uma pálpebra do tamanho do palco, a íris
+vira buraco negro e engole o rival, tudo apaga, a pálpebra fecha e ele cai do alto.
 
-Combos fluidos (em todos o oponente termina **perto**: o último golpe usa `gb` ou quique curto, fora o `LCF`). Leve: `LC` **Três Marés** (duas palmas; na terceira o peito dele afunda, o oponente é dobrado para dentro e solto de volta no lugar), `LCF` **Passo que Dobra o Chão** (três passos arrastados, o chão encolhe sob o oponente a cada passo; o ombro fecha, o único com `wb`), `LCD` **Poeira de Estrela** (mão no chão: o pó sobe em espiral nos tornozelos dele, dois acertos baixos, e a palma crava), `LCU` **Disco de Pé** (a auréola vira na vertical e vira uma roda que leva o oponente para cima; ele sobe por dentro dela e desce martelando), `LCB` **Volta pelo Lado Escuro** (encolhe até virar um ponto, `vis: 0`, reaparece atrás com `crossUp` e o oponente é esticado de volta por onde ele passou: termina do outro lado). Chute: `KC` **Auréola Girante** (cinco chutes baixos e curtos; a auréola desce até a cintura e bate junto, como um bambolê de brasa), `KCF` **Lente** (chute que empurra; a imagem do oponente dobra em arco em volta dele, dois reflexos, e os três chutes pegam "os três"), `KCD` **Maré Baixa** (rasteira; o oponente fica deitado e esticado no chão em direção a ele, `bhSpag`, e o calcanhar desce), `KCU` **Fora do Plano** (joelho que lança; os dois sobem na coluna do jato polar e ele desce com os dois pés), `KCB` **Órbita Capturada** (giro; o oponente dá meia volta em torno dele, rente ao corpo, e sai do outro lado com o coice).
+**IA (`AI_PLUS.holy`, plano `poke`):** acorda uma roda cedo, mantém o rival no ponto de corte, usa `HD` com as três. Assinatura: Horizonte
+que puxa o rival para dentro de uma roda acordada.
 
-**Ponto Sem Retorno** (`CINE.bhNoReturn`, 320 quadros, eventos `bhX*`): a auréola abre até a largura do palco; a luz do cenário dobra para ele (`Kairos.wave` negativo, `chroma`); o oponente perde o chão e entra em espiral, cada volta mais esticado (`bhSpiral`, quatro acertos: 24, 26, 28, 30); cruza o anel de fótons e a tela fica preta com um anel de luz só (`impactFrame` preto e brasa), sem som; silêncio; a Radiação Hawking o cospe de volta, branco e fino (final 152, quique). Total 270 com os 10 da abertura, mais 0,4 por ponto de Massa (até 40, tag A MASSA TODA): com a Massa de começo de round (30), 282. Ele termina com 20 de Massa.
-
-**Movimento (perfil 4.5, `draw-holy-motion.js`).** `weight` 1,5, `lead: 'chest'`, `follow` 0,9, `antic` 0,7, `snap` 1,3, `over` 0,35, `arc` 0,5, `squash` 0,4, `hold` 0,5. Tudo começa no peito: o núcleo anda primeiro, a coluna segue, braços e cabeça chegam atrasados; preparo lento e soltura de uma vez (o `H` tem a dobra mais funda, `antic` 1 e `over` 0,55). Parado: curvado, as mãos pendem e são puxadas para o núcleo a cada respiração; gestos soltos `fid.bhHalo` (endireita a auréola com dois dedos) e `fid.bhNeck` (a cabeça inclina como quem escuta); alerta `bhAlert`. Anda arrastando (`loco.sway` 1,5, `bob` 0,3), freada `bhBrake`. Ar: subida `bhRise`, ápice longo e fechado sobre o núcleo `bhApex` (`apexV` 320), queda `bhPlunge` com os braços arrastados para cima. `hooks.skel` puxa cotovelos, mãos e joelhos alguns pixels para o núcleo (mais com a Massa); `hooks.react` dobra o tronco para dentro do peito ao apanhar. Poses assinatura: `bhReady`, `bhCollapse`, `bhBless` (vitória), `bhAlert`.
-
-Ganchos do motor usados: `onTick`, `afterState`, `canStart`, `onStart`, `modHit`, `onContact`, `look.attach`, `look.hudLabel`, `look.hudDraw`, `aiHook`. A IA (`AI_PLUS.holy`, plano `poke`, distância 110) espaguetifica quem está no Horizonte com 40 de Massa, estoura a Radiação cheia e apertada, joga a Erupção em quem pula perto, junta Massa com o oponente caído (ou muito longe e vazia), joga o Jato com 30 ou mais em quem foge e guarda o supremo para 50 de Massa. Equilíbrio (medido na integração com os 39: `node tools/equilibrio.mjs 2`, 2964 partidas, nível normal): 45% de vitórias, 4,3 combos fluidos por partida; só as partidas dele, 49% no difícil e 49% no mestre. Capturas: `node tools/shot.mjs holy` (também `holy2`, `holyMec`, `holyX`, `holyPerto`, `holyParado`, `holyAr`, `holyReacao`, `holyLutas`, `holyFilme:<golpe>:<passo>`, `holyFluido:<combo>:<passo>`). Testes: `tests/holy.test.mjs`.
+**Arquivos:** `src/fighters/holy.js` · `draw-holy-rig.js` · `draw-holy.js` · `draw-holy-motion.js` · `draw-holy-extra.js` (HUD e rodas em
+traço) · `src/moves/holy.js` (rodas) · `holy-special.js` (especiais, IA) · `holy-plus.js` · `holy-combos.js` · `holy-extra.js` ·
+`src/fx/holy.js` · `holy-combo.js` · `holy-cine.js` · `holy-extra.js` (rodas 3D) · `src/audio/sfx-holy.js` · `tests/holy.test.mjs`,
+`tests/holy-vista.test.mjs` · `tools/scenarios-holy.mjs`.
 
 ## 40. Pulsara, a Estrela Giratória (motor 4.5)
 
@@ -2058,7 +2699,7 @@ Uma laje de vidro vulcânico na beira de um buraco negro. O buraco ocupa o alto 
 trás do disco dobrada por cima dele; o disco de acreção atravessa a tela atrás da luta como uma faixa larga do branco ao
 laranja, e **é o fundo claro da faixa da luta**. Arquivos: `src/stages/acrecao-world.js` (física, `AcrecaoWorld`),
 `acrecao-art.js` (pintura) e `acrecao.js` (forma `acrChunk`, sons, música, `defineStage`). Glifo `渦`, prefixo
-`acr`/`Acrecao`. Cenário de casa de BlackHoly, Pulsara e Peri.
+`acr`/`Acrecao`. Cenário de casa de Holy, Pulsara e Peri.
 
 **Camadas** (de longe para perto): céu preto com estrelas deformadas em arcos pela lente, só no alto; o buraco e o anel de
 fótons (folha do Biombo, com a versão acesa colada com `alpha` pulsando); o disco atrás dos lutadores, com riscos de
@@ -2454,96 +3095,41 @@ O total é 270, mais 0,5 por ponto de Ar que faltava (até 50), cobrado antes do
 
 **Testes:** `tests/ipu.test.mjs`.
 
-## 50. Tiamara, a Voz do Leviatã (`levi`, motor 4.5, The Ocean Dawn)
+## 50. Tiamara, a Mãe das Cinco Cabeças (`levi`, motor 5.0 MoveGo + 3DMatrix, casa `conves`)
 
-Motor 4.5 (`engine: 4.5`), prefixo `lvt`, vida 1030. Sacerdotisa baixa e magra, em postura de reza: túnica longa de escamas
-verde-mar até o tornozelo e mangas largas (três `strip` pesados de `look.cloth`), colar de dentes (`PhysRope` de 8
-nós), cabelo preso no alto com espinhas de peixe e, na mão, o cajado da altura dela com um cacho de 7 conchas na ponta
-(`PhysRope` curtas: o chocalho bate e soa no movimento). A arma do rig é o bastão curto. Ela quase não bate: o
-Leviatã (`LvtSerpent`, corrente de 24 nós de água e espuma, escamas de luz e olhos acesos; no espelho, a do jogador 2
-é rosa-coral) nada por baixo do palco o tempo todo e ela só diz quando ele sobe. Desenho em `draw-levi.js` e
-`draw-levi-rig.js`, perfil de movimento em `draw-levi-motion.js`; efeitos em `fx/levi.js`, `fx/levi-combo.js` e
-`fx/levi-cine.js`; sons em `audio/sfx-levi.js`. Reações de quem apanha (em `GENERIC_ANIMS`): `lvtCoiled` (enrolado
-no anel, braços presos) e `lvtGulped` (engolido até a cintura pela boca no chão).
+Ficha: `docs/3dmatrix/ficha-levi.md` (tabela dos 49 golpes, decisões e medidas). Prefixo `lvt`. Ela nunca domou o Leviatã: ela o pariu.
+Matriarca de mãos nuas, garras de coral, coroa de cracas, vestido de escamas com cauda de barbatana em pano físico. Das costas dela sai
+uma hidra 3D de cinco pescoços, por trás e pela frente do corpo, cada cabeça com cara, voz e temperamento próprios.
 
-**Mecânica: a Serpente.** Tudo é estado da simulação, em `moves/levi.js`.
+**Mecânica: a Ninhada.**
+- **Acordar:** cada especial chama uma cabeça, que ataca vinda da profundidade dela e fica acordada por 540 quadros. No máximo três; a
+  quarta manda a mais antiga dormir.
+- **Eco:** `H`, `HF` e todo final de `LC*` e `KC*` que acerta faz a próxima da fila morder também, 14 quadros depois (18 e o efeito).
+  A fila roda: quem monta a ordem é o jogador.
+- **Efeitos:** Sal deixa lento (andar a 80% por 90 quadros) · Abismo puxa 50 u · Veneno tira 24 em 120 quadros, sem matar · Trovão soma
+  8 quadros de atordoamento · Coral dá a ela um golpe de armadura por 45 quadros.
+- **Resposta do rival:** a cabeça que está no plano da luta apanha e dorme; as que estão no fundo ou na frente, não. Derrubar Tiamara
+  manda dormir a mais nova.
+- **HUD:** cinco cabecinhas na ordem da fila, com o tempo de cada uma.
 
-- Onde ela está (`F.lvtX`, −900 a 900), para onde vai (`F.lvtDir`) e a velocidade (`F.lvtV`, 300 por segundo:
-  atravessa o palco em 6 s). Bate na ponta e volta; nunca para (mínimo 120). No começo do round sai de trás da
-  Tiamara, indo para o rival. Os dois jogadores veem: no palco, a sombra, a esteira em V e a barbatana; na HUD, a
-  régua do palco com a posição e o sentido.
-- Só tem hitbox quando sobe, e nesse tempo também tem hurtbox, desde o primeiro quadro que bate: cada subida é um
-  projétil do palco (`PROJ.lvtBite`, `lvtArc`, `lvtRide`, `lvtTail`, `lvtSpit`, `lvtHead`) que acerta e confere se
-  um golpe ativo ou projétil do rival pega o corpo exposto. No mesmo quadro é troca: a subida acerta e ela afunda
-  ferida no seguinte (a conferência roda no passo dos projéteis: igual no slot 0 e no 1).
-- **Serpente ferida.** Acertada fora d'água: `F.lvtHurtT = 300`. Por 5 s ela some, os especiais de serpente são
-  recusados (`canStart`, evento `lvtNo`, HUD `SOZINHA`) e os combos fluidos saem só de cajado (mesmos acertos, 20%
-  menos dano pelo `modHit`). Depois volta por trás dela (`lvtReturn`).
-- Ninguém a posiciona, fora o ← especial (Chamar para Perto, recarga de 420). O Arco salta até a Tiamara e volta por
-  baixo d'água até onde estava (sem aceitar ordem na volta, aviso `VOLTANDO`). Ela não bloqueia projétil nem empurra
-  corpo.
-- `look.hudLabel`: `SERPENTE →`, `SERPENTE ←`, `EMBAIXO DELE` (rival a 60 ou menos da serpente), `SOZINHA`.
+**Especiais:** `SN` Sal (três cristais, três distâncias) · `SD` Abismo (baixo, por trás, com aviso de luz) · `SB` Veneno (recuo e poça) ·
+`SU` Trovão (antiaéreo em espiral) · `SF` Coral (avanço com armadura) · `HD` Ninhada Faminta (40, mais 22 por cabeça acordada) · `HB` Colo
+de Mãe (guarda; a mais nova responde) · `JS` Carona (arremesso para onde apontar) · `JSD` Parto (cinco caudas em estrela).
 
-| comando | golpe | o que faz |
-|---|---|---|
-| especial | **Mordida** | A esteira ferve 14 quadros onde a serpente está; ela sobe reta (coluna de 90 × 420): 62, lança. Fica 30 quadros exposta. |
-| → + especial | **Arco** | A serpente salta de onde está até a Tiamara a 1500 por segundo, num arco baixo: 50 em tudo no caminho. De longe demora mais e cobre mais chão. Depois volta por baixo d'água até onde estava. |
-| ↓ + especial | **Rédea** | Cajado no chão. Sem direção no quadro 8 inverte o rumo; com → acelera para 520 por 3 s; com ← freia para 120 por 3 s. Recarga 60. |
-| ↑ + especial | **Dorso** | Com a serpente a 110 ou menos: sobe 380 em cima da cabeça dela, invulnerável de 1 a 8, e de lá usa o aéreo. Longe, só o cajado sobe. |
-| ← + especial | **Chamar para Perto** | Recarga 420. Ela mergulha e reaparece 260 atrás da Tiamara 50 quadros depois (o anel de espuma marca o ponto e segue a Tiamara). O único jeito de mudar a posição dela. |
-| ↓ + pesado | **Cauda** | A cauda varre 200 para cada lado do ponto da serpente, baixo, com quique. |
-| ← + pesado | **Volta de Manga** | Giro de cajado; contra-giro de perto (`pullTo: 90`). Sem serpente. |
-| no ar: especial | **Olhar de Cima** | A serpente cospe um jato vertical fino de onde estiver (600 de altura, 36). |
-| no ar: ↓ + especial | **Queda no Dorso** | Cai; com a serpente embaixo, quica nela, ganha outro pulo e a cabeça bate. Sem ela, pisão fraco. |
-| supremo | **O Leviatã Inteiro** | `CINE.lvtWhole` (abaixo). |
+**Combos fluidos (dez):** `LC` Três Tapas · `LCF` Porta da Rua (parede) · `LCD` De Castigo (derruba) · `LCU` Colo Alto (lança) · `LCB`
+Puxão de Orelha (troca de lado) · `KC` Roda de Saia · `KCF` Arrebentação (parede) · `KCD` Maré Baixa (derruba) · `KCU` Maré Alta (quica) ·
+`KCB` Virada de Maré (troca de lado).
 
-Golpes de corpo (15% abaixo da tabela de referência, de propósito): `L1` Toque de Cajado, `L2` Chocalho, `H` Cajado de
-Duas Mãos, `HF` Estocada de Conchas (quique na parede), `HU` Cajado que Levanta (lançador), `K` Joelho Magro, `KD`
-Rasteira de Túnica, `LF` Passo de Reza, `LU` Conchas ao Alto, `LD` Batida no Chão, `LB` Meia-Volta, `KF` Chute de
-Sandália, `KU` Joelho que Sobe, `KB` Calcanhar de Volta. No ar: `JL` Cajado Caído, `JK` Pé Leve, `JH` Chocalho Martelo
-(quique), `JLD` Ponta que Desce, `JHD` Queda de Cajado, `JKD` Pisão de Sandália. Etapas 2: `LF2` Passo de Procissão,
-`LD2` Outra Batida, `LU2` Conchas que Seguem, `LB2` Volta Inteira, `K2` Segundo Joelho, `KF2` Sandália que Avança,
-`KD2` Varre a Barra, `KU2` Joelho no Ar, `KB2` Calcanhar que Puxa.
+**Supremo, As Cinco Bocas** (290 de dano): o mar sobe atrás do palco, as cinco cabeças saem dele do tamanho de navios, mordem uma a uma
+de cinco lados e fecham juntas, com a tela vista de dentro da boca. Ela faz carinho na Coral enquanto o rival cai.
 
-Combos fluidos (num combo que já acertou, a serpente vem por baixo até o lugar e volta: `lvtX` não muda). Leve: `LC`
-**Três Chamadas** (três batidas de cajado; a cada uma, um anel do corpo rompe o chão sob o rival), `LCF` **Esteira**
-(ela corre e a barbatana corre ao lado cortando o chão; três acertos e a cabeça sai no fim, `wb`), `LCD` **Boca do
-Chão** (a boca abre no chão sob o rival, dois baixos, e o cospe, `gb`), `LCU` **Coluna Viva** (a serpente sobe em
-espiral com o rival enrolado; ela sobe pela espiral como escada e bate do alto), `LCB` **Laço** (a serpente fecha uma
-volta nele; ela passa por dentro do laço, que aperta e solta para o outro lado). Chute: `KC` **Dança das Conchas**
-(cinco chutes leves com o chocalho marcando; a cada dois, a cauda bate por baixo), `KCF` **Arrasto de Cauda** (o chute
-empurra, a cauda sai do chão atrás dele e o devolve, e vem o chute final), `KCD` **Lombada** (rasteira; a serpente
-passa por baixo e ergue o chão numa lombada), `KCU` **Salto do Dorso** (o joelho lança; ela sobe no dorso, quatro
-chutes subindo, e a cabeça crava o rival), `KCB` **Troca de Margem** (ela entra na boca da serpente de um lado e sai do
-outro lado do rival; calcanhar). Com a serpente ferida, os dez saem só de cajado, com 20% menos dano.
+**IA (`AI_PLUS.levi`):** acorda duas cabeças cedo, escolhe a próxima pela distância, solta `HD` com três e o rival perto, `SU` contra salto
+e `HB` sob pressão. Assinatura: final de combo com eco.
 
-**O Leviatã Inteiro** (`CINE.lvtWhole`, 350 quadros, eventos `lvtX*`): ela ajoelha e canta; o mar atrás do palco sobe
-numa lombada do tamanho da tela; a cabeça rompe, do tamanho de meio palco, com olhos de luz; o corpo passa por trás,
-por cima e pela frente da luta numa volta completa, levando o rival no anel (24, 26, 28, 30); o anel fecha (40); a
-serpente mergulha com ele e o cospe do alto (final 110, `gb`). Total 288, já com os 30 da cabeça que abre a
-cinemática. Depois: serpente inteira (cura a ferida), 200 atrás dela.
-
-**Movimento (perfil 4.5).** `weight 0.7`, `lead 'head'`, `follow 0.6`, `antic 0.5`, `snap 1.1`, `arc 0.7`, `squash 0.3`.
-Contida: passos curtos, gestos de reza, o cajado na vertical um palmo à frente do rosto quando parada (o chocalho
-pende ao lado da cara); correndo, o cajado vai deitado atrás. Todo especial de serpente é um gesto de
-chamar (cajado no chão, mão erguida), nunca um golpe. Parada: encosta o cajado e escuta (`fid.lvtListen`), sacode o
-chocalho baixinho (`fid.lvtRattle`); com a serpente ferida, postura encolhida olhando o chão, o cajado encostado no
-ombro (`lvtAlone`, gancho `post`). Poses assinatura `lvtReady`, `lvtCall`, `lvtRide`, `lvtAlone`, `lvtKneel`; ar `lvtRise`/`lvtApex`/`lvtFall`,
-freada `lvtBrake`, alerta `lvtAlert`. Ao apanhar, o gancho `react` sacode o chocalho e o colar.
-
-Sons (conchas, madeira oca e, para a serpente, um grave longo com água em volta): `lvtTap`, `lvtRattle`, `lvtStaff`,
-`lvtWake`, `lvtWarn`, `lvtBite`, `lvtArc`, `lvtRein`, `lvtBack`, `lvtTail`, `lvtSpit`, `lvtHurt`, `lvtReturn`,
-`lvtAlone`, `lvtXSing`, `lvtXSwell`, `lvtXHead`, `lvtXRing`, `lvtXDive`, `lvtXSpit`.
-
-Ganchos usados: `onTick`, `canStart`, `modHit`, `look.attach`, `look.idleFn`, `look.drawBack`/`drawBody`/`drawFront`,
-`look.hudLabel`, `look.hudDraw`, `aiHook`; no perfil 4.5, `hooks.post` e `hooks.react`. A IA (`AI_PLUS.levi`, plano
-`zoner`) espera o rival ficar a 60 ou menos de onde a serpente vai estar para a Mordida (e morde quem vai cair na
-coluna), usa a Rédea para alinhar, o Arco com o rival entre as duas, o Dorso para sair de pressão com a serpente
-embaixo, e não chama a serpente com o rival colado e livre para castigar. Equilíbrio (`node tools/equilibrio.mjs 2`
-com os 44, 3784 partidas, nível normal): 45% de vitórias, 4,0 combos fluidos por partida. Capturas: `node
-tools/shot.mjs levi` (também `levi2`, `leviMec`, `leviX`, `leviPerto`, `leviParado`, `leviReacao`, `leviLutas`,
-`leviClaro`, `leviRelogio`, `leviSelecao`, `leviRosto`, `leviFilme:<golpe>:<passo>`, `leviFluido:<combo>:<passo>`).
-Testes: `tests/levi.test.mjs` (35).
+**Arquivos:** `src/fighters/levi.js` · `draw-levi-rig.js` · `draw-levi.js` · `draw-levi-motion.js` · `draw-levi-extra.js` (hidra, reserva em
+traço, HUD) · `src/moves/levi.js` (Ninhada) · `levi-special.js` · `levi-plus.js` · `levi-combos.js` · `levi-extra.js` (IA e cadastro) ·
+`src/fx/levi.js` · `levi-combo.js` · `levi-cine.js` (supremo) · `levi-extra.js` (cabeças 3D) · `src/audio/sfx-levi.js` ·
+`tests/levi.test.mjs`, `tests/levi-kit.test.mjs`, `tests/levi-vista.test.mjs` · `tools/scenarios-levi.mjs`.
 
 ## 51. Convés ao Amanhecer (cenário `conves`, regra Balanço)
 
@@ -2789,6 +3375,347 @@ Lutador novo da versão final, prefixo `nvo`. Monge que virou o ciclo da água (
 
 Arquivos: `src/fighters/{nevoa,draw-nevoa,draw-nevoa-rig,draw-nevoa-motion,draw-nevoa-extra}.js`, `src/moves/nevoa{,-special,-plus,-combos,-extra}.js`, `src/fx/nevoa{,-combo,-cine}.js`, `src/audio/sfx-nevoa.js`. Testes: `tests/nevoa.test.mjs`. Capturas: `tools/scenarios-nevoa.mjs` (`nevoa`, `nevoa2`, `nevoaVapor`, `nevoaX`, `nevoaFluido:<combo>`, `nevoaPerto`, `nevoaVitrine`).
 
+## 63. Monge Feiticeiro da Névoa (`cerracao`, motor 4.5, aba MONGES — Ordem do Templo Nevado, casa `temple`)
+
+Variante feiticeira do Monge da Névoa (`nevoa`), prefixo `crr`. O mesmo monge (`scale 1.0`, `lw 13`, `tw 16`, `hr 20`; cabelo prata de 7 mechas `PhysRope`, véu de gaze, túnica cruzada de ardósia, mangas presas por faixas anil, faixa anil, mala de 18 contas, pés enfaixados, selo 霧 nas costas), em outra disciplina: no lugar da sombrinha, o **turíbulo** de bronze numa corrente de 10 elos com física própria (arma `sigil` do rig: `pl` = corrente esticada, `pa` = ângulo; `pl` 0 = pendurado, só física), que solta fumaça (`aux`) e deixa um rastro dela; no lugar da chaleira, **três ofudas** presos na faixa; **marcas de selo nos antebraços** e no peito que acendem quando ele conjura (`glow`); a mala acende com a névoa do palco. `hp 880`, `maxJumps 2`, `airDashes 1`.
+
+**Mecânica — Banco de Névoa** (`F.crrBanks`, até 3 bancos `{ x, w, d }`: centro, meia-largura 70–230, densidade 0–100; o quarto substitui o mais ralo; banco novo que encosta em outro se junta a ele).
+- **Fazer névoa**: `SD` *Exalar a Cerração* (banco a 210 à frente, +65, meia-largura 120), `HD` *Incensar o Chão* (em volta dele, +55, 150), `JSD` *Cair em Névoa* (no pouso, +45, 110), `SB` fora da névoa (*Passo de Bruma*, 30, 80), os pesados do turíbulo que acertam (+10 no ponto do acerto, ou banco novo de 25 e 80), o pouso do `JHD` (25), o fim de cada combo fluido (+20 no rival, ou banco de 40) e o supremo (60 em volta do rival).
+- **Desfazer**: −1 a cada 24 quadros (não com ele dentro). O rival dispersa: contato (acerto ou defesa) dentro do banco −10; projétil dele dentro −0,8 por quadro; golpe ativo dele cortando o banco −1,2 por quadro; correndo ou no dash dentro −0,3 por quadro. **Vento e fogo** (`wind`, `vendaval`, `storm`, `lava`, `pirra`, `infernal`, `pavio`, `huli`, `dormam`, `samael`, `nevoa`) ×2,5.
+- **Perdido**: rival com os pés num banco de densidade ≥ 30 (abaixo de −170). Não se vira sozinho (`noTurnT`; continua perdido 12 quadros depois de sair) e **não defende o que vem pelas costas**: golpe ou criatura de névoa do monge vinda do lado de trás dele vira `unblock` (rótulo PELAS COSTAS). **Saídas**: o primeiro golpe pelas costas acorda o rival (90 quadros sem se perder); 60 quadros perdido acordam sozinho (120); segurar a direção do monge 24 quadros (livre) acha o rumo (90); a contagem recomeça quando ele some e reaparece no Desfazer. Decidido no gerente (`PROJ.crrMgr`, no `projStep`, depois dos dois lutadores), igual nos slots 0 e 1.
+- **Passo Velado**: dentro do próprio banco (≥ 20), dash e recuo intangíveis do começo ao fim.
+- **Desfazer na Cerração** (`SB`): dentro de um banco, some (intangível 1–13) e reaparece no quadro 14 nas costas do rival (se ele está num banco; 72 atrás dele) ou na ponta do banco mais longe; rasga o banco que deixou (−25); a névoa que o refaz acerta em volta (18); pode emendar leve, chute, pesado, `SN`, `SF` ou supremo do 14 ao 26.
+- **HUD**: as três nuvens (densidade de cada banco) e o olho que a névoa fecha (rival Perdido). Rótulos: `CERRAÇÃO n` (densidade somada), `PERDIDO`, `PASSO VELADO`, `SEM NÉVOA`.
+- O gerente é entidade sem corpo (sólido, x 1e6, y −9000, o rival como dono, o slot do monge em `P.crr`). Nos golpes, o rival é lido do fim do quadro anterior (`crrFoe`) e os combos seguram o rival por pedido cumprido no gerente: a luta é a mesma com ele no slot 0 ou no 1.
+
+**Especiais** (os feitiços nascem da névoa, não da mão).
+- `SN` *Mão da Cerração*: a mão de névoa sobe do ponto de névoa mais perto do rival (nas costas dele, se ele está num banco), aviso de 14 quadros: 40, lança. Sem névoa: do turíbulo, a 150, aviso de 10: 30.
+- `SF` *Serpente de Névoa*: nasce no ponto de névoa mais perto do rival (a pelo menos 130 dele, do lado do monge), sobe 8 quadros e corre rente (600 u/s; 940 dentro da névoa dele): 36; nadou 40 na névoa: +14.
+- `SD` *Exalar a Cerração*: o banco à frente e a onda baixa (14).
+- `SU` *Voo da Garça*: sobe com a garça (intangível 1–6): 28 + 36; rival sobre um banco: outra garça sai dele (24).
+- `SB` *Desfazer na Cerração* (acima).
+- `HD` *Incensar o Chão*: o turíbulo roda acima da cabeça, banco em volta, estouro (30).
+- `HB` *A Mão que Puxa*: rival num banco: a mão o agarra e puxa até 90 (36); fora: a corrente fisga e puxa até 100 (34).
+- No ar: `JS` *Garça que Mergulha* (32) e `JSD` *Cair em Névoa* (intangível 4–36; no pouso, banco e o sopro, 22).
+
+**Dez combos fluidos** (`fx/cerracao-combo.js`; o último acerto deixa névoa no rival).
+
+| combo | nome | dano | coreografia |
+|---|---|---|---|
+| `LC` | *Mãos do Incenso* | 112 | três brasas do turíbulo e a mão gigante que sobe do chão e esbofeteia para cima (`big 2`) |
+| `LCF` | *Serpente que Abraça* | 120 | a serpente se enrola no tronco do rival (quatro apertos) enquanto ele avança; o aperto final (`wb`) |
+| `LCD` | *Raízes de Névoa* | 116 | duas brasas baixas; cinco mãozinhas sobem nos tornozelos, uma a cada dois quadros; a última puxa e senta (`kd`) |
+| `LCU` | *Voo da Garça Branca* | 118 | a palma lança; a garça leva o rival mais alto; ele sobe atrás e o turíbulo crava (`gb`) |
+| `LCB` | *Atrás da Cerração* | 118 | a brasa; some na fumaça e reaparece nas costas; brasa e o pêndulo do lado novo (`wb`) |
+| `KC` | *Turíbulo em Roda* | 134 | chute baixo, o turíbulo passa na órbita, chute alto e o giratório com o turíbulo junto (`wb`) |
+| `KCF` | *Cortejo de Garças* | 138 | o chute; três garças saem da fumaça e batem; a voadora levada pelas asas (`wb`) |
+| `KCD` | *Maré de Cerração* | 140 | a rasteira; ondas de névoa rasteira, a última senta (`kd`) e assenta o banco |
+| `KCU` | *Dragão de Incenso* | 140 | o chute lança; a serpente sobe em espiral e segura o rival a −170 (dois apertos); o chute em arco |
+| `KCB` | *Mil Mãos* | 130 | coice de costas; as mãos seguram os braços; ele passa para o outro lado e o calcanhar sai da fumaça (`wb`) |
+
+**Supremo — Cerração Total** (`CINE.crrShroud`, 300 quadros, eventos `crrX*`).
+- Abertura `X`: o turíbulo em roda pega o rival (20).
+- Quadro 20: a névoa inunda o palco em faixas (o mar de névoa e o selo enorme no chão); quadro 60: `Kairos.grade` frio.
+- Quadros 70, 84 e 98: três mãos saem da névoa e erguem o rival (14 + 16 + 18).
+- Quadros 124 e 150: duas serpentes se enrolam e apertam (24 + 28).
+- Quadros 178 a 202: cinco garças mergulham através dele (5 × 10).
+- Quadro 212: ele se desfaz; reaparece nas costas do rival; de 222 a 250 a névoa inteira vira a serpente de incenso, que dá uma volta no alto e desaba no quadro 250: 100, `wb`, mais `floor(densidade somada / 15)` até 20.
+- Total 270 a 290. Depois: um banco de 60 em volta do rival.
+
+Arquivos: `src/fighters/{cerracao,draw-cerracao,draw-cerracao-rig,draw-cerracao-motion,draw-cerracao-extra}.js`, `src/moves/cerracao{,-special,-plus,-combos,-extra}.js`, `src/fx/cerracao{,-combo,-cine,-extra}.js`, `src/audio/sfx-cerracao.js`. Testes: `tests/cerracao.test.mjs`. Capturas: `tools/scenarios-cerracao.mjs` (`crrVitrine`, `crrBase`, `crrEspeciais`, `crrNevoa`, `crrBichos`, `crrX`, `crrFluido:<combo>`, `crrParado`, `crrPerto`, `crrFilme:<andar|pulo|ko>`, `crrReacoes`).
+
+## 64. Monge Feiticeiro da Gravidade (`monolito`, motor 4.5, aba MONGES — variante feiticeira do `monk`)
+
+Motor 4.5 (`engine: 4.5`), prefixo `mlt`, arma do rig `sigil` (o ponto do feitiço: a pedra conjurada na palma, por
+`pl`/`pa`). Nome curto MONÓLITO, glifo 磐. É o mesmo monge do Monge da Gravidade (corpo, rosto, coque com aro de ferro e
+grampo, túnica cinza-chumbo cruzada, faixas e faixa de cintura amaranto, saia pesada com os sete pesos, aba da kasaya com o
+selo 垂, pés enfaixados, a mesma paleta), em outra disciplina: o feiticeiro do peso. O que muda à primeira vista: o MALA
+DE PEDRA (contas de basalto e três CONTAS-MESTRAS de arenito com o glifo 磐; a que virou laje falta no fio), o SINETE de
+pedra na ponta solta, dois TALISMÃS de papel na faixa (重 e 軽), glifos nos antebraços e na testa que acendem quando ele
+conjura, um ANEL DE SEIXOS em órbita em volta do peito e a PEDRA que flutua sobre a palma da frente na guarda (a outra mão
+em mudra). Física: `PhysRope` do mala (12 nós), da ponta (4) e dos talismãs (4 cada), `OrbitSwarm` dos seixos, a mola da
+pedra da palma; saia, aba, mangas e pontas da faixa em `look.cloth` (presos por comprimento: não esticam). Arquivos:
+`src/fighters/monolito.js`, `draw-monolito.js`, `draw-monolito-rig.js`, `draw-monolito-motion.js`; `src/moves/monolito.js`,
+`monolito-special.js`, `monolito-plus.js`, `monolito-combos.js` (cadastra em `CHAR_DEFS`); `src/fx/monolito.js`,
+`monolito-combo.js`, `monolito-cine.js`, `monolito-extra.js` (desenho das lajes, do poço e dos feitiços);
+`src/audio/sfx-monolito.js`; `tests/monolito.test.mjs`; `tools/scenarios-monolito.mjs`.
+
+**Mecânica: PESO E LEVEZA.** Os feitiços têm polaridade no acerto (`mlt: -1` LEVE, `mlt: 1` PESADO) e marcam o rival
+(`O.mltPeso` −1/0/1 por `O.mltPesoT`): 180 quadros no acerto, 90 no bloqueio; aparo, contragolpe, armadura e absorção não
+marcam. Tudo o que age no corpo do rival e nas lajes roda em `projStep`, depois dos dois lutadores: o NÚCLEO
+(`PROJ.mltNucleo`, um por monge) aplica a gravidade e o andar, conta os tempos e cumpre os pedidos de prender o rival
+que os golpes deixam (`F.mltHold`), o que faz o mesmo quadro sair igual nos dois slots. Entidades paradas seguem a lição 2
+("dono trocado"): o núcleo, a laje que paira e o poço antes da implosão são sólidos, ficam estacionados em ±1e6 com o
+dono trocado para o rival (o dono real em `P.o.by`, a posição real em `P.o.rx/ry`) e trocam de tipo quando ficam ativos
+(`mltLajeP` → `mltLaje`, `mltPocoP` → `mltPoco`): a IA rival não as confunde com ameaça. A IA do próprio monge lê um
+retrato (`F.mltAiSlabs`, `F.mltAiWell`) feito no passo do núcleo.
+- **LEVE:** gravidade × 0,7 (pulo alto e lento, malabarismo mais longo); nos golpes dele o empurrão vertical vale × 1,25 e
+  o feitiço no chão ergue o rival (sobe ao apanhar); o poço o puxa × 1,5.
+- **PESADO:** gravidade × 1,6 (pula a 62% da altura e cai como chumbo), o passo vale 0,8, o empurrão dos golpes dele vale
+  0,75 (fica perto); o poço o puxa × 0,6.
+- **QUEDA:** golpe PESADO num rival LEVE no ar (y < −30): +20 e +20% do dano, `big 2`, crava (`gb`, `kd`); o rival fica
+  PESADO 120 quadros e não há outra Queda por 240.
+- **LAJES** (`PROJ.mltLaje`, até 3, uma por conta-mestra; a quarta esfarela a mais velha): nascem a 170 à frente
+  (especial) ou onde a conta atirada do ar bate; **sobem** em 16 quadros (um acerto, 22, LEVE, ergue), **pairam** a 215
+  do chão por 300 quadros (derivam para o poço) e então caem sozinhas; **caem** com gravidade 5200 (um acerto, 44, PESADO,
+  derruba; no ar, crava); ficam **no chão** 420 quadros e esfarelam (a conta volta ao mala). Feitiço LEVE ergue as do chão;
+  feitiço PESADO derruba as que pairam. O buraco de onde saíram fica no chão até elas voltarem.
+- **POÇO** (`PROJ.mltPoco`, um por vez, 210 quadros, a 230 à frente): puxa o rival num raio de 300 (1,5 u/quadro no chão,
+  2,5 no ar), puxa as lajes que pairam, curva os projéteis do rival num raio de 240 e engole o que chega a 40 do centro;
+  no fim implode (40, PESADO) em quem estiver a 80.
+- **No palco:** LEVE é um anel claro que descola do chão sob os pés e poeira que sobe; PESADO são anéis amaranto que descem
+  sobre os ombros, o chão rachado e o glifo 重 sobre a cabeça. **HUD:** as três contas-mestras (cheias no mala, vazias no
+  palco) e uma balança de dois pratos (pena e pedra) que pende para o peso atual, com a barra do tempo e a recarga da Queda.
+  `look.hudLabel`: PESO, LEVE, PESADO, QUEDA!, com "· LAJES n".
+
+| comando | golpe | o que faz |
+|---|---|---|
+| especial | **Laje Arrancada** (LEVE) | a conta-mestra cai a 170 e arranca a laje, que sobe e paira; as do chão sobem junto |
+| → + especial | **Poço** | abre o poço de gravidade a 230 |
+| ↓ + especial | **Mão que Pesa** (PESADO) | aponta o rival: o anel marca o chão sob ele, um bloco de pedra com o 重 entra no alto da coluna e despenca 18 quadros depois (42, por cima), esmaga e esfarela; as lajes caem. Recarga 180 |
+| ↑ + especial | **Pena que Sobe** (LEVE) | antiaéreo em coluna à frente, invulnerável no começo (48); as lajes do chão sobem |
+| ← + especial | **Órbita do Mala** (LEVE) | as contas giram em volta dele 80 quadros: até três acertos de 18 e engolem projéteis. Recarga 240 |
+| ↓ + pesado | **Chuva de Pedras** (PESADO) | três pedras caem a 100, 170 e 240, uma depois da outra (28 cada, por cima) |
+| ← + pesado | **Prensa** (PESADO) | agarrão: duas lajes brotam dos lados do rival e se fecham (10 + 66); cada laje do palco voa junto (+12) e esfarela |
+| no ar: especial | **Conta que Cai** (PESADO) | a conta-mestra desce em diagonal (30); onde bate no chão, a laje sobe |
+| no ar: ↓ + especial | **Queda de Chumbo** (PESADO) | despenca reto (50, crava); o pouso racha o chão dos dois lados (30, baixo) e as lajes caem |
+| supremo | **O Monólito** | `CINE.mltMonolito`, 300 quadros, 278 |
+
+Golpes de corpo (sempre com o elemento junto): `L1` Palma de Seixo, `L2` Pedra que Volta, `H` Duas Mós, `HF` Laje em Pé
+(parede que anda, `wb`), `HU` Palmas que Erguem (LEVE, lança), `K` Canela de Pedra, `KD` Rasteira de Cascalho, `LF` Passo
+que Afunda, `LU` Palma sem Peso (LEVE), `LD` Seixo no Tornozelo, `LB` Puxão do Vazio (puxa para 70), `KF` Sola de Lápide,
+`KU` Joelho que Flutua (LEVE), `KB` Coice de Rocha. No ar: `JL` Palma no Ar, `JK` Joelho de Seixo, `JH` Mó que Cai
+(PESADO), `JLD` Palma que Afunda, `JHD` Pedra de Moinho (PESADO), `JKD` Pisada de Seixo. Etapas 2: `LF2` Segundo Passo,
+`LD2` Outro Seixo, `LU2` Sobe Junto (LEVE), `LB2` Puxão que Gira, `K2` Canela Outra Vez, `KF2` Duas Lápides, `KD2`
+Cascalho que Prende, `KU2` Joelho no Alto, `KB2` Volta de Rocha (puxa para 80). 49 golpes.
+
+Combos fluidos. Todos `multi`, cancelam no supremo e terminam com `big 2`.
+- **Leve:**
+  - `LC` **Rosário de Pedra** (quatro palmas; cada uma tira uma conta do mala que gira em volta do rival; na última as
+    contas se juntam e batem no peito; 122).
+  - `LCF` **Avalanche que Anda** (palmas avançando com seixos rolando à frente; a última ergue uma laje em pé e o rival
+    vai com ela até a parede; 120).
+  - `LCD` **Afundar o Chão** (três palmas de cima para baixo deixam o rival PESADO e ele afunda até os joelhos numa
+    cratera; a última o arranca do buraco e ele quica; 120).
+  - `LCU` **Pena e Chumbo** (ergue o rival LEVE, sobe flutuando ao lado dele e vira o peso: o combo fecha na QUEDA; 122).
+  - `LCB` **O Baixo de Lado** (as setas de prumo viram de lado: o rival cai por cima do monge num arco e a palma o manda
+    embora do outro lado; 122).
+- **Chute:**
+  - `KC` **Cinco Pedras** (cinco solas, cada uma com uma pedra; a última vira laje e voa; 136).
+  - `KCF` **Surfar a Laje** (monta numa laje que desliza rente ao chão e chuta montado nela até a parede; 134).
+  - `KCD` **Rachar a Base** (rasteiras que racham o chão até o rival; ele fica PESADO, preso no chão, e o machado o
+    crava; 140).
+  - `KCU` **Escada de Lajes** (lajes pequenas aparecem como degraus; ele sobe três e desce num machado; 138).
+  - `KCB` **Pêndulo** (o rival pende de um fio de gravidade preso à palma erguida, gira por cima do monge num arco, volta,
+    e o coice chuta uma laje contra ele e o solta do outro lado; quatro acertos contra qualquer rival, no meio e na
+    parede; 130).
+
+**O Monólito** (`CINE.mltMonolito`, 300 quadros; o rival LEVE na abertura, PESADO na virada, nada no fim):
+- **1 (`mltXFloat`):** as palmas batem e o rival perde o peso (abertura de 10).
+- **24 (`mltXRing`):** as contas do mala giram em volta dele.
+- **44 (`mltXSlabs`):** três lajes o prensam, de trás, da frente e de cima (26 em 52, 28 em 70, 30 em 88).
+- **96 (`mltXRip`):** as mãos entram no chão e ele arranca o monólito, uma estela com o 磐 lavrado, que sobe da terra em pé
+  atrás dele.
+- **130 (`mltXRaise`):** o monólito voa por cima girando até ficar deitado e paira, deitado, sobre o rival.
+- **176 (`mltXInvert`):** a mão vira: o rival despenca (34 em 186).
+- **206 (`mltXCrash`):** o monólito cai deitado em cima (150, `gb`).
+- **236 (`mltXSettle`):** o monólito afunda de volta no chão e as contas voltam ao fio.
+- **Total:** 278. **Câmera:** centrada entre os dois o tempo todo; de perto na prensa, aberta (0,54 a 0,6) com o monólito
+  inteiro no quadro, de volta no impacto.
+
+**Movimento (perfil 4.5).** `weight 1.5`, `lead 'hip'`, `antic 0.7`, `over 0.22`, `snap 1.2`, `follow 0.4`, `squash 0.42`;
+perfil por golpe nos golpes de base, especiais e combos (nos feitiços quem puxa é a mão). Ganchos: **a prumo** (fora do
+golpe, o tronco volta 60% para a vertical); **levitar** (nos feitiços de chão o corpo inteiro sobe até 9 u e pousa na
+recuperação); **balanço curto** apanhando (até 8°, o joão-bobo do irmão, menor). Ar: `mltRise`, `mltApex`, `mltFall`.
+Freada: `mltBrake`. Alerta: `mltAlert`. Gestos: `fid.mltToss` (joga a pedra da palma e ela desce devagar), `fid.mltBead`
+(passa uma conta-mestra entre os dedos) e `fid.mltMudra` (troca o mudra; os seixos correm). Vitória: senta em lótus no ar.
+
+Ganchos usados: `onTick`, `modHit`, `onContact`, `look.attach`, `look.cloth`, `look.idleFn`, `look.hudLabel`,
+`look.hudDraw`, `aiHook`, `CINE`, e os `PROJ` com `init`/`step`/`active`/`box`/`solid`/`onContact`/`hitOverride` (sem
+função guardada no estado: o replay clona `M.projectiles`).
+
+A IA arma o palco de longe (Laje Arrancada sem laje e depois de derrubar o rival, Poço no meio da distância); com laje
+pairando sobre o rival, derruba (Mão que Pesa ou Chuva de Pedras); rival LEVE no ar: busca a Queda; antiaéreo com a Pena
+que Sobe; rival LEVE no chão e perto: Palmas que Erguem; rival na guarda: Prensa; barra cheia e perto: supremo. Plano
+`zoner`, alcance 130, distância 230.
+
+## 65. Geleira, o Monge Feiticeiro do Gelo (`geleira`, motor 4.5, aba MONGES — variante feiticeira do `ice`)
+
+Variante feiticeira do Monge do Gelo (pedido de 5/12/2026: "uma variante para cada [monge], que use realmente o elemento
+como monge feiticeiro"). Prefixo `glr`. É o mesmo velho do pátio do Templo Nevado — o mais baixo da Ordem, corcunda,
+gorro alto de pele de iaque com orelheiras, cordões, borlas e quatro pingentes, túnica cruzada marrom-iaque, faixa
+branco-gelo de borda cobalto, manto curto com borda de pele, mala, pernas enfaixadas, sandálias de palha, selo 冰 nas
+costas, o hálito de vapor (corpo copiado e adaptado de `draw-ice*.js`) — que largou a pá e pegou o **Espelho de Geada**:
+disco de gelo polido em 3/4 num aro de bronze com seis cravos de geada e uma runa hexagonal que acende ao conjurar, cabo
+de bambu enrolado em cordão cobalto, borla física no pomo (arma do rig `spear`, `spearLen 52`). Peças de feiticeiro:
+dois talismãs de papel atrás do gorro (cordas físicas, com 冰 e 鏡 a tinta e o carimbo vermelho), runas de geada nos
+antebraços, o mudra da mão de trás (canal `aux`), seis cristais em órbita (`OrbitSwarm`) e o círculo de geada no chão
+enquanto ele conjura. Arquivos: `src/fighters/{geleira,draw-geleira,draw-geleira-rig,draw-geleira-motion,draw-geleira-extra}.js`,
+`src/moves/geleira{,-special,-plus,-combos}.js`, `src/fx/geleira{,-combo,-cine}.js`, `src/audio/sfx-geleira.js`.
+Testes: `tests/geleira.test.mjs`. Capturas: `node tools/shot.mjs gel / gel2 / gelEspelhos / gelX / gelHud / gelPerto /
+gelParado / gelReacao / gelLutas / gelFluido:<combo>:<passo> / gelFilme:<golpe>:<passo>`.
+
+**Mecânica: Espelhos de Geada** (estado da simulação, determinístico, igual nos dois slots).
+- **Espelhos** (`F.glrEsp`, até 3): lâminas de gelo espelhado de pé no chão (160 de altura), com ângulo (reto, alto,
+  baixo), face e rachas. Derretem com 480 quadros; o 4º estoura o mais velho; um novo a menos de 60 de outro o
+  substitui. **↓ + especial** ergue **atrás do rival** (110 além dele, entre 200 e 760 do monge); a direção segurada no
+  quadro 9 escolhe o ângulo: ↑ **alto**, → **baixo**, o resto **reto**. Segurando **←** no quadro 9 sai o **Espelho
+  Diante** (a **lente**, um aro oco de cobalto num pé de gelo; o espelho é a lâmina branca facetada): 140 à frente do monge, entre os dois (com uma lente de pé e o rival a mais de 150 além dela, a
+  nova nasce 110 adiante, em fila). O raio do monge que vem do lado dele atravessa a lente e esfria +1 (uma vez por
+  lente); pela face, ela reflete como um espelho reto. **← + especial** ergue a 95 **atrás do monge**.
+- **Raios de frio** (`PROJ.glrRaio`, até 2 no ar, vida 140): refletem nos espelhos do dono, dos dois lados. Reto inverte
+  o x; alto devolve a 45° para cima; baixo, a 45° para o chão, e onde o raio bate nasce uma **Lança do Chão** (lança).
+  Cada reflexão dá **+1 Frio** (até 3) e +140 de velocidade. No máximo **4 reflexões** por raio: na 5ª ele se gasta no
+  espelho (dois espelhos de frente não o prendem). Só o raio do próprio monge reflete e vira lança no chão; o raio que o
+  rival rebateu passa reto.
+- **Frio no acerto**: dano 30/38/46/54; Frio 1 → **Lento** (pernas a 75% por 60 quadros, `moveK`); Frio 2 → Lento (60%
+  por 90); Frio 3 → **Cristal**: o rival fica preso num prisma de geada no lugar (estado `frozen`, 70 quadros; o golpe
+  que quebra leva o ×1,3 do motor; o limite de malabarismo fica como estava). A geada **acumula**: o Frio que ficou nas
+  pernas dura 240 quadros (ou o Lento, se for mais longo) e soma no próximo acerto (1 + 1 + 1 = 3). Depois do cristal, **degelo** de 300 quadros sem cristalizar. Na guarda: desgaste
+  12/22/32/42 e lasca 3/4/5/6. As Lanças do Chão (→ especial) e a Chuva de Estalactites deixam Frio 1.
+- **Os espelhos seguram os projéteis do rival** (o projétil some, o espelho racha) e **racham com os golpes do rival**
+  (uma racha por golpe que encosta; o grande, duas). Três rachas estilhaçam. Corpos e golpes do monge passam por eles.
+- **Gerente sem corpo** (`PROJ.glrGerente`): sólido, em x = 1e6, dono = o rival (o molde é o relógio do Mestre das
+  Horas); anda em `projStep`, depois dos dois passos, e é quem aplica o espelho que segura e racha, o degelo e os
+  pedidos dos combos de onde o rival fica (`glrPede`). Teste com oráculo: a IA rival decide igual sem vê-lo.
+- **HUD**: três lâminas (os espelhos no palco, com rachas e ângulo) e, com um raio no ar, o floco com o Frio dele;
+  rótulos ESPELHOS n, GEADA, CRISTAL e DEGELO.
+
+| comando | golpe | o que faz |
+|---|---|---|
+| especial | **Raio de Frio** | o raio sai reto do disco; reflete nos espelhos e esfria a cada reflexão |
+| → + especial | **Lanças do Chão** | a geada corre no chão e três lanças nascem em fila (110, 190, 270); cada uma lança (Frio 1) |
+| ↓ + especial | **Espelho de Geada** | ergue um espelho atrás do rival; ↑ alto, → baixo; ← a lente diante de si (o raio atravessa e esfria) |
+| ↑ + especial | **Flor de Gelo** | anti-aéreo, invulnerável de 1 a 6: pétalas de gelo nascem em volta dele; 28 + 40, lança |
+| ← + especial | **Espelho às Costas** | ergue um espelho atrás de si e dispara o raio nele: volta com Frio 1, atravessando o monge |
+| ↓ + pesado | **Chuva de Estalactites** | três estalactites caem sobre o rival (altas, Frio 1) |
+| ← + pesado | **Abraço da Nevasca** | agarrão: o redemoinho joga o rival para o outro lado, com as pernas pesadas (60) |
+| no ar: especial | **Raio Cadente** | o raio a 45° para baixo; reflete nos espelhos; no chão vira lança |
+| no ar: ↓ + especial | **Iceberg** | desce montado numa laje de gelo (quica); o pouso solta um anel de espinhos |
+| supremo | **Flor dos Mil Espelhos** | `CINE.glrFlor` |
+
+Golpes de corpo (sempre com a geada junto): `L1` Toque de Geada, `L2` Lasca do Espelho, `H` Lâmina de Geada (meia-lua
+de gelo), `HF` Lança de Gelo (parede), `HU` Pingente Invertido (lança), `K` Sandália de Geada, `KD` Rasteira de Geada,
+`LF` Passo de Geada, `LU` Agulha de Gelo, `LD` Geada Rasteira (baixo), `LB` Couraça de Geada (armadura de 2 a 9), `KF`
+Joelho de Granizo, `KU` Chute do Pingente, `KB` Coice de Geada. No ar: `JL` Gota Fria, `JK` Sandália no Ar, `JH`
+Estilhaço do Céu, `JLD` Palma Descendente, `JHD` Martelo de Gelo, `JKD` Pisão de Granizo. Etapas 2: `LF2` Segundo Passo
+de Geada, `LD2` Geada no Tornozelo, `LU2` Segunda Agulha, `LB2` Couraça que Gira, `K2` Sandália Dupla, `KF2` Granizo
+Duplo, `KD2` Rasteira Dupla, `KU2` Pingente Duplo, `KB2` Coice Girado de Geada. 49 golpes.
+
+**Dez combos fluidos** (cada um é um feitiço que age no palco):
+
+| combo | nome | dano | o que acontece |
+|---|---|---|---|
+| `LC` | Três Reflexos | 116 | o espelho vira três vezes (três clarões) e um feixe curto à queima-roupa (golpe de corpo) |
+| `LCF` | Caminho de Gelo | 132 | congela o chão e desliza levando o rival; três toques e a lança na parede |
+| `LCD` | Lanças em Fila | 118 | três lanças nascem sob o rival, cada uma mais alta; um bloco de gelo cai e o quica |
+| `LCU` | Céu de Estalactites | 116 | um pilar o lança, a geada o segura no alto, três estalactites e a grande o crava no chão |
+| `LCB` | Passo pelo Espelho | 122 | um espelho de passagem (só efeito), some nele e sai do outro lado; os cacos o mandam embora |
+| `KC` | Nevasca de Chutes | 140 | cinco chutes dentro do redemoinho de neve e o giro final |
+| `KCF` | Avalanche | 140 | surfa numa onda de gelo: três joelhadas e o salto com a onda quebrando |
+| `KCD` | Raízes de Gelo | 130 | raízes de gelo prendem as pernas; o calcanhar de cima as estilhaça |
+| `KCU` | Pilar de Gelo | 130 | um pilar cresce sob o monge e o leva ao alto; dois chutes e o pisão |
+| `KCB` | Espelho Partido | 138 | cacos de espelho orbitam o rival enquanto ele dá a volta; o coice girado os estoura |
+
+**Supremo: Flor dos Mil Espelhos** (`CINE.glrFlor`, 300 quadros, 280 de dano). O raio do disco pega (10); o tempo para
+e a cor vira azul de geada. Seis espelhos sobem em anel em volta do rival, suspenso no meio. Um raio só ricocheteia entre
+eles num hexagrama: seis passes pelo rival, cada um mais frio, de ciano a branco (16+18+20+22+24+26). As lâminas fecham
+como pétalas numa flor de gelo (30). Silêncio, câmera no velho: ele bafeja no espelho de mão, limpa na manga, olha o
+reflexo, vira o disco e o feixe de luz toca a flor, que estilhaça num floco de espelhos (114, quadro 270). Abertura 10 +
+126 dos passes + 30 da flor + 114 = 280. O rival sai em degelo.
+
+**Vida e IA:** `hp 900`, `walkF 252`, `run 620`, `dashV 940`. A IA (`glrAiHook` e `glrAiEspelhos` em
+`moves/geleira-special.js`, plano `poke`) ergue primeiro a lente entre os dois, uma segunda lente se o rival segue longe,
+com lente de pé o espelho atrás do rival (alto em 30%) e com ele o Espelho às Costas; só dispara o raio com lente ou
+espelho de pé e dispara de novo quando a geada já está nas pernas dele, Lanças do Chão a
+média distância, estalactites de longe, Flor de Gelo de anti-aéreo, o abraço na guarda parada e o supremo só em quem
+está cristalizado ou preso; cristalizado, ela corre e emenda. O `HU` não entra nas rotas da IA (na rota de superpulo ele
+derrubava o nível 8 de 52% para 17%). Equilíbrio (N = 6 contra o elenco todo, sementes 1301 e
+4242): nível 4, 49,7% e 52,6%; nível 8, 49,8% e 49,7%. Mecânica em 99% das partidas, raio esfriado acertando em 48–54%,
+cristal em 22–26%.
+
+## 66. Vendaval, o Monge Feiticeiro do Vento (`vendaval`, motor 4.5, aba MONGES — variante feiticeira do Monge do Vento)
+
+Prefixo `vdv`. O mesmo monge do `wind` (corpo, rosto, túnica em breu quente, faixa açafrão, mala, pés enfaixados, selo 風
+nas costas), que largou o tessen e o mastro e aprendeu a desenhar o vento. Arma: o **bastão bo de bambu** (`weapon: 'bo'`,
+190 u, flexão do motor; gomos, nós saltados, seis furos de flauta perto do bocal, a ponta cortada em bisel, a pegada
+enrolada em cordão açafrão e dois talismãs num cordão com física). Três **talismãs** orbitam o peito (um por corrente por
+riscar); as espirais pintadas nos antebraços e o 風 da testa acendem ao conjurar. Glifo 嵐. Arquivos:
+`src/fighters/{vendaval,draw-vendaval,draw-vendaval-rig,draw-vendaval-motion,draw-vendaval-extra}.js`,
+`src/moves/vendaval{,-special,-plus,-combos,-extra}.js`, `src/fx/vendaval{,-combo,-cine,-extra}.js`,
+`src/audio/sfx-vendaval.js`. Testes: `tests/vendaval.test.mjs`. Ficha: `docs/magos/ficha-vendaval.md`.
+
+**Mecânica: Correntes.**
+- **Riscar.** Quatro verbos riscam correntes de ar que ficam no palco por **360 quadros** (as últimas 30 esmaecendo):
+  → especial **Faixa** (400 u para a frente, centrada a 100 do chão, 120 de altura), ← especial **Faixa de volta** (de 40 a
+  440 à frente, correndo para ele), ↓ especial **Coluna** que sobe (128 de largura, a 150 u, do chão a 600) e ↑ especial
+  **Descida** (128 de largura, a 120 u). No máximo **três**: a quarta apaga a mais velha. O combo Corrente que Leva também
+  risca uma faixa.
+- **Tudo que entra vai junto** (o corpo conta pelo centro, a 90 u do chão). Faixa: o rival é levado a 180 u/s; o monge,
+  andando ou golpeando a favor, **surfa** (+300 u/s), parado ou contra não é levado. Coluna: quem está no ar sobe (−3300 u/s²,
+  o monge −3900; até −620/−760 u/s; no máximo 50 quadros por voo). Descida: no ar, +2800 u/s² e vx × 0,9 por quadro; no chão,
+  anda e corre a 70%.
+- **Tiros.** O tiro livre (sem passo próprio) muda de velocidade: acelera na faixa (+36 u/s por quadro, até 1000) e, se
+  virar dentro dela, **passa a ser do monge** (DEVOLVEU); sobe na coluna; desce na descida e, se for do rival, morre no
+  chão. O tiro com passo próprio (o de quase todo o elenco) só é deslocado 6 u por quadro no sentido da corrente. O que
+  não é tiro a corrente não toca: parado, sólido, preso, inativo (`active()` falso), permanente (vida acima de 600),
+  sem dano ou marcador (`noReflect` com `noClash`).
+- **Redemoinho.** Uma corrente de cada tipo viva, com os três centros dentro de **520 u**: as três se fecham num
+  redemoinho (raio 170, 150 quadros). O rival que estiver nele ou entrar fica **PRESO NO OLHO**, girando a 60 u do chão, por
+  até 40 quadros ou 4 acertos (um acerto que quica solta, fora dos 10 primeiros quadros). Fora dele, até 480 u, o rival é
+  puxado 4 u por quadro; os tiros do rival que entram são engolidos (os que um choque comum de tiros apagaria, sem
+  `noClash`). Uma prisão por redemoinho; o monge apanhando quebra o
+  feitiço.
+- **Fôlego quebrado.** Golpe grande ou especial que acerta o monge apaga a corrente mais nova; o supremo do rival apaga
+  todas.
+- **Motor.** Cada corrente é uma entidade sem corpo em `M.projectiles` (`solid`, `aiIgnore`, em x = 1e6, dono = rival,
+  slot do monge em `P.vdv`) que age no `projStep`, depois dos dois lutadores. HUD: três casas (talismã aceso ou o sinal da
+  corrente e o tempo dela); rótulo CORRENTES n/3 · tipos, REDEMOINHO, PRESO NO OLHO.
+
+**Especiais.**
+| comando | nome | o que faz |
+|---|---|---|
+| especial | Meia-Lua de Vento | lâmina de ar em meia-lua, 640 u/s (44); acelera na faixa, sobe na coluna |
+| → especial | Faixa de Través | varre o bambu rente (46) e risca a FAIXA |
+| ↓ especial | Coluna que Sobe | gira o bambu de pé (40, lança) e ergue a COLUNA a 150 |
+| ↑ especial | Rajada que Desce | anti-aéreo, invulnerável nos quadros 1 a 4 (40, crava com quique) e puxa a DESCIDA a 120 |
+| ← especial | Vácuo | puxa o bambu pelas mãos (24, puxa) e risca a FAIXA de volta |
+| ↓ pesado | Tornado que Anda | tornado pequeno que anda a 220 u/s, três toques de 18 que erguem; a faixa o leva |
+| ← pesado | Assobio de Bambu | o bambu gira atrás, o oco assobia e o vácuo puxa (40) |
+| no ar, especial | Bala de Ar | sopra pelo bambu: bala de ar em diagonal para baixo (36) |
+| no ar ↓ especial | Pouso de Redemoinho | desce girando o bambu (40) e no chão a rajada sai para os dois lados (24) |
+
+Base: Ponta do Bambu (L1, 30), Gomo de Revés (L2, 32), **Sopro de Flauta** (H, 64: o bocal na boca e o cone de ar até 260),
+Lança de Ar (HF, 68: a lança de ar até 280), Bambu que Gira (HU, 56, lança), Chute de Rajada (K, 48), Rasteira de Folhas
+(KD, 48, derruba), Passo na Corrente (LF), Fio que Sobe (LU), Bambu Rente (LD), Gomo que Puxa (LB), Chute que Voa (KF),
+**Salto com Vara** (KU: dentro da coluna dele sobe o dobro), Coice de Remoinho (KB), Ponta no Ar, Chute do Alto Vento,
+Bambu que Cai, Ponta que Desce, Bambu Martelo, Pisão de Rajada.
+
+**Combos fluidos** (dano somado sem o escalonamento).
+| combo | nome | dano / acertos | o que acontece |
+|---|---|---|---|
+| LC | Três Sopros | 118 / 3 | dois toques da ponta e o sopro de flauta encostado (quica na parede) |
+| LCF | Corrente que Leva | 132 / 4 | risca uma faixa de verdade e surfa nela com o rival na frente; a meia-lua arremessa |
+| LCD | Raiz do Vento | 116 / 3 | dois rasantes de folhas de joelho e a rajada que brota do chão (derruba) |
+| LCU | Coluna de Bolso | 120 / 4 | uma coluna pequena ergue os dois, dois giros e a descida que crava |
+| LCB | Vácuo do Gomo | 118 / 3 | três revezes recuando; a sucção traz o rival até 70 |
+| KC | Ciclone de Pés | 138 / 5 | quatro chutes desenham um anel de ar que cresce e estoura |
+| KCF | Bala de Flauta | 138 / 4 | três chutes e o tiro da flauta encostado (quica na parede) |
+| KCD | Folhas que Varrem | 134 / 3 | o rival deitado num colchão de folhas; o bambu crava de cima |
+| KCU | Vara Alta | 138 / 4 | salta com vara levando o rival, dois chutes e o bambu de cima |
+| KCB | Redemoinho Curto | 134 / 3 | dois giros de costas fazem um redemoinho de bolso que o prende girando; o coice devolve |
+
+Todos têm `cancel: ['X']`; o último acerto é `big: 2`.
+
+**Supremo: Olho do Vendaval** (`CINE.vdvOlho`, 300 quadros). Ele crava o bambu e toca a frase da flauta; o céu vira um
+bambuzal no vendaval (verde e dourado, três planos de colmos vergando); as correntes do palco correm para ele e se torcem
+num tornado gigante de anéis de ar; o rival sobe ao olho; cinco rajadas de folhas cortam; ele salta com vara pela parede
+do tornado e cai do olho com o bambu. Dano: toque 8 + 5 × 22 + queda 150 = **268**, mais **12 por corrente viva** na
+ativação (até +36, entra antes da queda e não nocauteia). Depois: palco limpo e os três talismãs de volta.
+
+**Equilíbrio.** IA contra o elenco fora da obra, N = 6 por lado, estilos alternados (`out/magos/vendaval/eq.mjs`): ver o
+relatório do construtor (`out/magos/vendaval/eq-n*.txt`).
+
 
 ## 67. Sanctum, o Mago Supremo dos Portais (`sanctum`, motor 4.5, aba MERGIES)
 
@@ -2834,3 +3761,1133 @@ Capturas: `sncVitrine`, `sncPerto`, `sncPerto2`, `sncFilme:<golpe>:<quadros a-b-
 `sncPortais[:1]`, `sncManto`, `sncFluido:<combo>:<quadros>:<darkhold>`, `sncX`, `sncXF`, `sncSelecao`, `sncLuta`
 (`tools/scenarios-sanctum.mjs`). Prova de simulação igual: `out/refeitos/sanctum/hash-sim.mjs`; custo de desenho antes ×
 depois: `out/refeitos/sanctum/perf-snc.mjs`.
+
+## 68. Yǒng, o Soldado de Terracota (`yong`, motor 5.0 MoveGo, aba LENDAS, casa `necropole`)
+
+Primeiro lutador do motor 5.0. Ficha: `docs/terracota/ficha-yong.md` (com a tabela dos 49 golpes na §9). Prefixo `yng`.
+Um soldado do exército de barro do primeiro imperador: infantaria pesada de lamelas, saia de placas, coque com fita
+vermelha, juntas de bronze enroladas em cordão de seda, e por dentro, oco, a brasa do forno.
+
+**Mecânica: PEÇAS.** Os dois braços e a cabeça são **corpos físicos do MoveGo dentro da simulação** (7 corpos e 4 juntas
+num `MoveGoWorld` por lutador, todo o estado no `Float64Array` `F.yngW`; o replay o copia com `structuredClone`, e a cada
+quadro `MoveGoWorld.adopt` volta a operar sobre ele). Cada peça: presa, voando, no chão, voltando pelo Chamado (acerta) ou
+voltando mansa (sem dano).
+- **Lançar:** `SN` Punho do Exército (o braço da frente reto, 14 u/q; sem ele o de trás, sem os dois a cabeça), `SU`
+  Morteiro (o braço de trás num arco que mira o rival), `SD` Cabeça Rolante (rola de verdade; acima de 9 u/q derruba),
+  `JS` Braço de Funda e `JSD` Cabeça que Despenca no ar. A peça acerta acima de 6 u/q, o dano escala com a velocidade, e
+  ela quica no rival com a troca de impulso.
+- **No chão:** inerte. Qualquer golpe ativo do rival que a toque a chuta longe; a bota do próprio Yǒng a chuta de volta
+  para a luta (vira projétil). Passando por cima sem golpear, ele a pega e encaixa; esquecida 600 quadros, volta sozinha
+  devagar e sem dano.
+- **`SB` Chamado do Barro** (a assinatura, recarga 90): todas as peças soltas voltam em linha reta pelo cordão (20 u/q) e
+  acertam o que estiver no caminho (60 por peça) puxando o rival para perto. **Pelas costas não se defende.** Jogar a
+  peça por trás do rival e chamar é o coração do kit.
+- **Sem a peça (toco):** os golpes daquele braço saem nas versões escondidas `~F`, `~B`, `~FB` geradas das de base (mão
+  a 60% do ombro, dano ×0,7, partida 2 quadros mais curta). Sem a cabeça, o golpe que só pegaria a cabeça passa por
+  cima do pescoço. Cada peça fora: −8% de peso, +6% no andar.
+- **Rachaduras:** o golpe recebido racha a peça presa mais perto (+1 com 60 de dano ou a cada 90 acumulados, até 3); com
+  3, o próximo golpe de 50 ou mais, ou a queda, **arranca a peça**. `HD` **Moldar** (segurando): −1 rachadura em todas a
+  cada 40 quadros. O HUD mostra as três plaquinhas (estado e rachaduras) e o fio da recarga do Chamado.
+- **Na vista 5.0:** a peça solta na simulação é desenhada de onde a física a deixou, com o cordão vermelho do encaixe até
+  ela; o corpo do MoveGo a mantém presa por baixo e, no encaixe, a solta exatamente onde o desenho estava e a traz em
+  rampa (`body.detach` + `body.rejoin`). Derrubado, o corpo se desmonta de verdade (braços e cabeça quicam e rolam) e
+  remonta ao levantar; no nocaute final as peças ficam espalhadas e a brasa apaga.
+
+**Especiais:** `SF` Falange (ombrada atrás das placas, armadura de um golpe), `HB` Muralha de Placas (a saia sobe como
+escudo e devolve projétil; a borda bate e puxa).
+
+**Combos fluidos (dez, quatro com as peças):** `LC` Três Fileiras · `LCF` **Vanguarda** (o braço vai por cima do rival,
+dois socos de toco, o Chamado o traz pelas costas do rival, ombrada que arremessa) · `LCD` Cova Rasa · `LCU` **Morteiro no
+Toco** (o braço de trás sobe reto e cai em cima do rival seguro no ar pelo toco) · `LCB` **Cordão de Seda** (o braço cai
+atrás do rival e o cordão puxa o Yǒng por cima dele) · `KC` Tambores de Guerra · `KCF` Carga do Carro · `KCD` Rasteira
+do Fosso · `KCU` Escada de Cerco · `KCB` **Cabeça e Salto** (a cabeça rola no pé do rival, ele salta por cima, o coice
+do outro lado; a cabeça volta). Os dez são iguais bit a bit no slot 0 e no slot 1.
+
+**Supremo — O Exército Enterrado** (`CINE.yngExercito`, 296 de dano): o pé abre a cova; arqueiros de besta ajoelhados
+(três saraivadas), a falange com a alabarda *ge* (duas estocadas), um carro de dois cavalos de barro, cinco passadas das
+três peças através do rival e a cabeçada. O exército desmorona em pó.
+
+**IA (`AI_PLUS.yong`, plano `zoner`):** lança o punho a meia distância, chama de volta quando o rival está entre a peça e
+ele, morteiro contra quem pula, Moldar com rachaduras e distância, busca a peça caída perto.
+
+**Arquivos:** `src/fighters/yong.js` · `draw-yong.js` · `draw-yong-rig.js` (fita do coque, saia de placas com física,
+ombreiras, brasa) · `draw-yong-motion.js` (perfil 4.5 e as peças na vista) · `draw-yong-extra.js` (HUD) ·
+`src/moves/yong.js` (estado, ganchos, base) · `yong-special.js` · `yong-plus.js` · `yong-combos.js` · `yong-extra.js` (o
+mundo das peças, o gerente, os radares, as versões de toco e o cadastro) · `src/fx/yong.js`, `yong-combo.js`,
+`yong-cine.js` · `src/audio/sfx-yong.js` · `tests/yong.test.mjs` · `tools/scenarios-yong.mjs`.
+
+Captura: `node tools/shot.mjs yongPecas out/x.png --cols 4` (lançar, no chão, chutada, o Chamado pelas costas).
+
+## 69. Sigma, a Própria Singularidade (`sigma`, motor 5.0 MoveGo, aba COSMOS, casa `acrecao`)
+
+Segundo lutador construído do zero sobre o motor 5.0. Ficha: `docs/singularidade/ficha-sigma.md` (com a tabela dos 49 golpes na §9). Prefixo `sgm`, glifo `奇`. Sigma não é apenas um deus cósmico — ele **é** a própria singularidade encarnada: alto e esguio, em sobretudo longo de obsidiana-índigo com forro de carta estelar e meridianos ciano (`SgmMantleFlap` com física angular travada em cone de ±36°), gola alta imperial com duas fitas de fótons (`PhysRope`), ombreiras flutuantes, manoplas orbitais, Elmo-Coroa fendido com fenda vertical incandescente e prisma-diamante flutuante, o **Ponto Zero** no peito (com dois pontos orbitais indicando o estado das Micro-Singularidades) e o **Giroscópio de Einstein** girando atrás dos ombros (dois anéis elípticos contra-rotativos e 4 prismas satélites). Não sangra (`bloodless: '#5ce1ff'`). Distinto visual e mecanicamente de BlackHoly (`holy`): postura ereta e soberana, paleta azul-obsidiana/platina/ciano/violeta (sem laranja nem aura passiva anti-fuga) e manipulação ativa do espaço-tempo no palco.
+
+**Mecânica: SINGULARIDADES, BURACO BRANCO E DISTORÇÃO DE TEMPO.** Todo o estado é determinístico na simulação (`src/moves/sigma-extra.js`), com até **2 Micro-Singularidades físicas** num `MoveGoWorld(2, 0)` por lutador (`F.sgmW` `Float64Array`, adotado via `MoveGoWorld.adopt` e copiado por `structuredClone`):
+- **Criar Micro-Singularidades (`SN`, `SD`, `JS`, `LCF`):**
+  - `SN` **Micro-Singularidade** arremessa um núcleo físico em arco que acerta no voo (48), quica no chão/parede e estabiliza em órbita por 360 quadros (até 2 ativas; a 3ª encerra a mais antiga). Enquanto voa, um radar `PROJ.sgmOrbe` permite que `reflect`, `O.pinv` e engolir projétil do rival funcionem normalmente.
+  - `SD` **Poço de Curvatura** planta uma Micro-Singularidade estabilizada rente ao combate (golpe baixo, 32).
+  - `JS` **Semente Orbital** lança uma Micro-Singularidade em diagonal para baixo no ar (44), que quica e estabiliza.
+- **Colapso Binário (atração mútua e fusão):** com 2 Micro-Singularidades estabilizadas a menos de 380 u, elas se atraem fisicamente pelo `MoveGoWorld`; ao se fundirem (< 78 u), detonam no **Colapso Binário** (52 de dano, `big: 2`, lança o rival) consumindo ambas.
+- **Teleporte por Buraco Branco (`SB` Salto do Buraco Branco, recarga 75 q):** Sigma colapsa no Ponto Zero (intangível nos quadros 5–13) e irrompe em explosão branca. Com uma Micro-Singularidade no palco, converte-a em **Buraco Branco** de alto impacto (**44 de dano**, `big: 2`; segurar ← escolhe a mais distante para escapar ou armar emboscada); sem nenhuma, surge atrás do rival (**34 de dano**; ou recua com ←). Ao emergir, também dispara **Inversão Causal** em qualquer projétil dilatado próximo.
+- **Distorção Temporal de Projéteis e Lente Relativística (`SF`, `JSD`, `HD`, `HB`):**
+  - **Lente Relativística:** toda `SF` **Lança de Fótons** (38) ou `JSD` **Queda de Fóton** (36) que atravessa uma Micro-Singularidade própria **congela no tempo por 10 quadros**, ganha **+14 de dano** e dispara em velocidade relativística (1160 u/s) apontando para o rival!
+  - **Dilatação Temporal (`HD`):** abre um **Domo de Horizonte Temporal** (raio 250 u, 95 quadros) que desacelera qualquer projétil rival que entra nele para **12% da velocidade** (estase temporal com anel de relógio visível) e freia levemente o avanço do rival dentro do domo; de perto, causa um pulso (42). Projéteis rivais também ficam dilatados ao passar rente a uma Micro-Singularidade estabilizada.
+  - **Inversão Causal (`HB`, reflexo 4–16):** estala os dedos revertendo a flecha do tempo — **todo projétil dilatado no palco troca de dono e volta contra o rival** em velocidade relativística (+25% de dano), além de refletir projéteis na guarda e puxar o rival próximo (50).
+- **Na vista 5.0 (`draw-sigma-motion.js`):** derrubado (`down`/`koDown`), a cabeça e os dois braços se desacoplam brevemente em micro-gravidade (`body.detach`), ligados por fios tracejados de lente gravitacional, e reencaixam em rampa (`body.rejoin`) ao levantar (e instantaneamente ao iniciar novo round). O HUD compacto (`draw-sigma-extra.js`) exibe os 2 receptáculos de Micro-Singularidade (com arco de vida), o relógio do Domo Temporal e a barra de recarga do Buraco Branco.
+
+**Especiais adicionais:** `SU` **Fenda Ascendente** (antiaéreo invulnerável 1–6, 64 de dano em 2 acertos, pulsa Micro-Singularidades próximas para cima).
+
+**Combos fluidos (dez, todos simétricos bit a bit no slot 0 e no slot 1):**
+- **Leve:** `LC` **Três Horizontes** (122) · `LCF` **Lente em Cascata** (128, `wb`, planta uma Micro-Singularidade viva no fim) · `LCD` **Poço Abissal** (120, `kd`/`gb`, fenda sob os pés e erupção branca) · `LCU` **Ascensão Relativística** (126, `gb`, congela 3 Lanças de Fótons no ar antes de cravar) · `LCB` **Buraco Branco nas Costas** (124, `wb`, teleporte em Buraco Branco trocando de lado).
+- **Chute:** `KC` **Órbita Quíntupla** (138, 5 chutes acendendo anéis orbitais) · `KCF` **Estilingue Gravitacional** (142, `wb`, voadora através da lente) · `KCD` **Colapso da Base** (136, `kd`/`gb`, duas rasteiras e calcanhar que racha o espaço) · `KCU` **Escada de Singularidades** (140, `gb`, sobe apoiando em micro-lentes e crava) · `KCB` **Inversão de Eixo** (138, `wb`, salto em arco de Buraco Branco por cima do rival, trocando de lado).
+
+**Supremo — Horizonte do Big Crunch** (`CINE.sgmBigCrunch`, 300 quadros, **290 de dano**): captura (14) que dobra o céu em anéis de Einstein; 3 Micro-Singularidades orbitam o rival enquanto 12 Lanças de Fótons congelam no tempo ao redor dele e o perfuram em 6 rajadas (96); Sigma executa 3 saltos de Buraco Branco em cruz (66) e colapsa tudo no **Big Crunch** final (114, `wb`, quadro de impacto preto e branco).
+
+**IA (`AI_PLUS.sigma`, plano `zoner`):** mantém 1–2 Micro-Singularidades em campo (`SN`/`SD`/`JS`), dispara `SF` através delas para ativar a Lente Relativística, irrompe com `SB` sobre orbes perto do rival, abre `HD` contra projéteis inimigos e estala `HB` para invertê-los, protege o ar com `SU` e usa `X` com barra cheia.
+
+**Arquivos:** `src/fighters/sigma.js` · `draw-sigma.js` · `draw-sigma-rig.js` (abas do sobretudo, fitas de fótons, giroscópio) · `draw-sigma-motion.js` (perfil 4.5 e fratura de fase 5.0) · `draw-sigma-extra.js` (HUD) · `src/moves/sigma.js` · `sigma-special.js` · `sigma-plus.js` · `sigma-combos.js` · `sigma-extra.js` (mundo físico das singularidades, gerente único `PROJ.sgmMestre`, dilatação/inversão temporal, radar de voo e cadastro) · `src/fx/sigma.js`, `sigma-combo.js`, `sigma-cine.js`, `sigma-extra.js` · `src/audio/sfx-sigma.js` · `tests/sigma.test.mjs` · `tools/scenarios-sigma.mjs`.
+
+Capturas: `node tools/shot.mjs sgmMecanica out/x.png --cols 3` (Lente Relativística, Domo Temporal, Inversão Causal, Buraco Branco e Colapso Binário), `sgmVitrine`, `sgmPerto`, `sgmSupremo`, `sgmMotor5`, `sgmHud`, `sgmSelecao`.
+
+## 70. Flux, a Deusa do Sol (`flux`, motor 5.0 MoveGo, aba MULTIGODS, casa `acrecao`)
+
+Uma das cinco MultiGods, a Irmã Dourada, gêmea da Ikra. Ficha: `docs/multigods/ficha-flux.md` (tabela dos 49 golpes na
+§9, decisões do construtor na §9.1). Prefixo `flx`. Deusa alta e esguia (escala 1,03) de porcelana e ouro: máscara
+esculpida e serena (arco da sobrancelha, duas fendas de luz dourada no lugar dos olhos, nariz fino, lábios finos com o
+traço de ouro), cabeleira de chama viva (cinco mechas físicas), coroa-disco em aro duplo com o losango solar na testa, o
+grande halo solar atrás dos ombros, corpete claro de marfim com cortes de ouro e o cinto em V, saia escura até os pés e o
+MANTO SOLAR (cosmos por fora, forro de chama por dentro). As mãos têm dedos longos que abrem, fecham e fazem lâmina; dois
+aros de ouro flutuam nos antebraços e um Sol em miniatura paira sobre a palma.
+
+**Mecânica: SÓIS FÍSICOS e FUSÃO ESTELAR.** Até três Sóis por Flux, **corpos físicos do MoveGo dentro da simulação** (um
+`MoveGoWorld` de 3 corpos circulares por lutador, todo o estado no `Float64Array` `F.flxW`; o replay o copia com
+`structuredClone`). Gravidade celeste reduzida, quique elástico no chão, nas paredes e no teto, atração mútua suave entre
+os Sóis em campo; cada um vive até 420 quadros. O quarto Sol apaga o mais velho. O dano escala com a velocidade.
+- **Nascer:** `SN` Semente Estelar (arco longo que quica), `SD` Poço de Luz (paira a meia altura e queima quem encosta),
+  `SU` Zênite (sobe rápido como antiaéreo e paira no alto), `JS` Sol Cadente (diagonal do ar).
+- **Bilhar Estelar:** pesado ou chute dela que toca um Sol dá um impulso dirigido e o acende em **Sol Branco** (60 de
+  dano, quica nas paredes). Depois de acertar, o Sol quica para trás e vira **Sol Frio** (brasa com rachaduras acesas, não
+  machuca) e continua no palco como bola de bilhar.
+- **Fusão Estelar (a assinatura):** dois Sóis dela que se tocam viram **Supernova** (78, lança para combo); três,
+  **Hipernova** (96, quebra a guarda). `SB` **Convergência Solar** (recarga 80) puxa todos os Sóis uns contra os outros;
+  com um Sol só, ele volta para a mão atravessando o rival (o **Chamado**, 44: vindo pelas costas, a guarda virada para a
+  Flux não o segura). O rival pego na
+  explosão fica **Ofuscado** por 150 quadros: o próximo golpe dela leva +15% e o estalo da coroa.
+- **Resposta do rival:** qualquer golpe dele rebate o Sol para longe e o esfria; o giro de reflexo o devolve **carmim**
+  contra ela (40 de dano). Os Sóis respeitam a invulnerabilidade a projétil e o reflexo, e a explosão é um projétil comum
+  (defesa, aparo). Só os Sóis rápidos (≥ 7 u/q) e o Zênite subindo aparecem para a IA rival.
+- **Um gerente só** (`PROJ.flxMestre`, sólido em x = 1e6, `t = 1000`: a IA rival o ignora, medido) anda os mundos das duas
+  Flux na ordem dos slots e só depois testa os acertos: Flux contra Flux dá o mesmo resultado nos dois slots, quadro a
+  quadro.
+- **Luz não sangra** (`look.bloodless: '#ffb347'`): centelhas e pó de ouro.
+
+**Especiais:** `SF` Raio de Coroa (avanço deslizante em chama que rebate os Sóis do caminho), `HD` Clarão da Alvorada
+(pulso dos dois lados que afasta o rival e os Sóis perto), `HB` Espelho da Irmã (o reflexo prateado da Ikra guarda o peito,
+devolve projétil em ouro e estoura em luz), `JSD` Mergulho da Coroa (a coroa estala em onda no chão).
+
+**Panos e chama:** manto (4 × 7) e saia (duas abas 3 × 6) por ângulos em volta do "para baixo" do corpo (`FlxFlap`): não
+esticam, não cruzam, o manto fica num cone de −6° a +75° para as costas e a saia em ±40°; gravidade efetiva com piso e
+arrasto do ar (o manto não deita na queda do pulo). A cabeleira de chama sobe num cone de 62° e baixa no nocaute.
+
+**Combos fluidos (dez, três com Sóis de verdade):** `LC` Coroa de Doze Raios (124) · `LCF` **Órbita Rasante** (o Sol da
+palma vira bola de bilhar empurrada no rival seguro; parede, 126) · `LCD` Raízes de Luz (122) · `LCU` Nascer do Sol
+(126) · `LCB` Eclipse Rasante (passa por cima do rival num arco de luz, 122) · `KC` Dança dos Planetas (140) · `KCF`
+**Cometa de Bilhar** (planta um Sol e o chuta através do rival; parede, 142) · `KCD` Poente em Brasa (130) · `KCU` Escada
+de Raios (138) · `KCB` **Supernova de Bolso** (um Sol de cada lado do rival, fundidos nele, 140). Os dez encadeiam nos dois
+slots contra `tide`, `koi` e `kane`; as sequências inteiras (etapa 1 › 2 › combo) dão de 149 a 258.
+
+**Supremo — Eclipse das Irmãs** (`CINE.flxEclipse`, 290 de dano): o céu vira cosmos, do outro lado do rival um espelho
+lunar se rasga e a **Ikra** sai dele (a vista dela de verdade, com as animações dela, no molde do `Puppet` da seleção;
+sem `CHARS.ikra` a cena segue sem ela); Flux molda o
+Grande Sol, Ikra ergue a Lua Crescente, os feixes cruzados de ouro e prata prendem o rival em órbita, os dois astros se
+sobrepõem sobre ele no Eclipse Total (disco negro, coroa branca, anel de diamante) e tudo explode. Ikra volta ao espelho.
+
+**IA (`AI_PLUS.flux`, plano `zoner`):** planta Sóis de meia e longa distância, rebate o Sol parado à frente na direção do
+rival, aciona a Convergência quando o centro dos Sóis (onde a Fusão nasce) está a menos de 130 u do rival, Zênite
+contra quem pula, Clarão quando o rival cola com Sóis perto; até o nível 5 planta Sóis 1,6 vez mais. Equilíbrio (N = 6
+por lado, 56 rivais, 672 partidas por medida): nível 4 com 48,8% e 50,1% (sementes 300 e 911) e 48,2% e 50,9% (4242 e
+7777); nível 8 com 56,0%, 54,6%, 55,1% e 57,6%. Usa os Sóis em 99,6% a 100% das partidas e funde em 92% a 95%.
+
+**HUD:** sobre o medidor, os três Sóis (cada disco com a cara do Sol de verdade: ouro, branco, carmim, brasa ou o aro
+vazio; pisca no fim da vida), o fio da recarga da Convergência e o selo do Ofuscado. Rótulo: `SÓIS n/3`,
+`CONVERGÊNCIA` ou `OFUSCADO +15%`.
+
+**Arquivos:** `src/fighters/flux.js` · `draw-flux.js` · `draw-flux-rig.js` (cabeleira, manto, saia, coroa, halo, aros) ·
+`draw-flux-motion.js` (perfil 4.5) · `draw-flux-extra.js` (HUD e paletas dos Sóis) · `src/moves/flux.js` (estado, tipos
+de voo, ganchos, base) · `flux-plus.js` · `flux-special.js` (especiais, supremo, IA) · `flux-combos.js` · `flux-extra.js`
+(o mundo dos Sóis, o gerente, os radares, as Fusões e o cadastro) · `src/fx/flux.js`, `flux-extra.js` (Sóis e eventos),
+`flux-combo.js`, `flux-cine.js` · `src/audio/sfx-flux.js` · `tests/flux.test.mjs` · `tools/scenarios-flux.mjs`.
+
+Capturas: `node tools/shot.mjs fluxSois out/x.png --cols 4` (Semente, Poço, Zênite, Frio, Refletido, Convergência,
+Supernova) · `fluxTacada` · `fluxCombos` · `fluxSupremo` · `fluxHud` · `fluxPalco:necropole`.
+
+## 71. Ikra, a Deusa dos Reflexos (`ikra`, motor 5.0 MoveGo, aba MULTIGODS, casa `lunar`)
+
+Uma das cinco MultiGods, gêmea lunar da Flux. Ficha: `docs/multigods/ficha-ikra.md` (com a tabela dos 49 golpes na §9 e
+as decisões do construtor na §9.1). Prefixo `ikr`. Prata-alabastro fria, máscara de prata polida sem rosto com a
+lua crescente de prata em C em volta da cabeça, o grande crescente astral nas costas e o manto da noite espelhada (azul-abissal
+por fora, céu estrelado por dentro). Anda como mercúrio: passos que deslizam, cortes curtos de meia-lua, chutes longos.
+Vida 950, peso 0,92, dois pulos e um avanço aéreo.
+
+**Mecânica: EIXO DO ESPELHO e CACOS DE PRATA.**
+- **`SD` Traçar o Espelho:** a mão traça um plano vertical a 170 u à frente (preso dentro da arena), que dura 360
+  quadros. Do outro lado nasce o **Reflexo Prateado**, em `x = 2·eixo − x` e de frente espelhada, que repete cada passo,
+  pulo e gesto dela. Antes de traçar, os Cacos soltos voltam voando e cortam no caminho.
+- **O Reflexo golpeia junto** nos golpes espelháveis (`SN`, `SF`, `SU` e os pesados), um quadro depois dela, com 45% do
+  dano. Se o golpe dela e o do Reflexo (ou as duas Lâminas de Meia-Lua) tocam o rival no mesmo golpe, entra a **Pinça de
+  Prata**: o par vale 125% do golpe, o rival fica 14 quadros a mais preso no lugar e o brilho acende no plano.
+- **`SB` Travessia pelo Vidro** (a assinatura, recarga 75): ela troca de lugar com o Reflexo na hora, vira o lado e
+  escapa do canto; o rastro de mercúrio corta quem estiver no caminho. Sem Eixo, recua como mercúrio e deixa um Caco
+  cravado.
+- **`HD` Estilhaçar o Espelho:** o Eixo explode em **4 Cacos**, corpos físicos do MoveGo dentro da simulação (`F.ikrW`,
+  `Float64Array`; cápsulas de 26 × 9 u que giram, quicam no chão e nas paredes). Acima de 360 u/s cortam (26, uma vez por
+  voo); no chão repousam até 300 quadros como munição. `SU` e `SD` chamam todos de volta a 1100 u/s para o crescente das
+  costas, cortando quem estiver na linha. Sem Eixo, `HD` quebra o espelho da palma à queima-roupa (40 e 2 Cacos).
+- **O rival parte o espelho:** dois golpes corpo a corpo de 45 ou mais que atravessem o plano trincam e partem o vidro;
+  os 4 Cacos caem sem gume (ele não se fere no vidro que quebrou), mas ficam no chão para ela chamar. Projétil não conta.
+- **`HB` Espelho Líquido:** o espelho oval de mercúrio devolve projétil do quadro 4 ao 16; o golpe corpo a corpo que bater
+  nele some, e ela desliza para trás deixando um Caco cravado.
+- Um gerente invisível (`PROJ.ikrMestre`) anda os Cacos depois dos dois slots e testa Pinça e cortes: tudo é
+  determinístico e igual nos slots 0 e 1, também Ikra contra Ikra. O `pinv` e o reflexo do rival são respeitados (a
+  Lança da Tempestade devolve a Lâmina; quem está invulnerável a projétil passa pelos Cacos). Os radares dos Cacos para a IA rival
+  não mudam a IA dela (medido com o oráculo do fantasma).
+- **HUD:** em cima do medidor especial, o espelho em arco (aceso com o Eixo no palco, a régua do tempo que resta e as
+  trincas do rival) e as quatro lascas dos Cacos (apagadas com ela, prata no chão, brilhando no voo); embaixo, o fio da
+  recarga da Travessia. O rótulo diz o estado: `EIXO DO ESPELHO · 6s`, `ESPELHO TRINCADO`, `CACOS NO CHÃO 3/4`,
+  `OS CACOS VOLTAM` ou `SEM ESPELHO`.
+
+**Especiais:** `SN` Lâmina de Meia-Lua · `SF` Corte Refratado (estocada de 220 u) · `SU` Crescente Ascendente
+(antiaéreo invulnerável no começo) · `JS` Foice de Prata (a meia-lua em diagonal para baixo) · `JSD` Queda Espelhada (no
+chão, dois Cacos saltam para os lados).
+
+**Combos fluidos (dez, três com o espelho de verdade):** `LC` Sete Reflexos (palma, dorso, palma, o leque de quatro
+lascas e a palma que estoura o espelho) · `LCF` **Corredor de Espelhos** (três cortes avançando, o Eixo nasce atrás do
+rival e o corte final fecha em **Pinça** com o Reflexo · parede) · `LCD` Lago Partido (dois cortes rentes, a meia-lua que
+sobe e a palma que bate no chão · quique) · `LCU` Escada de Lua (o corte que ergue, três cortes no ar segurando o rival e
+a lâmina que crava) · `LCB` **Passagem do Espelho** (o espelho nasce no rival e ela faz a **Travessia** para as costas
+dele; o corte final do outro lado) · `KC` Ciranda Lunar (quatro chutes girando e a meia-lua por cima) · `KCF` **Cometa de
+Prata** (o voador atravessa o espelho e o **estilhaça** em 4 Cacos sem gume, munição no chão · parede) · `KCD` Maré de
+Mercúrio (duas rasteiras, a meia-lua de calcanhar e o machado · quique) · `KCU` Eclipse Ascendente (sobe com o rival e o
+calcanhar crava) · `KCB` Meia-Volta do Espelho (salta por cima do rival e o giro de mercúrio do outro lado). O Eixo que um
+combo cria dura 90 quadros. Os dez são iguais bit a bit no slot 0 e no slot 1, contra Iara, Koi e Kane.
+
+**Supremo — Galeria do Infinito Solar-Lunar** (`CINE.ikrGaleria`, 288 de dano): a ponta do pé toca o chão e o palco vira um
+lago de espelho negro sob as estrelas; dois espelhos em arco sobem e cercam o rival, cada um com a galeria infinita
+dentro. No da esquerda brilha a Ikra em prata; no da direita acende a gêmea **Flux, a Deusa do Sol**, em ouro (desenhada
+no próprio `ikra-cine.js`). As duas cortam de espelho em espelho em ziguezague (oito cortes, prata e ouro alternados), o
+corte cruzado das duas e, no fim, Ikra fecha a mão e a galeria desaba em estilhaços de lua e sol sobre o rival.
+
+**IA (`AI_PLUS.ikra`, plano `poke`):** abre o Eixo no neutro; com ele no palco busca o rival perto do plano para a
+Pinça (pesado na distância espelhável), faz a Travessia quando o rival pisa no plano ou quando ela está no canto, detona
+o espelho em cima do rival antes que ele se apague, lança as duas Lâminas de longe com o rival entre ela e o plano, e
+chama os Cacos do chão quando o rival está entre eles e ela. O Espelho Líquido sai só por leitura (rival atacando de
+perto). Usa o espelho em 98% das partidas e a assinatura (Pinça ou Travessia) em 76% a 90%.
+
+**Arquivos:** `src/fighters/ikra.js` · `draw-ikra.js` · `draw-ikra-rig.js` (o manto em 4 colunas por 6 elos que não
+estica, o crescente com mola) · `draw-ikra-motion.js` (perfil 4.5 herdado pelo 5.0) · `draw-ikra-extra.js` (HUD) ·
+`src/moves/ikra.js` (estado, Eixo, Reflexo, Pinça, ganchos, base) · `ikra-special.js` (especiais, supremo e IA) ·
+`ikra-plus.js` · `ikra-combos.js` · `ikra-extra.js` (o mundo dos Cacos, o gerente e os radares) · `src/fx/ikra.js`,
+`ikra-combo.js`, `ikra-cine.js`, `ikra-extra.js` · `src/audio/sfx-ikra.js` · `tests/ikra.test.mjs` ·
+`tools/scenarios-ikra.mjs`.
+
+Captura: `node tools/shot.mjs ikraEspelho:tide out/x.png --cols 4 --scale 0.5 --motor 5` (o Eixo, o Reflexo, a Pinça, a
+Travessia, o Estilhaçar e o chamado dos Cacos).
+
+## 72. Ann, a Deusa do Gelo Verdadeiro (`ann`, motor 5.0 MoveGo, aba MULTIGODS, casa `abismo`)
+
+Uma das cinco MultiGods. Ficha: `docs/multigods/ficha-ann.md` (tabela dos 49 golpes na §9, decisões do construtor na
+§9.1). Prefixo global `anv`/`ANV_` (nunca `ann`: `HUD.ann` já é a fila de anúncios). Nos confins entre mundos existe um
+gelo escuro que não derrete, o Gelo Verdadeiro, e Ann é a soberana dele: vê por cada cristal. Alta e régia (escala
+1,04), com a Coroa de Geada Partida (tiara de estilhaços que abre como um halo quebrado) e o véu de contas de gelo sobre
+os olhos, por onde passam dois pontos de luz ciano; longa trança prateada caindo sobre o ombro, vestido negro-azulado de
+prata fria com pregas e fenda, mangas-faixa com pontas de cristal, manoplas de gelo escuro de dedos articulados que
+viram garras. Não pisa a terra: desliza sobre uma coroa de espinhos de gelo que brota em volta dos pés e estilhaça
+atrás. Vida 990, andar 235/205, corrida 560, peso 1,02, dois pulos e um passo aéreo.
+
+**Mecânica: GELO VERDADEIRO.** Tudo é estado da simulação (determinístico, simétrico nos dois slots).
+- **`SF` Garra Errante:** rasga o chão e solta a Garra Colossal (projétil `anvGarra`, 390 u/s, vive 52 q), que atravessa
+  tudo e acerta uma vez (44). **`SF` de novo com a Garra no caminho = Emergir na Garra** (golpe oculto `SF~E`): Ann vira
+  estilhaços e aparece onde a Garra está, consumindo-a num estouro de espinhos (26). O motor não cancela um golpe nele
+  mesmo, então a reativação sai depois que o `SF` termina (janela de ~32 q). Sem reativação, a Garra vira um Fragmento no
+  fim do caminho.
+- **`SD` Grilhão de Geada:** as palmas batem no chão e o gelo se fecha num círculo (135 u): acerta baixo (48) e **prende
+  os pés** do rival por 50 q (anda a 8%, não pula, não corre nem dá passo rápido). Solta um Fragmento à frente.
+- **Fragmentos:** até 3 lápides de Gelo Verdadeiro que são **corpos físicos do MoveGo dentro da simulação** (um
+  `MoveGoWorld` de 3 corpos por Ann, estado em `F.anvW`; caem, quicam e rolam de verdade; o quarto substitui o mais velho;
+  duram 480 q). Nascem do `SD`, do fim da Garra, do `SU` Trono de Espinhos, do `JSD` Cravar Monólito e do combo `KC`.
+  - **Aríete:** os golpes pesados de Ann (marcados `anvRam`) chutam o Fragmento, que acerta o rival pela velocidade (28
+    a 48). O giro defensivo do rival o rebate; a invulnerabilidade a projétil o deixa passar.
+  - **Agulha (`SN`):** a lança curta mergulha no Fragmento à frente e o estoura num **cone de estilhaços** atrás do
+    impacto (30 por Fragmento); no rival, estoura em cone também.
+  - **`HD` Mausoléu de Gelo:** Ann se fecha num monólito, invulnerável do quadro 6 ao 34, com uma nevasca que desacelera
+    quem estiver perto (andar a 50%); no 35 o monólito estilhaça (58 ao redor) e **detona todos os Fragmentos** em
+    espinhos radiais. Recarga 210 q; os 14 q depois do estouro são puníveis.
+- **Jogada assinatura:** Garra → Emergir (em cima do rival) → Grilhão. A CPU a faz (contador `anvSig`).
+- O gerente `PROJ.anvMestre` (um por partida, invisível à IA rival) anda os mundos depois dos dois slots; o radar
+  `anvLasca` deixa a IA rival enxergar o Fragmento-aríete em voo (pode bloquear ou aparar).
+- HUD: a Garra acesa enquanto viaja, os três cristais dos Fragmentos e o selo do Mausoléu com o anel de recarga.
+- Gelo Verdadeiro não sangra (`look.bloodless`): os golpes nela soltam estilhaços azuis.
+
+**Especiais e pesados.** `SN` Agulha do Abismo · `SF` Garra Errante (`SF` de novo: Emergir) · `SD` Grilhão de Geada ·
+`SU` Trono de Espinhos (coluna antiaérea invulnerável no começo, 82, deixa um Fragmento) · `SB` Vigia Gélida (efígie de
+gelo que dá um passo à frente e estoura no toque do rival; dura 150 q, recarga 120) · `HD` Mausoléu de Gelo · `HB`
+Quebra-Gelo (corrente de geada que prende e puxa) · `JS` Lança Abissal (diagonal para baixo) · `JSD` Cravar Monólito
+(despenca com o monólito, que fica como Fragmento).
+
+**Combos fluidos (cada um é um rito do Gelo Verdadeiro; quatro usam a mecânica):**
+
+| entrada | nome | o que faz | dano |
+|---|---|---|---|
+| leve ×3 | Sinfonia de Geada | quatro talhos de garra e a lâmina final que lança | 116 |
+| → leve ×3 | Trilha da Garra | as três unhas colossais brotam atrás do rival e o arrastam pela trinca acesa; Ann emerge na Garra e o arremessa · parede | 126 |
+| ↓ leve ×3 | Grilhão Selado | o Grilhão prende os pés, três espinhos rasteiros e a lápide que despenca e estoura · quique | 124 |
+| ↑ leve ×3 | Ascensão do Trono | a coluna ergue o rival, Ann sobe atrás e crava de cima · quique | 126 |
+| ← leve ×3 | Passo do Espectro | vira estilhaços, reaparece do outro lado e o manda para lá | 124 |
+| chute ×3 | Aríete de Gelo | três chutes; um Fragmento brota do chão e o último chute o manda como aríete | 118 + aríete |
+| → chute ×3 | Avalanche Negra | patinação, dois chutes deslizados e a voadora · parede | 138 |
+| ↓ chute ×3 | Sepultura Rasa | duas rasteiras e o machado de calcanhar que sela o rival numa lápide · quique | 132 |
+| ↑ chute ×3 | Coluna Sem Fim | a meia-lua ergue, os chutes sobem atrás e o pisão crava · quique | 116 |
+| ← chute ×3 | Meia-Volta Glacial | o Fragmento sobe do chão, Ann passa por cima do rival e o coice o joga contra ele, que explode | 98 + estouro (≈128) |
+
+**Supremo: Catedral do Gelo Eterno** (292 de dano, cena de 300 q). Ann ergue os braços e sussurra ao abismo: o chão
+congela de parede a parede, quatro garras colossais sobem e fecham o rival, as agulhas da catedral brotam em volta com a
+rosácea acesa e as rainhas veladas da nave acendem os véus de contas; o rival fica preso num monólito, nove espinhos convergem nele e
+Ann toca o monólito, que implode e estoura (abertura 12, garras 4×22, espinhos 9×14, final 66).
+
+**IA (`AI_PLUS.ann`, plano `poke` perto, gancho `anvAiHook`):** Garra no neutro e reativação em cima do rival
+emendando o Grilhão; Agulha alinhada com um Fragmento; Mausoléu quando pressionada de perto (mais com Fragmentos no
+chão); Trono contra pulo. O Grilhão solto no neutro ficou de fora (perdia trocas de perto); ele segue na assinatura.
+Equilíbrio contra os 56 prontos (N = 6 por lado, 672 partidas por nível e semente): nível 4 48,8% e 49,3%, nível 8
+54,3% e 48,7% (sementes 300 e 911); no script do revisor, nível 4 49,0% e 46,9% e nível 8 50,4% e 57,4% (4242 e 7777),
+e nos nove cruzamentos de estilo o nível 4 fica em 46,5% e 45,7%. A CPU usa a Garra ou os Fragmentos em 97–100% das
+partidas, emerge em 87–91% e faz a assinatura Garra → Emergir → Grilhão em 45–62% (0,6 a 1,0 por partida).
+
+**Arquivos:** `src/fighters/ann.js` (definição, poses, animações), `draw-ann-rig.js` (trança, mangas, vestido,
+espinhos dos pés), `draw-ann.js` (corpo, vestido, manoplas), `draw-ann-motion.js` (perfil de movimento),
+`draw-ann-extra.js` (cabeça: rosto, cabelo, coroa e véu; HUD);
+`src/moves/ann.js` (estado, ganchos, base), `ann-special.js` (especiais, supremo, IA), `ann-plus.js` (direções e
+projéteis), `ann-combos.js` (sequências), `ann-extra.js` (o mundo dos Fragmentos, o gerente, a câmera e o cadastro);
+`src/fx/ann.js`, `ann-combo.js` (a lápide e a garra que arrasta), `ann-cine.js` (a catedral), `ann-extra.js` (desenho
+dos projéteis e dos Fragmentos); `src/audio/sfx-ann.js`; `tests/ann.test.mjs`; `tools/scenarios-ann.mjs`.
+
+## 73. Roux, o Colecionador de Deuses (`roux`, motor 5.0 MoveGo + 3DMatrix, aba MULTIGODS, casa `lux`)
+
+Ficha: `docs/3dmatrix/ficha-roux.md` (tabela dos 49 golpes, decisões e medidas). Prefixo `rux`. Um colecionador aristocrata: casaca carmesim
+de gola alta com forro de gavetas, luvas brancas, unhas de prata, bengala de osso e um diadema de molduras quebradas sobre o rosto de giz.
+Atrás dos ombros giram até três máscaras de porcelana em 3D, uma por deus roubado, cada uma feita dos dados do dono.
+
+**Mecânica: a COLEÇÃO.** Ele usa o poder roubado de verdade: `mxBorrow` executa o golpe real no corpo dele, e a vista vira o corpo do dono.
+- **Máscara:** um lutador e um especial dele, com dois usos. Cabem três; a quarta empurra a mais velha. Em cada round ele entra com uma peça
+  da casa, sorteada entre oito deuses.
+- **Roubar:** pega o último especial que o rival usou, pela mordida do `SF`, por engolir projétil ou poder com o `SB`, ou pelo final do `LC`.
+  Repetir recarrega. Se o golpe não presta sozinho, vem o próximo especial do mesmo dono, por tabela medida.
+- **Vestir:** `SN` dá o golpe da primeira, `SU` o da segunda, com 85% do dano e sem gastar barra. Interrompido, o uso se perde.
+- **Fundir:** `SD` com duas emenda os dois golpes reais, 75% cada.
+- **Panteão:** `HD` com três veste todas por 360 quadros; `SN`, `SF` e `SB` viram os três golpes reais sem gastar usos. No fim elas quebram.
+- **Resposta do rival:** derrubar o Roux solta a máscara mais nova por 240 quadros. Se o rival a toca, quebra; se o Roux a toca, volta.
+- **HUD:** três molduras com rosto, glifo, nome do golpe e usos.
+
+**Especiais sem máscara:** `SN` Unhada de Prata · `SF` Beijo do Colecionador · `SD` corrente rasteira · `SU` Salto da Vitrine (antiaéreo) ·
+`SB` Vitrine · `HD` martelo do leilão · `HB` Trocar a Moldura (puxa até 120 u e gira a fila) · `JS` Voo de Leilão · `JSD` Martelo Batido.
+
+**Combos fluidos (dez):** `LC` Último Lance (rouba) · `LCF` Leilão Relâmpago · `LCD` Tapete Vermelho · `LCU` Lustre de Cristal · `LCB` Troca
+de Par (troca de lado) · `KC` Valsa dos Falidos · `KCF` Corredor de Espelhos · `KCD` Prego e Parede · `KCU` Escada em Caracol · `KCB` Porta
+Giratória (troca de lado).
+
+**Supremo, A Galeria** (295 de dano): o palco vira um corredor sem fim de molduras, o rival fica preso numa delas e os deuses guardados saem da
+parede, com o corpo e o golpe de verdade, um por vez. Roux aplaude, ergue a máscara do rival, e o golpe final é o do próprio rival.
+
+**IA (`AI_PLUS.roux`, plano `rush`):** rouba de perto e em quem se fecha na guarda, veste quando o rival não pode reagir, funde com duas e, em
+rounds alternados, guarda as máscaras para o Panteão. Medido em 3.600 partidas: a Coleção aparece em 100% delas.
+
+**Arquivos:** `src/fighters/roux.js` · `draw-roux-rig.js` · `draw-roux.js` · `draw-roux-motion.js` · `draw-roux-extra.js` (receita das máscaras,
+HUD) · `src/moves/roux.js` (Coleção) · `roux-special.js` · `roux-plus.js` (tabela de alcance) · `roux-combos.js` · `roux-extra.js` (IA) ·
+`src/fx/roux.js` · `roux-combo.js` · `roux-cine.js` · `roux-extra.js` (máscaras e poderes 3D) · `src/audio/sfx-roux.js` ·
+`tests/roux.test.mjs`, `tests/roux-kit.test.mjs`, `tests/roux-vista.test.mjs` · `tools/scenarios-roux.mjs`.
+
+Capturas: `node tools/shot.mjs ruxMecanica out/x.png`. Outros: `ruxPerto`, `ruxRosto`, `ruxElenco:<início>`, `ruxBase`, `ruxVeste:<id.golpe>`,
+`ruxEspeciais`, `ruxCombos:0|5`, `ruxSupremo`, `ruxSelecao`, `ruxSemGL`.
+
+## 74. Emiscero, o Olho do Furacão (`emiscero`, motor 5.0 + 3DMatrix, aba MULTIGODS, casa `storm`)
+
+Refeito do zero. Ficha: `docs/3dmatrix/ficha-emiscero.md` (os 49 golpes e as decisões do construtor). Prefixo `ems`/`EMS_`.
+Emiscero não chama a tempestade: ele é a parte calma do meio. Colosso sereno de tronco nu, com uma espiral de cicatriz clara em
+volta do **olho aberto no peito**, manto de nuvem em um ombro, saiote de couro e bronze, cabelo branco puxado pelo vento. Luta com
+palmas em círculo, sem pressa. Vida 1040, andar 228/200, corrida 560, peso 1,12, dois pulos.
+
+**Mecânica: O FURACÃO** (`emsFuracao`, entidade do 3DMatrix; determinística e simétrica nos dois slots).
+- **Um só, do nível 1 ao 5** (raio 60 a 190 u). Nasce com `SN`. Cada 3 acertos de base ou 1 especial sobem um nível; 300 quadros
+  sem acerto tiram um; derrubar o Emiscero tira dois.
+- **Pedras em órbita:** uma por nível. Cruzam o plano da luta duas vezes por volta e só ali ferem (14, novo acerto em 40 quadros,
+  bloqueável). A pedra que vai ferir acende um contorno claro. Não ferem enquanto o Emiscero apanha.
+- **Vento:** puxa ao centro até 35% do andar do rival, menos se ele bloqueia. Andar sempre vence.
+- **O olho:** a menos de 34 u do centro nada do furacão acerta.
+- **Carregar (`HB`):** o rival dá uma volta inteira, por trás e pela frente, contra até três pedras, e sai para o lado segurado.
+  Uma vez por combo. Acertar o Emiscero no meio solta o rival.
+- **Do nível 4 em diante** o furacão desvia para cima o projétil do rival.
+- **HUD:** espiral de cinco voltas com o olho no meio, as pedras, o fio da fome e uma seta quando o furacão sai da tela.
+
+**Especiais e pesados.** `SN` Semente do Vento (planta ou manda andar) · `SF` Atravessar (com furacão, as pedras saem em volta dele) ·
+`SD` Apertar · `SU` Tromba (antiaéreo; coluna debaixo do rival) · `SB` Chamar de Volta (varre 56 e guarda) · `HD` Soltar (30 + 14 por
+pedra) · `HB` Arrancar do Chão · `JS` Montar o Vento · `JSD` Pressão Zero.
+
+**Combos fluidos.** `LC` Roda Mansa 122 · `LCF` Frente Fria 126 · `LCD` Baixa Pressão 120 · `LCU` Corrente Ascendente 120 ·
+`LCB` Meia-Volta 124 · `KC` Três Passos no Círculo 138 · `KCF` Vento de Través 142 · `KCD` Olho no Chão 136 · `KCU` Escada de Vento
+136 · `KCB` Por Trás da Cortina 140. `LCU`, `LCB`, `KCU` e `KCB` levam o rival em profundidade em volta do próprio Emiscero.
+
+**Supremo: O Olho (295).** O furacão engole o palco, a câmera atravessa a parede de nuvem com pedras e raios rente à lente e chega ao
+silêncio: um círculo de céu limpo, os dois suspensos. Ele encosta um dedo no peito do rival. A parede fecha, e o rival desce do céu
+com o que sobrou.
+
+**Equilíbrio** (todos os rivais, 900 partidas por medida): nível 4 com 52,3% e 52,6%; nível 8 com 54,4% e 56,1% (sementes 1 e 2). A
+CPU usa a mecânica em 95% a 98% das partidas. Testes: `tests/emiscero.test.mjs`, `emiscero-kit`, `emiscero-vista`.
+Capturas: `node tools/shot.mjs emsFuracao|emsVolta|emsEspeciais|emsCombos|emsSupremo|emsSemWebgl <saída.png> --motor 5`.
+
+## 75. Vésper, o Alfaiate do Abismo (`vesper`, motor 5.0 MoveGo, aba Sombras, casa `abismo`)
+
+Vésper estreita, estende, dobra e vira trechos da arena com agulha de obsidiana. A máscara reparada, o manto articulado
+e o carretel são próprios da vista. Cada golpe desenha o preparo da área e a dobra ativa. Durante a dobra, o pano
+comprime os próprios pixels do cenário dentro da área ofensiva. Os projéteis desenham a posição e a fase que têm na luta.
+
+**Costura do Impacto.** ↓ + especial arma Subida e ← + especial arma Queda. Um nó dura 150 passos próprios e a recarga
+compartilhada é de 75 passos. `H`, `HF`, `HU`, `JH` e `JHD` aplicam e gastam a costura no primeiro acerto limpo.
+Subida ergue a vítima. `H → ↑ sozinho → JL` continua o combo. Queda crava um alvo aéreo e encerra o quique pendente.
+`KU → ↑ sozinho → JH` confirma Queda no ar. Guarda, aparo, armadura e erro preservam o nó. O HUD mostra o tempo e a
+recarga. Dois pontos voltados para cima indicam Subida. Três pontos voltados para baixo indicam Queda.
+
+| Entrada | Golpe | Função |
+|---|---|---|
+| Especial | Bainha no Ar | Lâmina reta na altura do peito. |
+| → + especial | Quina de Lugar Nenhum | Ombro baixo no avanço e agulha no alto na saída. |
+| ↓ + especial | Ponto Suspenso | Laço baixo que arma Subida. |
+| ↑ + especial | Teto Aberto | Antiaéreo acima do capuz. |
+| ← + especial | Ponto de Chumbo | Recuo curto, faixa de ar e nó de Queda. |
+| ↓ + pesado | Chão ao Meio | Rasteira que se alonga em duas fases e só acerta uma vez. |
+| ← + pesado | Aresta Reversa | Placa que rebate projéteis antes de cortar. |
+| Especial no ar | Alinhavo Oblíquo | Fio que muda para a diagonal no oitavo passo de voo. |
+| ↓ + especial no ar | Selo de Piso | Esfera interceptável que vira onda baixa ao pousar. |
+| Supremo | O Mundo pelo Avesso | A sombra costurada prende o rival durante a dobra do palco. |
+
+**Dez finalizadores.** Leve: Três Pontos Cegos, Corredor de Bainhas, Piso de Papel, Zênite Costurado e Margem Trocada.
+Chute: Tear de Calcanhares, Rua em Sanfona, Laje de Sombra, Escada sem Último Degrau e Casa do Avesso. As rotas para
+frente terminam com empurrão de parede. As baixas cravam no chão. As altas perseguem no ar. As de trás cruzam por cima
+e fecham do novo lado se houver espaço. A 106 u contra Iara, Koi e Kane, as rotas completas deram 154–204 de dano
+com cinco acertos. O supremo isolado deu 284 de dano.
+
+Implementação em `src/{fighters,moves,fx,audio}`, testes em `tests/vesper.test.mjs` e [ficha](avesso/ficha-vesper.md).
+
+## 76. Mei, a Atriz das Cem Faces
+
+Mei (`bianlian`, MoveGo 5.0) luta na categoria MARCIAIS e tem como casa os Telhados da Cidade Proibida.
+O casaco de palco, as mangas claras e as duas plumas acompanham a troca de máscaras da ópera de Sichuan.
+
+**Cem Faces.** A primeira pressão de especial neutro prepara a palma vermelha, ativa no quadro 14.
+Solte e toque especial novamente entre os quadros 3 e 8 para revelar a máscara azul no quadro 9,
+atrasar a palma até o quadro 24 e derrubar. A troca recarrega após 150 quadros vivos.
+O leque da HUD indica a disponibilidade. Ambas as palmas aceitam guarda e aparo.
+Interromper a preparação depois de escolhida a máscara azul mantém o gasto.
+
+| Comando | Especial | Uso |
+|---|---|---|
+| SN | Cem Faces | Escolhe entre a palma no primeiro ou no segundo tempo. |
+| SF | Entrada em Cena | Avança de ombro contra o recuo. |
+| SD | Cortina Baixa | Varre baixo com a perna. |
+| SU | Pluma ao Céu | Intercepta saltos com o cotovelo. |
+| SB | Saída de Lado | Recua antes de estender a manga. |
+| HD | Última Vênia | Desce as duas palmas sobre a guarda. |
+| HB | Bastidores | Usa as costas do braço para recuperar espaço. |
+| JS | Seda ao Vento | Abre a manga para contestar a aproximação aérea. |
+| JSD | Queda do Pano | Mergulha de calcanhar e compromete o pouso. |
+| X | Mil Rostos, Um Aplauso | Uma palma confirmada abre a plateia de lanternas para o último ato. |
+
+**Supremo.** Três gongos trocam o rosto, o cenário pintado e o enquadramento. No silêncio final, a manga cai
+e Mei sorri enquanto as lanternas se apagam em onda. A palma inicial e os três impactos somam 268 de dano.
+
+As sequências de leve terminam em **Palmas da Plateia**, **Passarela**, **Poeira de Palco**,
+**Fio de Ouro** e **Falsa Saída**. As de chute fecham com **Três Gongos**, **Degraus Vermelhos**,
+**Bainha Circular**, **Plumas Cruzadas** e **Volta ao Camarim**. Os nomes e os dados dos 49 golpes
+estão na [ficha da Mei](travessia/ficha-bianlian.md).
+
+## 77. Qiu, o Mestre do Cerco
+
+Qiu (`weiqi`, MoveGo 5.0) luta na categoria ARCANOS. A casa dele é o Templo Nevado. É um velho jogador de
+go: coque grisalho com grampo de cedro, sobrancelhas brancas compridas, túnica de linho cruzada com abas
+de barra de cobre e uma manga larga azul-tinta, com pano físico. Ele leva a tigela de laca presa à faixa.
+Vida 970, supremo de 270, **pulo duplo** (o segundo salto pisa num ponto invisível do tabuleiro e deixa
+uma pedra-fantasma no ar).
+
+**Duas Liberdades.** Especial neutro marca a 120 u e especial para a frente marca a 360 u.
+As duas pedras ficam entre 120 e 360 u uma da outra. Cada pedra dura 300 quadros vivos. O rival a retira
+se ficar 12 quadros seguidos no chão a até 24 u do centro. Os doze riscos do anel se apagam enquanto ele
+disputa. Especial para trás recolhe a pedra mais antiga. Com o rival entre os centros, especial para baixo
+anuncia a captura: duas linhas de cobre correm até o meio e, 18 quadros depois, o pulso (64) sobe do
+intervalo e gasta o par. **O pulso só pega quem está no chão.** Para escapar, salte (um ou dois saltos),
+saia do intervalo, defenda, apare ou termine de disputar uma ponta antes do pulso.
+
+**Como ler.** No piso, cada pedra tem o recorte de base do dono e o anel de disputa. A mais velha leva um
+entalhe. Com o rival dentro, aparecem a linha do intervalo e as setas fechadas. No HUD, os dois encaixes
+ficam na margem do medidor, com o tempo de vida em arco. Logo abaixo fica a faixa do tabuleiro: a arena
+em miniatura com as pedras, o trecho do cerco em cobre, os dois lutadores e as saídas. O rótulo diz TABULEIRO VAZIO,
+UMA PEDRA, DUAS PEDRAS, CERCO ou FECHANDO O CERCO.
+
+| Comando | Especial | Uso |
+|---|---|---|
+| SN | Primeira Pedra | Dois dedos atacam de perto e colocam a primeira marca. |
+| SF | Jogada Distante | Estende a manga e assenta uma pedra ao longe. |
+| SD | Fechar o Cerco | Palma baixa de perto ou pulso entre duas pedras válidas. |
+| SU | Coluna Aberta | Ergue o antebraço para interceptar o salto. |
+| SB | Voltar a Jogada | Recua e recolhe a pedra mais antiga. |
+| HD | Corte na Base | Varre quem permanece perto do anel. |
+| HB | Ceder Terreno | Usa o ombro para abrir distância. |
+| JS | Manga sobre o Rio | Estende a manga em arco horizontal no ar. |
+| JSD | Ponto de Queda | Mergulha com o joelho e apoia a queda na tampa. |
+| X | A Última Interseção | Palma curta (150 u). Abre um tabuleiro de kaya sob a neve. |
+
+**Supremo.** A palma confirmada (12) abre um tabuleiro de 19 linhas, com uma partida em andamento e as
+coordenadas na borda. Em quatro interseções numeradas (36 cada), Qiu leva o rival até a última casa livre.
+O rival olha para os dois lados sem achar saída. Vem o silêncio sem cor, a pedra final cai e o rival é
+tomado (114). O total é 270 no meio e nos dois cantos, medido contra tide, koi e kane.
+
+**Apresentação.** Na entrada, Qiu risca no piso a primeira linha do tabuleiro e assenta uma pedra no fim
+dela. Na vitória, devolve as pedras à tigela, faz a reverência e carimba o selo 围. No nocaute, a tigela
+vira e as pedras quicam e rolam pelo chão. O rosto muda com o jogo: calmo, concentrado com o par fechado
+e no aviso, satisfeito na vitória, de olhos fechados na reverência.
+
+As sequências de leve terminam em **Três Pontos**, **Linha de Avanço**, **Canto Vazio**,
+**Escada de Jade** e **Mão Escondida**. As de chute fecham com **Passos de Pedra**,
+**Ponte Oblíqua**, **Borda Rente**, **Quatro Cantos** e **Troca de Margem**. A matriz dos
+49 golpes e os casos do cerco estão na [ficha do Qiu](travessia/ficha-weiqi.md).
+
+## 78. Zé Bunda, o Javali Lutador (`zebunda`, motor 5.0 MoveGo, aba MARCIAIS, casa `mercado`)
+
+Javali de pelo castanho-escuro, crina preta de cerdas, presas creme em gancho, faixas creme nos punhos e um calção
+vinho com remendo ocre. A crina, as pontas das faixas e as orelhas têm física própria; a barriga balança no passo e
+o focinho funga na espera. Vida 1080, peso 1,18, escala 1,04: brigão pesado que precisa sobreviver à aproximação e se
+expõe quando erra. Tem pulo duplo: o segundo (mais baixo) é uma cambalhota pesada de barriga.
+
+**Disparada de Cerdas.** → + especial: raspa o casco (10 quadros), baixa a cabeça e corre em linha reta a 15 u por
+quadro ativo, por até 20 quadros (300 u no máximo). A direção trava no início. Contato antes de 120 u percorridos é a
+curta (48, sem derrubar, sem armadura); a partir de 120 u é a longa (72, derruba) e as cerdas eriçam: o lombo aguenta
+um impacto comum uma vez (o dano parcial do motor entra), o segundo interrompe. Agarrão não bloqueável e golpe de
+cinemática ignoram a proteção. Defesa e aparo encerram o avanço no primeiro contato com a reação normal do motor. Se o
+rival pular e o javali chegar à parede ainda ativo, ele tromba: 36 quadros de tontura, vulnerável, sem dano. O corpo
+do rival no canto não conta como parede, e contato e parede no mesmo quadro dão o contato. O HUD repete tudo sem som:
+a placa de madeira com o focinho entre as presas, que fecham com a distância; o marco ocre de 120 u; `EMBALO n`,
+`FIRME`, `AGUENTOU` (a presa de trás fica oca) e `TONTO!` com os olhos em espiral.
+
+| Entrada | Golpe | Função |
+|---|---|---|
+| Especial | Fuçada | Arco curto de terra e torrões que disputa a entrada. |
+| → + especial | Disparada de Cerdas | A investida acima: curta ou longa, armadura uma vez depois de 120 u, tontura na parede. |
+| ↓ + especial | Breque de Barro | Freia arrastando os cascos; baixo e derruba. |
+| ↑ + especial | Presas ao Alto | Antiaéreo com o corpo protegido do 2º ao 8º quadro. |
+| ← + especial | Coice | Giro de costas e coice duplo que recria espaço. |
+| ↓ + pesado | Quebra-Torrão | Ombro enterrado à frente dos pés; pancada baixa que derruba. |
+| ← + pesado | Abraço de Urso | Agarrão curto que não se defende: ergue, aperta três vezes e desaba de barriga. |
+| Especial no ar | Barrigada de Feira | A barriga estufada disputa a passagem aérea. |
+| ↓ + especial no ar | Banho de Lama | Mergulho sentado que crava; recuperação longa ao errar. |
+| Supremo | Estouro da Porteira | O mercado vira um corredor de seis porteiras pintadas que estouram uma a uma (40 + 6 × 22 + 100 = 272). |
+
+**Dez finalizadores** (leve 110–135, chute 125–150 de dano no combo inteiro; nenhum ganha armadura nem causa tontura
+de parede, que são só da Disparada). Leve: **Fuça a Fuça** (dois tapas e cabeçada com as orelhas para trás), **Fila da
+Feira** (cotovelo, passo de ombro e empurrão de barriga), **Raiz de Baixo** (bate na cintura, baixa o focinho e ergue
+um torrão sob o pé), **Presas de Festa** (punho por baixo, joelho e salto de queixo erguido) e **Troco Errado** (retira
+o braço, gira o quadril e acerta de costas; troca de lado). Chute: **Casco Duplo** (dois pisões e joelhada que sacode a
+crina), **Carrinho de Mão** (apoio nas mãos, balanço e patada de dois pés), **Poça de Lama** (varre o pé, escorrega e
+termina sentado), **Salto do Leitão** (sobe de joelho, estende o casco e desce de barriga) e **Porta dos Fundos** (finge
+recuar, planta as mãos e solta o coice duplo).
+
+**IA** (`AI_PLUS.zebunda`): procura a distância do contato longo, evita a Disparada quando um salto do rival o levaria
+à parede, prefere Fuçada e Abraço de perto, cobre o alto com Presas ao Alto e usa o pulo duplo para sair do canto por
+cima ou chegar pelo alto com o Banho de Lama. Medido nos níveis 4 e 8, sementes 300 e 911, 792 partidas por medição:
+46,6% / 44,3% (nível 4) e 46,1% / 42,7% (nível 8); usa a mecânica em 74–83% das partidas e acerta a longa em 69–79%.
+
+## 79. Perseguida, a Feiticeira do Perfume (`perseguida`, motor 5.0 MoveGo, aba SOMBRAS, casa `telhados`)
+
+Vestido ameixa com a barra recortada, véu de seda preso aos pulsos, três contas de âmbar e um perfume verde-claro que
+segue a mão em curvas finas. O véu, as contas e as fileiras do vestido têm física própria e nunca escondem rosto, mãos
+e pés. Vida 930, peso 0,90: bons passos para trás e pouca margem para errar a aproximação. Pulo duplo: o segundo
+pulo é uma pirueta no ar com o véu aberto em roda.
+
+**Três Notas.** Cada Beijo ao Vento confirmado e cada final de combo `LC*` ou `KC*` confirmado põe uma pétala na flor
+do ombro do rival, até três, uma por execução, por mais impactos que a ação tenha. Cada pétala renova 240 quadros vivos
+para todas; sem renovação, caem juntas. Guarda, armadura, aparo, absorção, reflexo e objeto não marcam. O Convite
+(↓ + especial) com menos de três pétalas é só uma nuvem curta que não mexe na carga. Com três, gasta tudo no início:
+16 quadros de inspiração, com a seta de perfume apontando do pé do rival até ela e o aro de 360 u no chão, e então
+um pulso bloqueável. Se acertar um rival no chão à frente e a até 360 u, ele vem pelo chão até 110 u dela (no máximo
+250 u), sem trocar de lado; quem saltou, está em malabarismo ou defendeu não sai do lugar. A HUD repete as três casas
+com o aro de expiração; a nota de vidro sobe a cada pétala e a terceira fecha num acorde.
+
+| Entrada | Golpe | Função |
+|---|---|---|
+| Especial | Beijo ao Vento | Beijo lento, bloqueável e refletível; acerto próprio dá uma pétala. Dois em voo, no máximo. |
+| → + especial | Fio de Seda | O véu em linha reta até a meia distância, sem gastar perfume. |
+| ↓ + especial | Convite | Nuvem curta; com três pétalas, o pulso que aproxima um rival no chão. |
+| ↑ + especial | Véu Ascendente | Arco de tecido acima da cabeça contra quem salta. |
+| ← + especial | Passo Velado | Recua e chicoteia a borda que o corpo deixou. |
+| ↓ + pesado | Barra de Cetim | Varredura rente ao chão que derruba. |
+| ← + pesado | Fecho de Âmbar | As duas joias juntas empurram até a parede. |
+| Especial no ar | Pétala de Papel | O véu abre em volta dela no cruzamento; não dá pétala. |
+| ↓ + especial no ar | Chuva de Essência | Mergulho em diagonal com o calcanhar e cauda de perfume. |
+| Supremo | Jardim ao Luar | Três portões de lua se abrem no telhado e ela atravessa os três, um arco em cada; volta por baixo do rival, e o jardim vira um frasco que fecha com estalo. |
+
+**Dez finalizadores.** Leve: Pulso de Vidro, Corredor de Seda, Flores no Piso, Aroma Alto e Despedida. Chute: Três
+Valsas, Passarela, Renda no Chão, Pétala Aberta e Último Rastro. As rotas para a frente terminam na parede, as baixas
+derrubam ou quicam, as altas lançam e as de trás passam pelo rival e fecham do outro lado (também com o rival na
+parede: os dois trocam de lado). O Corredor de Seda desenrola o tecido, passa por dentro e fecha na ombrada; as
+Flores no Piso põem a mão na cintura, dobram o joelho e chicoteiam o véu rente ao chão; a
+Despedida cede um passo, salta por cima e sopra uma flor de perto; a Renda no Chão toca os dois tornozelos e fecha a
+tesoura rente ao piso; o Último Rastro roda baixo por trás do rival e dá o coice entre os véus. A 100 u contra Iara, Koi e
+Kane, as rotas completas deram 149–156 de dano no leve e 192–203 no chute, com cinco acertos; cada uma vale uma pétala.
+O supremo isolado deu 264 de dano, sem exigir nem gastar pétalas (a duração da carga congela durante a cena).
+
+Implementação em `src/{fighters,moves,fx,audio}`, testes em `tests/perseguida.test.mjs` e
+[ficha](travessia/ficha-perseguida.md).
+
+## 80. Bento, o Barqueiro das Duas Margens (`bento`, motor 5.0 MoveGo, aba OCEAN DAWN, casa `conves`)
+
+Barqueiro velho de chapéu de palha largo e inclinado, barba e rabicho prateados, casaco impermeável azul de punhos
+laranja e calças arregaçadas. Carrega um remo de 150 u: numa ponta a pá recortada de madeira clara, na outra o anel de
+ferragem escura. Duas cabaças pendem de uma corda na cintura com física própria. As abas do casaco abrem no giro e o
+chapéu balança com a cabeça. Vida 1010, peso 1,06, escala 1,03. A caminhada de costas é curta (190 u/s), o que deixa
+arriscado o cabo.
+
+**Remada e Volta.** O round começa em **Pá**. Só quatro golpes viram o remo: `SN`, `SF`, `HD` e `HB`. Cada um sai na
+versão da pegada do início e inverte a ponta uma única vez no primeiro quadro ativo, mesmo errando, na guarda, no aparo
+ou na absorção. Interrompido antes do ativo, mantém a ponta; depois dele, mantém a troca. Pá é lenta e longa (Remada:
+180 u, 13 quadros, 50 de dano). Cabo é rápido e curto (92 u, 7 quadros, 34). A **Troca de Mão** (`SD`) é um giro curto
+e defensável de 22 quadros que inverte no quadro 12; interrompido até o 11, nada muda. Os outros comandos, o supremo
+e as dez sequências não mexem na ponta. Na vista, as mãos deslizam pelo cabo na própria animação da remada. O HUD
+mostra um remo horizontal sobre a barra, com a ponta ativa em relevo e o nome **PÁ** ou **CABO**. Durante a remada,
+até o primeiro ativo, a próxima ponta aparece vazada e pulsando, com uma seta correndo pelo cabo (`PÁ › CABO`).
+
+| Entrada | Golpe | Função |
+|---|---|---|
+| Especial | Remada | De Pá, a pá em linha alcança longe; de Cabo, a estocada curta. Vira o remo. |
+| → + especial | Cruzar o Canal | Avança com a pá num arco ou encurta com o cabo junto ao ombro. Vira o remo. |
+| ↓ + especial | Troca de Mão | Giro curto e defensável; inverte a ponta no quadro 12. |
+| ↑ + especial | Levantar Âncora | Remo acima da cabeça, antiaéreo. Mantém a ponta. |
+| ← + especial | Soltar a Amarra | Recua apoiado no remo com o joelho erguido. Mantém a ponta. |
+| ↓ + pesado | Fundo de Areia | De Pá varre longe rente ao chão; de Cabo toca a canela. Baixo, derruba, vira o remo. |
+| ← + pesado | Virar a Balsa | De Pá abre espaço num arco largo; de Cabo corta a aproximação. Vira o remo. |
+| Especial no ar | Garça do Cais | Remo deitado e joelhada horizontal no ar. |
+| ↓ + especial no ar | Medir o Fundo | Desce com os dois pés e assenta o remo; vulnerável se errar. |
+| Supremo | Última Travessia | Um toque de proa leva os dois para o rio: a água sobe, a balsa de tinta se monta, três remadas, o salto na vara cravada, a proa, a parada e a onda final. 274 de dano nas duas pegadas; a ponta de antes volta ao sair da cena. |
+
+**Dez finalizadores.** Leve: **Bater no Cais** (dois toques de mão no peito e o ombro), **Proa Alta** (mão aberta,
+passo cruzado e o remo horizontal empurrado com as duas mãos), **Água Rasa** (cotovelo, agachamento e varrida rente ao
+convés), **Rede Erguida** (ergue o pulso, dobra o braço e lança com o cabo na horizontal) e **Nó de Volta** (recua a
+cintura, puxa o braço e fecha com o cotovelo). Chute: **Tábua Solta** (calcanhar, joelho e pisão), **Salto de Margem**
+(duas passadas no ar apoiado no remo e chute lateral longo), **Banco de Lodo** (toca os dois tornozelos e roda na sola),
+**Correnteza** (chute ascendente, giro do quadril e calcanhar na descida) e **A Contramaré** (joelho que intercepta, o pé
+recolhido e o coice que afasta). Um rastro de água segue a junta que lidera cada final.
+
+**No Convés.** A regra Balanço do palco (`pvvList`) convive com a mecânica: a inclinação do barco não é uma remada,
+não troca a ponta e não muda o alcance (testado com e sem Balanço e no templo seco).
+
+**Pulo duplo.** O segundo pulo é uma remada no ar: o remo sobe à frente, os joelhos encolhem, e a pá varre para baixo
+e para trás num leque d'água. Para trás, o giro se inverte. Todos os aéreos saem depois dele, e a ponta não muda.
+
+**IA** (`AI_PLUS.bento`, plano `poke`):
+- Em Pá, busca o limite do alcance (a remada que só a pá alcança).
+- Em Cabo, entra no espaço curto ou corta a aproximação com Virar a Balsa.
+- Depois de uma remada defendida, escolhe entre o cabo curto, o chute e a Troca de Mão em segurança.
+- Gira o `SD` quando a ponta não serve para a distância.
+- Não rema na frente de um golpe do rival ao alcance.
+- De longe, pode entrar com o pulo duplo.
+- Ela e o cérebro dos níveis altos leem o alcance e o tempo da versão em curso.
+
+Medido nos níveis 4 e 8, com as sementes 300 e 911 e 792 partidas por medição: 39,3% / 38,8% no nível 4 e 41,4% /
+36,5% no nível 8. Remou nas duas pegadas em 73–74% das partidas no nível 4 e em 63% no nível 8. Acertou de Pá e de
+Cabo na mesma partida em 52–53% no nível 4 e em 21–22% no nível 8.
+
+## 81. Lina, a Mensageira das Pipas (`lina`, motor 5.0 MoveGo, aba LENDAS, casa `storm`)
+
+Tranças curtas, jaqueta coral, joelheiras azul-marinho e uma bolsa de cartas lacrada. Nas costas, uma pipa amarela
+dobrada em losango; ao abrir, duas asas de papel marfim sobem acima dos ombros. A rabiola de três laços e as tranças
+têm física própria e atrasam nas mudanças de direção. Vida 900, peso 0,84, escala 0,96, pulo duplo e nenhuma
+arrancada aérea: o salto é o lugar das decisões.
+
+**Linha Esticada.** Um salto voluntário do chão arma uma viagem. Lina guarda a maior altura e mede quanto já caiu
+desde o ápice. Especial no ar (`JS`) com menos de 48 u de queda, ou com menos de 40 u de altura, dá só um corte com
+a pipa dobrada. Entre 48 e 112 u sai a rasante curta (98 u, 44 de dano); dali em diante a longa (168 u, 54 de dano).
+A rasante gasta a viagem, trava o sentido, tem quatro quadros de abertura vulnerável, cai no máximo a 120 u/s e
+acerta uma vez, bloqueável. Contato, parede, golpe recebido ou pouso encerram o avanço; errar deixa 14 quadros de
+pouso amassado. `JSD` desiste da passagem e mergulha reto com os dois pés. O segundo pulo é um pulo comum: não arma nem
+devolve viagem; com a viagem viva ela continua, e a queda segue contada do ápice do primeiro salto. Impulso causado por outro, quique, pulo de
+parede ou combo aéreo não armam viagem. A HUD mostra o losango fechado, meio aberto, aberto e, depois de gasto,
+um envelope riscado até o pouso; cada limiar estala uma vareta.
+
+| Entrada | Golpe | Função |
+|---|---|---|
+| Especial | Carta Selada | Carta lacrada rente, cerca de 290 u, bloqueável; uma por vez, e Lina vem atrás. |
+| → + especial | Correio Expresso | Passada baixa de ombro a 820 u/s que passa sob golpes altos. |
+| ↓ + especial | Dobrar o Papel | Fecha a pipa e raspa as canelas: baixo, derruba. |
+| ↑ + especial | Vento de Partida | A pipa abre de baixo para cima e lança quem salta, sem armar viagem. |
+| ← + especial | Porte Devolvido | Passo curto para trás com o pé estendido; recarga de 40 quadros. |
+| ↓ + pesado | Selo no Chão | O calcanhar esmaga o lacre e o tremor derruba quem está perto. |
+| ← + pesado | Mala Cheia | A bolsa gira pelas costas e volta num empurrão longo. |
+| Especial no ar | Linha Esticada | Corte comum ou rasante curta ou longa, conforme a altura perdida. |
+| ↓ + especial no ar | Entrega em Mãos | Mergulho reto com os dois pés; gasta a viagem, pouso lento. |
+| Supremo | Correio das Nuvens | A joelhada confirmada leva Lina por três pipas gigantes até carimbar o envelope no chão. |
+
+**Dez finalizadores.** Leve: Dobradura, Entrega Rápida, Papel de Chão, Pipa Sobe e Endereço Errado. Chute: Dois Selos,
+Ponte Suspensa, Rabiola, Céu Aberto e Volta do Correio. As rotas para a frente empurram, as baixas derrubam, as altas
+lançam e as de trás (`LCB`, `KCB`) terminam com o rival do outro lado. A 100 u contra Iara, Koi e Kane, as rotas
+completas deram 150–163 de dano no leve e 186–209 no chute, sempre com cinco acertos, iguais nos dois slots. O
+supremo isolado deu 266 de dano nos dois cantos e no centro.
+
+Implementação em `src/{fighters,moves,fx,audio}`, testes em `tests/lina.test.mjs` e
+[ficha](travessia/ficha-lina.md).
+
+## 82. Pujithy, o Eremita (`pujithy`, motor 5.0 MoveGo, aba ARCANOS, casa `bambuzal`)
+
+Ficha: `docs/travessia/ficha-pujithy.md` (tabela dos 49 na §7.1, decisões na §7.2). Prefixo `pjt`. Um velho de manto
+azul-petróleo com forro verde, capuz fundo, nariz anguloso e barba marfim em mechas; o cajado de cedro de 150 u tem um
+gancho na ponta de cima, e dele pende numa corrente a lanterna de latão com uma estrela de seis pontas dentro.
+
+**Mecânica: VIGÍLIA.** Cada round começa com a lanterna na mão: a luz acompanha o Pujithy com raio de 90 u.
+- **`SD` Luz no Caminho:** no quadro 14 pousa a lanterna onde ele está, por 240 quadros vivos, com raio de 185 u (faixa
+  horizontal, bordas inclusivas, vale no chão e no ar). Outro `SD` recolhe no quadro 14, de qualquer distância.
+  Interromper antes do 14 não muda nada; a expiração devolve a luz à mão (tilintar nos últimos 30 quadros); expirar
+  durante o recolhimento encerra a ação sem plantar de novo. Nunca há duas lanternas do mesmo dono.
+- **Fora da própria faixa fixa** ele anda a 88% (renovado só durante a condição, sem apagar lentidão mais forte).
+- **`SB` Vigília:** a janela é decidida no quadro de início pelas posições do último quadro completo. Os dois dentro da
+  faixa: quadros 5–12 (`SB~L`); fora disso: 5–7. Um contato corpo a corpo bloqueável na janela dispara uma única varrida
+  de 55 no lugar (`SB~R`, derruba, sem teleporte), inclusive contra o contato inicial de um supremo corpo a corpo, antes
+  da cinemática. Projétil, golpe `unblock` e agarrão passam. Errar deixa 20 quadros de recuperação.
+- **Leitura:** o piso mostra duas extremidades nítidas; a estrela abre as seis pontas quando os dois estão dentro. HUD:
+  **MÃO** ou **CHÃO**, o arco de duração e a régua do raio. No espelho, as bases das lanternas têm recortes diferentes.
+
+**Especiais:** `SN` Cajado da Trilha (o cajado inteiro na horizontal, 314 u) · `SF` Passo da Estrela (quebra guarda) ·
+`SU` Gume da Serra (antiaéreo) · `JS` Lua no Bambu · `JSD` Degrau de Pedra · `HD` Raiz Exposta (varrida longa) · `HB`
+Porteira de Cedro (tira quem está colado).
+
+**Combos fluidos (dez):** `LC` Três Batidas · `LCF` Ladeira · `LCD` Musgo · `LCU` Estrela Guia · `LCB` Volta à Gruta
+(gira no cajado e passa para o outro lado) · `KC` Passos Curtos · `KCF` Travessia Alta (sobe no cajado fincado) · `KCD`
+Folhas Caídas · `KCU` Cume · `KCB` Eco do Vale. Os dez fecham contra `tide`, `koi` e `kane` nos dois slots.
+
+**Supremo — Sexta Luz** (`CINE.pjtSextaLuz`, 268 de dano): o gancho toca e confirma; o palco apaga em tinta, a estrela se
+desfaz em seis pontos, seis degraus de luz sobem a encosta e cada um é um golpe; o perfil contra a lua, o círculo de
+pincel em volta do rival e o golpe final. Com a lanterna no chão, a estrela volta para o lugar dela e a luz continua.
+
+**IA (`AI_PLUS.pujithy`, plano `poke`):** pousa a luz para disputar a borda, faz a Vigília contra o golpe já visto que
+chega dentro da janela (e contra a corrida ou o dash visível com os dois na luz), cutuca com o que alcança na ponta do
+cajado (`LD`, `HF`, `SN`, `HD`), volta para dentro da faixa e recolhe quando precisa perseguir; nenhum plano de andar ou
+parar começa com o rival atacando.
+
+**Na vista 5.0:** corrente física de sete elos (as duas pontas presas no voo de volta ao gancho, sem esticar), barba em
+cinco mechas, bainha com duas abas de pano, capuz com mola de ângulo; a lanterna no chão é desenhada no piso da luz
+(camada de trás), com a corrente deitada e o cajado livre.
+
+**Arquivos:** `src/fighters/pujithy.js` · `draw-pujithy.js` · `draw-pujithy-rig.js` · `draw-pujithy-motion.js` ·
+`draw-pujithy-extra.js` (HUD) · `src/moves/pujithy.js` (mecânica e base) · `pujithy-special.js` · `pujithy-plus.js` ·
+`pujithy-combos.js` · `pujithy-extra.js` (IA, câmera, cadastro) · `src/fx/pujithy.js`, `pujithy-combo.js`,
+`pujithy-cine.js`, `pujithy-extra.js` (o piso da luz) · `src/audio/sfx-pujithy.js` · `tests/pujithy.test.mjs` ·
+`tools/scenarios-pujithy.mjs`.
+
+Captura: `node tools/shot.mjs pjtLuz out/x.png --cols 3` (pousar, as duas extremidades, a Vigília longa, a resposta).
+
+## 83. Filó, a Rendeira de Oito Patas (`filo`, motor 5.0 MoveGo, casa `mercado`)
+
+Ficha: `docs/fenomenos/ficha-filo.md` (tabela dos 49 golpes, decisões e medidas no fim). Prefixo `fil`. Uma senhora de
+coque alto com três bilros espetados, óculos redondos, blusa bufante de linho, colete anil e saia de renda; da lombar saem
+seis patas de madeira torneada com juntas de latão e ponta de alfinete, e são elas que a carregam.
+
+**Mecânica: a RENDA.** Até três fios, cada um uma corda XPBD de dez nós dentro da simulação, presa por dois alfinetes.
+- **`SN` Alfinete** estende um fio baixo a 260 u; **`SU` Ponto Alto**, um fio em diagonal até 260 u de altura. Cada fio vive
+  900 quadros; o quarto substitui o mais velho.
+- **O rival encosta:** o ponto cede, a onda corre pela corda e ele anda a 82%. Após 26 quadros encostado, ou com qualquer
+  golpe dele que toque o fio, o fio arrebenta. Pular por cima ou passar por baixo não encosta. Projétil passa.
+- **Fio Tenso:** o fio que vibrou avisa a Filó por 40 quadros, e a próxima Corrida na Linha sai 6 quadros antes.
+- **`SF` Corrida na Linha:** a até 90 u de um fio, corre pela curva real da corda e golpeia no caminho; gasta o fio. Se o fio
+  é cortado no meio, ela cai. Sem fio, é uma investida curta.
+- **`SD` Fechar a Renda:** recolhe todos com 17 quadros de aviso; um golpe só, 74, 88 ou 102, em quem encosta em algum.
+- **`HB` Laçada:** prende um fio no rival por 80 quadros; além de 240 u puxa no máximo 40% do andar dele. Golpear corta.
+- **HUD:** três carretéis acima do medidor (um por fio, com o tempo de vida) e a barra do Fio Tenso embaixo. No espelho os
+  fios têm cor e trançado diferentes, e cada Filó só corre nos seus.
+
+**Outros especiais:** `SB` Desfazer o Ponto (recua e recolhe o fio mais velho) · `HD` Oito Tamancos (três varridas baixas) ·
+`JS` Descer pelo Fio (pendura 20 quadros e escolhe a queda) · `JSD` Alfinetada.
+
+**Combos fluidos (dez):** `LC` Meio-Ponto · `LCF` Costura Reta · `LCD` Ponto Cruz · `LCU` Renda no Ar · `LCB` Avesso (passa
+para o outro lado) · `KC` Roda de Tamancos · `KCF` Trem da Feira · `KCD` Pé de Valsa · `KCU` Carrossel (sobe nas próprias
+patas) · `KCB` Passo Atrás. Leves são de alfinete e agulha; chutes, de tamanco.
+
+**Supremo, A Toalha da Aposta** (266 de dano, 6 acertos): os bilros voam, a renda se tece em volta do rival, ela corre pelos
+raios dando quatro golpes e puxa o último ponto; a toalha desfia no palco.
+
+**IA (`AI_PLUS.filo`, plano `rush`):** um fio cedo, outros quando há espaço, corre quando o fio vibra, fecha a renda com dois
+ou três fios e o rival encostado, `SU` contra salto.
+
+**Na vista 5.0:** andar procedural. Cada pata tem um apoio travado no mundo e dá um passo em arco até onde o apoio ideal vai
+estar; os dois trios se revezam; IK de comprimento fixo, sem esticar osso. Em cima do fio, o chão das patas é a própria
+corda. No ar recolhem, no pouso abrem, caída tombam três para cada lado. Saia de pano com limite de esticamento.
+
+**Arquivos:** `src/fighters/filo.js` · `draw-filo-rig.js` (patas e saia) · `draw-filo.js` · `draw-filo-motion.js` ·
+`draw-filo-extra.js` (fios e HUD) · `src/moves/filo.js` (cordas e base) · `filo-special.js` (especiais, supremo, IA) ·
+`filo-plus.js` · `filo-combos.js` · `filo-extra.js` · `src/fx/filo.js`, `filo-combo.js`, `filo-cine.js`, `filo-extra.js` ·
+`src/audio/sfx-filo.js` · `tests/filo-kit.test.mjs`, `tests/filo-vista.test.mjs` · `tools/scenarios-filo.mjs`.
+
+## 84. Sibila, o Oráculo dos Hábitos (`sibila`, motor 5.0 MoveGo, casa `santuario`)
+
+Ficha: `docs/fenomenos/ficha-sibila.md` (tabela dos 49 golpes, decisões e medidas no fim). Prefixo `sbl`. Uma vidente que
+nunca viu o futuro: ela anota. Meia-máscara com três lentes de latão, casaco comprido de um ombro só forrado de páginas, e um
+leque de oito cartas que orbita a mão de trás, uma para cada tipo de ação.
+
+**Mecânica: o CADERNO.** Ela aprende o que o rival costuma fazer depois do que acabou de fazer.
+- **Lê ações começadas, nunca botões:** leve, pesado, chute, especial, pulo, guarda, avanço e recuo.
+- **O modelo:** contagens de n-gramas de ordem 1, 2 e 3 em arrays fixos, com esquecimento de 0,92; usa a maior ordem com pelo
+  menos 3 observações e recua para a menor.
+- **A carta** com a ação prevista flutua sobre a cabeça do rival, com um a três traços de confiança. Os dois jogadores a veem.
+- **`SD` Selar a Carta:** 70 quadros. Se a próxima ação for a da carta, **Previsto**: uma Leitura (até 3) e 10 quadros de guarda
+  automática. Se for outra, **Contradição**: a carta rasga, ela perde uma Leitura e leva 12% a mais por 60 quadros.
+- **Gastar a Leitura:** `SN` volta e acerta de novo, `SF` passa por projétil, `SU` sai 3 quadros antes, `HB` quica na parede;
+  todos com 25% a mais de dano.
+- **Entre rounds** as contagens caem pela metade e continuam; as Leituras zeram. Partida nova e revanche começam em branco.
+- **Contra ela:** faça de propósito o que a carta não mostra. Cada selo rasgado é um segundo de vantagem.
+
+**Outros especiais:** `SB` Riscar do Caderno (recua e apaga a última ação do modelo) · `HD` Rodapé (varredura com as cartas em
+régua) · `JS` Leque Aberto · `JSD` Ponto Final.
+
+**Combos fluidos (dez):** `LC` Três Acertos · `LCF` Linha Corrida · `LCD` Castelo de Cartas · `LCU` Carta no Alto · `LCB` Página
+Trocada (sai do outro lado) · `KC` Caso Encerrado · `KCF` Exclamação · `KCD` Errata · `KCU` Fecho de Latão · `KCB` Fora do Texto
+(passa por cima).
+
+**Supremo, Eu Já Sabia** (268 de dano): o tempo para e oito cartas mostram as ações que o rival mais usou nesta partida, na ordem
+das contagens. O fantasma dele tenta as quatro primeiras e ela já está no lugar certo em cada uma. A última carta é em branco.
+
+**IA (`AI_PLUS.sibila`, plano `poke`):** sela com confiança acima de 0,55 entre 110 e 420 u, sem golpe à vista; gasta a Leitura em
+`SU` contra pulo, `SN` contra recuo e `SF` contra especial, ou logo depois do Previsto; risca o caderno quando vem errando.
+
+**Na vista 5.0:** casaco de pano com o forro escrito à mostra quando vira, oito cartas com mola própria que se alinham em régua,
+lentes que giram e focam no rival. Som: carta cortada, engrenagem, lápis e um acorde que resolve no acerto e desafina no erro.
+
+**Arquivos:** `src/fighters/sibila.js` · `draw-sibila.js` · `draw-sibila-rig.js` · `draw-sibila-motion.js` ·
+`draw-sibila-extra.js` (HUD) · `src/moves/sibila.js` (Caderno e base) · `sibila-special.js` · `sibila-plus.js` ·
+`sibila-combos.js` · `sibila-extra.js` (IA, câmera, cadastro) · `src/fx/sibila.js`, `sibila-combo.js`, `sibila-cine.js`,
+`sibila-extra.js` (a carta sobre o rival) · `src/audio/sfx-sibila.js` · `tests/sibila.test.mjs`, `tests/sibila-kit.test.mjs`,
+`tests/sibila-vista.test.mjs` · `tools/scenarios-sibila.mjs`.
+
+## 85. Lentera, o Mestre das Sombras (`lentera`, motor 5.0 MoveGo, aba FENÔMENOS, casa `telhados`)
+
+Ficha: `docs/fenomenos/ficha-lentera.md` (tabela dos 49 e decisões no fim). Prefixo `ltr`. Um velho manipulador de teatro
+de sombras, magro e curvado: turbante dobrado cor de açafrão, casaco e sarongue índigo com barra geométrica, bigode e
+barba brancos. Na mão de trás, um boneco de couro vazado em varetas de chifre.
+
+**Mecânica: LAMPARINA E SOMBRA.** Uma lamparina fica parada no ar, 150 u atrás dele no começo do round.
+- **A sombra bate.** `H`, `HF`, `HU`, `SN`, `HD`, `LC`, `LCF`, `LCU`, `KC` e `KCF` lançam também uma sombra: o raio da
+  chama passa pelo punho (ou boneco, ou pé) e cai no chão ou na parede. Vale 55% do dano do golpe e pode ser bloqueada.
+- **Tamanho e atraso crescem juntos.** O aumento `m` vai de 1 a 4; a sombra sai `4 + 5·m` quadros depois do golpe. Longe é
+  grande e lenta; perto é estreita e rápida. O contorno aparece no lugar exato antes de bater.
+- **Três alturas da chama:** baixa 90 (`SD` desce), média 260, alta 430 (`SU` sobe). `SF` a empurra 220 u.
+- **O rival responde** tapando a luz com o corpo, batendo na chama (apaga por 300 quadros; `SB` reacende) ou saindo do
+  contorno. Interromper Lentera antes do golpe do corpo também cancela a sombra.
+- **HUD:** a altura da chama ou CHAMA APAGADA com os segundos que faltam. No espelho, a segunda lamparina é azul-pálida
+  e tem outro formato.
+
+**Especiais:** `SN` Sombra do Punho · `SF` Empurrar a Luz · `SD` Luz Rasteira (baixo) · `SU` Luz do Alto (antiaéreo) ·
+`SB` Reacender · `HD` Sombra que Varre (sombra baixa, derruba) · `HB` Folha do Cosmo (apaga projéteis) · `JS` Voo do
+Boneco · `JSD` Cortina que Cai.
+
+**Combos fluidos (dez):** `LC` Três Vozes · `LCF` O Gigante Avança · `LCD` Chão de Teatro · `LCU` O Boneco Voa · `LCB`
+Troca de Cena · `KC` Cena de Luta · `KCF` Perseguição · `KCD` Roda do Sarongue · `KCU` Salto do Herói · `KCB` Saída pela
+Coxia. Os dez fecham contra `tide`, `koi` e `kane` nos dois slots.
+
+**Supremo — A Última Cena** (`CINE.ltrCena`, 272 de dano): o boneco acerta e o palco vira um pano iluminado, com os dois
+lutadores em silhueta. Quatro sombras cada vez maiores contam a luta; ele sopra a chama, sobra a brasa no escuro, e o
+impacto vem com a luz voltando.
+
+**IA (`AI_PLUS.lentera`, plano `zoner`):** calcula onde a sombra cai e só a lança se cair no rival; muda a altura ou o lugar
+da chama quando nenhuma alcança; reacende com espaço. De perto usa os golpes do corpo.
+
+**Na vista 5.0:** luz 2D com sombra e penumbra tiradas das cápsulas dos dois esqueletos, em camada de baixa resolução atrás
+dos lutadores; boneco articulado com pêndulo; pontas do turbante e da faixa em corda física; sarongue em dois painéis.
+
+**Arquivos:** `src/fighters/lentera.js` · `draw-lentera.js` · `draw-lentera-rig.js` · `draw-lentera-motion.js` ·
+`draw-lentera-extra.js` (HUD) · `src/moves/lentera.js` (mecânica e base) · `lentera-special.js` · `lentera-plus.js` ·
+`lentera-combos.js` · `lentera-extra.js` (gerente, IA, câmera, cadastro) · `src/fx/lentera.js` (a luz) ·
+`lentera-combo.js` · `lentera-cine.js` · `lentera-extra.js` · `src/audio/sfx-lentera.js` · `tests/lentera*.test.mjs` ·
+`tools/scenarios-lentera.mjs`.
+
+Captura: `node tools/shot.mjs ltrSombra out/x.png --cols 3 --motor 5` (as três alturas: aviso, enchendo e golpe).
+
+## 86. Samra, a Senhora das Dunas (`samra`, motor 5.0 MoveGo, casa `necropole`)
+
+Turbante turquesa com véu longo que o vento leva, manto terracota de um ombro só, braceletes largos e um odre de areia nas
+costas que esvazia e enche de verdade. Vida 1020, peso 1,08: anda devagar, bate pesado e quer o rival parado diante da duna.
+
+**A Duna.** São 240 medidas de areia por round, divididas entre o odre e o chão; nenhuma se perde. A areia fica parada até a
+diferença entre duas colunas vizinhas passar de 5 medidas, e então desmorona até sobrar 3. Queda pequena escorre sem dano.
+Queda de 24 medidas ou mais é **avalanche**: a duna canta e treme por 16 quadros, com setas para o lado em que vai cair, e
+vira uma onda baixa e bloqueável que acerta uma vez. O dano é 28 + 0,9 por medida, até 100. Quem pisa em areia com 10 medidas anda a 86%; com
+20, a 74%, e o dash encurta. Samra anda normal e pula mais alto de cima da duna.
+
+**Como responder.** Pule a onda. Golpe pesado ou pouso sobre a duna empurra 14 medidas para longe de quem bateu e pode
+fazê-la cair para o lado de Samra: ela não perde vida, mas é empurrada e perde a duna. Projétil rasteiro some na duna alta,
+mas leva 8 medidas junto. O HUD mostra o odre, o perfil da duna no palco e o lado da queda.
+
+| Entrada | Golpe | Função |
+|---|---|---|
+| Especial | Punhado do Deserto | Jorro que acerta de perto e deixa 32 medidas a 120 u. |
+| → + especial | Empurrar a Duna | Ombro que leva a areia à frente. |
+| ↓ + especial | Pisar a Crista | Baixo; põe 28 medidas na crista e facilita a queda para a frente. |
+| ↑ + especial | Coluna de Pó | Antiaéreo de três acertos. |
+| ← + especial | Encher o Odre | Recua e recolhe até 60 medidas num raio de 160 u. |
+| ↓ + pesado | Areia Movediça | Agarrão baixo que não se defende; com 14 medidas ou mais, afunda até o joelho e dá mais dano. |
+| ← + pesado | Véu de Areia | Empurra dos dois lados e apaga projétil leve. |
+| Especial no ar | Chuva de Areia | 24 medidas em faixa larga embaixo dela. |
+| ↓ + especial no ar | Queda da Pedra | Mergulho; a duna corre para os dois lados. |
+| Supremo | O Deserto Muda de Lugar | O horizonte sobe, quatro ondas desabam, o rival fica enterrado até o peito e a duna o cospe. |
+
+**Dez finalizadores.** Leve: Três Dias de Marcha, Carga da Caravana, Poço Seco, Cisterna e Laço do Viajante. Chute: Compasso
+da Caravana, Tropel, Cova Aberta, Redemoinho do Meio-Dia e Volta do Dromedário. Todos deixam areia no chão (12 no primeiro,
+16 nos outros). As rotas para a frente terminam na parede, as baixas e as altas quicam. As de trás trocam de lado: o Laço
+prende com o véu e arremessa por trás; a Volta salta por cima e dá o coice. Contra o rival parado, a rota completa deu 154
+em leve neutro, 150 em ← leve, 183 em chute neutro, 193 em ↓ chute e 201 em ← chute. O supremo isolado deu 284.
+
+Implementação em `src/{fighters,moves,fx,audio}`, testes em `tests/samra.test.mjs` e `tests/samra-vista.test.mjs`,
+[ficha](fenomenos/ficha-samra.md).
+
+## 87. Micélia, a Rainha do Micélio (`micelia`, motor 5.0 MoveGo, casa `bambuzal`)
+
+Ficha: `docs/fenomenos/ficha-micelia.md` (tabela dos 49 golpes, números do campo, decisões e medidas). Prefixo `mcl`. Uma
+dama de chapéu de cogumelo largo com lamelas que respiram, véu de rede furada até o quadril, vestido vinho com degraus de
+orelha-de-pau nas costas e pés descalços com raízes. As manchas do chapéu e do vestido são um Gray-Scott 2D vivo.
+
+**Mecânica: a COLÔNIA.** O chão é uma grade de 80 células de 25 u com um campo Gray-Scott 1D dentro da simulação. Um foco
+cresce sozinho, dobra de largura em 5 a 6 s e, por volta de 15 células, divide-se em dois.
+- **Plantar:** `SN` (7 células a 110 u), `SF` (5 células a 340 u) e `JSD` (7 no pouso). **`SB` Alimentar** acelera a colônia
+  por 90 quadros.
+- **Marca:** a cada 40 quadros seguidos de pé numa célula viva, o rival ganha um cogumelo no corpo (até 3, 600 quadros
+  cada). Não dá dano: soma 6% ao próximo Estouro e deixa `SF`, `HD` e `X` puxá-lo 20 u.
+- **`SD` Estouro de Esporos:** o foco mais perto do rival incha por 20 quadros e explode. Dano `34 + 5` por célula, até 14
+  células (104), bloqueável. Gasta o foco inteiro e as Marcas. Sem colônia, sai só um sopro de 34, que não gasta Marcas.
+- **O rival poda:** pousar de um salto ou acertar um golpe baixo sobre a colônia limpa 45 u; golpe de fogo limpa 90 u.
+  Correr por cima não poda. Podar durante o aviso diminui ou cancela o Estouro.
+- **Dela:** anda a 112% em célula viva.
+- **HUD:** o chão em miniatura com a colônia, as três Marcas e o rótulo com células e estado do foco (maduro, come, estoura).
+  No chão, uma chave marca o foco que `SD` vai estourar. No espelho, uma tem chapéus e a outra, corais.
+
+**Outros especiais:** `SU` Estipe (antiaéreo; mais alto sobre a colônia) · `HD` Rede de Hifas (baixo) · `HB` Chapéu Aberto
+(dos dois lados) · `JS` Chuva de Esporos · `JSD` Raiz-Mestra.
+
+**Combos fluidos (dez):** `LC` Três Estações · `LCF` Corrida do Fio · `LCD` Folha Podre · `LCU` Colheita · `LCB` Véu da
+Noiva (passa para o outro lado) · `KC` Dança da Roda · `KCF` Marcha do Bosque · `KCD` Rastro de Raiz · `KCU` Salto do
+Esporo · `KCB` Volta do Anel (salta por cima).
+
+**Supremo, Primavera Debaixo da Terra** (274 de dano, 6 acertos): a câmera desce no solo, os fios se ramificam em
+Gray-Scott até desenhar o rival por baixo, tudo brota em quatro pulsos e um cogumelo do tamanho do palco abre o chapéu.
+
+**IA (`AI_PLUS.micelia`, plano `poke`):** semeia a média distância, alimenta com espaço, estoura com 7 células ou mais sob
+o rival, ou com 5 se ele vai cair em cima e podar; `SU` contra salto.
+
+**Na vista 5.0:** véu e saia de pano sem cruzar colunas, joelho sempre acima do chão nas poses baixas, textura viva que
+passa de pontos a labirinto conforme a colônia cresce.
+
+**Arquivos:** `src/fighters/micelia.js` · `draw-micelia-rig.js` · `draw-micelia.js` · `draw-micelia-motion.js` ·
+`draw-micelia-extra.js` (HUD) · `src/moves/micelia.js` (campo e base) · `micelia-special.js` (especiais, IA) ·
+`micelia-plus.js` · `micelia-combos.js` · `micelia-extra.js` (projéteis, supremo) · `src/fx/micelia.js`,
+`micelia-combo.js`, `micelia-cine.js`, `micelia-extra.js` (tapete) · `src/audio/sfx-micelia.js` · `tests/micelia.test.mjs`,
+`tests/micelia-vista.test.mjs` · `tools/scenarios-micelia.mjs`.
+
+## 88. Vívia, a Gênese (`vivia`, motor 5.0 MoveGo, aba MULTIGODS, casa `santuario`)
+
+Uma das MultiGods, a jardineira do multiverso. Ficha: `docs/multigods/ficha-vivia.md` (tabela dos 49 golpes na §9,
+decisões do construtor na §10). Prefixo `viv`. Deusa alta e serena (escala 1,0), de pele morena-dourada com sardas de
+pólen. Tem rosto esculpido (olhos verde-claros com íris em anéis de tronco cortado, nariz, maçãs e lábios terracota) e o
+cabelo-trepadeira: castanho-musgo até os ombros e, dali para baixo, ramagem viva em seis mechas físicas com folhas. Na
+testa, uma coroa de brotos com três mundos-semente orbitando (oceano, deserto e floresta). O vestido das estações vai
+do verde-novo no busto ao ouro de outono e ao cinza de inverno na barra. Nos antebraços, o xale de seiva luminosa. As
+mãos têm dedos longos com brotos nas pontas, e a seiva acende pelas veias do antebraço no golpe.
+
+**Mecânica: O JARDIM DO PRINCÍPIO.** Até três plantas por Vívia, em dados simples (`F.vivPl`). A quarta substitui a mais
+velha, e uma planta nunca nasce a menos de 46 u de outra.
+- **Semear.** `SD` crava a mão no chão. A semente corre por baixo da terra a 18 u/q até 90, 180 ou 270 u (com ↓,
+  neutro ou →). Também plantam o último acerto dos cinco combos de chute (aos pés do rival) e a `JSD` (onde ela cai).
+- **Crescer.** São quatro estágios, contados em quadros a 60 Hz:
+
+  | estágio | idade | vida | o que faz |
+  |---|---|---|---|
+  | semente | 0–89 | 1 | qualquer golpe a arranca |
+  | broto de espinhos | 90–239 | 30 | 6 de dano e 15% mais lento por 30 q em quem pisa; recarga de 60 |
+  | muda | 240–419 | 60 | a vinha chicoteia quem entra a 140 u: 24 de dano na altura do peito, recarga de 120 |
+  | árvore | 420+ | 100 | a copa segura dois projéteis do rival (o segundo a derruba para muda), e a vinha continua |
+
+  Com a Vívia a até 120 u, a planta cresce 1,5× mais rápido. `HD` **Chuva de Seiva** soma 120 quadros de idade a toda
+  planta a até 300 u (recarga de 360).
+- **Florada.** Com árvore viva, o `SN` sai também de cada copa: a semente vira uma sâmara que gira.
+- **Arrancar.** Golpes e projéteis do rival tiram vida da planta. A planta arrancada solta folhas e dá +6 de barra ao rival.
+- **As vinhas são corpos do MoveGo dentro da simulação.** Cada muda ou árvore tem uma vinha de seis elos num
+  `MoveGoWorld` por Vívia (`F.vivW`, um `Float64Array` que o replay copia com `structuredClone`). Servos por junta a
+  mantêm de pé num gancho de samambaia. O acerto é a cápsula da ponta contra a hurtbox do rival.
+- **`HB` Laço da Vinha (a assinatura).** A vinha da planta mais perto do rival (até 260 u) se lança, e a ponta se prende
+  a ele por uma junta. Atordoado, o rival é recolhido até 90 u da planta, e um golpe da Vívia nele conecta. Solto, ele
+  rompe a junta andando para longe (esticada acima de 1,35× por 20 q) ou pulando. O laço dura no máximo 90 q. Sem
+  planta, a ramagem do cabelo laça de perto.
+- **Um gerente só.** `PROJ.vivMestre` é sólido em x = 1e6, e a IA rival não o vê (90 de 90 partidas iguais com e sem
+  ele, medido). Ele anda os jardins das duas Vívias na ordem dos slots e só depois testa os acertos. Por isso Vívia
+  contra Vívia dá o mesmo resultado nos dois slots, quadro a quadro.
+
+**Especiais:**
+- `SF` Passo da Primavera: avanço florido que atravessa projéteis pequenos.
+- `SU` Tronco que Sobe: antiaéreo; o tronco ergue os dois.
+- `SB` Casca: armadura de um golpe, e a casca estoura no recuo.
+- `JS` Pólen Caindo: leque de três grãos.
+- `JSD` Queda da Semente: mergulho que planta.
+
+**Pano, cabelo e xale.**
+- O vestido tem duas abas 3 × 6 (`VivFlap`), cada segmento preso num cone em volta do "para baixo" do corpo. Não estica
+  (elo 1,00), as fileiras não cruzam e o ângulo fica em até 44°.
+- O cabelo usa seis `PhysRope` (cinco nas costas e a mecha da têmpora na frente do ombro), cada elo travado em 1,08× num cone.
+- O xale é uma corda de duas pontas presa nos antebraços. Acompanha o braço que salta de lugar e não passa de 1,08×.
+
+**Combos fluidos (dez, todos com o jardim ou a ramagem):**
+- `LC` Ciranda dos Galhos (124)
+- `LCF` **Raiz que Persegue**: raízes seguram o rival (128)
+- `LCD` Erva Daninha: broto que rompe sob o rival (124)
+- `LCU` Girassol: o caule ergue os dois (126)
+- `LCB` **Volta da Trepadeira**: a ramagem o gira por cima dela (128)
+- `KC` **Dança das Estações**: o anel de folhas passa por verão, outono, inverno e primavera; planta (138)
+- `KCF` Semente no Calcanhar: planta (140)
+- `KCD` Raiz Profunda: planta (136)
+- `KCU` Copa ao Vento: planta (138)
+- `KCB` **Sementeira Reversa**: a vinha a leva por cima do rival, e ela planta do outro lado (140)
+
+Os dez encadeiam nos dois slots contra `tide`, `koi` e `kane`. Uma volta da sequência inteira (etapa 1 › 2 › combo) dá
+de 144 a 191.
+
+**Supremo — A Primeira Manhã** (`M.cine.id = 'vivManha'`, 270 de dano e +10 por árvore viva, até 300). Ela crava a
+palma, e o mundo-semente nasce sob o rival e o prende até a cintura. Em lapso de tempo passam rocha que esfria e racha em
+brasa, o primeiro mar, a primeira chuva, a floresta que sobe em ondas e as raízes que o envolvem. No clímax, o sol nasce
+atrás do mundo e tudo floresce numa explosão de pétalas e luz da manhã, que arremessa o rival.
+
+**IA (`AI_PLUS.vivia`, plano `zoner`).** Planta no começo e quando o rival está longe. Fica perto das plantas para
+acelerá-las, rega quando há o que regar e laça quando o rival passa perto de uma muda ou árvore.
+
+Equilíbrio, com N = 6 por lado, 63 rivais e 756 partidas por medida:
+
+| nível | semente 300 | semente 901 |
+|---|---|---|
+| 4 | 47,8% | 50,5% |
+| 8 | 49,6% | 49,1% |
+
+Usa o jardim em 99,7% a 100% das partidas e faz o Laço → combo em 61% a 68% delas (1,1 a 1,4 vez por partida).
+
+**HUD.** Acima do medidor ficam três vasos de barro, um por planta, com o desenho do estágio (semente, broto, muda ou
+árvore) e a barra até o próximo estágio. A árvore acende dourada, e o vaso pisca vermelho com a planta ferida. Rótulos:
+`↓ + ESPECIAL: SEMEAR`, `JARDIM k/3`, `JARDIM · n ÁRVORE(S) · MANHÃ +X` ou `ENLAÇADO · BATA AGORA`.
+
+**Arquivos:**
+- `src/fighters/vivia.js`.
+- `draw-vivia.js` (corpo, rosto, vestido, xale, mundos) e `draw-vivia-rig.js` (cabelo, vestido, xale, coroa, mundos).
+- `draw-vivia-motion.js` (perfil 5.0) e `draw-vivia-extra.js` (HUD).
+- `src/moves/vivia.js` (estado, plantas, base), `vivia-plus.js`, `vivia-special.js` (especiais, supremo, IA) e
+  `vivia-combos.js`.
+- `vivia-extra.js` (o mundo das vinhas, o gerente, o laço e o cadastro).
+- `src/fx/vivia.js`, `vivia-extra.js` (o jardim e os eventos), `vivia-combo.js` e `vivia-cine.js`.
+- `src/audio/sfx-vivia.js` (24 sons), `tests/vivia.test.mjs` e `tools/scenarios-vivia.mjs`.
+
+Capturas, com `node tools/shot.mjs <cenário> out/x.png --cols 3 --scale 0.5`:
+- `viviaJardim`: semear, estágios, espinhos, chicote, laço.
+- `viviaHud`, `viviaSupremo:tide:3`, `viviaMotor5` e `viviaCombos:tide:LCF,KCU,LCB`.
+- `viviaPalco:tide:lava` (com `--scale 0.3`).
+
+## 89. Delírio, o Sonho Febril (`delirio`, motor 5.0 MoveGo, aba MULTIGODS, casa `lunar`)
+
+Um dos MultiGods. Ficha: `docs/multigods/ficha-delirio.md`, com a tabela dos 49 golpes na §9 e as decisões do construtor
+na §10. Prefixo global `dlr`/`DLR_`.
+
+Quando um universo adoece, ele sonha. Delírio nasceu da febre de um mundo moribundo e nunca acordou dela: o corpo dele
+não decide que forma ter. É esguio e comprido (escala 1,02), de camisolão listrado creme e vinho cujas listras ondulam
+como se derretessem. O cabelo vira fumaça magenta nas pontas, os olhos são de cores diferentes (âmbar e ciano) e um
+termômetro de vidro pende do pescoço por uma fita, com o líquido subindo junto com a Febre. Anda descalço e ri de tudo.
+Vida 1100, andar 262/222, corrida 640, peso 0,94, dois pulos (três com Asas) e um passo aéreo.
+
+**Mecânica: MUTAÇÃO FEBRIL.** Tudo é estado da simulação: determinístico, igual nos dois slots e no espelho.
+- **Dois lugares mutáveis.** O **braço** da frente recebe Tentáculo ou Pinça; as **costas** recebem Asas ou Cauda. Um
+  lugar vazio é a forma humana.
+- **Roda da Febre.** A ordem das quatro formas sai de um gerador inteiro na semente do lutador. O HUD mostra **as duas
+  próximas**: o caos tem regra, e o rival pode ler.
+- **Mutar.** Mutam o `SD` **Febre Alta**, o último acerto de cada combo fluido e o `HB` **Abraço do Pesadelo** (no lugar
+  vazio mais perto). Cada forma dura 600 q e soma +25 de Febre; a Febre cai 0,1 a cada 3 quadros.
+- **Tentáculo.** Os golpes de leve viram chicotada (`[T]`: +3 de preparo, dano ×0,9). O tentáculo é **uma corrente física
+  de 7 elos do MoveGo dentro da simulação**, e o acerto é a ponta dela contra a hurtbox do rival. O chicote chega
+  mais tarde e bem mais longe: o `L1` acerta até 250 em vez de 140.
+- **Pinça.** Os pesados agarram e esmagam (`[P]`: +4 de preparo, dano ×1,25, +25 de guarda).
+- **Cauda.** É uma corrente de 5 elos no mesmo mundo. As rasteiras varrem mais longe (+45%) e o `← chute` vira o
+  **Chicote de Cauda**, que estala atrás e passa por cima do ombro.
+- **Asas.** Dão um pulo a mais e deixam planar segurando o pulo. A queda fica 40% mais lenta, o `↑ especial` sobe
+  junto e o especial no ar vira o **Mergulho em Espiral**.
+- **Delírio (Febre 100).** Os dois lugares mutam de uma vez pelas duas próximas da Roda, por 300 q. Os golpes de base
+  ganham um **eco**: uma cópia violeta que acerta +8 seis quadros depois. Em troca, ele leva +10% de dano. No fim vem o
+  **Despertar**: as formas caem, a Febre zera e ele fica 30 q tonto, esfregando os olhos.
+- **Jogada assinatura:** Febre Alta → o golpe da forma nova, cancelado do quadro 20 do `SD`. A CPU a faz e o jogo conta
+  quantas vezes (`dlrSig`).
+- **O gerente.** `PROJ.dlrMestre` (um por partida, invisível à IA rival) anda as correntes depois dos dois slots e
+  resolve as chicotadas dos dois lados em duas fases, como o `combatStep`.
+
+**Especiais e pesados.**
+- `SN` **Bolha de Febre:** a bolha flutua devagar e estoura em três espinhos de vidro.
+- `SF` **Passo Errado:** some e reaparece até 170 à frente, atravessando o rival com a palma.
+- `SD` **Febre Alta.**
+- `SU` **Gargalhada que Sobe:** antiaéreo de dois acertos, invulnerável no começo; com Asas, sobe junto.
+- `SB` **Derreter:** vira poça, invulnerável do quadro 3 ao 22, e ressurge do outro lado se o rival estiver perto.
+- `HD` **Termômetro Quebrado:** onda de calor que empurra e dá +25 de Febre.
+- `HB` **Abraço do Pesadelo:** agarrão; muta o lugar vazio.
+- `JS` **Revoada:** três mariposas de papel.
+- `JSD` **Queda Mole:** despenca como boneco de pano e explode em carne-fumaça.
+
+**Combos fluidos.** Cada um é um sonho febril com imagem própria no fim. O último acerto de todos muta pela Roda, e
+quatro deles fazem a forma nascer no meio do combo.
+
+| entrada | nome | o que faz | dano |
+|---|---|---|---|
+| leve ×3 | Mil Dedos | três tapas; o braço vira tentáculo no meio, enlaça, chicoteia e arremessa | 120 |
+| → leve ×3 | Corredor sem Fim | pula quadros e reaparece três vezes à frente; a última palma manda na parede | 126 |
+| ↓ leve ×3 | Afundar no Colchão | beliscões; afunda numa poça de carne-fumaça e sobe debaixo do rival · quique | 122 |
+| ↑ leve ×3 | Sonho de Voar | as asas de mariposa rompem as costas; sobe com o rival em espiral e crava · quique | 128 |
+| ← leve ×3 | Do Outro Lado do Espelho | o espelho racha; atravessa o rival como reflexo, tapa pelas costas e empurra | 118 |
+| chute ×3 | Dança da Febre Alta | quatro chutes de dança febril e o giratório com a camisola aberta | 136 |
+| → chute ×3 | Pinça Sonâmbula | chutes avançando; o braço vira pinça no meio, esmaga e arremessa · parede | 140 |
+| ↓ chute ×3 | Cauda de Pesadelo | rasteiras; a cauda cresce no meio, varre duas vezes e bate de cima · quique | 138 |
+| ↑ chute ×3 | Lua Torta | chutes subindo; para de cabeça para baixo no ar e o pisão crava · quique | 136 |
+| ← chute ×3 | Coice de Mariposa | coices; a revoada o esconde, ele surge do outro lado e chuta embora | 134 |
+
+**Supremo: Pesadelo de Mil Formas.** 280 de dano, ou 300 com a Febre acima de 75; cena de 300 q. Ele estala os dedos e
+a tela derrete: as cores se invertem e o rival cai dentro da febre dele. Delírio passa pelas quatro formas numa
+coreografia só: o tentáculo prende (2 acertos), a pinça esmaga (3), as asas o erguem num redemoinho de pó de mariposa
+(6) e a cauda o bate no chão (2). No fim ele "acorda" com o segundo estalo. O mundo se recompõe de uma vez, como um
+vidro que volta inteiro, e o rival cai no chão de verdade.
+
+**IA (`AI_PLUS.delirio`, plano `poke`, gancho `dlrAiHook`).**
+- Muta cedo, de longe ou com o rival no chão, e emenda o golpe da forma nova (a assinatura).
+- Joga conforme a forma, sempre nas distâncias medidas: com Tentáculo, chicoteia de 150 a 230; com Pinça, encosta,
+  esmaga e agarra quem bloqueia; com Cauda, varre baixo; com Asas, mergulha.
+- Troca de forma de propósito para chegar ao Delírio quando está na frente, e foge dele quando está perdendo feio.
+- O `HB` fica fora das rotas do cérebro e só sai pelo gancho, contra guarda e de perto.
+
+Equilíbrio contra os 62 prontos (N = 6 por lado, 744 partidas por nível e semente): nível 4 43,0% e 39,5%, nível 8 35,8% e 33,2% (sementes 300 e 911).
+**O nível 8 está abaixo da faixa;** a proposta de vida 1100 (nível 8 45,2% e 44,2%; nível 4 51,3% e 50,8%) espera o usuário (ficha §10). A CPU muta em 99,6–100% das
+partidas (6,6 a 7,3 mutações por partida) e faz a assinatura Febre Alta → golpe da forma nova em 90–92% delas, 2,0 vezes
+por partida. O Delírio quase não acontece com a CPU: só em 0,1–0,7% das partidas.
+
+**Arquivos:**
+- `src/fighters/`:
+  - `delirio.js`: definição, poses, animações e as reações do rival.
+  - `draw-delirio-rig.js`: camisolão de duas abas, cabelo, fita, mangas, tentáculo, cauda e asas.
+  - `draw-delirio.js`: corpo, rosto, camisola, termômetro e as formas.
+  - `draw-delirio-motion.js`: perfil de movimento.
+  - `draw-delirio-extra.js`: HUD e partes.
+- `src/moves/`:
+  - `delirio.js`: estado, Roda, Febre, Delírio, ganchos e golpes de base.
+  - `delirio-special.js`: especiais, supremo e IA.
+  - `delirio-plus.js`: direções e aéreos.
+  - `delirio-combos.js`: segundas etapas e combos fluidos.
+  - `delirio-extra.js`: o mundo das correntes, o gerente, as chicotadas e as versões de forma.
+- `src/fx/`:
+  - `delirio.js`: efeitos.
+  - `delirio-combo.js`: os fins dos combos.
+  - `delirio-cine.js`: o supremo.
+  - `delirio-extra.js`: desenho dos projéteis.
+- `src/audio/sfx-delirio.js`, `tests/delirio.test.mjs` e `tools/scenarios-delirio.mjs`.

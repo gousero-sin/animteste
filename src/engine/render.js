@@ -17,6 +17,8 @@ function renderWorld(ctx, G, alphaIn, Vin) {
     G.cam = cam;
     drawStageBack(ctx, G.stage, cam, V, G.time);
     Weather.drawBack(ctx, G.stage, V);
+    // cenário 3D (src/v4/relevo.js): peças atrás da luta, em perspectiva real
+    if (!Vin && typeof Relevo !== 'undefined') Relevo.draw(ctx, V, cam, 'back');
     Camera.apply(ctx, V, cam);
     drawWalls(ctx, G.stage);
     if (G.stage.floor) G.stage.floor(ctx, G.time, cam, V);
@@ -24,21 +26,35 @@ function renderWorld(ctx, G, alphaIn, Vin) {
     const env = { time: G.time, frame: G.frame, cam, alpha, M: G.M, V };
     if (ScreenFX.dark > 0.01) { ScreenFX.drawDarken(ctx, V); Camera.apply(ctx, V, cam); }
     Effects.draw(ctx, 'back', env);
+    if (typeof drawFixtures === 'function') drawFixtures(ctx, G, env, 'back');
     if (typeof drawStageProps === 'function') drawStageProps(ctx, G, env, 'back');
+    if (typeof wqiDrawArena === 'function') wqiDrawArena(ctx, G.M);
     const skels = G.views.map(v => v.skel(alpha));
+    env.skels = skels; // item na mão (src/fx/props.js) segue a mão do esqueleto de qualquer motor de vista
     for (const S of skels) drawShadow(ctx, S);
     const order = G.drawOrder || [1, 0];
     for (const i of order) drawTrails(ctx, G.views[i]);
-    for (const i of order) {
+    // poderes 3D (src/matrix/mx-view.js): a metade atrás do plano da luta, e depois dos corpos a da frente
+    // quem está sendo carregado na profundidade (F.mxZ) sai atrás da primeira metade ou na frente da segunda
+    const has3D = !Vin && typeof MatrixView !== 'undefined';
+    const depth = i => (has3D && G.M ? mxDepthOf(G.M.fighters[i]) : 0);
+    const body = i => mxAtDepth(ctx, V, cam, G.M && G.M.fighters[i], () => {
       drawFighter(ctx, G.views[i], skels[i], env);
       Effects.draw(ctx, 'mid' + i, env);
-    }
+    });
+    for (const i of order) if (depth(i) < 0) body(i);
+    if (has3D) { MatrixView.draw(ctx, V, cam, 'back', G, alpha, skels); Camera.apply(ctx, V, cam); }
+    for (const i of order) if (!depth(i)) body(i);
     drawProjectiles(ctx, G, env);
+    if (has3D) { MatrixView.draw(ctx, V, cam, 'front', G, alpha, skels); Camera.apply(ctx, V, cam); }
+    for (const i of order) if (depth(i) > 0) body(i);
     if (typeof drawStageProps === 'function') drawStageProps(ctx, G, env, 'front');
+    if (typeof drawFixtures === 'function') drawFixtures(ctx, G, env, 'front');
     Particles.draw(ctx, alpha);
     Effects.draw(ctx, 'front', env);
     if (G.overlay) G.overlay(ctx, env, V);
     Weather.drawFront(ctx, G.stage, cam, V, G.time);
+    if (!Vin && typeof Relevo !== 'undefined') Relevo.draw(ctx, V, cam, 'front');
     if (G.stage.front) { Camera.apply(ctx, V, cam); G.stage.front(ctx, G.time, cam, V, env); }
     ScreenFX.draw(ctx, V, env);
   } finally {

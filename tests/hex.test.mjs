@@ -660,7 +660,10 @@ test('Roleta Carmesim: depois do estalo o rival fica encolhido perto dela, sem v
 
 test('IA: o Sete não domina o lance (o [3, 4] fica no caminho das Quadras)', () => {
   const lances = {};
-  for (const [opp, seed] of [['storm', 5], ['tide', 7], ['koi', 9], ['kane', 11]]) {
+  // quatro sementes por rival: com uma só saíam uns 12 lances, e cinco Setes por acaso já passavam do limite (em 48
+  // partidas medidas o Sete é 19% dos lances)
+  const runs = [0, 8, 16, 24].flatMap(k => [['storm', 5 + k], ['tide', 7 + k], ['koi', 9 + k], ['kane', 11 + k]]);
+  for (const [opp, seed] of runs) {
     const M = S.createMatch({ p1: 'hex', p2: opp, seed });
     const ai = [S.createAI(0, 'balanced', seed, '5'), S.createAI(1, 'balanced', seed + 1, '5')];
     for (let f = 0; f < 60 * 60 * 6 && M.phase !== 'matchEnd'; f++) {
@@ -669,7 +672,7 @@ test('IA: o Sete não domina o lance (o [3, 4] fica no caminho das Quadras)', ()
     }
   }
   const total = Object.values(lances).reduce((a, b) => a + b, 0);
-  assert.ok(total >= 6, `lances ${JSON.stringify(lances)}`);
+  assert.ok(total >= 24, `lances ${JSON.stringify(lances)}`);
   assert.ok((lances.seven || 0) / total < 0.35, `Sete ${JSON.stringify(lances)}`);
   const pairs = total - (lances.seven || 0) - (lances.simple || 0);
   assert.ok(pairs / total > 0.5, `duplas ${JSON.stringify(lances)}`);

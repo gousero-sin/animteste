@@ -1,6 +1,6 @@
 // The Ocean Dawn · Palco Vivo: regras de palco dentro da simulação (docs/plano-ocean-dawn.md §2).
 // 1. Impressão digital dupla: sem `rule`, dez lutas roteirizadas de lutadores antigos dão o mesmo hash quadro a quadro
-//    com e sem os arquivos de src/rules/ carregados, e o mesmo hash gravado antes da edição em src/engine/sim.js.
+//    com e sem os arquivos de src/rules/ carregados, e o mesmo hash gravado (histórico das regravações em GOLDEN).
 // 3. Determinismo com regra e independência de slot. 4. Os números de cada regra. 5. A regra não anda em hitstop,
 // cinemática nem super flash, e não mexe em quem está em golpe. 6. Regra nunca nocauteia. 7. A água da Iara se
 // conserva no recife com a Maré cheia. 8. Supremos contra a amurada quebrada. 9. Chave desligada. 10. Replay.
@@ -101,10 +101,18 @@ const sum = (n0, n1, f) => { let s = 0; for (let t = n0; t < n1; t++) s += f(t);
 const OLD_PAIRS = [['monk', 'tide'], ['tide', 'destiny'], ['destiny', 'storm'], ['storm', 'spark'], ['spark', 'koi'],
   ['koi', 'holy'], ['holy', 'peri'], ['peri', 'infernal'], ['infernal', 'hood'], ['hood', 'monk']];
 // gravado com o src/engine/sim.js de antes do Palco Vivo (16/11/2026), lutas de 2400 quadros com intro
-const GOLDEN = ['2014575', '6a2a17d1', 'e8e22133', '7daffa38', null, null, '34ed9b14', '8ec9ce6d', 'e08179c7', '45516b73'];
-// versão final (20/11/2026): o curu saiu do elenco (os dois pares dele viraram koi, sem hash gravado) e os lutadores
-// refeitos do zero não têm mais a luta de antes; esses pares só entram na prova sem hash (a de cima).
-const REFEITOS = new Set(['hex', 'gate', 'hood', 'monk', 'ice', 'wind', 'ronin', 'nevoa']);
+// holy×peri e peri×infernal regravados em 25/11/2026: o golpe final das cinemáticas passou a ter direção
+// (src/engine/cine.js). As lutas são idênticas até o quadro do golpe final de um supremo e divergem ali: holy×peri no
+// quadro 1862 (Sem Retorno do Blackholy, era '34ed9b14'), peri×infernal no 2166 (Danação Eterna, era '8ec9ce6d')
+// todos regravados em 24/12/2026, e desde então os dez pares são conferidos (os de lutadores refeitos ficavam de fora).
+// O que mudou de propósito desde a gravação anterior, provado com as versões do git:
+//  - storm e infernal foram refeitos no porte 4.5: os pares deles mudam exatamente nos commits 429b541 e 887f836;
+//  - os combos mistos (22/12/2026: soco e chute emendam nas duas ordens, src/engine/fighter.js). Tirando só essas três
+//    linhas (moveInput, startMove e cancelTargets), os oito pares sem o holy voltam aos hashes do commit 57a8fc5
+//    (tide×destiny volta a '6a2a17d1', o de antes do Palco Vivo);
+//  - monk, hood e holy foram refeitos do zero (versão final e 5.0 + 3DMatrix).
+// Quem refizer um lutador ou mudar uma regra do motor de propósito regrava os pares afetados e anota o motivo aqui.
+const GOLDEN = ['d7caddae', '863b9d3c', '2cdb2542', 'b1879da6', '2c0e4842', '8bfbd3f0', '66fa8215', '42b622cb', '2bb96b41', '69a53ebd'];
 
 test('1. impressão digital dupla: sem rule, src/rules/ carregado ou não dá a mesma luta quadro a quadro', () => {
   OLD_PAIRS.forEach(([p1, p2], k) => {
@@ -117,10 +125,10 @@ test('1. impressão digital dupla: sem rule, src/rules/ carregado ou não dá a 
   });
 });
 
-test('1. impressão digital dupla: as dez lutas batem com o hash gravado antes da edição em sim.js', () => {
+test('1. impressão digital dupla: as dez lutas sem regra batem com o hash gravado', () => {
   const got = OLD_PAIRS.map(([p1, p2], k) => scripted(S, p1, p2, k).h);
-  if (!GOLDEN) { console.log('GOLDEN =', JSON.stringify(got)); return; }
-  OLD_PAIRS.forEach(([p1, p2], k) => GOLDEN[k] !== null && !REFEITOS.has(p1) && !REFEITOS.has(p2) && assert.equal(got[k], GOLDEN[k], `${p1}×${p2}: a luta sem regra mudou`));
+  assert.equal(GOLDEN.length, OLD_PAIRS.length);
+  OLD_PAIRS.forEach(([p1, p2], k) => assert.equal(got[k], GOLDEN[k], `${p1}×${p2}: a luta sem regra mudou (agora ${JSON.stringify(got)})`));
 });
 
 // ---------- 3. determinismo ----------

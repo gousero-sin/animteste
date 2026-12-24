@@ -1,0 +1,150 @@
+// Emiscero — aberturas com direção e a etapa 2 de cada sequência. A mão está sempre aberta; o passo contorna; o tronco gira
+// devagar e o golpe chega no fim do giro. Os chutes usam a sola inteira e o peso do quadril.
+'use strict';
+
+Object.assign(EMS_DEF.poses, emsPoses({
+  emsPushW: { hip: [-18, -74], ln: -6, hd: 6, hF: [16, 16], hB: [10, 26], fF: [28, 0], fB: [-54, 0] },
+  emsPush: { hip: [26, -72], ln: 24, hd: -8, hF: [66, -10], hB: [-34, 28], fF: [62, 0], fB: [-50, 0] },
+  emsTwoW: { hip: [-6, -72], ln: 6, hd: 6, hF: [20, 18], hB: [14, 24], fF: [42, 0], fB: [-46, 0] },
+  emsTwo: { hip: [22, -72], ln: 20, hd: -6, hF: [64, -14], hB: [62, 8], fF: [58, 0], fB: [-50, 0] },
+  emsLowW: { hip: [-10, -56], ln: 24, hd: -4, hF: [10, 40], hB: [-22, 30], fF: [40, 0], fB: [-46, 0] },
+  emsLow: { hip: [10, -52], ln: 38, hd: -14, hF: [56, 40], hB: [-30, 14], fF: [54, 0], fB: [-48, 0] },
+  emsReap: { hip: [14, -54], ln: 34, hd: -12, hF: [-14, 34], hB: [58, 38], fF: [50, 0], fB: [-52, 0] },
+  emsLiftW: { hip: [-6, -66], ln: 22, hd: -4, hF: [30, 48], hB: [-16, 28], fF: [44, 0], fB: [-42, 0] },
+  emsLift: { hip: [8, -88], ln: -4, hd: -14, hF: [40, -54], hB: [-24, 34], fF: [44, 0], fB: [-34, 0] },
+  emsRoof: { hip: [8, -92], ln: -8, hd: -18, hF: [30, -60], hB: [12, -64], fF: [36, 0], fB: [-32, 0], glow: 0.3 },
+  emsCurtW: { hip: [-6, -78], ln: 12, hd: 4, hF: [-16, 4], hB: [26, 20], fF: [40, 0], fB: [-46, 0] },
+  emsCurt: { hip: [10, -78], ln: 2, hd: 0, hF: [64, -22], hB: [-40, 20], fF: [50, 0], fB: [-44, 0] },
+  emsDoor: { hip: [6, -76], ln: 18, hd: -2, hF: [36, 8], hB: [-14, 28], fF: [48, 0], fB: [-46, 0] },
+  // chutes
+  emsSideW: { hip: [-16, -84], ln: 4, hd: 4, hF: [30, 0], hB: [-18, 16], fF: [16, -50], fB: [-22, 0] },
+  emsSide: { hip: [10, -84], ln: -40, hd: 24, hF: [14, 24], hB: [-46, -10], fF: [98, -84], fB: [-18, 0] },
+  emsKneeW: { hip: [-4, -84], ln: 2, hd: 4, hF: [44, -14], hB: [38, -2], fF: [20, -30], fB: [-22, 0] },
+  emsKnee: { hip: [18, -88], ln: -10, hd: 8, hF: [30, 16], hB: [22, 24], fF: [58, -78], fB: [-14, 0] },
+  emsSideLow: { hip: [14, -80], ln: -26, hd: 16, hF: [-10, 26], hB: [34, 8], fF: [-26, -4], fB: [96, -44] },
+  emsReapBack: { hip: [4, -56], ln: 22, hd: -4, hF: [-26, 20], hB: [44, 24], fF: [-30, 0], fB: [84, -5] },
+  emsHeelW: { hip: [-6, -80], ln: 8, hd: 2, hF: [34, 12], hB: [-22, 22], fF: [10, -26], fB: [-24, 0] },
+  emsHeel: { hip: [4, -88], ln: -34, hd: 20, hF: [14, 26], hB: [-46, 16], fF: [54, -164], fB: [-14, 0] },
+  emsAxe: { hip: [12, -76], ln: 12, hd: -4, hF: [26, 26], hB: [-40, 8], fF: [74, -26], fB: [-28, 0] },
+  emsMuleW: { hip: [8, -80], ln: 22, hd: 16, hF: [26, 22], hB: [14, 28], fF: [30, 0], fB: [8, -44] },
+  emsMule: { hip: [2, -78], ln: -48, hd: 30, hF: [-22, 32], hB: [-34, 24], fF: [-10, 0], fB: [92, -80] },
+  emsSpinHeel: { hip: [8, -84], ln: -22, hd: 14, hF: [40, 6], hB: [-44, 2], fF: [92, -66], fB: [-18, 0] },
+}));
+
+Object.assign(MOVES.emiscero, {
+  // ================= leve com direção =================
+  LF: {
+    name: 'Empurrar o Ar', s: 7, a: 4, r: 17,
+    anim: [[0, 'ready'], [3, 'emsPushW', 'o'], [7, { p: 'emsPush', gh: 0.3 }, 'snap'], [11, 'emsPush'], [24, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 420], [8, 60], [10, 0]],
+    hits: [emsHand(7, 4, [10, -166, 146, 88], 38, 20, [260, 0])],
+    ev: [[7, 'emsPalmFx', { x: 126, y: -124, big: 1 }]], cancel: ['S', 'X'], cw: [7, 18],
+  },
+  LD: {
+    name: 'Palma Rasteira', s: 6, a: 3, r: 17,
+    anim: [[0, 'ready'], [3, 'emsLowW', 'o'], [6, { p: 'emsLow', gh: 0.3 }, 'snap'], [9, 'emsLow'], [22, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 240], [7, 0]],
+    hits: [emsHand(6, 3, [6, -70, 134, 70], 33, 19, [160, 0], { h: 'low', sfx: 'emsSweep' })],
+    ev: [[6, 'emsSweepFx', { x: 108, s: 0.7 }]], cancel: ['S', 'X'], cw: [6, 16],
+  },
+  LU: {
+    name: 'Levantar o Vento', s: 6, a: 4, r: 18,
+    anim: [[0, 'ready'], [3, 'emsLiftW', 'o'], [6, { p: 'emsLift', gh: 0.3 }, 'snap'], [10, 'emsLift'], [24, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 280], [7, 0]],
+    hits: [emsHand(6, 4, [2, -226, 124, 162], 36, 20, [120, 0], { akb: [110, -430] })],
+    ev: [[6, 'emsLiftFx', { x: 74 }]], cancel: ['S', 'X'], cw: [6, 17],
+  },
+  LB: {
+    name: 'Abrir Caminho', s: 7, a: 4, r: 18,
+    anim: [[0, 'ready'], [4, 'emsCurtW', 'o'], [7, { p: 'emsCurt', gh: 0.3 }, 'snap'], [11, 'emsCurt'], [25, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 200], [8, 0]],
+    hits: [emsHand(7, 4, [6, -178, 134, 90], 35, 21, [90, 0])],
+    ev: [[7, 'emsPalmFx', { x: 112, y: -138, k: 2 }]], cancel: ['S', 'X'], cw: [7, 18],
+  },
+  // ================= chute com direção =================
+  KF: {
+    name: 'Pé de Vento', s: 10, a: 4, r: 21,
+    anim: [[0, 'ready'], [6, 'emsSideW', 'o'], [10, { p: 'emsSide', gh: 0.5 }, 'snap'], [14, 'emsSide'], [31, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [5, 60], [6, 480], [11, 60], [13, 0]],
+    hits: [emsFoot(10, 4, [6, -146, 150, 96], 58, 21, [430, 0], { stop: 7 })],
+    ev: [[6, 'emsStepFx'], [10, 'emsSoleFx', { x: 126, y: -96, big: 1 }]], cancel: ['S', 'X'], cw: [10, 21],
+  },
+  KU: {
+    name: 'Calcanhar ao Céu', s: 8, a: 5, r: 21,
+    anim: [[0, 'ready'], [4, 'emsHeelW', 'o'], [8, { p: 'emsHeel', gh: 0.4 }, 'snap'], [13, 'emsHeel'], [30, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [3, 380], [9, 0]],
+    hits: [emsFoot(8, 5, [0, -250, 118, 200], 54, 22, [150, 0], { akb: [130, -460] })],
+    ev: [[8, 'emsLiftFx', { x: 62, big: 1 }]], cancel: ['S', 'X'], cw: [8, 20],
+  },
+  KB: {
+    name: 'Coice do Mirante', s: 9, a: 4, r: 21,
+    anim: [[0, 'ready'], [5, 'emsMuleW', 'o'], [9, { p: 'emsMule', gh: 0.4 }, 'snap'], [13, 'emsMule'], [30, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [4, 260], [9, 0]],
+    hits: [emsFoot(9, 4, [0, -140, 144, 92], 56, 22, [400, 0], { stop: 7 })],
+    ev: [[9, 'emsSoleFx', { x: 114, y: -90 }]], cancel: ['S', 'X'], cw: [9, 20],
+  },
+  // ================= etapa 2 =================
+  LF2: {
+    name: 'Duas Palmas', s: 6, a: 3, r: 18,
+    anim: [[0, 'emsPush'], [3, 'emsTwoW', 'o'], [6, { p: 'emsTwo', gh: 0.3 }, 'snap'], [9, 'emsTwo'], [23, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 420], [7, 0]],
+    hits: [emsHand(6, 3, [8, -168, 146, 92], 32, 21, [220, 0])],
+    ev: [[6, 'emsPalmFx', { x: 122, y: -122, k: 1, big: 1 }]], cancel: ['S', 'X'], cw: [6, 17],
+  },
+  LD2: {
+    name: 'Colher o Chão', s: 6, a: 3, r: 18,
+    anim: [[0, 'emsLow'], [3, { p: 'emsLowW', hB: [-34, 34] }, 'o'], [6, { p: 'emsReap', gh: 0.3 }, 'snap'], [9, 'emsReap'], [23, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 280], [7, 0]],
+    hits: [emsHand(6, 3, [2, -74, 142, 74], 28, 21, [140, 0], { h: 'low', sfx: 'emsSweep' })],
+    ev: [[6, 'emsSweepFx', { x: 112, s: 0.8, k: 1 }]], cancel: ['S', 'X'], cw: [6, 17],
+  },
+  LU2: {
+    name: 'Teto de Vento', s: 5, a: 4, r: 19,
+    anim: [[0, 'emsLift'], [2, { p: 'emsLiftW', hip: [-2, -76] }, 'o'], [5, { p: 'emsRoof', gh: 0.3 }, 'snap'], [9, 'emsRoof'], [24, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 300], [6, 0]],
+    hits: [emsHand(5, 4, [0, -240, 130, 178], 30, 21, [110, 0], { akb: [100, -430] })],
+    ev: [[5, 'emsLiftFx', { x: 58, k: 1 }]], cancel: ['S', 'X'], cw: [5, 17],
+  },
+  LB2: {
+    name: 'Fechar a Porta', s: 6, a: 3, r: 18,
+    anim: [[0, 'emsCurt'], [3, { p: 'emsCurt', ln: -6, hF: [58, -30] }, 'o'], [6, { p: 'emsDoor', gh: 0.3 }, 'snap'], [9, 'emsDoor'], [23, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 320], [7, 0]],
+    hits: [emsHand(6, 3, [-4, -174, 140, 96], 30, 21, [60, 0])],
+    ev: [[6, 'emsPalmFx', { x: 92, y: -120, k: 3 }]], cancel: ['S', 'X'], cw: [6, 17],
+  },
+  K2: {
+    name: 'Joelho da Calmaria', s: 6, a: 4, r: 19,
+    anim: [[0, 'emsSole'], [3, 'emsKneeW', 'o'], [6, { p: 'emsKnee', gh: 0.3 }, 'snap'], [10, 'emsKnee'], [25, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 420], [7, 0]],
+    hits: [emsFoot(6, 4, [0, -156, 122, 110], 38, 21, [200, 0])],
+    ev: [[6, 'emsSoleFx', { x: 80, y: -104 }]], cancel: ['S', 'X'], cw: [6, 18],
+  },
+  KF2: {
+    name: 'Pé de Vento Dobrado', s: 7, a: 4, r: 20,
+    anim: [[0, 'emsSide'], [3, { p: 'emsSideW', fF: [20, -6], fB: [-6, -36] }, 'o'], [7, { p: 'emsSideLow', gh: 0.4 }, 'snap'], [11, 'emsSideLow'], [27, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 480], [8, 0]],
+    hits: [emsFoot(7, 4, [6, -104, 150, 88], 42, 22, [240, 0])],
+    ev: [[7, 'emsSoleFx', { x: 124, y: -54, k: 1 }]], cancel: ['S', 'X'], cw: [7, 19],
+  },
+  KD2: {
+    name: 'Volta da Rasteira', s: 7, a: 4, r: 20,
+    anim: [[0, 'emsArc'], [3, { p: 'emsArcW', fF: [30, 0], fB: [-30, -6] }, 'o'], [7, { p: 'emsReapBack', gh: 0.4 }, 'snap'], [11, 'emsReapBack'], [27, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 320], [8, 0]],
+    hits: [emsFoot(7, 4, [-4, -60, 148, 60], 36, 23, [120, 0], { h: 'low', akb: [90, -340] })],
+    ev: [[7, 'emsSweepFx', { x: 104, k: 1 }]], cancel: ['S', 'X'], cw: [7, 19],
+  },
+  KU2: {
+    name: 'Machado de Calcanhar', s: 7, a: 4, r: 20,
+    anim: [[0, 'emsHeel'], [4, { p: 'emsHeel', ln: -26, hip: [6, -90] }, 'o'], [7, { p: 'emsAxe', gh: 0.4 }, 'snap'], [11, 'emsAxe'], [27, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 340], [8, 0]],
+    hits: [emsFoot(7, 4, [0, -200, 130, 184], 40, 23, [110, 0], { akb: [90, -380] })],
+    ev: [[7, 'emsPressFx', { x: 92, s: 0.7 }]], cancel: ['S', 'X'], cw: [7, 19],
+  },
+  KB2: {
+    name: 'Giro de Costas', s: 7, a: 4, r: 20,
+    anim: [[0, 'emsMule'], [3, { p: 'emsMuleW', turn: 0.5 }, 'o'], [7, { p: 'emsSpinHeel', gh: 0.4, turn: 2 }, 'snap'], [11, 'emsSpinHeel'], [27, { p: 'ready', gh: 0 }, 'sine']],
+    vel: [[0, 0], [2, 400], [8, 0]],
+    hits: [emsFoot(7, 4, [2, -140, 144, 104], 38, 22, [200, 0])],
+    ev: [[7, 'emsSoleFx', { x: 116, y: -84, k: 2 }]], cancel: ['S', 'X'], cw: [7, 19],
+  },
+});

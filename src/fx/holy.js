@@ -1,396 +1,162 @@
-// The Cosmos Upgrade — BlackHoly, o Santo do Vazio: impactos, eventos, projéteis e o Horizonte desenhado no chão.
-// Linguagem: TINTA preta com borda de brasa e ouro; o impacto primeiro AFUNDA (anéis que fecham para dentro, poeira que
-// cai em espiral para o ponto) e só depois cospe (um anel quente que abre). O Horizonte é uma elipse rente ao chão em
-// volta dele, fraca sempre, acesa quando o oponente está dentro. Combos fluidos em fx/holy-combo.js; o supremo em
-// fx/holy-cine.js.
+// Holy: impactos, peças de efeito e os eventos das rodas. Linguagem: LOUÇA, OURO E PÁLPEBRA. O golpe comum racha o ar como
+// porcelana e solta penas em lâmina; a roda que corta abre um OLHO no ponto do corte, que pisca e some; o que vem do vão é um
+// anel laranja que cai para DENTRO, com o miolo preto. Cor chapada e contorno grosso, sem brilho lavado.
+// Efeitos dos golpes: fx/holy-combo.js. Rodas em 3D e auréola: fx/holy-extra.js. Supremo: fx/holy-cine.js.
 'use strict';
 
+const BH_FX_POR = '247,240,228', BH_FX_GOLD = '233,178,72', BH_FX_DISK = '255,138,58', BH_FX_INK = '#120d14';
+const BH_FX_LOUCA = [239, 231, 218], BH_FX_DUST = [214, 200, 176];
 const bhK4 = () => typeof Kairos !== 'undefined';
-const BH_DUST_RGB = [168, 150, 176];
+const bhM3 = () => typeof MatrixView !== 'undefined' && MatrixView.active();
 
-Object.assign(PROJ_SFX, { bhJet: 'bhJet', bhJetDown: 'bhJet', bhHawk: 'bhHawking', bhCrater: 'bhFall', bhTide: 'bhSpag' });
-Object.assign(MVFX_SFX, {
-  bhCollapseFx: ['bhHeavy', 0.5], bhGather: ['bhAccrete', 0.35], bhPoleOpen: ['bhJet', 0.3], bhTipFx: ['bhFall', 0.5],
-  bhAccreteFx: ['bhAccrete', 0.7], bhEruptFx: ['bhErupt', 0.6], bhHawkCharge: ['bhAccrete', 0.6], bhDropFx: ['bhFall', 0.5],
-  bhXCallFx: ['bhHalo', 0.8], bhSpagFx: ['bhSpag', 0.5], bhSinkFx: ['bhHeavy', 0.4], bhCraterFx: ['bhFall', 0.8], bhHardLand: ['bhHeavy', 0.6],
-});
-Object.assign(ELEMENT_SFX, { bhHuge: 'bhErupt', bhHawk: 'bhHawking', bhSpiral: 'bhSpag' });
+Object.assign(ELEMENT_SFX, { bhCut: 'bhLid', bhVoid: 'bhVoid' });
 
 // ---------- peças ----------
-// anel achatado no chão; `inward` faz o anel fechar (afundar) em vez de abrir
-FXD.bhGroundRing = {
-  layer: 'back', life: 0.45,
-  draw(ctx, e, age) {
-    const k = age / e.life, u = e.inward ? 1 - Ease.o(k) : Ease.o(k);
-    const r = (e.r0 || 12) + ((e.r1 || 120) - (e.r0 || 12)) * u;
-    ctx.globalAlpha = 1 - k * k;
-    ctx.translate(e.x, 4); ctx.scale(1, 0.16);
-    ctx.lineWidth = (e.w || 8) * (1 - k * 0.5);
-    ctx.strokeStyle = BH_INK; circle(ctx, 0, 0, r); ctx.stroke();
-    ctx.lineWidth *= 0.5; ctx.strokeStyle = `rgb(${e.gold ? BH_GOLD_RGB : BH_EMBER_RGB})`; circle(ctx, 0, 0, r); ctx.stroke();
+// o olho que se abre no ponto do corte: amêndoa com contorno, íris, cílios de ouro; abre num estalo e fecha
+FXD.bhEye = {
+  layer: 'front', life: 0.3,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), R = e.r || 26, open = k < 0.25 ? Ease.o(k / 0.25) : k < 0.55 ? 1 : 1 - Ease.i2((k - 0.55) / 0.45), h = R * 0.56 * open;
+    ctx.translate(x, y); ctx.rotate(e.rot || 0); ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.strokeStyle = BH_FX_INK; const lash = () => { ctx.beginPath(); for (let i = -3; i <= 3; i++) { const q = i / 3.4, c = 1 - q * q, L = R * (0.5 + 0.22 * (3 - Math.abs(i)) / 3); for (const s of [-1, 1]) { ctx.moveTo(q * R, s * h * c); ctx.lineTo(q * R * 1.3, s * (h * c + L * 0.7)); } } ctx.stroke(); };
+    ctx.lineWidth = 6; lash(); ctx.strokeStyle = `rgb(${BH_FX_GOLD})`; ctx.lineWidth = 2.8; lash();
+    ctx.beginPath(); ctx.moveTo(-R * 1.16, 0); ctx.quadraticCurveTo(0, -h * 2.05, R * 1.16, 0); ctx.quadraticCurveTo(0, h * 2.05, -R * 1.16, 0); ctx.closePath();
+    ctx.fillStyle = `rgb(${BH_FX_POR})`; ctx.fill();
+    ctx.save(); ctx.clip(); ctx.fillStyle = e.iris || BH_C.iris; circle(ctx, 0, 0, R * 0.44); ctx.fill(); ctx.fillStyle = BH_FX_INK; circle(ctx, 0, 0, R * 0.2); ctx.fill(); ctx.fillStyle = '#fff'; circle(ctx, -R * 0.14, -R * 0.14, R * 0.09); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = BH_FX_INK; ctx.lineWidth = 3.4; ctx.stroke();
   },
 };
-// a estrela de impacto em tinta: miolo negro, anel de fótons, espinhos de brasa
-FXD.bhStar = {
-  life: 0.2,
+// rachadura no ar: três ou quatro raios quebrados que saem do ponto
+FXD.bhCrackle = {
+  layer: 'front', life: 0.24,
   draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env), rr = rng(e.seed), n = e.spikes || 8;
-    const R = e.size * (0.6 + 0.5 * Ease.o(Math.min(1, k * 3))) * (k > 0.6 ? 1 - (k - 0.6) * 1.8 : 1);
-    const pts = [];
-    for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * TAU + rr() * 0.2, d = i % 2 ? R * 0.36 : R * (0.7 + rr() * 0.45); pts.push([x + Math.cos(a) * d, y + Math.sin(a) * d]); }
-    poly(ctx, pts); ctx.closePath(); ctx.fillStyle = BH_INK; ctx.fill();
-    poly(ctx, pts.map(p => [lerp(x, p[0], 0.78), lerp(y, p[1], 0.78)])); ctx.closePath(); ctx.fillStyle = `rgb(${BH_EMBER_RGB})`; ctx.fill();
-    ctx.fillStyle = BH_INK; circle(ctx, x, y, R * 0.26); ctx.fill();
-    ctx.strokeStyle = BH_RIM; ctx.lineWidth = 1.8; circle(ctx, x, y, R * 0.3); ctx.stroke();
-  },
-};
-// o ar que cai para dentro: traços curtos em espiral que fecham num ponto
-FXD.bhInfall = {
-  life: 0.4,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env), rr = rng(e.seed), n = e.n || 10, R = e.r || 90;
-    ctx.lineCap = 'round';
+    const k = age / e.life, [x, y] = fxPos(e, env), rr = rng(e.seed), n = e.n || 5, u = Ease.o(Math.min(1, k * 3)); ctx.globalAlpha = 1 - k * k; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
     for (let i = 0; i < n; i++) {
-      const a0 = rr() * TAU, d = R * (0.5 + rr() * 0.6) * (1 - Ease.i2(k)), a = a0 + k * 2.2;
-      const p0 = [x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7], p1 = [x + Math.cos(a + 0.35) * d * 0.72, y + Math.sin(a + 0.35) * d * 0.5];
-      ctx.globalAlpha = (1 - k) * 0.9;
-      ctx.strokeStyle = BH_INK; ctx.lineWidth = 4; poly(ctx, [p0, p1]); ctx.stroke();
-      ctx.strokeStyle = `rgb(${i % 3 ? BH_EMBER_RGB : BH_GOLD_RGB})`; ctx.lineWidth = 1.8; poly(ctx, [p0, p1]); ctx.stroke();
+      const a = (e.rot || 0) + ((i + 0.5) / n - 0.5) * (e.spread || TAU) + (rr() - 0.5) * 0.4, L = (e.r || 54) * (0.6 + rr() * 0.7) * u, b = (rr() - 0.5) * 0.9, w = (e.w || 6) * (1 - k * 0.7), P = [[0, 0], [Math.cos(a + b) * L * 0.4, Math.sin(a + b) * L * 0.4], [Math.cos(a - b * 0.5) * L * 0.7, Math.sin(a - b * 0.5) * L * 0.7], [Math.cos(a) * L, Math.sin(a) * L]], ws = [w * 0.4, w, w * 0.6, 0.4], q = bhBand(P.map(p => [p[0] + x, p[1] + y]), ws);
+      poly(ctx, q.out); ctx.closePath(); ctx.fillStyle = i % 2 ? `rgb(${BH_FX_GOLD})` : `rgb(${BH_FX_POR})`; ctx.fill(); ctx.strokeStyle = BH_FX_INK; ctx.lineWidth = 1.8; ctx.stroke();
     }
   },
 };
-// texto no mundo (SEM MASSA, +MASSA, ESPAGUETIFICADO)
-FXD.bhTag = {
-  life: 0.9,
-  draw(ctx, e, age, env) {
-    const k = age / e.life, [x, y] = fxPos(e, env);
-    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    // o texto também afunda: desce e encolhe um pouco no fim
-    const sz = (e.size || 22) * (1 - Math.max(0, k - 0.6) * 0.5);
-    ctx.font = `700 ${sz}px "Bebas Neue", Impact, sans-serif`;
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 5; ctx.strokeStyle = BH_INK; ctx.strokeText(e.text, x, y + k * 18);
-    ctx.fillStyle = e.color || BH_GOLD; ctx.fillText(e.text, x, y + k * 18);
-  },
-};
-// o pó que cai em espiral (a poeira do palco sendo engolida), andando no passo da simulação
-FXD.bhSpiralDust = {
-  layer: 'front', life: 0.9,
-  step(e, age) {
-    if (e.a === undefined) { e.a = e.a0 || 0; e.d = e.d0 || 120; }
-    e.a += (e.spin || 6) * DT * (1 + age * 2); e.d *= 1 - (e.pull || 2.6) * DT;
-  },
+// penas que se soltam: voam em lâmina, freiam no ar e descem balançando
+FXD.bhPlume = {
+  layer: 'front', life: 0.95,
   draw(ctx, e, age) {
-    if (e.a === undefined) return;
-    const k = age / e.life, x = e.cx + Math.cos(e.a) * e.d, y = e.cy + Math.sin(e.a) * e.d * (e.flat || 0.4);
-    ctx.globalAlpha = Math.min(1, (1 - k) * 2) * 0.85;
-    ctx.fillStyle = e.hot ? `rgb(${BH_GOLD_RGB})` : `rgb(${BH_DUST_RGB.join(',')})`;
-    circle(ctx, x, y, (e.r || 3) * (1 - k * 0.6)); ctx.fill();
+    const k = age / e.life, rr = rng(e.seed), n = e.n || 5; ctx.globalAlpha = k > 0.65 ? (1 - k) / 0.35 : 1;
+    for (let i = 0; i < n; i++) {
+      const a = ((e.dir !== undefined ? e.dir : -90) + (rr() - 0.5) * (e.spread || 140)) * DEG, sp = (e.speed || 420) * (0.35 + rr() * 0.75), q = (1 - Math.exp(-age * 6)) / 6, sw = 2 + rr() * 2, ph = rr() * TAU, L = (e.size || 24) * (0.7 + rr() * 0.6);
+      const x = e.x + Math.cos(a) * sp * q + Math.sin(age * sw + ph) * 16 * k, y = Math.min(-4, e.y + Math.sin(a) * sp * q + 120 * age * age), an = lerp(a, Math.sin(age * sw * 1.6 + ph) * 0.8 + (rr() > 0.5 ? 0 : Math.PI), clamp(age * 4 - 0.4, 0, 1));
+      bhFeather(ctx, x - Math.cos(an) * L / 2, y - Math.sin(an) * L / 2, an, L, L * 0.34, i % 2 ? 1 : -1, i % 3 === 2 ? BH_FAR : BH_NEAR, 1.7);
+    }
   },
 };
-function bhSwirl(cx, cy, n, R = 140, o = {}) {
-  for (let i = 0; i < n; i++) {
-    const s = (cx * 13 + i * 97) % 1000;
-    Effects.spawn('bhSpiralDust', Object.assign({ cx, cy, a0: i / n * TAU + s * 0.01, d0: R * (0.6 + (s % 40) / 100), r: 2 + (i % 3), hot: i % 4 === 0, life: 0.6 + (i % 5) * 0.08 }, o));
-  }
-}
-function bhDust(x, n = 6, speed = 240) {
-  Particles.burst(PT.DUST, x, -3, n, { dir: -90, spread: 170, speed, size: 14, flat: 0.3, rise: 4, life: 0.6, alpha: 0.3, grow: 1.6, drag: 3.6, rgb: BH_DUST_RGB });
-}
-function bhEmbers(x, y, n, speed = 420, dir = -90, spread = 360) {
-  Particles.burst(PT.EMBER, x, y, n, { dir, spread, speed, size: 3.4, life: 0.55, drag: 2, grav: -60, alpha: 1, rgb: [255, 150, 60] });
-}
-// afunda e cospe: anéis que fecham no ponto, depois um anel quente que abre
-function bhSink(x, y, s = 1) {
-  for (let i = 0; i < 2; i++) Effects.spawn('ring', { p: [x, y], r0: (90 - i * 30) * s, r1: 6, w: 3 - i, color: BH_RIM_RGB, life: 0.16 + i * 0.05, alpha: 0.7 });
-  Effects.spawn('bhInfall', { p: [x, y], r: 80 * s, n: Math.round(6 + s * 4), life: 0.3 });
-}
-const bhHandOf = view => (view && view.S && view.S.hF ? view.S.hF.slice() : [0, -100]);
-const bhCoreOf = (F, view) => (view && view.extra && view.extra.core ? view.extra.core.slice() : [F.x, F.y - 130]);
-
-// ---------- o Horizonte no chão: uma elipse só por lutador, viva enquanto ele estiver em cena ----------
-FXD.bhHorizon = {
-  layer: 'back', life: 1e9,
+// lâminas no leque do golpe: penas que atravessam o ponto e afinam
+FXD.bhBlades = {
+  layer: 'front', life: 0.18,
   draw(ctx, e, age, env) {
-    const M = env && env.M, F = M ? M.fighters[e.slot] : e.F;
-    if (!F || F.char !== 'holy' || F.hp <= 0 || (M && M.cine)) return;
-    const m = bhMassOf(F), r = bhR(m), on = F.bhIn ? 1 : 0;
-    e.on = (e.on || 0) + (on - (e.on || 0)) * 0.12;
-    e.r = e.r ? e.r + (r - e.r) * 0.15 : r;
-    const t = age, R = e.r, glow = 0.18 + e.on * 0.5 + (F.bhEvap ? Math.sin(t * 12) * 0.08 : 0);
-    ctx.translate(F.x, 3); ctx.scale(1, 0.12);
-    // a sombra: o chão mais escuro dentro do Horizonte
-    const g = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R);
-    g.addColorStop(0, `rgba(7,6,10,${0.16 + e.on * 0.18})`); g.addColorStop(1, 'rgba(7,6,10,0)');
-    ctx.fillStyle = g; circle(ctx, 0, 0, R); ctx.fill();
-    // a borda: tracejada que gira para dentro; acesa, vira um anel contínuo de brasa
-    ctx.lineWidth = 10; ctx.strokeStyle = `rgba(7,6,10,${0.4 + e.on * 0.3})`; circle(ctx, 0, 0, R); ctx.stroke();
-    ctx.setLineDash(e.on > 0.5 ? [] : [18, 22]); ctx.lineDashOffset = -t * 60;
-    ctx.lineWidth = 4 + e.on * 3; ctx.strokeStyle = `rgba(${BH_EMBER_RGB},${glow})`; circle(ctx, 0, 0, R); ctx.stroke();
-    ctx.setLineDash([]);
-    if (e.on > 0.05) { ctx.lineWidth = 2; ctx.strokeStyle = `rgba(${BH_GOLD_RGB},${e.on * 0.6})`; circle(ctx, 0, 0, R * (0.92 - ((t * 0.4) % 0.3))); ctx.stroke(); }
+    const k = age / e.life, [x, y] = fxPos(e, env), rr = rng(e.seed), n = e.n || 4, u = Ease.o(Math.min(1, k * 2.4)); ctx.globalAlpha = 1 - k * k;
+    for (let i = 0; i < n; i++) { const a = (e.rot || 0) + ((i + 0.5) / n - 0.5) * (e.spread || 1.2) + (rr() - 0.5) * 0.12, L = (e.r || 70) * (0.7 + rr() * 0.5), r0 = L * (0.1 + 0.6 * u); bhFeather(ctx, x + Math.cos(a) * r0, y + Math.sin(a) * r0, a, L * (1 - k * 0.5), (e.w || 11) * (1 - k * 0.6), i % 2 ? 1 : -1, BH_NEAR, 1.7); }
+  },
+};
+// o crescente da asa e da pena: louça com gume de ouro
+FXD.bhArc = {
+  layer: 'front', life: 0.2,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), R = e.r || 90, f = e.face || 1, u = Ease.o(Math.min(1, k * 2.4)), a0 = e.a0 * DEG, a1 = e.a1 * DEG, end = lerp(a0, a1, u), st = lerp(a0, a1, Math.max(0, u - 0.75 - k * 0.25)), W = (e.w || 15) * (1 - k * 0.6), inn = [], mid = [], out = [];
+    for (let i = 0; i <= 14; i++) { const a = lerp(st, end, i / 14), w = W * Math.sin(Math.PI * (i / 14) ** 1.5), c = Math.cos(a) * f, s = Math.sin(a) * (e.flat || 1); inn.push([x + c * (R - w), y + s * (R - w)]); mid.push([x + c * (R + w * 0.1), y + s * (R + w * 0.1)]); out.push([x + c * (R + w * 0.42), y + s * (R + w * 0.42)]); }
+    ctx.globalAlpha = (1 - k * k) * 0.95; poly(ctx, inn.concat(out.slice().reverse())); ctx.closePath(); ctx.fillStyle = `rgb(${e.color || BH_FX_POR})`; ctx.fill(); ctx.strokeStyle = BH_FX_INK; ctx.lineWidth = 2; ctx.stroke();
+    poly(ctx, mid.concat(out.reverse())); ctx.closePath(); ctx.fillStyle = `rgb(${BH_FX_GOLD})`; ctx.fill();
+  },
+};
+// anel do vão: disco de acreção que cai para dentro (in) ou é empurrado para fora
+FXD.bhWell = {
+  layer: 'back', life: 0.4,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env), u = e.out ? Ease.o(k) : 1 - Ease.i2(k), R = lerp(e.r1 || 14, e.r0 || 120, u), sq = e.squash || 0.5; ctx.globalAlpha = e.out ? 1 - k * k : Math.min(1, k * 5) * (1 - k * k * k);
+    ctx.translate(x, y); ctx.rotate(e.rot || -0.3); ctx.scale(1, sq); ctx.lineCap = 'round';
+    for (const [m, w, c] of [[1, 9, BH_FX_INK], [1, 5, `rgb(${BH_FX_DISK})`], [0.84, 2.6, '#fff0c8']]) { ctx.strokeStyle = c; ctx.lineWidth = w / Math.sqrt(sq); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + age * 11; ctx.beginPath(); ctx.arc(0, 0, R * m, a, a + 1.7); ctx.stroke(); } }
+  },
+};
+// riscos que correm do rival para o vão
+FXD.bhStreaks = {
+  layer: 'back', life: 0.34,
+  draw(ctx, e, age, env) {
+    const [x, y] = fxPos(e, env), rr = rng(e.seed), n = e.n || 12, L = e.len || 360; ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) { const u = (age / e.life * 1.2 + rr()) % 1, oy = (rr() - 0.5) * (e.h || 190) * (1 - u) ** 0.8, r = L * (1 - u) + 20, l = 30 + 50 * (1 - u); ctx.globalAlpha = Math.sin(Math.PI * u) * 0.95; for (const [c, w] of [[BH_FX_INK, 6], [i % 3 ? `rgb(${BH_FX_DISK})` : '#fff0c8', 3]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x + (e.face || 1) * r, y + oy); ctx.lineTo(x + (e.face || 1) * (r + l), y + oy * 1.16); ctx.stroke(); } }
+  },
+};
+FXD.bhTag = {
+  life: 0.95,
+  draw(ctx, e, age, env) {
+    const k = age / e.life, [x, y] = fxPos(e, env); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : Math.min(1, k * 9);
+    ctx.font = `700 ${e.size || 21}px "Bebas Neue", Impact, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = BH_FX_INK; ctx.strokeText(e.text, x, y - k * 20); ctx.fillStyle = e.color || '#fff3dc'; ctx.fillText(e.text, x, y - k * 20);
   },
 };
 
-// ---------- impactos ----------
-function bhHitCore(x, y, dir, dmg, s, spikes) {
-  Effects.spawn('bhStar', { p: [x, y], size: 36 * s, spikes });
-  bloodSpray(x, y, Math.max(1, Math.round(dmg / 16)), dir);
-  // a poeira do golpe cai para o ponto em vez de espalhar
-  Particles.burst(PT.DUST, x, y, 4, { dir: 90, spread: 80, speed: 110 * s, size: 12, life: 0.45, alpha: 0.28, grow: 1.4, drag: 3, rgb: BH_DUST_RGB });
+// ---------- atalhos ----------
+function bhTag(x, y, text, color, size = 21) {
+  const now = Effects.time;
+  if (Effects.list.some(e => e.type === 'bhTag' && e.text === text && now - e.t0 < 0.6 && Math.abs(e.p[0] - x) < 220)) return;
+  for (const e of Effects.list) if (e.type === 'bhTag' && Math.abs(e.p[0] - x) < 130 && Math.abs(e.p[1] - y) < 34) e.life = Math.min(e.life, now - e.t0);
+  Effects.spawn('bhTag', { p: [x, y], text, color, size });
 }
+const bhPlume = (x, y, n, dir = -90, speed = 420, spread = 140, size = 24) => Effects.spawn('bhPlume', { x, y, n, dir, speed, spread, size });
+const bhArcAt = (x, y, face, r, a0, a1, w = 15, life = 0.2, o = {}) => Effects.spawn('bhArc', Object.assign({ p: [x, y], face, r, a0, a1, w, life }, o));
+const bhBladesAt = (x, y, dir, n, r, spread = 1.1, w = 11) => Effects.spawn('bhBlades', { p: [x, y], rot: dir > 0 ? 0 : Math.PI, n, r, spread, w });
+const bhDustAt = (x, n = 5, dir = 0, y = -3) => Particles.burst(PT.DUST, x, y, n, { dir: dir > 0 ? 0 : dir < 0 ? 180 : -90, spread: dir ? 50 : 140, speed: 170, size: 11, life: 0.42, alpha: 0.32, grow: 1.4, drag: 3.6, rgb: BH_FX_DUST });
+const bhShards = (x, y, n, dir, speed = 380) => Particles.burst(PT.SHARD, x, y, n, { dir: dir > 0 ? -28 : 208, spread: 110, speed, size: 6, life: 0.6, alpha: 1, grav: 1500, spin: 12, rgb: BH_FX_LOUCA });
+const bhRing3 = (x, y, o) => { if (bhM3()) MatrixView.fx('bhPulse', Object.assign({ x, y, z: 0 }, o)); };
+
+function bhHitCore(x, y, dir, dmg, s, big) {
+  Effects.spawn('impact', { p: [x, y], size: (20 + dmg * 0.14) * s, color: BH_FX_GOLD, spikeColor: BH_FX_POR, spikes: 5, dir: dir > 0 ? 0 : 180, spread: 120 });
+  bhShards(x, y, Math.round(2 + dmg / 18), dir, 300 + dmg * 2.4);
+  if (big < 2) return;
+  Effects.spawn('ring', { p: [x, y], r0: 12, r1: 190, w: 6, color: BH_FX_GOLD, life: 0.28 });
+  if (bhK4()) { Kairos.impactFrame(2, { ink: [18, 13, 20], paper: [247, 240, 228] }); Kairos.shot('slam', { dir }); }
+  Camera.shake(11, 0.28);
+}
+
 Object.assign(FXP.hitTypes, {
-  bhTap: (x, y, dir, big, dmg) => { bhHitCore(x, y, dir, dmg, 0.8 + big * 0.2, 6); Effects.spawn('ring', { p: [x, y], r0: 48, r1: 4, w: 2, color: BH_RIM_RGB, life: 0.12, alpha: 0.8 }); },
-  bhPalm: (x, y, dir, big, dmg) => { bhHitCore(x, y, dir, dmg, 1 + big * 0.2, 7); Effects.spawn('ring', { p: [x, y], r0: 70, r1: 6, w: 3, color: BH_EMBER_RGB, life: 0.15, alpha: 0.85 }); },
-  bhKick: (x, y, dir, big, dmg) => {
-    bhHitCore(x, y, dir, dmg, 1.1 + big * 0.2, 7);
-    Effects.spawn('slash', { p: [x, y], r: 58, face: dir, a0: -40, a1: 30, color: BH_GOLD_RGB, life: 0.1 });
+  // a pena: um corte fino e a rachadura curta
+  bhQuill: (x, y, dir, big, dmg) => { bhHitCore(x, y, dir, dmg, 0.8 + big * 0.2, big); bhBladesAt(x, y, dir, 2, 52 + dmg * 0.4, 0.5, 9); Effects.spawn('bhCrackle', { p: [x, y], n: 4, r: 34 + dmg * 0.3, w: 4 }); },
+  // a asa: o tapa largo; o crescente e penas soltas
+  bhWing: (x, y, dir, big, dmg) => { bhHitCore(x, y, dir, dmg, 1.05 + big * 0.2, big); bhArcAt(x - dir * 60, y, dir, 74, -70, 60, 14 + dmg * 0.08); bhPlume(x, y, 3 + big * 2, dir > 0 ? -30 : -150, 480 + dmg * 2); Camera.shake(3 + big * 3, 0.13); },
+  // o calcanhar de mármore: rachadura grande e lascas
+  bhHeel: (x, y, dir, big, dmg) => { bhHitCore(x, y, dir, dmg, 1 + big * 0.2, big); Effects.spawn('bhCrackle', { p: [x, y], n: 5 + big, r: 36 + dmg * 0.3, w: 5 + big }); bhShards(x, y, 3 + big * 3, dir); Camera.shake(3 + big * 2, 0.13); },
+  // a roda acordada: o olho se abre no corte
+  bhCut: (x, y, dir, big, dmg) => { bhHitCore(x, y, dir, dmg, 0.7, 0); Effects.spawn('bhEye', { p: [x, y], r: 17, rot: dir * 0.4 }); },
+  // o aro inteiro bate: olho maior e faíscas de metal
+  bhRim: (x, y, dir, big, dmg) => {
+    bhHitCore(x, y, dir, dmg, 1 + big * 0.2, big); Effects.spawn('bhEye', { p: [x, y], r: 17 + dmg * 0.09, rot: dir * 0.3, life: 0.34 });
+    Particles.burst(PT.SPARK, x, y, 7 + big * 4, { dir: dir > 0 ? -20 : 200, spread: 90, speed: 700, size: 3, life: 0.26, alpha: 1, grav: 700, rgb: [255, 210, 120] });
+    Camera.shake(4 + big * 3, 0.15);
   },
-  bhUp: (x, y, dir, big, dmg) => {
-    bhHitCore(x, y, dir, dmg, 1.2 + big * 0.2, 8);
-    // o disco de pé: brasa que sobe em coluna fina
-    bhEmbers(x, y + 30, 8, 620, -90, 24);
+  // o Coro: três ondas de aro e o clarão
+  bhChoir: (x, y, dir, big, dmg) => {
+    bhHitCore(x, y, dir, dmg, 1.5, 2); for (let i = 0; i < 3; i++) Effects.spawn('bhEye', { p: [x + (i - 1) * 52, y - 40 + Math.abs(i - 1) * 44], r: 26, rot: (i - 1) * 0.5, life: 0.36 + i * 0.05 });
+    bhPlume(x, y, 9, -90, 760, 320, 28); bhRing3(x, y, { r: 90, grow: 2.6, life: 0.4 }); ScreenFX.doFlash(0.16, BH_FX_POR);
   },
-  bhHeavy: (x, y, dir, big, dmg) => {
-    bhSink(x, y, 1.1);
-    bhHitCore(x, y, dir, dmg, 1.5 + big * 0.2, 10);
-    Effects.spawn('ring', { p: [x, y], r0: 10, r1: 120, w: 5, color: BH_EMBER_RGB, life: 0.24 });
-    if (bhK4()) { Kairos.wave(x, y, { amp: -14, r: 260, life: 0.3 }); Kairos.light(x, y, [255, 138, 42], 260, 0.3, 0.6); }
-    Camera.shake(8, 0.24);
-  },
-  bhJet: (x, y, dir, big, dmg) => {
-    bhHitCore(x, y, dir, dmg, 1.1, 6);
-    Particles.burst(PT.STREAK, x, y, 10, { dir: dir > 0 ? 0 : 180, spread: 26, speed: 900, size: 2.4, life: 0.24, drag: 1, alpha: 0.9, rgb: [255, 233, 196] });
-    Effects.spawn('ring', { p: [x, y], r0: 8, r1: 70, w: 3, color: BH_RIM_RGB, life: 0.14 });
-  },
-  bhHawk: (x, y, dir, big, dmg) => {
-    bhHitCore(x, y, dir, dmg, 1.4 + big * 0.3, 10);
-    bhEmbers(x, y, 14, 700, dir > 0 ? 0 : 180, 90);
-    if (bhK4()) { Kairos.chroma(0.4, 0.25); Kairos.light(x, y, [255, 233, 196], 320, 0.3, 0.7); }
-    Camera.shake(10, 0.28);
-  },
-  bhSpiral: (x, y, dir, big, dmg) => {
-    bhSink(x, y, 1.2);
-    bhHitCore(x, y, dir, dmg, 1.2 + big * 0.2, 9);
-    bhSwirl(x, y, 8, 110, { flat: 0.6, life: 0.5 });
-    if (bhK4()) Kairos.wave(x, y, { amp: -20, r: 300, life: 0.35 });
-  },
-  bhHuge: (x, y, dir, big, dmg) => {
-    if (bhK4()) { Kairos.impactFrame(2, { ink: [7, 6, 10], paper: [255, 222, 170] }); Kairos.wave(x, y, { amp: -26, r: 460, life: 0.4 }); Kairos.shot('slam', { dir }); }
-    bhSink(x, y, 1.8);
-    bhHitCore(x, y, dir, dmg, 2.3, 12);
-    Effects.spawn('ring', { p: [x, y], r0: 20, r1: 220, w: 8, color: BH_GOLD_RGB, life: 0.3 });
-    Effects.spawn('speedlines', { dir, life: 0.3, n: 18, alpha: 0.5 });
-    Camera.shake(13, 0.34);
-  },
+  // o vão: o anel cai para dentro no corpo do rival
+  bhVoid: (x, y, dir, big, dmg) => { bhHitCore(x, y, dir, dmg, 0.9 + big * 0.2, big > 1 ? 0 : big); Effects.spawn('bhWell', { p: [x, y], r0: 96 + dmg * 0.4, r1: 12, life: 0.3, layer: 'front' }); Camera.shake(3 + big * 2, 0.14); },
 });
 
-// ---------- projéteis ----------
-// jato: um feixe fino e reto que sai do polo; vivo nos 6 primeiros quadros, depois apaga de fora para dentro
-// O projétil some no quadro em que acerta (hits: 1); por isso o feixe é desenhado pelo efeito `bhBeam`, que o evento
-// bhJetFx solta no mesmo quadro e vive o mesmo tempo com ou sem acerto.
-PROJ.bhJet.draw = () => {};
-FXD.bhBeam = {
-  life: 16 / 60,
-  draw(ctx, e, age) { bhBeamDraw(ctx, { t: age * 60, face: e.face, len: e.len }, e.x, e.y); },
-};
-function bhBeamDraw(ctx, P, x, y) {
-  const on = P.t <= 6, k = on ? Math.min(1, Math.max(0.5, P.t / 2)) : Math.max(0, 1 - (P.t - 6) / 10), f = P.face || 1, L = P.len * (on ? Ease.o(k) : 1);
-  const x0 = x, x1 = x + f * L, tail = on ? 0 : (1 - k) * L;
-  ctx.save(); ctx.lineCap = 'round';
-  ctx.globalAlpha = k;
-  ctx.strokeStyle = BH_INK; ctx.lineWidth = 22 * k + 6; poly(ctx, [[x0 + f * tail, y], [x1, y]]); ctx.stroke();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = `rgba(${BH_EMBER_RGB},0.8)`; ctx.lineWidth = 14 * k + 2; poly(ctx, [[x0 + f * tail, y], [x1, y]]); ctx.stroke();
-  ctx.strokeStyle = '#fff4dc'; ctx.lineWidth = 4 * k + 1; poly(ctx, [[x0 + f * tail, y], [x1, y]]); ctx.stroke();
-  // os anéis de choque ao longo do feixe
-  for (let i = 1; i < 6; i++) { const px = x0 + f * L * i / 6; ctx.strokeStyle = `rgba(${BH_GOLD_RGB},${0.5 * k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, y, 5, 18 * k, 0, 0, TAU); ctx.stroke(); }
-  ctx.restore();
-};
-PROJ.bhJetDown.draw = (ctx, P, x, y) => {
-  const x0 = P.x0 !== undefined ? P.x0 : x, y0 = P.y0 !== undefined ? P.y0 : y;
-  ctx.save(); ctx.lineCap = 'round';
-  ctx.strokeStyle = BH_INK; ctx.lineWidth = 18; poly(ctx, [[x0, y0], [x, y]]); ctx.stroke();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = `rgba(${BH_EMBER_RGB},0.8)`; ctx.lineWidth = 11; poly(ctx, [[x0, y0], [x, y]]); ctx.stroke();
-  ctx.strokeStyle = '#fff4dc'; ctx.lineWidth = 3.5; poly(ctx, [[x0, y0], [x, y]]); ctx.stroke();
-  ctx.restore();
-  ctx.fillStyle = BH_INK; circle(ctx, x, y, 9); ctx.fill();
-  ctx.strokeStyle = BH_RIM; ctx.lineWidth = 2; circle(ctx, x, y, 10); ctx.stroke();
-};
-// radiação hawking: a casca que estoura para os dois lados; o tamanho vem da Massa gasta
-PROJ.bhHawk.draw = (ctx, P, x, y) => {
-  const r = 120 + P.t * 9, k = P.t / 12, s = 0.7 + Math.min(1, (P.spent || 0) / 80) * 0.6;
-  ctx.save();
-  ctx.globalAlpha = 1 - k;
-  ctx.lineWidth = 16 * s * (1 - k) + 2; ctx.strokeStyle = BH_INK; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, TAU); ctx.stroke();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineWidth = 8 * s * (1 - k) + 1; ctx.strokeStyle = `rgba(${BH_EMBER_RGB},0.9)`; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, TAU); ctx.stroke();
-  ctx.lineWidth = 2.4; ctx.strokeStyle = '#fff4dc'; ctx.beginPath(); ctx.ellipse(x, y, r * 0.96, r * 0.77, 0, 0, TAU); ctx.stroke();
-  // raios curtos: as partículas que escaparam
-  const rr = rng(P.id * 31 + 7);
-  for (let i = 0; i < 14; i++) { const a = rr() * TAU, d0 = r * (0.7 + rr() * 0.2), d1 = d0 + 30 + rr() * 40 * s; poly(ctx, [[x + Math.cos(a) * d0, y + Math.sin(a) * d0 * 0.8], [x + Math.cos(a) * d1, y + Math.sin(a) * d1 * 0.8]]); ctx.stroke(); }
-  ctx.restore();
-};
-PROJ.bhCrater.draw = (ctx, P) => {
-  const r = P.r0 + P.t * 12, k = P.t / (P.life || 12);
-  ctx.globalAlpha = 1 - k;
-  ctx.strokeStyle = BH_INK; ctx.lineWidth = 10; ctx.beginPath(); ctx.ellipse(P.x, 0, r, r * 0.16, 0, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = `rgb(${BH_EMBER_RGB})`; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.ellipse(P.x, 0, r, r * 0.16, 0, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = `rgb(${BH_GOLD_RGB})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(P.x, 0, r * 0.9, r * 0.13, 0, 0, TAU); ctx.stroke();
-  ctx.globalAlpha = 1;
-};
-// a maré: duas faixas que esticam o oponente na vertical (puxado para cima e para baixo ao mesmo tempo)
-PROJ.bhTide.draw = (ctx, P, x, y) => {
-  const k = Math.min(1, P.t / 6), out = Math.max(0, (P.t - 10) / 12), a = (1 - out) * 0.9;
-  if (a <= 0.02) return;
-  ctx.save(); ctx.lineCap = 'round';
-  for (let side = -1; side <= 1; side += 2) {
-    for (let i = 0; i < 4; i++) {
-      const ox = (i - 1.5) * 18, L = (60 + i * 14) * k;
-      const p0 = [x + ox, y + side * 30], p1 = [x + ox * 0.4, y + side * (30 + L)];
-      ctx.globalAlpha = a; ctx.strokeStyle = BH_INK; ctx.lineWidth = 6; poly(ctx, [p0, p1]); ctx.stroke();
-      ctx.strokeStyle = i % 2 ? `rgb(${BH_EMBER_RGB})` : BH_RIM; ctx.lineWidth = 2.4; poly(ctx, [p0, p1]); ctx.stroke();
-    }
-  }
-  ctx.globalAlpha = a * 0.7; ctx.strokeStyle = `rgb(${BH_GOLD_RGB})`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(x, y, 54 * (1 - k * 0.4), 110 * (0.6 + k * 0.6), 0, 0, TAU); ctx.stroke();
-  ctx.restore();
-};
-
-// ---------- movimento base e golpes ----------
-Object.assign(FXP.moves, {
-  // a cada quadro: garante o Horizonte no chão, o rastro de brasa da mão de golpe, a entrada e a vitória
-  'frame.holy'(F, view) {
-    if (!view) return;
-    if (!view.bhHz || !Effects.list.includes(view.bhHz)) view.bhHz = Effects.spawn('bhHorizon', { slot: F.slot, F, life: 1e9 });
-    const S = view.S;
-    if (S && F.st === 'attack' && F.mf % 2 === 0 && view.Sprev && view.Sprev.hF) {
-      const P = view.Sprev, dx = S.hF[0] - P.hF[0] - (S.hip[0] - P.hip[0]), dy = S.hF[1] - P.hF[1] - (S.hip[1] - P.hip[1]);
-      if (Math.hypot(dx, dy) >= 14 && Math.hypot(S.hF[0] - P.hF[0], S.hF[1] - P.hF[1]) <= 120) {
-        Effects.spawn('ring', { p: S.hF.slice(), r0: 30, r1: 4, w: 2, color: BH_EMBER_RGB, life: 0.14, alpha: 0.5, layer: 'mid' + F.slot });
-      }
-    }
-    // evaporando: brasa solta sobe do núcleo
-    if (F.bhEvap && S && (view.extra ? view.extra.t : 0) % 10 === 0) bhEmbers(bhCoreOf(F, view)[0], bhCoreOf(F, view)[1], 1, 90);
-    if (F.anim === 'intro') {
-      if (F.af === 1) { Sound.sfx('bhHalo', 0.6); bhSwirl(F.x, -60, 14, 260, { life: 1.1 }); }
-      if (F.af === 70) { bhSink(F.x, -40, 1.4); Effects.spawn('bhGroundRing', { x: F.x, r0: 240, r1: 20, w: 9, inward: true, life: 0.6 }); bhDust(F.x, 10, 300); Camera.shake(8, 0.3); Sound.sfx('bhHeavy', 0.9); }
-    }
-    if (F.anim === 'victory' && F.af === 30) { Sound.sfx('bhHalo', 0.8); Effects.spawn('ring', { p: bhCoreOf(F, view), r0: 140, r1: 6, w: 3, color: BH_GOLD_RGB, life: 0.5 }); }
-  },
-  'land.holy'(F, view, e) {
-    const v = e && e.v ? e.v : 600;
-    if (view && view.extra && view.extra.land) view.extra.land(v);
-    if (v > 900) { Effects.spawn('bhGroundRing', { x: F.x, r0: 90, r1: 10, w: 5, inward: true, life: 0.3 }); bhDust(F.x, 5, 200); }
-  },
-  'jump.holy'(F) { Effects.spawn('bhGroundRing', { x: F.x, r1: 70, w: 4, life: 0.3 }); },
-  'dash.holy'(F) { bhDust(F.x - F.face * 20, 4, 200); Particles.burst(PT.STREAK, F.x, -90, 4, { dir: F.face > 0 ? 180 : 0, spread: 16, speed: 420, size: 2, life: 0.2, drag: 1, alpha: 0.6, rgb: [255, 210, 122] }); },
-
-  bhTapFx(F, view) { Effects.spawn('ring', { p: bhHandOf(view), r0: 36, r1: 4, w: 2, color: BH_RIM_RGB, life: 0.1 }); },
-  bhCurveFx(F, view) { Effects.spawn('slash', { p: view.S.sh ? view.S.sh.slice() : bhHandOf(view), r: 72, face: F.face, a0: 60, a1: -40, color: BH_EMBER_RGB, life: 0.12 }); },
-  // junta: o ar cai para dentro do peito antes do colapso
-  bhGather(F, view) { const c = bhCoreOf(F, view); Effects.spawn('bhInfall', { p: c, r: 120, n: 12, life: 0.35 }); if (view.extra) view.extra.pulse = 1; },
-  bhCollapseFx(F, view) {
-    const p = view.S.sh ? view.S.sh.slice() : bhHandOf(view);
-    bhSink(p[0], p[1], 0.9); Effects.spawn('speedlines', { dir: F.face, life: 0.18, n: 10, alpha: 0.35 });
-  },
-  bhCenterFx(F, view) { const c = bhCoreOf(F, view); Effects.spawn('ring', { p: c, r0: 120, r1: 8, w: 4, color: BH_GOLD_RGB, life: 0.22 }); if (bhK4()) Kairos.wave(c[0], c[1], { amp: -12, r: 220, life: 0.25 }); },
-  bhFloorTouch(F, view) { const x = view.S.hF[0]; Effects.spawn('bhGroundRing', { x, r0: 80, r1: 6, w: 5, inward: true, life: 0.3 }); bhDust(x, 3, 140); },
-  bhArcFx(F, view) { Effects.spawn('slash', { p: view.S.sh ? view.S.sh.slice() : bhHandOf(view), r: 104, face: F.face, a0: 70, a1: -110, color: BH_GOLD_RGB, life: 0.16 }); },
-  bhOrbitArc(F, view) { Effects.spawn('slash', { p: view.S.hip.slice(), r: 88, face: F.face, a0: 60, a1: -60, color: BH_EMBER_RGB, life: 0.12 }); },
-  bhSweepFx(F) { const x = F.x + F.face * 80; bhDust(x, 6, 240); Effects.spawn('bhGroundRing', { x, r1: 80, w: 5, life: 0.3 }); },
-  // especiais
-  bhPoleOpen(F, view) { const p = bhHandOf(view); Effects.spawn('bhInfall', { p, r: 70, n: 8, life: 0.25 }); if (view.extra) view.extra.pulse = 1; },
-  bhJetFx(F, view) {
-    const p = bhHandOf(view);
-    // o mesmo ponto de saída do PROJ.bhJet (moves/holy-special.js)
-    if (F.mv === 'SN') Effects.spawn('bhBeam', { x: F.x + F.face * 70, y: F.y - 128, face: F.face, len: 600, life: 16 / 60 });
-    Effects.spawn('ring', { p, r0: 10, r1: 90, w: 5, color: BH_RIM_RGB, life: 0.18 });
-    if (bhK4()) { Kairos.light(p[0], p[1], [255, 233, 196], 360, 0.25, 0.8); Kairos.gust(p[0], F.face * 500, 300); }
-    Camera.shake(5, 0.15);
-  },
-  bhTipFx(F) { Effects.spawn('speedlines', { dir: F.face, life: 0.22, n: 10, alpha: 0.35 }); },
-  bhFallFx(F) {
-    const x = F.x + F.face * 70;
-    bhSink(x, -30, 1.2); bhDust(x, 10, 360); Decals.crack(x, 50, 5, 2);
-    if (bhK4()) Kairos.wave(x, -20, { amp: -16, r: 280, life: 0.3 });
-    Camera.shake(10, 0.26);
-  },
-  // acreção: o pó do palco espirala para o núcleo enquanto ele segura
-  bhAccreteFx(F, view) { const c = bhCoreOf(F, view); bhSwirl(c[0], c[1], 16, 240, { life: 0.8, flat: 0.35 }); if (view.extra) view.extra.pulse = 1; },
-  bhEruptFx(F, view) {
-    const x = F.x + F.face * 40;
-    bhEmbers(x, -20, 18, 900, -90, 26);
-    Effects.spawn('bhGroundRing', { x, r1: 110, w: 6, gold: true });
-    if (bhK4()) Kairos.light(x, -120, [255, 138, 42], 320, 0.35, 0.7);
-    void view;
-  },
-  bhHawkCharge(F, view) { const c = bhCoreOf(F, view); for (let i = 0; i < 3; i++) Effects.spawn('ring', { p: c, r0: 160 - i * 40, r1: 6, w: 3, color: BH_RIM_RGB, life: 0.2 + i * 0.05 }); if (view.extra) view.extra.pulse = 1; },
-  bhHawkFx(F, view) { const c = bhCoreOf(F, view); ScreenFX.doFlash(0.18, '255,233,196'); if (bhK4()) Kairos.bloom(0.6, 0.3); void c; },
-  bhDropFx(F) { Effects.spawn('bhInfall', { p: [F.x, F.y - 60], r: 90, n: 10 }); },
-  bhCraterFx(F, view, e) {
-    const r = e && e.o && e.o.r ? e.o.r : 140;
-    bhSink(F.x, -20, r / 100); bhDust(F.x, 14, 480); Decals.crack(F.x, r * 0.6, 8, 4);
-    Effects.spawn('bhGroundRing', { x: F.x, r0: r * 1.6, r1: 10, w: 9, inward: true, life: 0.4 });
-    if (bhK4()) { Kairos.wave(F.x, -10, { amp: -22, r: r * 2.4, life: 0.4 }); Kairos.shot('slam', { dir: F.face }); }
-    Camera.shake(13, 0.3);
-  },
-  bhHardLand(F) { Effects.spawn('bhGroundRing', { x: F.x, r0: 140, r1: 10, w: 7, inward: true, life: 0.35 }); bhDust(F.x, 10, 380); Decals.crack(F.x, 60, 6, 3); Camera.shake(9, 0.24); },
-  bhXCallFx(F, view) { const c = bhCoreOf(F, view); Effects.spawn('bhInfall', { p: c, r: 200, n: 18, life: 0.5 }); if (view.extra) view.extra.pulse = 1; },
-  bhXGrabFx(F, view) { const c = bhCoreOf(F, view); Effects.spawn('ring', { p: c, r0: 300, r1: 10, w: 6, color: BH_GOLD_RGB, life: 0.3 }); },
-  // plus
-  bhSlideDust(F) { bhDust(F.x, 4, 180); Decals.skid(F.x, 50, F.face); },
-  bhDriftFx(F) { Particles.burst(PT.STREAK, F.x, -60, 6, { dir: F.face > 0 ? 180 : 0, spread: 20, speed: 480, size: 2, life: 0.22, drag: 1, alpha: 0.7, rgb: [255, 210, 122] }); },
-  bhSpagFx(F, view) { const p = bhHandOf(view); Effects.spawn('bhInfall', { p, r: 110, n: 12, life: 0.3 }); Effects.spawn('ring', { p, r0: 10, r1: 70, w: 3, color: BH_EMBER_RGB, life: 0.16 }); },
-  bhHookArc(F, view) { Effects.spawn('slash', { p: view.S.sh ? view.S.sh.slice() : bhHandOf(view), r: 92, face: F.face, a0: -60, a1: 120, color: BH_EMBER_RGB, life: 0.14 }); },
-  bhSinkFx(F, view) { const p = bhHandOf(view); bhSink(p[0], p[1], 0.8); },
-  bhReleaseFx(F, view) { const p = bhHandOf(view); Effects.spawn('ring', { p, r0: 10, r1: 110, w: 4, color: BH_GOLD_RGB, life: 0.2 }); },
-});
-
-// ---------- eventos da mecânica ----------
+// ---------- os eventos das rodas ----------
 Object.assign(FXP.events, {
-  bhGain(e, G) {
-    const F = G.M.fighters[e.slot], v = G.views[e.slot];
-    if (v && v.extra) v.extra.pulse = Math.min(1, v.extra.pulse + 0.4);
-    if (e.why === 'accrete') return;
-    const c = bhCoreOf(F, v);
-    Effects.spawn('ring', { p: c, r0: 50, r1: 4, w: 2, color: BH_GOLD_RGB, life: 0.18, alpha: 0.7 });
-    if (Math.floor(e.mass / 25) > Math.floor((e.mass - e.n) / 25)) Effects.spawn('bhTag', { p: [F.x, F.y - 240], text: `MASSA ${Math.floor(e.mass)}`, size: 22, life: 0.7 });
+  // acordou: o estalo da pálpebra, um aro de luz no plano dela, e a nota do coro (uma por roda)
+  bhWake(e, G) {
+    const F = G.M.fighters[e.slot]; Sound.sfx('bhLid', 0.9, { pitch: 1.2 - e.i * 0.16 }); Sound.sfx('bhVoice', 0.5 + e.n * 0.12, { pitch: [1, 0.75, 0.5][e.i] });
+    const w = F.bhW && F.bhW[e.i]; bhRing3(F.x, w ? F.y - BH_CY : F.y - 124, { r: BH_R[e.i], grow: 0.25, life: 0.34, i: e.i, th: e.deg * F.face });
   },
-  bhSpend(e, G) {
-    const F = G.M.fighters[e.slot], v = G.views[e.slot];
-    if (!e.n) return;
-    const c = bhCoreOf(F, v);
-    Effects.spawn('ring', { p: c, r0: 6, r1: 40 + e.n * 2, w: 3, color: BH_EMBER_RGB, life: 0.22 });
-    if (v && v.extra) v.extra.pulse = 1;
-  },
-  bhHorizonIn(e, G) {
-    const F = G.M.fighters[e.slot];
-    Effects.spawn('bhGroundRing', { x: F.x, r0: (e.r || 160) * 1.15, r1: e.r || 160, w: 6, inward: true, life: 0.3 });
-    Sound.sfx('bhHorizonIn', 0.5);
-  },
-  bhHorizonOut(e, G) { Sound.sfx('bhHorizonOut', 0.35); void G; },
-  // bloqueou dentro do Horizonte: o pé do oponente é segurado no chão
-  bhHold(e, G) { Effects.spawn('bhGroundRing', { x: e.px, r0: 50, r1: 6, w: 4, inward: true, life: 0.22 }); void G; },
-  bhDry(e, G) {
-    const F = G.M.fighters[e.slot];
-    Effects.spawn('bhTag', { p: [F.x, F.y - 230], text: 'SEM MASSA', color: '#ffb36a', size: 26, life: 0.9 });
-    Effects.spawn('ring', { p: bhCoreOf(F, G.views[e.slot]), r0: 8, r1: 30, w: 2, color: BH_RIM_RGB, life: 0.2, alpha: 0.5 });
-    Sound.sfx('bhDry', 0.6);
-  },
-  bhSpagMiss(e) { Effects.spawn('bhInfall', { p: [e.px, -110], r: 60, n: 6, life: 0.25 }); },
-  bhTideOn(e, G) {
-    Effects.spawn('bhTag', { p: [e.px, e.py - 150], text: 'ESPAGUETIFICADO', color: '#ffd27a', size: 28, life: 0.9 });
-    if (bhK4()) Kairos.wave(e.px, e.py, { amp: -18, r: 240, life: 0.35 });
-    void G;
-  },
-  bhJetLand(e) { bhDust(e.px, 6, 300); Effects.spawn('bhGroundRing', { x: e.px, r1: 90, w: 5, gold: true, life: 0.3 }); Decals.scorch(e.px, 40, '40,20,10', 0.4); },
-  bhHawkBurst(e) {
-    const s = 0.8 + Math.min(1, (e.spent || 0) / 80);
-    bhEmbers(e.px, e.py, Math.round(14 * s), 700);
-    if (bhK4()) { Kairos.wave(e.px, e.py, { amp: 20 * s, r: 380, life: 0.35 }); Kairos.light(e.px, e.py, [255, 233, 196], 420, 0.35, 0.9); }
-    Camera.shake(8 * s, 0.26);
-    if (e.spent >= 40) Effects.spawn('bhTag', { p: [e.px, e.py - 150], text: `−${Math.round(e.spent)} MASSA`, color: '#ffe9c4', size: 24, life: 0.8 });
-  },
+  // as três: o acorde e o nome
+  bhReady(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('bhChord', 0.8); bhTag(F.x, F.y - 262, 'CORO', '#ffd98a', 27); Effects.spawn('ring', { follow: () => [F.x, F.y - 124], r0: 180, r1: 60, w: 5, color: BH_FX_GOLD, life: 0.3 }); },
+  bhTilt(e) { Sound.sfx('bhGrind', 0.45, { pitch: 1.25 - e.i * 0.2 }); },
+  bhSleep(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('bhDoze', e.why === 'time' ? 0.3 : 0.55, { pitch: 1.1 - e.i * 0.15 }); if (e.why === 'hurt') { bhTag(F.x, F.y - 236, 'A RODA DORMIU', '#cfc1a8', 18); bhShards(F.x, F.y - 124, 5, -F.face, 300); } },
+  // a roda bateu no chão
+  bhThud(e) { Sound.sfx('bhToll', 0.8, { pitch: 1.1 - e.i * 0.18 }); bhDustAt(e.px, 9); Effects.spawn('bhCrackle', { p: [e.px, -4], n: 5, r: 80, w: 6, rot: -Math.PI / 2, spread: 2.6 }); Camera.shake(6, 0.2); },
+  bhCutAt(e) { Effects.spawn('ring', { p: [e.px, e.py], r0: 6, r1: 54, w: 3, color: BH_FX_GOLD, life: 0.18 }); },
+  // a assinatura: puxou o rival para dentro do aro
+  bhSig(e, G) { const D = G.M.fighters[e.target]; Sound.sfx('bhChord', 0.5, { pitch: 1.3 }); bhTag(D.x, D.y - 236, 'PUXADO PARA A RODA', '#ffb87a', 20); Effects.spawn('bhEye', { p: [e.px, e.py], r: 44, life: 0.42 }); },
+  bhBloom(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('bhShell', 1); bhPlume(F.x, F.y - 110, 10, -90, 700, 340, 30); Camera.shake(6, 0.18); },
+  bhAte(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('bhGulp', 1); Effects.spawn('bhWell', { p: [e.px, e.py], r0: 70, r1: 6, life: 0.26, layer: 'front' }); bhTag(F.x, F.y - 236, 'ENGOLIU', '#ffb87a', 20); },
+  bhChoir(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('bhChoirGo', 1); if (typeof Music !== 'undefined') Music.duck(0.5, 0.5); if (bhK4()) Kairos.bloom(0.3, 0.3); Camera.shake(7, 0.2); void F; },
+  bhWaveGo(e, G) { const F = G.M.fighters[e.slot]; Sound.sfx('bhToll', 0.9, { pitch: 0.8 }); bhDustAt(F.x, 12); bhDustAt(F.x, 6, 1); bhDustAt(F.x, 6, -1); Effects.spawn('ring', { p: [F.x, -4], r0: 20, r1: 260, w: 7, squash: 0.16, color: BH_FX_GOLD, life: 0.34 }); },
 });

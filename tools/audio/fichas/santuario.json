@@ -1,0 +1,45 @@
+{
+  "id": "santuario",
+  "nome": "Santuário Arcano",
+  "music": {
+    "caption": "instrumental fighting game stage theme, baroque arcane theme, pipe organ, harpsichord and string ensemble, D harmonic minor, gothic mystical hall, dramatic and ornate, clean mix, loopable, no vocals",
+    "bpm": 120,
+    "keyscale": "D minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "salao",
+      "prompt": "large empty gothic stone hall, soft candle flames, faint magical hum and reverb, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.45
+    }
+  ],
+  "events": [
+    {
+      "name": "pagina",
+      "prompt": "old book pages flipping quickly, no music",
+      "seconds": 3,
+      "every": [
+        12,
+        26
+      ],
+      "gain": 0.35
+    },
+    {
+      "name": "cristal",
+      "prompt": "magical crystal chime shimmer with reverb, no music",
+      "seconds": 5,
+      "every": [
+        14,
+        28
+      ],
+      "gain": 0.4
+    }
+  ]
+}

@@ -23,10 +23,11 @@ const Display = {
     const cssW = Math.max(1, innerWidth), cssH = Math.max(1, innerHeight);
     this.cssW = cssW; this.cssH = cssH;
     this.dpr = Math.min(devicePixelRatio || 1, 2);
-    let k = this.dpr * this.quality;
-    const px = cssW * cssH * k * k;
-    if (px > this.maxPixels) k *= Math.sqrt(this.maxPixels / px);
+    // primeiro o teto de pixels, depois a qualidade: na ordem inversa, numa tela Retina baixar a qualidade não mudaria nada
+    const full = cssW * cssH * this.dpr * this.dpr;
+    const k = this.dpr * Math.min(1, Math.sqrt(this.maxPixels / full)) * this.quality;
     const W = Math.round(cssW * k), H = Math.round(cssH * k);
+    const was = { w: this.view.w, h: this.view.h, W: this.W, H: this.H };
     if (W !== this.canvas.width || H !== this.canvas.height) {
       this.canvas.width = W; this.canvas.height = H;
     }
@@ -40,13 +41,19 @@ const Display = {
       this.view = { x: 0, y: 0, w: W, h: H };
       this.pad = { x: 0, y: H, w: W, h: 0 };
     }
-    if (typeof onDisplayResize === 'function') onDisplayResize();
+    if (typeof onDisplayResize === 'function') onDisplayResize(was);
   },
 
-  // ajuste de qualidade conforme o tempo de quadro (mantém 60 FPS)
-  adapt(avgMs) {
-    if (avgMs > 18.5 && this.quality > 0.55) { this.quality = Math.max(0.55, this.quality - 0.1); this.resize(); return true; }
-    if (avgMs < 12 && this.quality < 1) { this.quality = Math.min(1, this.quality + 0.05); this.resize(); return true; }
-    return false;
+  // numa tela Retina com placa folgada (ver Kairos.copyCost): metade a mais de pixels. O Ritmo baixa onde não couber
+  sharpen() {
+    this.maxPixels = 3600000;
+    this.resize();
+  },
+
+  // nova resolução pedida pelo Ritmo (src/engine/ritmo.js), sem mexer no enquadramento
+  setQuality(q) {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.resize();
   },
 };

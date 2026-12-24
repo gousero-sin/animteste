@@ -1,0 +1,45 @@
+{
+  "id": "beco",
+  "nome": "Beco do Pacto",
+  "music": {
+    "caption": "instrumental fighting game stage theme, dark Victorian gothic theme, pizzicato strings, harpsichord, low cello ostinato, tense percussion, foggy London alley at night, sinister, clean mix, loopable, no vocals",
+    "bpm": 128,
+    "keyscale": "G minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "chuvafina",
+      "prompt": "light drizzle on cobblestone street at night, water dripping from gutters, distant horse carriage, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.5
+    }
+  ],
+  "events": [
+    {
+      "name": "lampiao",
+      "prompt": "creaking metal gas lamp swinging on its hinge, no music",
+      "seconds": 4,
+      "every": [
+        12,
+        24
+      ],
+      "gain": 0.4
+    },
+    {
+      "name": "sino",
+      "prompt": "distant church bell tolling once in fog, no music",
+      "seconds": 8,
+      "every": [
+        22,
+        40
+      ],
+      "gain": 0.45
+    }
+  ]
+}

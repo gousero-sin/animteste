@@ -65,7 +65,7 @@ test('identidade: motor 4.5, 49 golpes com nome, frases, peças físicas e perfi
 });
 
 test('corpo e caixa iguais aos de antes (rival padrão de testes alheios): hurtStand, escala, peso, gravidade, queda e vida', () => {
-  const antes = read('out/porte45/storm/antes/src/fighters/storm.js');
+  const antes = read('tests/fixtures/storm-antes.js');
   const m = /ready: (\{[^}]*\})/.exec(antes);
   const velho = new Function(`return ${m[1]}`)();
   const novo = C.lib.ready;

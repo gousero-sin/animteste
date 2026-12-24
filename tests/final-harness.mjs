@@ -34,6 +34,19 @@ export function porteFiles(id) {
 
 export function loadPorte(id, extra = '') { return loadFiles(porteFiles(id), `porte-${id || 'base'}`, extra); }
 
+// Variantes feiticeiras dos monges (docs/plano-monges-feiticeiros.md, 5/12/2026): mesma ideia, para os quatro em obra.
+// uso: import { loadMago } from './final-harness.mjs'; const S = loadMago('vendaval');
+// Oponente dos testes em obra: tide, koi ou kane.
+export const MAGO_IDS = ['vendaval', 'monolito', 'geleira', 'cerracao'];
+
+export function magoFiles(id) {
+  const others = MAGO_IDS.filter(x => x !== id);
+  const alien = new RegExp(`^src/(fighters|moves)/(${others.join('|')})(-[a-z]+)?\\.js$`);
+  return simFiles().filter(f => !alien.test(f));
+}
+
+export function loadMago(id, extra = '') { return loadFiles(magoFiles(id), `mago-${id || 'base'}`, extra); }
+
 export function loadFinal(id, extra = '') { return loadFiles(finalFiles(id), `final-${id || 'base'}`, extra); }
 
 function loadFiles(files, tag, extra) {

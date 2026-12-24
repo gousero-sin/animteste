@@ -1,469 +1,357 @@
-// The Ocean Dawn — Tiamara, a Voz do Leviatã: desenho do corpo, do cajado-chocalho, do colar, do Leviatã e a HUD.
-// Pequena e magra, quase preta como o elenco, vestida de mar: túnica longa de ESCAMAS verde-mar (fileiras de meias-luas
-// claras) que desce até o tornozelo em duas abas, com a barra clara que serve de contorno no fundo escuro; mangas largas
-// que pendem; faixa de corda na cintura com uma concha; gola de osso. Na cabeça, o coque alto preso com duas ESPINHAS DE
-// PEIXE e a mecha que balança; olhos calmos, que acendem verde-água quando ela chama. No peito, o COLAR DE DENTES. O
-// CAJADO é madeira de praia, torta e clara, com fios enrolados e uma cabeça de peixe entalhada na ponta, de onde pendem as
-// SETE CONCHAS do chocalho.
-// O LEVIATÃ (desenhado pelos efeitos do palco, fx/levi.js, com as funções daqui): fora d'água, um corpo grosso de água
-// verde-espuma com escamas de luz, crista de espinhos, barriga clara e a cabeça de olhos acesos que abre a boca; embaixo
-// do chão, a SOMBRA, a ESTEIRA e a BARBATANA, que os dois jogadores sempre veem. No espelho, a serpente do jogador 2 é
-// rosa-coral.
-// HUD: a régua do palco, com ela, o rival e a serpente (com a seta do sentido e o tamanho da seta pela velocidade).
+// Tiamara: desenho do corpo. Mulher larga e imponente, pele verde-água de quem mora no fundo: rosto maduro, bonito e severo,
+// olho dourado de pupila em fenda, delineado longo, boca cheia cor de vinho, guelras no pescoço e a tatuagem de maré que
+// desce do olho e volta nas coxas e nos braços. Coroa de cracas, cabelo de algas pesado e molhado, vestido de escamas aberto
+// dos lados com cauda de barbatana (panos de draw-levi-rig.js), ombreira de concha, mãos nuas com garras de coral.
+// Ordem: cauda e cabelo de trás (drawBack) → braço de trás, pernas, pano, corpete, cabeça (drawBody) → braço da frente e a
+// mecha do ombro (drawFront). A hidra 3D é outra camada (src/fx/levi-extra.js); sem WebGL ela sai em traço daqui.
 'use strict';
 
-const LVT_INK = '#0d2b2d', LVT_TEAL = '#1f5a5a', LVT_TEAL_D = '#123d3f', LVT_SCALE = '#7fd1c1', LVT_SCALE_HI = '#c8f2e8';
-const LVT_BONE = '#efe6d2', LVT_BONE_SH = '#b9ad92', LVT_WOOD = '#b79a6a', LVT_WOOD_D = '#6d5534', LVT_HAIR = '#0b1a1b';
-const LVT_GLOW_RGB = '190,240,230', LVT_EYE = '#fff2a8';
+const LVT_C = LVT_DEF.look.lvt;
 
-function lvtFill(ctx, pts, fill, edge, w = 1.5) {
+function lvtShape(ctx, pts, fill, edge, w = 2) {
   poly(ctx, pts); ctx.closePath();
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = w; ctx.stroke(); }
+  if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.stroke(); }
 }
-function lvtSide(a, b, w) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L * w, dx / L * w]; }
-function lvtGlow(ctx, p, r, a, rgb = LVT_GLOW_RGB) {
-  if (a < 0.02) return;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(p[0], p[1], r * 0.2, p[0], p[1], r);
-  g.addColorStop(0, `rgba(${rgb},${0.55 * a})`); g.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g; circle(ctx, p[0], p[1], r); ctx.fill();
+function lvtSoftPath(ctx, pts) {
+  const n = pts.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s = m(pts[n - 1], pts[0]);
+  ctx.beginPath(); ctx.moveTo(s[0], s[1]);
+  for (let i = 0; i < n; i++) { const q = m(pts[i], pts[(i + 1) % n]); ctx.quadraticCurveTo(pts[i][0], pts[i][1], q[0], q[1]); }
+  ctx.closePath();
+}
+function lvtSoft(ctx, pts, fill, edge, w = 2) {
+  lvtSoftPath(ctx, pts);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.stroke(); }
+}
+function lvtLine(ctx, pts, color, w) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; poly(ctx, pts); ctx.stroke(); }
+const lvtMix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+function lvtBand(pts, ws) {
+  const n = pts.length, L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, w = ws[i] / 2;
+    L.push([pts[i][0] - dy / d * w, pts[i][1] + dx / d * w]); R.push([pts[i][0] + dy / d * w, pts[i][1] - dx / d * w]);
+  }
+  return { L, R, out: L.concat(R.slice().reverse()) };
+}
+// curva por pontos, com larguras interpoladas: membro com carne
+function lvtLimb(pts, ws, k = 5) {
+  const P = [], W = [], n = pts.length;
+  for (let i = 0; i + 1 < n; i++) for (let j = 0; j < k; j++) {
+    const u = j / k, a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n - 1, i + 2)], q = v => 0.5 * (2 * b[v] + (c[v] - a[v]) * u + (2 * a[v] - 5 * b[v] + 4 * c[v] - d[v]) * u * u + (3 * b[v] - a[v] - 3 * c[v] + d[v]) * u * u * u);
+    P.push([q(0), q(1)]); W.push(ws[i] + (ws[i + 1] - ws[i]) * (u * u * (3 - 2 * u)));
+  }
+  P.push(pts[n - 1]); W.push(ws[n - 1]);
+  return Object.assign(lvtBand(P, W), { P, W });
+}
+// escamas dentro de um recorte: fileiras de meias-luas ao longo de dois lados (at(u, v))
+function lvtScales(ctx, at, nu, nv, size, back) {
+  for (let i = nu - 1; i >= 0; i--) for (let j = 0; j <= nv; j++) {
+    const p = at((i + 0.5) / nu, (j + (i % 2 ? 0.5 : 0)) / nv), q = at((i + 1.4) / nu, (j + (i % 2 ? 0.5 : 0)) / nv), a = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    ctx.beginPath(); ctx.arc(p[0], p[1], size, a - 1.5, a + 1.5);
+    ctx.fillStyle = back ? LVT_C.scaleDeep : (i * 3 + j * 5) % 7 === 0 ? LVT_C.scaleHi : (i + j) % 3 ? LVT_C.scale : '#19707A'; ctx.fill();
+    ctx.strokeStyle = back ? '#05161c' : LVT_C.scaleDeep; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+
+// ---------- cabelo ----------
+function lvtDrawLock(ctx, P, w, tone) {
+  if (!P) return;
+  const pts = P.map(p => [p[0], p[1]]), ws = pts.map((_, i) => { const u = i / (pts.length - 1); return w * (0.72 + 0.5 * Math.sin(Math.min(1, u * 1.5) * Math.PI * 0.72)) * (1 - 0.86 * u * u * u) * (1 + 0.1 * Math.sin(u * 9)); });
+  const b = lvtLimb(pts, ws, 4);
+  lvtShape(ctx, b.out, [LVT_C.hairDeep, LVT_C.hair, '#1F4D42'][tone], LVT_C.ink, 2.6);
+  // brilho de alga molhada, comprido, e um veio escuro
+  const n = b.P.length, side = (k, a, c) => { const o = []; for (let i = a; i < c; i++) o.push(lvtMix(b.L[i], b.R[i], k)); return o; };
+  lvtLine(ctx, side(0.72, 2, Math.floor(n * 0.86)), LVT_C.hairDeep, w * 0.16);
+  if (tone) lvtLine(ctx, side(0.26, 3, Math.floor(n * 0.6)), LVT_C.hairHi, w * 0.17);
+}
+
+// ---------- vestido ----------
+function lvtDrawTail(ctx, ex) {
+  const T = ex.tail, R = T.R - 1, C = T.C - 1, hem = catmullPts(T.row(R), 4), out = catmullPts(T.col(0), 3).reverse().concat(T.row(0).slice(1, -1), catmullPts(T.col(C), 3), hem.slice().reverse().slice(1, -1));
+  // a barbatana: raios que passam da barra, com membrana entre eles
+  const tip = [];
+  for (let i = 0; i <= 8; i++) {
+    const u = i / 8, a = lvtMix(T.at(R, Math.floor(u * C * 0.999)), T.at(R, Math.min(C, Math.floor(u * C * 0.999) + 1)), u * C - Math.floor(u * C * 0.999)), b = lvtMix(T.at(R - 1, Math.floor(u * C * 0.999)), T.at(R - 1, Math.min(C, Math.floor(u * C * 0.999) + 1)), u * C - Math.floor(u * C * 0.999));
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, l = i % 2 ? 11 : 27 - Math.abs(u - 0.4) * 14;
+    tip.push([a[0] + (a[0] - b[0]) / d * l, Math.min(a[1] + (a[1] - b[1]) / d * l, pisoY(ex.F)), a, b]);
+  }
+  const fin = tip.map(p => [p[0], p[1]]);
+  lvtShape(ctx, hem.concat(fin.slice().reverse()), LVT_C.fin, LVT_C.ink, 2.6);
+  lvtShape(ctx, out, LVT_C.scale, null);
+  ctx.save(); poly(ctx, out); ctx.closePath(); ctx.clip();
+  lvtScales(ctx, (u, v) => { const r = u * R, i = Math.min(R - 1, Math.floor(r)), c = clamp(v, 0, 1) * C, j = Math.min(C - 1, Math.floor(c)); return lvtMix(lvtMix(T.at(i, j), T.at(i, j + 1), c - j), lvtMix(T.at(i + 1, j), T.at(i + 1, j + 1), c - j), r - i); }, 11, 5, 8.4, false);
+  // o degradê para o coral na ponta e a sombra debaixo do quadril
+  lvtShape(ctx, T.row(R - 1).concat(T.row(R).slice().reverse()), 'rgba(228,87,61,0.5)', null);
+  lvtShape(ctx, T.col(C).concat(T.col(C - 1).map((p, r) => lvtMix(p, T.at(r, C), 0.2)).reverse()), 'rgba(4,18,26,0.45)', null);
   ctx.restore();
+  for (let i = 0; i < tip.length; i += 2) { const q = tip[i]; lvtLine(ctx, [lvtMix(q[3], q[2], 0.2), [q[0], q[1]]], LVT_C.finDeep, 2.4); lvtLine(ctx, [q[2], lvtMix(q[2], q, 0.8)], LVT_C.finHi, 1.2); }
+  lvtLine(ctx, catmullPts(T.col(0), 3), LVT_C.ink, 5); lvtLine(ctx, catmullPts(T.col(0), 3), LVT_C.trim, 2.4);
+  lvtLine(ctx, catmullPts(T.col(C), 3), LVT_C.ink, 2.4);
 }
-// referencial do corpo: u (do quadril ao pescoço), n (para a frente do rosto), f = lado, fa = quanto está de lado
-function lvtFrame(S) {
-  const f = Math.sign(S.face) || 1, fa = Math.max(0.5, Math.abs(S.face));
-  let ux = S.neck[0] - S.hip[0], uy = S.neck[1] - S.hip[1];
-  const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d;
-  return { f, fa, ux, uy, nx: -uy * f, ny: ux * f, d };
+function lvtDrawFront(ctx, ex) {
+  const T = ex.front, R = T.R - 1, C = T.C - 1, hem = catmullPts(T.row(R), 4), out = catmullPts(T.col(0), 3).concat(hem.slice(1, -1), catmullPts(T.col(C), 3).reverse());
+  // franja de corais na barra
+  for (let i = 0; i <= 5; i++) { const p = hem[Math.round(i / 5 * (hem.length - 1))], q = T.at(R - 1, Math.min(C, Math.round(i / 5 * C))), d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; const e = [p[0] + (p[0] - q[0]) / d * 10, Math.min(p[1] + (p[1] - q[1]) / d * 10, pisoY(ex.F))]; lvtLine(ctx, [p, e], LVT_C.ink, 6.4); lvtLine(ctx, [p, e], i % 2 ? LVT_C.coralHi : LVT_C.coral, 3.4); }
+  lvtShape(ctx, out, LVT_C.scale, null);
+  ctx.save(); poly(ctx, out); ctx.closePath(); ctx.clip();
+  lvtScales(ctx, (u, v) => { const r = u * R, i = Math.min(R - 1, Math.floor(r)), c = clamp(v, 0, 1) * C, j = Math.min(C - 1, Math.floor(c)); return lvtMix(lvtMix(T.at(i, j), T.at(i, j + 1), c - j), lvtMix(T.at(i + 1, j), T.at(i + 1, j + 1), c - j), r - i); }, 9, 4, 7, false);
+  lvtShape(ctx, T.col(0).concat(T.col(1).map((p, r) => lvtMix(p, T.at(r, 0), 0.4)).reverse()), 'rgba(4,18,26,0.4)', null);
+  ctx.restore();
+  lvtLine(ctx, out.concat([out[0]]), LVT_C.ink, 2.4);
+  for (const c of [0, C]) { const l = catmullPts(T.col(c), 3); lvtLine(ctx, l, LVT_C.ink, 5); lvtLine(ctx, l, LVT_C.trim, 2.4); }
 }
-// fileiras de escamas (meias-luas) num painel de a até b, largura w: o desenho que faz a túnica ler como pele de peixe
-function lvtScales(ctx, a, b, w, rows, color, s, alpha = 1) {
-  const n = lvtSide(a, b, 1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
-  const r = 4.2 * s, cols = Math.max(2, Math.round(w * 2 / (r * 2.2)));
-  ctx.save(); ctx.globalAlpha *= alpha; ctx.strokeStyle = color; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
-  for (let j = 1; j <= rows; j++) {
-    const v = j / (rows + 1), cx = lerp(a[0], b[0], v), cy = lerp(a[1], b[1], v), off = j % 2 ? 0.5 : 0, ww = w * (0.85 + v * 0.3);
-    for (let i = 0; i < cols; i++) {
-      const k = ((i + off) / (cols - 0.5)) * 2 - 1;
-      if (Math.abs(k) > 0.95) continue;
-      const px = cx + n[0] * k * ww, py = cy + n[1] * k * ww, ang = Math.atan2(uy, ux);
-      ctx.beginPath(); ctx.arc(px, py, r, ang - Math.PI * 0.5, ang + Math.PI * 0.5); ctx.stroke();
+
+// ---------- pernas ----------
+function lvtDrawLeg(ctx, S, knee, foot, back) {
+  const f = Math.sign(S.face) || 1, dx = foot[0] - knee[0], dy = foot[1] - knee[1], L = Math.hypot(dx, dy) || 1, ank = [foot[0] - dx / L * 5, foot[1] - dy / L * 5];
+  const out = [-(dy / L) * f * 2.4, (dx / L) * f * 2.4], calf = lvtMix(knee, ank, 0.38);
+  const b = lvtLimb([S.hip, lvtMix(S.hip, knee, 0.5), knee, [calf[0] - out[0] * -1, calf[1] - out[1] * -1], ank], [26, 24, 15.5, 16.5, 8.6]);
+  lvtShape(ctx, b.out, back ? LVT_C.skinDeep : LVT_C.skin, LVT_C.ink, 2.6);
+  ctx.save(); poly(ctx, b.out); ctx.closePath(); ctx.clip();
+  const n = b.P.length, near = f > 0 ? b.L : b.R, far = f > 0 ? b.R : b.L;
+  void far;
+  // sombra na parte de trás do membro, luz na frente
+  lvtLine(ctx, near, back ? 'rgba(6,28,34,0.35)' : 'rgba(40,96,96,0.55)', 9);
+  if (!back) {
+    lvtLine(ctx, b.P.slice(2, 8).map((p, i) => lvtMix(p, (f > 0 ? b.R : b.L)[i + 2], 0.5)), LVT_C.skinHi, 3.2);
+    // a tatuagem de maré: três ondas que sobem pela coxa e uma na panturrilha
+    for (const i of [4, 6, 8, 13]) if (i + 1 < n) {
+      const a = b.L[i], c = b.R[i], q = b.P[i + 1], w = [];
+      for (let k = 0; k <= 8; k++) { const u = k / 8, p = lvtMix(a, c, u), s = Math.sin(u * TAU * 1.5) * 2.4; w.push([p[0] + (q[0] - b.P[i][0]) * s * 0.3, p[1] + (q[1] - b.P[i][1]) * s * 0.3]); }
+      lvtLine(ctx, w, LVT_C.tattoo, 2.6);
     }
   }
   ctx.restore();
+  // tornozeleira de ouro velho e o pé descalço, com nadadeira no calcanhar e unhas de coral
+  const g = lvtBand([lvtMix(ank, knee, 0.16), lvtMix(ank, knee, 0.06)], [12, 11]);
+  const ang = Math.atan2(foot[1] - knee[1], foot[0] - knee[0]) - Math.PI / 2, tilt = clamp(ang * f, -1.9, 1.9) * f * (Math.abs(ang) < 0.7 && foot[1] > (S.gy === undefined ? 1e9 : S.gy) ? 0 : 0.55);
+  ctx.save(); ctx.translate(foot[0], foot[1]); ctx.rotate(tilt); ctx.scale(f, 1);
+  const col = back ? LVT_C.skinDeep : LVT_C.skin;
+  lvtShape(ctx, [[-5, -9], [-19, -15], [-15, -6], [-18, 0], [-6, 1]], back ? LVT_C.finDeep : LVT_C.fin, LVT_C.ink, 2);
+  lvtSoft(ctx, [[-7, -10], [-9, 1], [-6, 4.4], [6, 3], [16, 4.6], [24, 3.6], [24, -1], [14, -5], [5, -12]], col, LVT_C.ink, 2.4);
+  for (const x of [15, 18.6, 22]) lvtLine(ctx, [[x, 1], [x + 2.4, 3.6]], LVT_C.ink, 1.3);
+  lvtShape(ctx, [[22, -0.6], [29, 3.4], [22.6, 4.2]], LVT_C.coral, LVT_C.ink, 1.4);
+  ctx.restore();
+  lvtShape(ctx, g.out, back ? LVT_C.trimDeep : LVT_C.gold, LVT_C.ink, 1.8);
 }
 
-// ---------- a túnica ----------
-// as pernas da túnica: um painel largo por perna, do quadril ao tornozelo, abrindo na barra; e o pano do meio entre elas
-function lvtSkirt(ctx, S, sea, s) {
-  const R = S.R, hip = S.hip, F = lvtFrame(S), top = [hip[0] + F.ux * 6 * s, hip[1] + F.uy * 6 * s];
-  const bottoms = [];
-  for (const [k, f, back] of [['kB', 'fB', true], ['kF', 'fF', false]]) {
-    const knee = S[k], foot = S[f], bot = [lerp(knee[0], foot[0], 0.86), lerp(knee[1], foot[1], 0.86)];
-    const n1 = lvtSide(hip, knee, R.tw * 0.66), n2 = lvtSide(knee, bot, R.lw * 1.7), n3 = lvtSide(knee, bot, R.lw * 2.5);
-    const pts = [[top[0] + n1[0], top[1] + n1[1]], [knee[0] + n2[0], knee[1] + n2[1]], [bot[0] + n3[0], bot[1] + n3[1]],
-      [bot[0] - n3[0], bot[1] - n3[1]], [knee[0] - n2[0], knee[1] - n2[1]], [top[0] - n1[0], top[1] - n1[1]]];
-    bottoms.push({ bot, n3, pts, back });
-    lvtFill(ctx, pts, back ? sea.deep : sea.base, null);
-    lvtScales(ctx, top, bot, R.lw * 1.6, 5, back ? 'rgba(127,209,193,0.4)' : 'rgba(127,209,193,0.7)', s);
-    // a barra: faixa clara de escamas grandes (o contorno no fundo escuro)
-    ctx.strokeStyle = back ? '#4f9e92' : LVT_SCALE; ctx.lineWidth = 2.6 * s; ctx.lineCap = 'round';
-    poly(ctx, [[bot[0] + n3[0], bot[1] + n3[1]], [bot[0] - n3[0], bot[1] - n3[1]]]); ctx.stroke();
-    ctx.strokeStyle = sea.line; ctx.lineWidth = 1.2; poly(ctx, pts); ctx.closePath(); ctx.stroke();
-  }
-  // o pano do meio: com os dois pés no chão, a túnica fecha entre as pernas e cai reta (as dobras verticais)
-  const [b0, b1] = bottoms;
-  if (S.fF[1] > -24 && S.fB[1] > -24) {
-    const pts = [top, [b0.bot[0], b0.bot[1]], [b1.bot[0], b1.bot[1]]];
-    lvtFill(ctx, pts, sea.base, null);
-    ctx.strokeStyle = 'rgba(5,24,26,0.35)'; ctx.lineWidth = 1.2;
-    for (const u of [0.35, 0.65]) { poly(ctx, [top, [lerp(b0.bot[0], b1.bot[0], u), lerp(b0.bot[1], b1.bot[1], u)]]); ctx.stroke(); }
-    ctx.strokeStyle = LVT_SCALE; ctx.lineWidth = 2.6 * s; poly(ctx, [b0.bot, b1.bot]); ctx.stroke();
-  }
-}
-// o tronco: túnica de escamas com a gola de osso em V e a faixa de corda com a concha
-function lvtTorso(ctx, S, sea, s) {
-  const R = S.R, F = lvtFrame(S), T = F.d, tw = R.tw;
-  const at = (a, b) => [S.hip[0] + F.ux * a + F.nx * b * F.fa, S.hip[1] + F.uy * a + F.ny * b * F.fa];
-  const body = [at(T * 0.96, -tw * 0.5), at(T * 0.72, -tw * 0.66), at(T * 0.2, -tw * 0.6), at(-4 * s, -tw * 0.72), at(-4 * s, tw * 0.72), at(T * 0.2, tw * 0.6), at(T * 0.72, tw * 0.66), at(T * 0.98, tw * 0.42)];
-  lvtFill(ctx, body, sea.base, sea.line, 1.4);
-  lvtScales(ctx, at(T * 0.8, 0), at(2, 0), tw * 0.55, 4, 'rgba(127,209,193,0.75)', s);
-  // a gola de osso: V de contas claras
-  ctx.strokeStyle = LVT_BONE; ctx.lineWidth = 3 * s; ctx.lineCap = 'round';
-  poly(ctx, [at(T * 0.97, -tw * 0.45), at(T * 0.7, tw * 0.08), at(T * 0.98, tw * 0.4)]); ctx.stroke();
-  ctx.strokeStyle = LVT_BONE_SH; ctx.lineWidth = 1; poly(ctx, [at(T * 0.93, -tw * 0.42), at(T * 0.7, tw * 0.02)]); ctx.stroke();
-  // a faixa: duas voltas de corda clara na cintura, o nó na frente e uma concha pendurada
-  const w0 = at(T * 0.18, -tw * 0.7), w1 = at(T * 0.18, tw * 0.7), w2 = at(T * 0.1, -tw * 0.7), w3 = at(T * 0.1, tw * 0.7);
-  ctx.strokeStyle = '#d8c9a4'; ctx.lineWidth = 2.6 * s; poly(ctx, [w0, w1]); ctx.stroke(); poly(ctx, [w2, w3]); ctx.stroke();
-  ctx.strokeStyle = '#7c6a48'; ctx.lineWidth = 0.9;
-  for (let i = 1; i < 6; i++) { const u = i / 6, p = [lerp(w0[0], w1[0], u), lerp(w0[1], w1[1], u)]; poly(ctx, [[p[0] - 1.5, p[1] - 1.2], [p[0] + 1.5, p[1] + 1.2]]); ctx.stroke(); }
-  const knot = at(T * 0.14, tw * 0.5);
-  ctx.fillStyle = '#d8c9a4'; circle(ctx, knot[0], knot[1], 2.6 * s); ctx.fill();
-  lvtShell(ctx, [knot[0] + F.ux * -12 * s, knot[1] + F.uy * -12 * s], Math.PI / 2 + Math.atan2(F.uy, F.ux) + Math.PI, 0.8 * s, false);
-}
-// a manga larga: do ombro ao punho, abrindo e caindo no punho, com o forro escuro aparecendo na boca
-function lvtSleeve(ctx, S, e, h, sea, s, back) {
-  const R = S.R, sh = S.sh, el = S[e], hd = S[h];
-  const n0 = lvtSide(sh, el, R.lw * 0.95), n1 = lvtSide(el, hd, R.lw * 1.6), n2 = lvtSide(el, hd, R.lw * 2.3);
-  const mid = [lerp(el[0], hd[0], 0.72), lerp(el[1], hd[1], 0.72)], drop = 16 * s;
-  const pts = [[sh[0] + n0[0], sh[1] + n0[1]], [el[0] + n1[0], el[1] + n1[1]], [mid[0] + n2[0], mid[1] + n2[1] + drop],
-    [mid[0] - n2[0] * 0.6, mid[1] - n2[1] * 0.6 + drop * 0.6], [el[0] - n1[0] * 0.8, el[1] - n1[1] * 0.8], [sh[0] - n0[0], sh[1] - n0[1]]];
-  lvtFill(ctx, pts, back ? sea.deep : sea.base, sea.line, 1.3);
-  lvtScales(ctx, sh, el, R.lw * 0.8, 2, back ? 'rgba(127,209,193,0.35)' : 'rgba(127,209,193,0.65)', s);
-  // a boca da manga: barra clara e o forro
-  ctx.strokeStyle = back ? '#4f9e92' : LVT_SCALE; ctx.lineWidth = 2.4 * s; ctx.lineCap = 'round';
-  poly(ctx, [pts[2], pts[3]]); ctx.stroke();
-  lvtFill(ctx, [pts[2], pts[3], [mid[0], mid[1] + drop * 0.3]], sea.hem, null);
-}
-
-// ---------- a cabeça: o coque com as espinhas de peixe, a mecha, os olhos ----------
-function lvtFishbone(ctx, a, b, s) {
-  ctx.strokeStyle = LVT_BONE; ctx.lineWidth = 1.8 * s; ctx.lineCap = 'round';
-  poly(ctx, [a, b]); ctx.stroke();
-  const n = lvtSide(a, b, 4.5 * s);
-  ctx.lineWidth = 1.1 * s;
-  for (let i = 1; i <= 4; i++) {
-    const u = 0.25 + i * 0.15, p = [lerp(a[0], b[0], u), lerp(a[1], b[1], u)], k = 1 - i * 0.12;
-    poly(ctx, [[p[0] + n[0] * k, p[1] + n[1] * k], p, [p[0] - n[0] * k, p[1] - n[1] * k]]); ctx.stroke();
-  }
-  // a cabeça do peixe na ponta
-  ctx.fillStyle = LVT_BONE; circle(ctx, b[0], b[1], 2.2 * s); ctx.fill();
-}
-function lvtHead(ctx, S, ex, heat, s) {
-  const R = S.R, hr = R.hr, H = S.head, F = lvtFrame(S);
-  const hux = H[0] - S.neck[0], huy = H[1] - S.neck[1], hl = Math.hypot(hux, huy) || 1, ux = hux / hl, uy = huy / hl;
-  const nx = -uy * F.f, ny = ux * F.f;
-  // o cabelo: a calota escura do alto da testa até a nuca (t = 0 é o alto; t > 0 vai para trás)
-  const cap = [];
-  for (let i = 0; i <= 12; i++) { const t = lerp(-0.7, 2.3, i / 12); cap.push([H[0] + hr * 1.07 * (Math.cos(t) * ux - Math.sin(t) * nx), H[1] + hr * 1.07 * (Math.cos(t) * uy - Math.sin(t) * ny)]); }
-  cap.push([H[0] - nx * hr * 0.2, H[1] - ny * hr * 0.2]);
-  lvtFill(ctx, cap, LVT_HAIR, null);
-  ctx.strokeStyle = 'rgba(127,209,193,0.4)'; ctx.lineWidth = 1; poly(ctx, cap.slice(2, 10)); ctx.stroke();
-  // o coque no alto, um pouco para trás
-  const bun = [H[0] + ux * hr * 1.05 - nx * hr * 0.32, H[1] + uy * hr * 1.05 - ny * hr * 0.32];
-  ctx.fillStyle = LVT_HAIR; ctx.beginPath(); ctx.ellipse(bun[0], bun[1], hr * 0.5, hr * 0.38, Math.atan2(ny, nx), 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(127,209,193,0.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(bun[0], bun[1], hr * 0.36, hr * 0.22, Math.atan2(ny, nx), 0.3, 2.6); ctx.stroke();
-  // as duas espinhas de peixe atravessadas no coque
-  lvtFishbone(ctx, [bun[0] - nx * hr * 0.75 - ux * hr * 0.2, bun[1] - ny * hr * 0.75 - uy * hr * 0.2], [bun[0] + nx * hr * 0.7 + ux * hr * 0.45, bun[1] + ny * hr * 0.7 + uy * hr * 0.45], s);
-  lvtFishbone(ctx, [bun[0] - nx * hr * 0.5 + ux * hr * 0.5, bun[1] - ny * hr * 0.5 + uy * hr * 0.5], [bun[0] + nx * hr * 0.55 - ux * hr * 0.15, bun[1] + ny * hr * 0.55 - uy * hr * 0.15], s * 0.85);
-  // os olhos: calmos, meio fechados; acendem verde-água quando ela chama
-  const E = [H[0] + nx * hr * 0.52 - ux * hr * 0.05, H[1] + ny * hr * 0.52 - uy * hr * 0.05];
-  const blink = Math.sin((ex ? ex.t : 0) * 0.05 + 1.3) > 0.985 ? 0.2 : 1;
-  ctx.strokeStyle = heat > 0.3 ? '#ffffff' : '#d9f4ee'; ctx.lineWidth = 2.2 * blink; ctx.lineCap = 'round';
-  poly(ctx, [[E[0] - nx * 4.5 - ux * 0.6, E[1] - ny * 4.5 - uy * 0.6], [E[0] + nx * 4 + ux * 0.8, E[1] + ny * 4 + uy * 0.8]]); ctx.stroke();
-  if (heat > 0.3) lvtGlow(ctx, E, 12 + heat * 8, heat);
-  // as marcas de escama na maçã do rosto
-  ctx.strokeStyle = 'rgba(127,209,193,0.85)'; ctx.lineWidth = 1;
-  for (let i = 0; i < 3; i++) {
-    const c = [E[0] - ux * (6 + i * 4) * s - nx * (2 - i) * s, E[1] - uy * (6 + i * 4) * s - ny * (2 - i) * s];
-    ctx.beginPath(); ctx.arc(c[0], c[1], 2.2 * s, Math.atan2(uy, ux) - 1.4, Math.atan2(uy, ux) + 1.4); ctx.stroke();
-  }
-}
-function lvtLock(ctx, ex, s) {
-  if (!ex || !ex.lock.ready) return;
-  const P = ex.lock.pts;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (let i = 1; i < P.length; i++) { ctx.strokeStyle = LVT_HAIR; ctx.lineWidth = (7 - i * 1.2) * s; poly(ctx, [P[i - 1], P[i]]); ctx.stroke(); }
-  const e = P[P.length - 1];
-  ctx.fillStyle = LVT_SCALE; circle(ctx, e[0], e[1], 2.4 * s); ctx.fill();
+// ---------- corpete ----------
+function lvtDrawTorso(ctx, S, fr) {
+  const T = fr.T, tw = S.R.tw, at = (a, b) => lvtPt(S, fr, a, b);
+  const body = [at(T * 1.06, -tw * 0.3), at(T * 0.98, -tw * 0.76), at(T * 0.72, -tw * 0.84), at(T * 0.34, -tw * 0.56), at(T * 0.06, -tw * 0.84), at(-13, -tw * 0.86), at(-15, tw * 0.5), at(T * 0.04, tw * 0.76), at(T * 0.3, tw * 0.54), at(T * 0.5, tw * 0.86), at(T * 0.7, tw * 1.06), at(T * 0.88, tw * 0.74), at(T * 1.06, tw * 0.26)];
+  lvtSoft(ctx, body, LVT_C.skin, LVT_C.ink, 2.8);
+  ctx.save(); lvtSoftPath(ctx, body); ctx.clip();
+  // decote de pele com a sombra do colo e o corpete de escamas em coração
+  lvtShape(ctx, [at(T * 1.2, -tw * 1.4), at(T * 1.2, -tw * 0.42), at(T * 0.7, -tw * 0.4), at(T * 0.7, -tw * 1.4)], LVT_C.skinDeep, null);
+  const bod = [at(T * 0.86, -tw * 1.2), at(T * 0.74, -tw * 0.3), at(T * 0.7, tw * 0.1), at(T * 0.82, tw * 0.52), at(T * 0.76, tw * 1.3), at(-20, tw * 1.3), at(-20, -tw * 1.3)];
+  lvtShape(ctx, bod, LVT_C.scale, null);
+  ctx.save(); poly(ctx, bod); ctx.closePath(); ctx.clip();
+  lvtScales(ctx, (u, v) => at(T * 0.86 - u * (T * 0.86 + 20), tw * (-1 + 2.1 * v)), 9, 6, 7.2, false);
+  // faixa clara do ventre (como a barriga das filhas) e a sombra das costas
+  for (let i = 0; i < 6; i++) lvtLine(ctx, [at(T * (0.62 - i * 0.12), tw * 0.42), at(T * (0.6 - i * 0.12), tw * 1.1)], i % 2 ? LVT_C.belly : LVT_C.trim, 5.4);
+  lvtShape(ctx, [at(T, -tw * 1.2), at(T * 0.8, -tw * 0.5), at(T * 0.3, -tw * 0.28), at(-18, -tw * 0.42), at(-18, -tw * 1.3)], 'rgba(5,26,36,0.42)', null);
+  lvtLine(ctx, [at(T * 0.56, tw * 0.1), at(T * 0.48, tw * 0.5), at(T * 0.52, tw * 0.9)], 'rgba(5,26,36,0.55)', 2.4);
+  ctx.restore();
+  const edge = [at(T * 0.86, -tw * 1.1), at(T * 0.75, -tw * 0.3), at(T * 0.71, tw * 0.1), at(T * 0.82, tw * 0.52), at(T * 0.77, tw * 1.2)];
+  lvtLine(ctx, catmullPts(edge, 4), LVT_C.ink, 6); lvtLine(ctx, catmullPts(edge, 4), LVT_C.gold, 3);
+  lvtLine(ctx, [at(T * 0.98, tw * 0.44), at(T * 0.86, tw * 0.3)], LVT_C.skinHi, 3);
+  ctx.restore();
+  // colar de dentes das filhas: cinco, um da cor de cada uma
+  const cols = ['#E9EDE6', '#4FF0F0', '#7FC24A', '#F3CC45', '#E4573D'];
+  lvtLine(ctx, catmullPts([at(T * 1.0, -tw * 0.44), at(T * 0.9, 0), at(T * 0.94, tw * 0.62)], 5), LVT_C.ink, 3);
+  for (let i = 0; i < 5; i++) { const u = i / 4, p = at(T * (0.97 - 0.09 * Math.sin(u * Math.PI)), tw * (-0.3 + u * 0.88)), q = at(T * (0.78 - 0.09 * Math.sin(u * Math.PI)), tw * (-0.26 + u * 0.88)); lvtShape(ctx, [[p[0] - 3, p[1]], [p[0] + 3, p[1]], q], cols[i], LVT_C.ink, 1.7); }
+  // cinto: corda dourada com um búzio grande
+  const belt = [at(4, -tw * 0.92), at(-2, -tw * 0.1), at(1, tw * 0.84)];
+  lvtLine(ctx, catmullPts(belt, 4), LVT_C.ink, 11); lvtLine(ctx, catmullPts(belt, 4), LVT_C.gold, 7); lvtLine(ctx, catmullPts(belt, 4), LVT_C.goldHi, 2);
+  const c = at(-1, tw * 0.42);
+  ctx.save(); ctx.translate(c[0], c[1]); ctx.scale(fr.f, 1);
+  lvtSoft(ctx, [[-8, -8], [3, -10], [11, -4], [11, 4], [2, 9], [-9, 7], [-13, 0]], LVT_C.shell, LVT_C.ink, 2.2);
+  ctx.strokeStyle = LVT_C.shellDeep; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i <= 22; i++) { const a = i / 22 * TAU * 1.7, r = 1 + i * 0.32; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.9); } ctx.stroke();
   ctx.restore();
 }
 
-// ---------- o colar de dentes ----------
-function lvtTeeth(ctx, ex, s) {
-  if (!ex || !ex.teeth.ready) return;
-  const P = ex.teeth.pts, n = P.length;
-  ctx.save(); ctx.lineCap = 'round';
-  ctx.strokeStyle = '#6d5534'; ctx.lineWidth = 1.4 * s; poly(ctx, P); ctx.stroke();
-  for (let i = 1; i < n - 1; i++) {
-    const a = P[i - 1], b = P[i + 1], q = P[i], nn = lvtSide(a, b, 1), big = i === (n >> 1);
-    // o dente aponta para baixo (para longe da corda), o do meio é o maior
-    const dn = nn[1] > 0 ? nn : [-nn[0], -nn[1]], L = (big ? 11 : 6 + (i % 2) * 2) * s, w = (big ? 3.4 : 2.2) * s;
-    const tip = [q[0] + dn[0] * L, q[1] + dn[1] * L], sd = [dn[1] * w, -dn[0] * w];
-    lvtFill(ctx, [[q[0] + sd[0], q[1] + sd[1]], tip, [q[0] - sd[0], q[1] - sd[1]]], LVT_BONE, LVT_INK, 1);
-  }
+// ---------- braços e mãos ----------
+// cinco dedos com garra de coral, no referencial do antebraço: 0 aberta e solta, 1 garra, 2 dedo apontado
+const LVT_FINGERS = [
+  [[[5, -5], [12, -7.6], [18, -7.2]], [[6, -1.8], [14.5, -2.8], [21.4, -1.2]], [[6, 1.6], [14, 2], [20, 4]], [[5, 4.8], [11, 6.8], [15.6, 9.4]]],
+  [[[5, -5], [13, -9], [18.6, -4]], [[6, -1.8], [15, -4], [21, 1.4]], [[6, 1.6], [14.6, 1.6], [18.6, 7]], [[5, 4.8], [11.6, 6.6], [14, 12]]],
+  [[[5, -4.6], [14, -5.4], [23.6, -5]], [[6, -1.4], [12.4, -0.4], [9.6, 4]], [[6, 1.6], [11.6, 3.2], [8, 6.6]], [[5, 4.8], [9.4, 6.8], [5.4, 9]]],
+];
+function lvtDrawHand(ctx, e, h, f, kind, back) {
+  const skin = back ? LVT_C.skinDeep : LVT_C.skin, ang = Math.atan2(h[1] - e[1], h[0] - e[0]), sg = Math.cos(ang) * f >= 0 ? f : -f;
+  ctx.save(); ctx.translate(h[0], h[1]); ctx.rotate(ang); ctx.scale(1.06, 1.06 * sg);
+  const finger = (P, w) => {
+    const a = P[1], b = P[2], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
+    lvtShape(ctx, [[b[0] - uy * w * 0.52, b[1] + ux * w * 0.52], [b[0] + ux * 9 + uy * 1.6, b[1] + uy * 9 + ux * 1.6], [b[0] + uy * w * 0.52, b[1] - ux * w * 0.52]], back ? LVT_C.coralDeep : LVT_C.coral, LVT_C.ink, 1.9);
+    lvtLine(ctx, P, LVT_C.ink, w + 3); lvtLine(ctx, P, skin, w);
+  };
+  const G = LVT_FINGERS[kind] || LVT_FINGERS[0];
+  for (let i = 3; i >= 0; i--) finger(G[i], 4.3 - (i === 3 ? 0.7 : 0));
+  lvtSoft(ctx, [[-6, -6.4], [4, -8.2], [10, -5], [10, 4.6], [4, 8], [-6, 6.2]], skin, LVT_C.ink, 2.2);
+  finger(kind === 0 ? [[0, -5.6], [5.6, -11.4], [10.6, -13.4]] : kind === 1 ? [[0, -5.6], [7, -12], [13, -11]] : [[0, -5], [7, -7.6], [11, -2.4]], 4.3);
+  ctx.fillStyle = skin; circle(ctx, 2.6, -0.4, 5); ctx.fill();
+  if (!back) { lvtLine(ctx, [[-1, 2.6], [3, 0.4], [6.6, 2.4]], LVT_C.tattoo, 1.8); lvtLine(ctx, [[1, -4.4], [5.6, -5]], LVT_C.skinHi, 1.7); }
   ctx.restore();
 }
-
-// ---------- o cajado e o chocalho ----------
-// uma concha cônica (o chocalho e o enfeite da faixa): espiral clara com a boca rosada
-function lvtShell(ctx, p, ang, s, open) {
-  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(ang); ctx.scale(s, s);
-  lvtFill(ctx, [[0, -3], [11, -1.6], [13, 0], [11, 1.6], [0, 3.6], [-2, 0]], LVT_BONE, LVT_INK, 1.2);
-  ctx.strokeStyle = LVT_BONE_SH; ctx.lineWidth = 0.9;
-  for (const x of [3, 6, 9]) { poly(ctx, [[x, -2.4 + x * 0.1], [x + 1.2, 2.6 - x * 0.12]]); ctx.stroke(); }
-  if (open) { ctx.fillStyle = '#f2b7a8'; ctx.beginPath(); ctx.ellipse(-0.5, 0, 1.6, 2.6, 0, 0, TAU); ctx.fill(); }
-  ctx.restore();
-}
-function lvtDrawSpear(ctx, S, view) {
-  if (!S.tip || !S.butt) return;
-  const s = S.R.s, a = S.butt, b = S.tip, ex = view.extra, vis = S.P[PX.vis];
-  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-  ctx.save(); ctx.globalAlpha *= vis; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // madeira de praia: torta (três dobras pequenas), contorno escuro, miolo claro com veios
-  const bend = (u) => Math.sin(u * Math.PI * 3 + 0.7) * 2.2 * s;
-  const pts = []; for (let i = 0; i <= 10; i++) { const u = i / 10, k = bend(u); pts.push([a[0] + dx * u + nx * k, a[1] + dy * u + ny * k]); }
-  ctx.strokeStyle = LVT_INK; ctx.lineWidth = 8.4 * s; poly(ctx, pts); ctx.stroke();
-  ctx.strokeStyle = LVT_WOOD; ctx.lineWidth = 5.4 * s; poly(ctx, pts); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,240,210,0.6)'; ctx.lineWidth = 1.4 * s; poly(ctx, pts.slice(1, 9).map(p => [p[0] - nx * 1.2 * s, p[1] - ny * 1.2 * s])); ctx.stroke();
-  ctx.strokeStyle = LVT_WOOD_D; ctx.lineWidth = 1;
-  for (const u of [0.22, 0.47, 0.71]) { const p = pts[Math.round(u * 10)]; ctx.beginPath(); ctx.ellipse(p[0], p[1], 2.4 * s, 1.2 * s, Math.atan2(uy, ux), 0, TAU); ctx.stroke(); }
-  // os fios enrolados embaixo da cabeça (verde-água e osso)
-  for (let i = 0; i < 5; i++) {
-    const u = 0.78 + i * 0.025, p = [a[0] + dx * u, a[1] + dy * u];
-    ctx.strokeStyle = i % 2 ? LVT_BONE : LVT_SCALE; ctx.lineWidth = 2 * s;
-    poly(ctx, [[p[0] + nx * 4.4 * s, p[1] + ny * 4.4 * s], [p[0] - nx * 4.4 * s, p[1] - ny * 4.4 * s]]); ctx.stroke();
-  }
-  // a cabeça de peixe entalhada na ponta: olho e boca
-  const tip = [b[0] + ux * 3 * s, b[1] + uy * 3 * s];
-  lvtFill(ctx, [[b[0] - ux * 8 * s + nx * 5 * s, b[1] - uy * 8 * s + ny * 5 * s], [tip[0] + ux * 7 * s, tip[1] + uy * 7 * s], [b[0] - ux * 8 * s - nx * 5 * s, b[1] - uy * 8 * s - ny * 5 * s]], LVT_WOOD, LVT_INK, 1.6);
-  ctx.fillStyle = LVT_INK; circle(ctx, b[0] + ux * 1 * s + nx * 1.6 * s, b[1] + uy * 1 * s + ny * 1.6 * s, 1.2 * s); ctx.fill();
-  const heat = ex ? ex.heat : 0;
-  if (heat > 0.2) lvtGlow(ctx, tip, 26 + heat * 14, heat);
-  // as sete conchas, nas pontas das cordas curtas
-  if (ex) {
-    ctx.strokeStyle = '#6d5534'; ctx.lineWidth = 1;
-    for (const r of ex.shells) {
-      if (!r.ready) continue;
-      const P = r.pts, e = P[P.length - 1], q = P[P.length - 2];
-      poly(ctx, P); ctx.stroke();
-      lvtShell(ctx, e, Math.atan2(e[1] - q[1], e[0] - q[0]), 0.85 * s, true);
-    }
-  }
-  ctx.restore();
-}
-
-// ---------- os pés: sandálias de corda ----------
-function lvtSandal(ctx, knee, foot, s, f, back) {
-  const up = foot[1] < -4 ? Math.atan2(foot[1] - knee[1], foot[0] - knee[0]) - f * Math.PI / 2 : 0;
-  ctx.save(); ctx.translate(foot[0], Math.min(foot[1], -1)); ctx.rotate(up); ctx.scale(f * s, s);
-  lvtFill(ctx, [[-7, -1], [17, -1], [19, 1.5], [-8, 1.5]], back ? '#5e4a2c' : '#8a7046', LVT_INK, 1.2);
-  ctx.strokeStyle = back ? '#8a7a5a' : '#d8c9a4'; ctx.lineWidth = 1.4;
-  poly(ctx, [[-4, -1], [2, -8], [9, -1]]); ctx.stroke();
-  ctx.restore();
-}
-
-// ---------- o Leviatã ----------
-// a paleta: no espelho, a do jogador 2 é rosa-coral
-function lvtSerpPal(F, M) {
-  const L = CHAR_DEFS.levi.look;
-  const O = M && M.fighters ? M.fighters[1 - F.slot] : null;
-  return F.slot === 1 && O && O.char === 'levi' ? L.serpCoral : L.serp;
-}
-// embaixo do chão: a sombra comprida, a esteira em V atrás da cabeça e a barbatana nas costas (sempre à vista)
-function lvtDrawUnder(ctx, sp, pal, a, time) {
-  if (!sp.ready || a < 0.02) return;
-  const P = sp.pts, n = P.length;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // a sombra: o corpo que nada, projetado rente ao chão (mais escura quanto mais raso)
-  const sh = [];
-  for (let i = 0; i < n; i++) if (P[i][1] >= -2) sh.push([P[i][0], 5 + Math.min(120, Math.max(0, P[i][1])) * 0.06]);
-  if (sh.length > 1) {
-    ctx.globalAlpha = 0.24 * a; ctx.strokeStyle = pal.ink; ctx.lineWidth = 30; poly(ctx, sh); ctx.stroke();
-    ctx.globalAlpha = 0.18 * a; ctx.strokeStyle = pal.deep; ctx.lineWidth = 14; poly(ctx, sh); ctx.stroke();
-  }
-  // a esteira: duas linhas de espuma abrindo para trás da cabeça, com pontos que piscam
-  const hd = P[0], dir = sp.dir || 1;
-  if (hd[1] > -10 && hd[1] < 160) {
-    const shallow = clamp(1 - hd[1] / 160, 0.25, 1);
-    ctx.globalAlpha = 0.75 * a * shallow; ctx.strokeStyle = pal.foam; ctx.lineWidth = 2.2;
-    for (const side of [-1, 1]) {
-      const pts = [];
-      for (let i = 0; i < 8; i++) pts.push([hd[0] - dir * i * 26, 2 + side * (1 + i * 1.6) + Math.sin(time * 9 + i) * 0.8]);
-      poly(ctx, pts); ctx.stroke();
-    }
-    ctx.fillStyle = pal.foam;
-    for (let i = 0; i < 6; i++) { const u = ((time * 1.7 + i * 0.37) % 1); circle(ctx, hd[0] - dir * u * 190, 1 + Math.sin(i * 3.1) * 3, 2.2 * (1 - u)); ctx.fill(); }
-  }
-  // a barbatana: nas costas, para fora do chão, curva para trás
-  const fn = P[LVT_FIN_NODE];
-  if (fn[1] > -6 && fn[1] < 150) {
-    const h = 34 * clamp(1 - fn[1] / 150, 0.35, 1), x = fn[0], wob = Math.sin(time * 6) * 2;
-    ctx.globalAlpha = a;
-    lvtFill(ctx, [[x + dir * 16, 1], [x + dir * 4 + wob, -h], [x - dir * 4 + wob, -h * 0.85], [x - dir * 18, 1]], pal.deep, pal.ink, 2);
-    ctx.strokeStyle = pal.base; ctx.lineWidth = 1.4;
-    for (const k of [0.3, 0.6]) { poly(ctx, [[x - dir * 12 * k, 0], [x + wob * k, -h * 0.85 * (1 - k * 0.3)]]); ctx.stroke(); }
-    ctx.fillStyle = pal.foam; ctx.globalAlpha = 0.85 * a;
-    ctx.beginPath(); ctx.ellipse(x, 2, 22, 3, 0, 0, TAU); ctx.fill();
-  }
-  ctx.restore();
-}
-// fora d'água: o corpo grosso (só o trecho acima do chão), as escamas de luz, a crista, a espuma onde cruza a água
-function lvtDrawBody(ctx, sp, pal, a, time, scale = 1, cross = null) {
-  if (!sp.ready || a < 0.02) return;
-  const P = sp.pts, n = P.length;
-  let any = false;
-  for (let i = 0; i < n; i++) if (P[i][1] < 4) { any = true; break; }
-  if (!any) return;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, 1e5 + 3); ctx.clip();
-  ctx.globalAlpha = a; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const N = [];
-  for (let i = 0; i < n; i++) N.push(lvtSide(P[Math.max(0, i - 1)], P[Math.min(n - 1, i + 1)], lvtSerpR(i) * scale));
-  // a parte de cima do corpo (a do lado do céu) é a das costas
-  const up = i => (N[i][1] < 0 ? 1 : -1);
-  // o contorno sai da linha do meio suavizada (sem quinas nas juntas)
-  const SUB = 3, Q = catmullPts(P, SUB), m = Q.length, L = [], Rr = [], B = [], D = [];
-  for (let j = 0; j < m; j++) {
-    const r = lvtSerpR(Math.min(n - 1, j / SUB)) * scale, nn = lvtSide(Q[Math.max(0, j - 1)], Q[Math.min(m - 1, j + 1)], r), u = nn[1] < 0 ? 1 : -1;
-    L.push([Q[j][0] + nn[0], Q[j][1] + nn[1]]); Rr.push([Q[j][0] - nn[0], Q[j][1] - nn[1]]);
-    B.push([Q[j][0] - nn[0] * 0.5 * u, Q[j][1] - nn[1] * 0.5 * u]); D.push([Q[j][0] + nn[0] * 0.55 * u, Q[j][1] + nn[1] * 0.55 * u]);
-  }
-  const outline = L.concat(Rr.slice().reverse());
-  lvtFill(ctx, outline, pal.base, null);
-  // a barriga clara (o lado de baixo) e a sombra das costas
-  ctx.strokeStyle = pal.belly; ctx.lineWidth = 7 * scale; poly(ctx, B); ctx.stroke();
-  ctx.strokeStyle = pal.deep; ctx.lineWidth = 9 * scale; poly(ctx, D); ctx.stroke();
-  ctx.strokeStyle = pal.ink; ctx.lineWidth = 2.6 * scale; poly(ctx, outline); ctx.closePath(); ctx.stroke();
-  // as escamas: meias-luas em fileira, e as escamas de luz que piscam correndo pelo corpo
-  ctx.strokeStyle = 'rgba(13,43,45,0.45)'; ctx.lineWidth = 1.2 * scale;
-  for (let i = 2; i < n - 2; i++) {
-    const r = lvtSerpR(i) * scale * 0.5, ang = Math.atan2(P[i - 1][1] - P[i][1], P[i - 1][0] - P[i][0]);
-    for (const k of [-0.45, 0.2]) {
-      const c = [P[i][0] + N[i][0] * k, P[i][1] + N[i][1] * k];
-      ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(2, r * 0.7), ang - 1.3, ang + 1.3); ctx.stroke();
-    }
-  }
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 1; i < n - 3; i += 2) {
-    const k = Math.sin(time * 5 - i * 0.7), r = (1.8 + Math.max(0, k) * 2.6) * scale;
-    if (k < -0.2) continue;
-    ctx.fillStyle = `rgba(255,255,255,${0.35 + Math.max(0, k) * 0.5})`;
-    circle(ctx, P[i][0] + N[i][0] * 0.35 * up(i), P[i][1] + N[i][1] * 0.35 * up(i), r); ctx.fill();
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  // a crista: espinhos curvos ao longo das costas
-  for (let i = 2; i < n - 5; i += 2) {
-    const base = [P[i][0] + N[i][0] * 0.92 * up(i), P[i][1] + N[i][1] * 0.92 * up(i)], nn = [N[i][0] * up(i), N[i][1] * up(i)], d = Math.hypot(nn[0], nn[1]) || 1;
-    const h = (9 + lvtSerpR(i) * 0.35) * scale, t = [P[i - 1][0] - P[i][0], P[i - 1][1] - P[i][1]], tl = Math.hypot(t[0], t[1]) || 1;
-    const tip = [base[0] + nn[0] / d * h - t[0] / tl * h * 0.5, base[1] + nn[1] / d * h - t[1] / tl * h * 0.5];
-    lvtFill(ctx, [[base[0] + t[0] / tl * 6 * scale, base[1] + t[1] / tl * 6 * scale], tip, [base[0] - t[0] / tl * 6 * scale, base[1] - t[1] / tl * 6 * scale]], pal.deep, pal.ink, 1.4);
-  }
-  lvtDrawHead(ctx, sp, pal, time, scale);
-  ctx.restore();
-  // a espuma onde o corpo entra e sai do chão
-  if (cross) {
-    ctx.save(); ctx.globalAlpha = a;
-    for (const [x, i] of cross) {
-      const r = (lvtSerpR(i) + 14) * scale;
-      ctx.fillStyle = pal.foam; ctx.beginPath(); ctx.ellipse(x, 1, r, 5 * scale, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.4; ctx.stroke();
-      for (let k = 0; k < 5; k++) { const ang = -Math.PI * (0.15 + k * 0.17), rr = r * (0.7 + 0.3 * Math.sin(time * 12 + k)); circle(ctx, x + Math.cos(ang) * rr, -4 + Math.sin(ang) * rr * 0.5, 2.6 * scale); ctx.fill(); }
-    }
+function lvtDrawArm(ctx, S, e, h, kind, back) {
+  const f = Math.sign(S.face) || 1, sh = S.sh, b = lvtLimb([sh, lvtMix(sh, e, 0.45), e, lvtMix(e, h, 0.4), h], [19, 17.5, 12.6, 14, 9]);
+  lvtShape(ctx, b.out, back ? LVT_C.skinDeep : LVT_C.skin, LVT_C.ink, 2.6);
+  if (!back) {
+    ctx.save(); poly(ctx, b.out); ctx.closePath(); ctx.clip();
+    const lo = b.L[4][1] > b.R[4][1] ? b.L : b.R, hi = lo === b.L ? b.R : b.L;
+    lvtLine(ctx, lo, 'rgba(40,96,96,0.5)', 6); lvtLine(ctx, b.P.slice(2, 9).map((p, i) => lvtMix(p, hi[i + 2], 0.45)), LVT_C.skinHi, 2.4);
+    for (const i of [5, 7]) { const w = []; for (let k = 0; k <= 6; k++) { const p = lvtMix(b.L[i], b.R[i], k / 6), q = Math.sin(k / 6 * TAU) * 1.8; w.push([p[0] + (e[0] - sh[0]) * 0.03 * q, p[1] + (e[1] - sh[1]) * 0.03 * q]); } lvtLine(ctx, w, LVT_C.tattoo, 2.6); }
     ctx.restore();
   }
+  lvtDrawHand(ctx, e, h, f, kind, back);
+  // a barbatana do antebraço e o bracelete
+  const m = lvtMix(e, h, 0.3), n = lvtMix(e, h, 0.8), dx = h[0] - e[0], dy = h[1] - e[1], L = Math.hypot(dx, dy) || 1, s = (dx * f >= 0 ? 1 : -1) * f, ox = -dy / L * s, oy = dx / L * s, q = (u, o) => { const p = lvtMix(e, h, u); return [p[0] + ox * o, p[1] + oy * o]; };
+  void m; void n;
+  lvtShape(ctx, [q(0.72, 5), q(0.5, 12), q(0.42, 8), q(0.12, 19), q(0.14, 10), q(-0.16, 20), q(0.02, 5)], back ? LVT_C.finDeep : LVT_C.fin, LVT_C.ink, 2.2);
+  if (!back) { lvtLine(ctx, [q(0.5, 6), q(0.16, 15)], LVT_C.finHi, 1.4); lvtLine(ctx, [q(0.26, 6), q(-0.1, 16)], LVT_C.finHi, 1.4); }
+  const w = lvtBand([lvtMix(e, h, 0.68), lvtMix(e, h, 0.86)], [14, 12.6]);
+  lvtShape(ctx, w.out, back ? LVT_C.trimDeep : LVT_C.gold, LVT_C.ink, 2); if (!back) lvtLine(ctx, [lvtMix(w.L[0], w.R[0], 0.3), lvtMix(w.L[1], w.R[1], 0.3)], LVT_C.goldHi, 1.8);
 }
-// a cabeça: focinho comprido, mandíbula que abre, dentes, olho aceso, bigodes que arrastam e a crista da nuca
-function lvtDrawHead(ctx, sp, pal, time, scale) {
-  const P = sp.pts, h = P[0], nk = P[2];
-  if (h[1] > 12) return;
-  const ang = Math.atan2(h[1] - nk[1], h[0] - nk[0]), m = sp.mouth * 0.55, s = scale;
-  ctx.save(); ctx.translate(h[0], h[1]); ctx.rotate(ang);
-  const flip = Math.cos(ang) < 0 ? -1 : 1;
-  ctx.scale(s, s * flip);
-  // mandíbula de baixo
-  ctx.save(); ctx.rotate(m);
-  lvtFill(ctx, [[-14, 2], [30, 4], [34, 8], [-10, 16]], pal.belly, pal.ink, 2.2);
-  ctx.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) lvtFill(ctx, [[2 + i * 7, 4], [5 + i * 7, -2], [8 + i * 7, 4]], '#ffffff', null);
-  ctx.restore();
-  // a de cima, com o olho
-  ctx.save(); ctx.rotate(-m * 0.6);
-  lvtFill(ctx, [[-22, -16], [6, -18], [36, -6], [40, 2], [-16, 4]], pal.base, pal.ink, 2.4);
-  lvtFill(ctx, [[-20, -14], [6, -16], [30, -8], [-6, -6]], pal.deep, null);
-  ctx.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) lvtFill(ctx, [[4 + i * 7, 2], [7 + i * 7, 8], [10 + i * 7, 2]], '#ffffff', null);
-  ctx.fillStyle = pal.ink; circle(ctx, 33, -4, 1.6); ctx.fill();
-  const eye = [4, -9];
-  lvtGlow(ctx, eye, 24, 0.6 + sp.glow * 0.4, '255,242,168');
-  lvtFill(ctx, [[-2, -9], [4, -13], [11, -9], [4, -6]], pal.eye, pal.ink, 1.2);
-  ctx.fillStyle = pal.ink; circle(ctx, 5, -9.4, 1.4); ctx.fill();
-  // crista da nuca: três espinhos para trás
-  for (let i = 0; i < 3; i++) lvtFill(ctx, [[-10 - i * 6, -15 + i * 2], [-26 - i * 9, -30 + i * 6], [-18 - i * 6, -13 + i * 2]], pal.deep, pal.ink, 1.2);
-  ctx.restore();
-  // os bigodes: duas linhas que arrastam para trás, ondulando
-  ctx.strokeStyle = pal.foam; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-  for (const k of [0, 1]) {
-    const pts = []; for (let i = 0; i < 6; i++) pts.push([30 - i * 10, 6 + k * 4 + i * 2 + Math.sin(time * 7 + i * 0.9 + k) * 3]);
-    poly(ctx, pts); ctx.stroke();
-  }
+// ombreira: concha de vieira com cracas
+function lvtDrawShell(ctx, S, back) {
+  const f = Math.sign(S.face) || 1, a = Math.atan2(S.eF[1] - S.sh[1], (S.eF[0] - S.sh[0]) * f), r = 14.5;
+  ctx.save(); ctx.translate(S.sh[0] - f * 8, S.sh[1] + 5); ctx.scale(f, 1); ctx.rotate(clamp((a - 1.4) * 0.35, -0.5, 0.5));
+  const P = []; for (let i = 0; i <= 14; i++) { const u = i / 14, q = Math.PI * (1.02 + u * 0.98), k = r * (1 + 0.09 * Math.abs(Math.sin(u * Math.PI * 7))); P.push([Math.cos(q) * k, Math.sin(q) * k * 0.86 + 3]); }
+  lvtShape(ctx, P.concat([[r * 0.7, 9], [0, 12], [-r * 0.7, 9]]), back ? LVT_C.shellDeep : LVT_C.shell, LVT_C.ink, 2.6);
+  for (let i = 1; i < 6; i++) { const q = Math.PI * (1 + i / 6); lvtLine(ctx, [[0, 10], [Math.cos(q) * r * 0.92, Math.sin(q) * r * 0.8 + 3]], LVT_C.shellDeep, 1.8); }
+  lvtLine(ctx, [[-r * 0.5, -r * 0.4], [-r * 0.1, -r * 0.62]], '#FFF9EA', 2.6);
   ctx.restore();
 }
 
-// ---------- HUD ----------
-// a régua do palco: as paredes nas pontas, ela (losango), o rival (ponto) e a serpente (barbatana com a seta do sentido;
-// a seta cresce com a velocidade); ferida, a serpente vira um contorno tracejado com um X
-function lvtHudDraw(ctx, M, F, B) {
-  if (F.lvtX === undefined) return;
-  const K = B.K, left = B.side === 0, w = Math.min(B.w * 0.66, 230 * K), h = 14 * K;
-  const x0 = left ? B.x + 4 * K : B.x + B.w - w - 4 * K, y0 = B.y + B.h + 7 * K;
-  const X = x => x0 + (x + ARENA.half) / (2 * ARENA.half) * w, O = M.fighters[1 - F.slot];
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(x0 - 4 * K, y0 - 3 * K, w + 8 * K, h + 6 * K);
-  // a água: faixa verde-escura com as ondas
-  ctx.fillStyle = 'rgba(31,90,90,0.85)'; ctx.fillRect(x0, y0 + h * 0.45, w, h * 0.55);
-  ctx.strokeStyle = 'rgba(200,242,232,0.6)'; ctx.lineWidth = 1 * K;
-  ctx.beginPath(); for (let i = 0; i <= 24; i++) { const x = x0 + w * i / 24, y = y0 + h * 0.45 + Math.sin(i * 1.3 + (M.frame || 0) * 0.08) * 1.2 * K; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
-  // ela e o rival
-  const fx = X(F.x), ox = X(O.x);
-  ctx.fillStyle = '#7fd1c1'; poly(ctx, [[fx, y0], [fx + 3.4 * K, y0 + 4 * K], [fx, y0 + 8 * K], [fx - 3.4 * K, y0 + 4 * K]]); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#f0f0f0'; circle(ctx, ox, y0 + 4 * K, 2.6 * K); ctx.fill();
-  // a serpente
-  const sx = X(F.lvtX), sy = y0 + h * 0.62, dir = F.lvtDir || 1, hurt = F.lvtHurtT > 0;
-  if (hurt) {
-    ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 1.4 * K; ctx.setLineDash([2 * K, 2 * K]);
-    poly(ctx, [[sx - 7 * K, sy + 3 * K], [sx, sy - 6 * K], [sx + 7 * K, sy + 3 * K]]); ctx.stroke(); ctx.setLineDash([]);
-    poly(ctx, [[sx - 4 * K, sy - 4 * K], [sx + 4 * K, sy + 2 * K]]); ctx.stroke(); poly(ctx, [[sx + 4 * K, sy - 4 * K], [sx - 4 * K, sy + 2 * K]]); ctx.stroke();
+// ---------- a cabeça ----------
+const LVT_PAIN = new Set(['hitstun', 'juggle', 'gbreak', 'cineVictim', 'ko', 'koDown', 'down', 'parried']);
+function lvtMoodOf(view) {
+  const F = view.extra && view.extra.F, st = F ? F.st : 'idle', mv = F && st === 'attack' && F.mv ? moveOf(F) : null;
+  if (st === 'ko' || st === 'koDown' || st === 'down') return 'out';
+  if (LVT_PAIN.has(st)) return 'pain';
+  if (st === 'victory') return 'smile';
+  if (F && /lvtHush|lvtPet/.test(F.anim || '')) return 'soft';
+  if (mv && F.mf >= mv.s - 3 && F.mf <= mv.s + mv.a + 5) return mv.tier === 1 ? 'keen' : 'shout';
+  if (st === 'cine') return F.sf > 220 ? 'smile' : 'shout';
+  return st === 'block' || st === 'blockstun' ? 'keen' : 'calm';
+}
+function lvtBarnacle(ctx, x, y, r, a, hr, big) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  const h = r * (big ? 2.1 : 1.35);
+  lvtShape(ctx, [[-r, 0.06], [-r * 0.86, -h * 0.5], [-r * 0.5, -h], [r * 0.5, -h], [r * 0.86, -h * 0.5], [r, 0.06]], LVT_C.shell, LVT_C.ink, 2.4 / hr);
+  for (const k of [-0.42, 0.1, 0.5]) lvtLine(ctx, [[r * k * 1.4, -0.02], [r * k * 0.7, -h * 0.9]], LVT_C.shellDeep, 1.6 / hr);
+  ctx.beginPath(); ctx.ellipse(0, -h, r * 0.5, r * 0.24, 0, 0, TAU); ctx.fillStyle = '#2B1D26'; ctx.fill(); ctx.strokeStyle = LVT_C.ink; ctx.lineWidth = 1.7 / hr; ctx.stroke();
+  if (big) { lvtShape(ctx, [[-r * 0.3, -h], [0, -h - r * 0.7], [r * 0.3, -h]], LVT_C.gold, LVT_C.ink, 1.5 / hr); }
+  ctx.restore();
+}
+function lvtDrawEye(ctx, mood, blink, lw) {
+  const INK = LVT_C.ink;
+  if (mood === 'pain' || blink || mood === 'soft') {
+    lvtLine(ctx, mood === 'pain' ? [[0.42, -0.18], [0.7, -0.04], [0.44, 0.08]] : [[0.36, -0.06], [0.54, 0.05], [0.8, -0.02]], INK, lw(2.8));
+    if (mood !== 'pain') lvtLine(ctx, [[0.36, -0.06], [0.2, -0.16]], INK, lw(2.4));
+    return;
+  }
+  if (mood === 'out') { lvtLine(ctx, [[0.44, -0.16], [0.72, 0.08]], INK, lw(2.6)); lvtLine(ctx, [[0.72, -0.16], [0.44, 0.08]], INK, lw(2.6)); return; }
+  // sombra de pálpebra, amêndoa grande, íris de ouro em anel e a pupila em fenda; pálpebra alta e pesada
+  const top = mood === 'shout' ? -0.27 : -0.2;
+  lvtSoft(ctx, [[0.16, -0.16], [0.36, -0.34], [0.66, -0.36], [0.88, -0.16], [0.6, -0.1], [0.36, -0.02]], LVT_C.tattoo, null);
+  const eye = [[0.3, -0.04], [0.42, top], [0.68, top - 0.02], [0.88, -0.04], [0.7, 0.12], [0.44, 0.1]];
+  lvtSoft(ctx, eye, '#FFFBE8', INK, lw(1.6));
+  ctx.save(); lvtSoftPath(ctx, eye); ctx.clip();
+  ctx.fillStyle = '#9A5A12'; ctx.beginPath(); ctx.ellipse(0.65, -0.04, 0.17, 0.2, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = LVT_C.gold; ctx.beginPath(); ctx.ellipse(0.65, -0.03, 0.14, 0.17, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = LVT_C.goldHi; ctx.beginPath(); ctx.ellipse(0.65, 0.05, 0.1, 0.07, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(0.66, -0.04, mood === 'shout' ? 0.032 : 0.046, 0.18, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff'; circle(ctx, 0.6, -0.11, 0.036); ctx.fill();
+  ctx.restore();
+  lvtLine(ctx, [[0.16, -0.2], [0.32, -0.08], [0.44, top + 0.05], [0.68, top + 0.02], [0.88, -0.08]], INK, lw(3.2));   // delineado que puxa para trás
+  lvtLine(ctx, [[0.34, -0.1], [0.14, -0.28]], INK, lw(2.2));
+  lvtLine(ctx, [[0.44, 0.13], [0.68, 0.14]], 'rgba(11,17,24,0.6)', lw(1.3));
+}
+function lvtDrawHead(ctx, S, view) {
+  const f = Math.sign(S.face) || 1, fa = Math.max(0.7, Math.abs(S.face)), hr = S.R.hr, ex = view.extra, t = view.t || 0, mood = lvtMoodOf(view), blink = mood === 'calm' && t % 230 < 7;
+  let ux = S.head[0] - S.neck[0], uy = S.head[1] - S.neck[1]; const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d;
+  const nx = -uy * f, ny = ux * f, INK = LVT_C.ink;
+  // pescoço forte, com três guelras que abrem quando ela faz força
+  const nk = lvtBand([lvtMix(S.neck, S.head, -0.3), lvtMix(S.neck, S.head, 0.2), lvtMix(S.neck, S.head, 0.7)], [20, 14.5, 14]);
+  lvtShape(ctx, nk.out, LVT_C.skin, INK, 2.4);
+  ctx.save(); poly(ctx, nk.out); ctx.closePath(); ctx.clip(); lvtLine(ctx, f > 0 ? nk.L : nk.R, 'rgba(30,84,86,0.6)', 8); ctx.restore();
+  ctx.save(); ctx.transform(nx * fa * hr, ny * fa * hr, -ux * hr, -uy * hr, S.head[0], S.head[1]);
+  const lw = v => v / hr, jaw = mood === 'shout' ? 0.13 : mood === 'pain' ? 0.08 : 0, gill = 0.05 + 0.06 * (ex ? ex.gill : 0) * (1 + Math.sin(t * 0.16));
+  for (let i = 0; i < 3; i++) { const y = 0.92 + i * 0.17; lvtSoft(ctx, [[-0.28, y - 0.04], [0.02, y - gill], [0.2, y + 0.05], [0.02, y + gill]], LVT_C.gill, INK, lw(1.5)); }
+  // cabelo por trás do crânio
+  lvtSoft(ctx, [[0.5, -0.98], [0.1, -1.24], [-0.6, -1.18], [-1.16, -0.7], [-1.26, 0.1], [-0.96, 0.8], [-0.4, 0.94], [0, 0.6], [0.3, 0]], LVT_C.hair, INK, lw(2.8));
+  // o rosto: testa alta, nariz reto de estátua, lábios cheios, queixo firme
+  lvtSoft(ctx, [[-0.42, -0.84], [0.24, -1.0], [0.74, -0.78], [0.9, -0.42], [0.88, -0.14], [0.98, 0.06], [1.17, 0.3], [1.02, 0.4], [0.97, 0.46], [1.08, 0.56], [1.02, 0.68 + jaw * 0.6], [1.03, 0.8 + jaw], [0.92, 1.0 + jaw], [0.72, 1.12 + jaw], [0.36, 1.06 + jaw], [-0.08, 0.72], [-0.36, 0.44], [-0.6, -0.1]], LVT_C.skin, INK, lw(2.8));
+  // maçã do rosto alta, cova da face, sombra do maxilar
+  lvtSoft(ctx, [[-0.3, 0.34], [0.06, 0.42], [0.44, 0.58], [0.5, 0.74], [0.4, 0.98 + jaw], [0.02, 0.74], [-0.3, 0.48]], LVT_C.skinDeep, null);
+  lvtLine(ctx, [[0.3, 0.26], [0.52, 0.32], [0.68, 0.26]], LVT_C.skinHi, lw(2.8)); lvtLine(ctx, [[0.9, -0.1], [1.0, 0.14], [1.09, 0.26]], LVT_C.skinHi, lw(2)); lvtLine(ctx, [[0.5, -0.82], [0.72, -0.62]], LVT_C.skinHi, lw(3));
+  lvtLine(ctx, [[0.94, 0.36], [1.03, 0.33]], INK, lw(1.6));
+  // tatuagem de maré: duas ondas que descem do olho pela face
+  for (const [x, y, k] of [[0.34, 0.24, 1], [0.2, 0.4, 0.86]]) lvtLine(ctx, catmullPts([[x + 0.24 * k, y - 0.02], [x + 0.06, y - 0.09], [x - 0.08, y + 0.05], [x - 0.24 * k, y - 0.06], [x - 0.4 * k, y + 0.04]], 4), LVT_C.tattoo, lw(2.4));
+  ctx.fillStyle = LVT_C.gold; circle(ctx, 0.62, -0.62, 0.052); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw(1.2); ctx.stroke();
+  lvtDrawEye(ctx, mood, blink, lw);
+  // sobrancelha longa e arqueada
+  const brow = mood === 'pain' ? [[0.26, -0.36], [0.56, -0.5], [0.86, -0.54]] : mood === 'shout' || mood === 'keen' ? [[0.16, -0.54], [0.5, -0.52], [0.9, -0.28]] : mood === 'soft' || mood === 'smile' ? [[0.2, -0.42], [0.5, -0.62], [0.86, -0.48]] : [[0.16, -0.46], [0.5, -0.6], [0.89, -0.36]];
+  lvtShape(ctx, [brow[0], lvtMix(brow[0], brow[1], 0.6).map((v, i) => v - i * 0.05), [brow[1][0], brow[1][1] - 0.05], brow[2], [brow[1][0], brow[1][1] + 0.075]], LVT_C.hairDeep, INK, lw(1.1));
+  // a boca
+  if (mood === 'shout' || mood === 'pain') {
+    lvtSoft(ctx, [[1.07, 0.52], [0.86, 0.5], [0.62, 0.6], [0.7, 0.8 + jaw], [0.92, 0.86 + jaw], [1.03, 0.74 + jaw]], LVT_C.lip, INK, lw(1.8));
+    lvtSoft(ctx, [[1.0, 0.58], [0.84, 0.57], [0.7, 0.63], [0.76, 0.74 + jaw], [0.96, 0.74 + jaw]], '#2B0A14', null);
+    lvtShape(ctx, [[1.0, 0.57], [0.8, 0.58], [0.82, 0.63], [0.87, 0.62], [0.9, 0.7], [0.94, 0.62], [1.0, 0.62]], '#FFFBEA', null);
   } else {
-    const under = Math.abs(F.lvtX - O.x) <= LVT_UNDER, up = F.lvtUpT > 0;
-    if (under) { ctx.fillStyle = 'rgba(255,242,168,0.35)'; circle(ctx, sx, sy, 8 * K); ctx.fill(); }
-    ctx.fillStyle = up ? '#ffffff' : F.lvtDiveT > 0 ? '#5fb3a6' : '#bfeee6';
-    poly(ctx, [[sx - dir * 7 * K, sy + 3 * K], [sx + dir * 2 * K, sy - 7 * K], [sx + dir * 6 * K, sy + 3 * K]]); ctx.closePath(); ctx.fill();
-    const al = (6 + (F.lvtV - LVT_V_MIN) / (LVT_V_FAST - LVT_V_MIN) * 12) * K;
-    ctx.strokeStyle = F.lvtReinT > 0 ? (F.lvtV > LVT_V0 ? '#fff2a8' : '#9fd8ff') : '#bfeee6'; ctx.lineWidth = 1.6 * K;
-    poly(ctx, [[sx + dir * 7 * K, sy], [sx + dir * (7 * K + al), sy]]); ctx.stroke();
-    poly(ctx, [[sx + dir * (4 * K + al), sy - 3 * K], [sx + dir * (7 * K + al), sy], [sx + dir * (4 * K + al), sy + 3 * K]]); ctx.stroke();
+    const s = mood === 'smile' || mood === 'soft' ? -0.07 : 0.03;
+    lvtSoft(ctx, [[1.07, 0.55], [0.96, 0.49], [0.84, 0.52], [0.66, 0.62 + s], [0.82, 0.72], [0.98, 0.75], [1.06, 0.66]], LVT_C.lip, INK, lw(1.3));
+    lvtLine(ctx, [[1.05, 0.61], [0.88, 0.62], [0.62, 0.63 + s]], INK, lw(1.8)); lvtLine(ctx, [[0.88, 0.69], [0.98, 0.69]], LVT_C.lipHi, lw(2));
   }
+  // orelha de barbatana e brinco de pérola
+  lvtShape(ctx, [[0.02, -0.12], [-0.34, -0.5], [-0.3, -0.18], [-0.66, -0.12], [-0.36, 0.08], [-0.52, 0.34], [-0.1, 0.26], [0.04, 0.1]], LVT_C.fin, INK, lw(2.2));
+  for (const p of [[-0.27, -0.38], [-0.52, -0.1], [-0.4, 0.24]]) lvtLine(ctx, [[-0.02, 0.04], p], LVT_C.finHi, lw(1.5));
+  ctx.fillStyle = '#FFF6E8'; circle(ctx, -0.06, 0.4, 0.1); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = lw(1.7); ctx.stroke();
+  // o cabelo da frente: risca alta, duas ondas molhadas para trás
+  lvtSoft(ctx, [[0.84, -0.7], [0.62, -1.08], [0.1, -1.3], [-0.5, -1.24], [-1.02, -0.86], [-1.1, -0.36], [-0.7, -0.28], [-0.3, -0.42], [0.1, -0.7], [0.46, -0.78]], '#1F4D42', INK, lw(2.6));
+  for (const c of [[[0.6, -0.9], [0.1, -1.02], [-0.5, -0.8], [-0.86, -0.46]], [[0.4, -0.84], [0, -0.82], [-0.4, -0.58]]]) lvtLine(ctx, catmullPts(c, 4), LVT_C.hairDeep, lw(2));
+  lvtLine(ctx, catmullPts([[0.36, -1.08], [-0.14, -1.1], [-0.62, -0.86]], 4), LVT_C.hairHi, lw(2.8));
+  // a coroa de cracas: aro de ouro e sete cones de tamanhos diferentes
+  ctx.save(); ctx.translate(-0.12, -1.02); ctx.rotate((ex ? ex.crown : 0) - 0.12);
+  for (const [x, y, r, a, big] of [[-0.86, 0.2, 0.19, -0.9, 0], [0.8, 0.02, 0.18, 0.56, 0], [-0.62, -0.02, 0.25, -0.58, 1], [0.56, -0.1, 0.24, 0.36, 1], [-0.3, -0.14, 0.26, -0.24, 0], [0.28, -0.18, 0.24, 0.14, 0], [0, -0.16, 0.32, -0.04, 1]]) lvtBarnacle(ctx, x, y, r, a, hr, big);
+  const ring = catmullPts([[-0.98, 0.3], [-0.5, 0.0], [0.05, -0.1], [0.56, -0.04], [0.92, 0.14]], 4);
+  lvtLine(ctx, ring, INK, lw(7)); lvtLine(ctx, ring, LVT_C.gold, lw(4)); lvtLine(ctx, ring.slice(4, 12), LVT_C.goldHi, lw(1.4));
+  ctx.restore();
   ctx.restore();
 }
 
-Object.assign(CHAR_DEFS.levi.look, {
-  attach: lvtAttach,
-  drawSpear: lvtDrawSpear,
-  hudDraw: lvtHudDraw,
-  hudLabel(M, F, O) {
-    if (F.lvtX === undefined) return null;
-    if (F.lvtHurtT > 0) return { text: 'SOZINHA', color: '#ff9a8a' };
-    if (O && Math.abs(F.lvtX - O.x) <= LVT_UNDER && !(F.lvtDiveT > 0)) return { text: 'EMBAIXO DELE', color: '#fff2a8' };
-    return { text: F.lvtDir > 0 ? 'SERPENTE →' : 'SERPENTE ←', color: F.lvtUpT > 0 ? '#ffffff' : '#bfeee6' };
-  },
-  // atrás do corpo: a mecha e a manga do braço de trás
-  drawBack(ctx, S, view) {
-    const vis = S.P[PX.vis], sea = CHAR_DEFS.levi.look.sea;
-    ctx.save(); ctx.globalAlpha *= vis;
-    lvtLock(ctx, view.extra, S.R.s);
+const lvtAux = S => Math.round(clamp(S.P[PX.aux] || 0, 0, 2));
+Object.assign(LVT_DEF.look, {
+  attach: lvtLookAttach,
+  drawBack(ctx, S, view, env) {
+    const ex = view.extra; if (!ex) return;
+    ctx.save();
+    if (lvtNo3D()) { ex.hydra.tick(ex.F, env && env.M, view); if (ex.hydra.ready) lvtHydra2D(ctx, ex.hydra, S, 1, false); }
+    [4, 0, 1, 2, 3].forEach((i, k) => lvtDrawLock(ctx, ex.hair.L[i], LVT_LOCKS[i].w, k === 0 ? 0 : k % 2 ? 1 : 2));
     ctx.restore();
-    void sea;
   },
-  // o corpo: as pernas da túnica, o tronco de escamas, a manga de trás, as sandálias, o colar e a cabeça
   drawBody(ctx, S, view) {
-    const R = S.R, s = R.s, f = Math.sign(S.face) || 1, vis = S.P[PX.vis], ex = view.extra, sea = CHAR_DEFS.levi.look.sea, heat = clamp(S.P[PX.glow], 0, 1);
-    ctx.save(); ctx.globalAlpha *= vis;
-    lvtSandal(ctx, S.kB, S.fB, s, f, true);
-    lvtSandal(ctx, S.kF, S.fF, s, f, false);
-    lvtSkirt(ctx, S, sea, s);
-    lvtSleeve(ctx, S, 'eB', 'hB', sea, s, true);
-    lvtTorso(ctx, S, sea, s);
-    lvtTeeth(ctx, ex, s);
-    lvtHead(ctx, S, ex, Math.max(heat, ex ? ex.heat : 0), s);
+    const ex = view.extra, fr = lvtFrame(S);
+    ctx.save();
+    lvtDrawArm(ctx, S, S.eB, S.hB, lvtAux(S), true);
+    lvtDrawLeg(ctx, S, S.kB, S.fB, true);
+    if (ex && ex.F) lvtDrawTail(ctx, ex);
+    lvtDrawLeg(ctx, S, S.kF, S.fF, false);
+    if (ex && ex.F) lvtDrawFront(ctx, ex);
+    lvtDrawTorso(ctx, S, fr);
+    lvtDrawHead(ctx, S, view);
     ctx.restore();
   },
-  // na frente: a manga do braço da frente (por cima do braço) e o brilho da mão que chama
-  drawFront(ctx, S, view) {
-    const vis = S.P[PX.vis], ex = view.extra, sea = CHAR_DEFS.levi.look.sea, heat = clamp(S.P[PX.glow], 0, 1);
-    ctx.save(); ctx.globalAlpha *= vis;
-    lvtSleeve(ctx, S, 'eF', 'hF', sea, S.R.s, false);
-    if (heat > 0.3) lvtGlow(ctx, S.hB, 16 + heat * 12, heat * 0.8);
+  drawFront(ctx, S, view, env) {
+    const ex = view.extra;
+    ctx.save();
+    if (ex) lvtDrawLock(ctx, ex.hair.L[5], LVT_LOCKS[5].w, 2);
+    lvtDrawArm(ctx, S, S.eF, S.hF, lvtAux(S), false);
+    lvtDrawShell(ctx, S, false);
+    if (ex && lvtNo3D() && ex.hydra.ready) lvtHydra2D(ctx, ex.hydra, S, 1, true);
+    void env;
     ctx.restore();
-    void ex;
   },
 });

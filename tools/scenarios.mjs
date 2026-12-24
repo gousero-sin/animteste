@@ -1,4 +1,6 @@
+import matrixScn from './scenarios-matrix.mjs';
 import capoeiraScn from './scenarios-capoeira.mjs';
+import movegoScn from './scenarios-movego.mjs';
 import puppeteerScn from './scenarios-puppeteer.mjs';
 import chronoScn from './scenarios-chrono.mjs';
 import gateScn from './scenarios-gate.mjs';
@@ -30,6 +32,15 @@ import motor45Scn from './scenarios-motor45.mjs';
 import cosmosScn from './scenarios-cosmos.mjs';
 import abismoScn from './scenarios-abismo.mjs';
 import becoScn from './scenarios-beco.mjs';
+import cenariosF5Scn from './scenarios-cenarios-f5.mjs';
+import paredesScn from './scenarios-paredes.mjs';
+import cenariosNovosScn from './scenarios-cenarios-novos.mjs';
+import fixosScn from './scenarios-fixos.mjs';
+import fase1Scn from './scenarios-fase1.mjs';
+import fase2Scn from './scenarios-fase2.mjs';
+import fase3Scn from './scenarios-fase3.mjs';
+import fase4Scn from './scenarios-fase4.mjs';
+import fase5Scn from './scenarios-fase5.mjs';
 // Cenários de captura (corpo JS executado na página; GAME.run(n, p1, p2) avança n quadros).
 import roninScn from './scenarios-ronin.mjs';
 import reaperScn from './scenarios-reaper.mjs';
@@ -37,6 +48,35 @@ import infernalScn from './scenarios-infernal.mjs';
 import necropoleScn from './scenarios-necropole.mjs';
 import windScn from './scenarios-wind.mjs';
 import nevoaScn from './scenarios-nevoa.mjs';
+import vendavalScn from './scenarios-vendaval.mjs';
+import yongScn from './scenarios-yong.mjs';
+import vesperScn from './scenarios-vesper.mjs';
+import fluxScn from './scenarios-flux.mjs';
+import ikraScn from './scenarios-ikra.mjs';
+import annScn from './scenarios-ann.mjs';
+import rouxScn from './scenarios-roux.mjs';
+import emisceroScn from './scenarios-emiscero.mjs';
+import viviaScn from './scenarios-vivia.mjs';
+import delirioScn from './scenarios-delirio.mjs';
+import multigodsScn from './scenarios-multigods.mjs';
+import sigmaScn from './scenarios-sigma.mjs';
+import monolitoScn from './scenarios-monolito.mjs';
+import geleiraScn from './scenarios-geleira.mjs';
+import cerracaoScn from './scenarios-cerracao.mjs';
+import zebundaScn from './scenarios-zebunda.mjs';
+import pujithyScn from './scenarios-pujithy.mjs';
+import perseguidaScn from './scenarios-perseguida.mjs';
+import linaScn from './scenarios-lina.mjs';
+import bentoScn from './scenarios-bento.mjs';
+import bianlianScn from './scenarios-bianlian.mjs';
+import weiqiScn from './scenarios-weiqi.mjs';
+import lenteraScn from './scenarios-lentera.mjs';
+import miceliaScn from './scenarios-micelia.mjs';
+import filoScn from './scenarios-filo.mjs';
+import sibilaScn from './scenarios-sibila.mjs';
+import samraScn from './scenarios-samra.mjs';
+import fenomenosScn from './scenarios-fenomenos.mjs';
+import magosScn from './scenarios-magos.mjs';
 import finalScn from './scenarios-final.mjs';
 import ninjaScn from './scenarios-ninja.mjs';
 import lavaScn from './scenarios-lava.mjs';
@@ -62,6 +102,7 @@ import sanctumScn from './scenarios-sanctum.mjs';
 import pavioScn from './scenarios-pavio.mjs';
 import menusCrisolScn from './scenarios-menus-crisol.mjs';
 import crucibleScn from './scenarios-crucible.mjs';
+import itensScn from './scenarios-itens.mjs';
 // golpes de um personagem (node tools/shot.mjs golpes:reaper)
 const golpes = (ch, foe = 'storm', stage = 'temple') => `
     const one = (bits, label, dist, wait, pre) => {
@@ -231,9 +272,45 @@ export default {
     GAME.run(16); shot('peças 3D depois');
     Kairos.shot('ko', { dir: 1 }); GAME.run(10); shot('tomada: KO');
   `,
+  // cenário 3D (src/v4/relevo.js): luta parada, o mesmo quadro sem o 3D, golpe forte (luz e empurrão) e câmera aberta
+  relevo: (stage = 'temple', p1 = 'ronin', p2 = 'monk') => `
+    GAME.start({ p1: '${p1}', p2: '${p2}', stage: '${stage}', cpu: [null, null], skipIntro: true, seed: 7 });
+    GAME.run(50);
+    const A = GAME.G.M.fighters[0], B = GAME.G.M.fighters[1];
+    shot('3D ' + (Relevo.cur ? Relevo.cur.id : 'ausente') + ' ' + (Relevo.gl ? 'gl' : 'sem gl'));
+    Settings.data.relevo = false; shot('sem 3D'); Settings.data.relevo = true;
+    Relevo.onEvent({ type: 'hit', px: B.x, py: -120, big: 2 }, GAME.G); Kairos.onEvent({ type: 'hit', px: B.x, py: -120, big: 2 }, GAME.G);
+    GAME.run(3); shot('golpe forte: luz');
+    GAME.run(30); shot('depois: balanço');
+    A.x = -700; B.x = 700; GAME.run(40); shot('câmera aberta');
+    Relevo.onEvent({ type: 'hit', px: 0, py: -120, ko: true, big: 3 }, GAME.G); GAME.run(4); shot('nocaute: luz');
+  `,
   trio,
   ...abismoScn,
   ...becoScn,
+  ...cenariosF5Scn,
+  ...paredesScn,
+  ...cenariosNovosScn,
+  ...fixosScn,
+  ...fase1Scn,
+  ...fase2Scn,
+  ...fase3Scn,
+  ...fase4Scn,
+  ...fase5Scn,
+  // escolha de arena com o que o Palco Vivo põe em cada cenário (src/ui/stage-dinamicas.js) e a tela de versus
+  arenas: (only) => only ? `
+    Settings.data.stageRules = true;
+    GAME.screen('stage', { mode: 'cpu', pick: ['tide', 'monk'] });
+    StageScreen.sel = STAGE_ORDER.indexOf('${only}'); GAME.frames(3); shot('arena: ${only}');
+  ` : `
+    Settings.data.stageRules = true;
+    GAME.screen('stage', { mode: 'cpu', pick: ['tide', 'monk'] });
+    for (const id of ['storm', 'telhados', 'mercado', 'conves', 'beco', 'temple']) { StageScreen.sel = STAGE_ORDER.indexOf(id); GAME.frames(3); shot('arena: ' + id); }
+    Settings.data.stageRules = false; GAME.frames(3); shot('arena: palco vivo desligado');
+    Settings.data.stageRules = true;
+    GAME.screen('versus', { mode: 'cpu', p1: 'tide', p2: 'destiny', stage: 'telhados' }); GAME.frames(70); shot('versus: telhados');
+  `,
+  ...movegoScn,
   ...capoeiraScn,
   ...roninScn,
   ...reaperScn,
@@ -242,6 +319,35 @@ export default {
   ...necropoleScn,
   ...windScn,
   ...nevoaScn,
+  ...vendavalScn,
+  ...yongScn,
+  ...vesperScn,
+  ...fluxScn,
+  ...ikraScn,
+  ...annScn,
+  ...rouxScn,
+  ...emisceroScn,
+  ...viviaScn,
+  ...delirioScn,
+  ...multigodsScn,
+  ...sigmaScn,
+  ...monolitoScn,
+  ...geleiraScn,
+  ...cerracaoScn,
+  ...zebundaScn,
+  ...pujithyScn,
+  ...perseguidaScn,
+  ...linaScn,
+  ...bentoScn,
+  ...bianlianScn,
+  ...weiqiScn,
+  ...lenteraScn,
+  ...miceliaScn,
+  ...filoScn,
+  ...sibilaScn,
+  ...samraScn,
+  ...fenomenosScn,
+  ...magosScn,
   ...finalScn,
   ...ninjaScn,
   ...lavaScn,
@@ -278,6 +384,7 @@ export default {
   ...crabScn,
   ...ipuScn,
   ...leviScn,
+  ...matrixScn,
   ...convesScn,
   ...recifeScn,
   ...quebramarScn,
@@ -292,6 +399,7 @@ export default {
   ...pavioScn,
   ...menusCrisolScn,
   ...crucibleScn,
+  ...itensScn,
   // o elenco novo do motor 4.0 na seleção e lutando entre si, na CPU mais forte
   novos4: `
     GAME.screen('select', { mode: 'cpu' }); GAME.frames(90);

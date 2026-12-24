@@ -368,7 +368,7 @@ MOVES.sanctum = {
     name: 'Rasteira Arcana', s: 8, a: 4, r: 17,
     anim: [[0, 'ready'], [4, 'sncSweepW', 'o'], [8, { p: 'sncSweep', gh: 0.65 }, 'snap'], [12, { p: 'sncSweep', gh: 0.2 }], [21, 'sncSweepW', 'sine'], [29, 'ready', 'sine']],
     vel: [[0, 0], [4, 290], [9, 0]],
-    hits: [{ f: 8, n: 4, seg: SNC_LEG, pad: 22, dmg: 44, stun: 24, bstun: 13, kb: [200, -180], kd: true, stop: 6, h: 'low', fx: 'sncCloak', sfx: 'sncCloak' }],
+    hits: [{ f: 8, n: 4, seg: SNC_LEG, pad: 22, dmg: 44, stun: 24, bstun: 13, kb: [200, 0], kd: true, stop: 6, h: 'low', fx: 'sncCloak', sfx: 'sncCloak' }],
     ev: [[8, 'sncCloakSnapFx']],
     cancel: ['KD2', 'S', 'X'], cw: [8, 20],
   },

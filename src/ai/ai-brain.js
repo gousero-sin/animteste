@@ -79,7 +79,9 @@ function aiIsHabit(AI, id) {
 }
 
 // ficha de quadros dos golpes de chão de um personagem (uma vez por personagem)
-function aiMoveTable(C) {
+function aiMoveTable(C, F) {
+  // gancho opcional: o lutador com versões do golpe por estado (o Bento em Cabo) devolve a tabela da versão em curso
+  if (F && C.aiMoveTable) { const t = C.aiMoveTable(F, C); if (t) return t; }
   if (C._aiTable) return C._aiTable;
   const list = [];
   for (const id of AI_POKE_IDS) {
@@ -102,7 +104,7 @@ function aiCanUse(M, F, C, e) {
 }
 
 function aiFindMove(M, F, C, id) {
-  const e = aiMoveTable(C).find(x => x.id === id);
+  const e = aiMoveTable(C, F).find(x => x.id === id);
   return e && aiCanUse(M, F, C, e) ? e : null;
 }
 
@@ -140,7 +142,7 @@ function aiPunishRoute(AI, M, F, C, data, left, dist) {
   tryRoutes(data.combos);
   if (best) return best;
   // nenhuma rota cabe: o golpe sozinho de mais dano que ainda acerta
-  for (const e of aiMoveTable(C)) {
+  for (const e of aiMoveTable(C, F)) {
     if (e.s + 1 > left || e.reach + 8 < dist || !aiCanUse(M, F, C, e)) continue;
     if (e.dmg > bestScore) { bestScore = e.dmg; best = [e.id]; }
   }
@@ -244,7 +246,7 @@ function aiOki(AI, M, F, O, data, dist) {
 
 function aiOkiChoice(AI, M, F, C) {
   const blocks = aiLikely(AI.model.wakeBlock, AI.model.wakeAtk) > 0.6;
-  const list = aiMoveTable(C).filter(e => !e.proj && e.s <= 16 && e.dmg > 0 && aiCanUse(M, F, C, e));
+  const list = aiMoveTable(C, F).filter(e => !e.proj && e.s <= 16 && e.dmg > 0 && aiCanUse(M, F, C, e));
   if (!list.length) return null;
   if (blocks) { const crush = list.find(e => e.crush); if (crush) return crush; }
   return list.reduce((a, b) => (b.s < a.s || (b.s === a.s && b.dmg > a.dmg) ? b : a), list[0]);
@@ -254,7 +256,7 @@ function aiOkiChoice(AI, M, F, C) {
 function aiPressure(AI, M, F, O, dist) {
   const C = charOf(F), m = AI.model, R = () => aiRand(AI), cfg = AI.cfg;
   const left = O.st === 'blockstun' ? Math.max(0, O.stunT - O.sf) : 0;
-  const table = aiMoveTable(C).filter(e => !e.proj && e.reach + 6 >= dist && aiCanUse(M, F, C, e));
+  const table = aiMoveTable(C, F).filter(e => !e.proj && e.reach + 6 >= dist && aiCanUse(M, F, C, e));
   if (!table.length) return R() < 0.4 ? fwdBit(F) : undefined;
   // guarda quase quebrando: o golpe que mais gasta estamina
   if (O.stamina < AI_LOW_GUARD && R() < 0.5) {
@@ -284,10 +286,10 @@ function aiPressure(AI, M, F, O, dist) {
 function aiFootsie(AI, M, F, O, data, dist) {
   const C = charOf(F), OC = charOf(O), cfg = AI.cfg, R = () => aiRand(AI);
   const fwd = fwdBit(F), back = backBit(F);
-  const mine = aiMoveTable(C).filter(e => !e.proj && e.s <= 14 && e.dmg > 0 && aiCanUse(M, F, C, e));
+  const mine = aiMoveTable(C, F).filter(e => !e.proj && e.s <= 14 && e.dmg > 0 && aiCanUse(M, F, C, e));
   if (!mine.length) return undefined;
   const poke = mine.reduce((a, b) => (b.reach > a.reach ? b : a), mine[0]);
-  const theirs = aiMoveTable(OC).filter(e => !e.proj && e.s <= 14);
+  const theirs = aiMoveTable(OC, O).filter(e => !e.proj && e.s <= 14);
   const threat = theirs.length ? Math.max(...theirs.map(e => e.reach)) : 120;
   if (dist > poke.reach + 180 || dist < 60) return undefined;
 
@@ -389,7 +391,7 @@ function aiWary(AI, M, F, O, dist, data) {
   if (O.st === 'attack' || O.st === 'hitstun' || O.st === 'juggle') return undefined;
   const C = charOf(F);
   if (aiRand(AI) < 0.06) {
-    const crush = aiMoveTable(C).find(e => e.crush && !e.proj && e.reach + 6 >= dist && aiCanUse(M, F, C, e));
+    const crush = aiMoveTable(C, F).find(e => e.crush && !e.proj && e.reach + 6 >= dist && aiCanUse(M, F, C, e));
     if (crush) return aiPress(AI, F, crush.id);
   }
   return aiRand(AI) < 0.7 ? 0 : undefined;
@@ -405,7 +407,7 @@ function aiStarterOdds(AI, id) {
 function aiScoreStarter(AI, F) {
   const K = AI.lastStart;
   if (!K || K.done || F.st !== 'attack') return;
-  if (K.at < 0 && F.mv === K.id) K.at = F.mvAt;
+  if (K.at < 0 && (F.mv === K.id || (charOf(F).aiBaseId && charOf(F).aiBaseId(F.mv) === K.id))) K.at = F.mvAt;
   if (F.mvAt !== K.at) return;
   if (F.confirmed || F.connected) {
     const s = AI.starters[K.id] || (AI.starters[K.id] = { hit: 0, stop: 0 });
@@ -492,6 +494,48 @@ function aiStageRule(AI, M, F, O, dist, urgent) {
   const S = M.ruleS;
   if (R.id === 'pvvBreak') return aiBreakDodge(AI, M, F, S, R.aiHint(M, S, F));
   return urgent ? undefined : aiRulePlace(AI, M, F, O, dist, R, S);
+}
+
+// elementos fixos (src/engine/fixos.js): com o perigo a até AI_FIX_LEAD quadros e ela dentro da área, decide uma vez por
+// perigo (um sorteio só, pela inteligência) e anda para a saída mais perto; pula por cima do rival se ele estiver no caminho.
+// Sem elemento fixo (M.fixS nulo) nada aqui roda nem sorteia: as outras partidas não mudam.
+const AI_FIX_LEAD = 60;
+const AI_FIX_JUMP = 17;
+// elementos que ela usa (src/engine/fixos-novos.js, fxnAiUse): canhão ou alavanca entre ela e o rival, ela colada nele.
+// Um sorteio por oportunidade (pela inteligência); o golpe forte sai para a frente, que é onde está a peça.
+function aiFixtureUse(AI, M, F, O) {
+  if (AI.cfg.level < AI_RULE_LEVEL || typeof fxnAiUse !== 'function' || F.y < -2 || !aiFree(F)) return undefined;
+  const u = fxnAiUse(M, F, O);
+  if (!u) return undefined;
+  if (AI.fixUseKey !== u.key) { AI.fixUseKey = u.key; AI.fixUseGo = aiRand(AI) < 0.25 + AI.cfg.iq * 0.6; }
+  if (!AI.fixUseGo) return undefined;
+  AI.combo = null; AI.plan = [];
+  return IN.HEAVY;
+}
+function aiFixtureDodge(AI, M, F, O, dist) {
+  if (AI.cfg.level < AI_RULE_LEVEL || typeof fixturesHint !== 'function' || F.y < -2) return undefined;
+  const h = fixturesHint(M, F);
+  if (!h || h.wait > AI_FIX_LEAD || F.x < h.x0 - 20 || F.x > h.x1 + 20) return undefined;
+  // `key` próprio: perigo sem hora marcada (areia movediça) ou que anda (bala do canhão) decide uma vez só
+  const key = h.key !== undefined ? h.key : M.frame - h.wait;
+  if (AI.fixKey !== key) { AI.fixKey = key; AI.fixGo = aiRand(AI) < 0.3 + AI.cfg.iq * 0.65; }
+  if (!AI.fixGo || !aiFree(F)) return undefined;
+  // bala do canhão: a linha toda é perigo, então pula na hora certa em vez de andar
+  if (h.jump) {
+    AI.combo = null;
+    // perto da hora fica livre (sem começar golpe) para o pulo sair a tempo
+    if (h.wait > AI_FIX_JUMP) { AI.plan = []; return 0; }
+    AI.plan = [{ bits: IN.UP, n: 3 }];
+    return IN.UP;
+  }
+  const lim = ARENA.half - ARENA.wallPad - 20;
+  let dir = F.x - h.x0 < h.x1 - F.x ? -1 : 1;
+  if ((dir < 0 && h.x0 - 40 < -lim) || (dir > 0 && h.x1 + 40 > lim)) dir = -dir;
+  const bit = dir > 0 ? IN.RIGHT : IN.LEFT;
+  AI.combo = null;
+  if (sgn(O.x - F.x) === dir && dist < 160) { AI.plan = [{ bits: IN.UP | bit, n: 3 }, { bits: bit, n: 12 }]; return 0; }
+  AI.plan = [{ bits: bit, n: 8 }];
+  return bit;
 }
 
 // o rival agarra (plano 'grappler': Ipupiara, e também lava e smeu): perto dele, guarda parada é o que ele quer.

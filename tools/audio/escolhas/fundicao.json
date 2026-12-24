@@ -1,0 +1,49 @@
+{
+  "id": "fundicao",
+  "tema": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.138,
+        "loop_s": 90.46
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.882,
+        "loop_s": 77.54
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1001,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": -230,
+        "ataques": 0.32
+      },
+      {
+        "seed": 1001,
+        "desvio_ms": 0,
+        "ataques": 0.52
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "fabrica": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "vapor": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "bigorna": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

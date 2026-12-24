@@ -1,10 +1,11 @@
 // Lutador: máquina de estados determinística (60 Hz). Só dados e regras, sem desenho.
 // Estados: idle, walk, run, brake, dash, backdash, prejump, air, land, attack, block, blockstun,
 // parry, hitstun, juggle, frozen, thaw, down, getup, tech, airRecover, gbreak, parried, ko, koDown,
-// intro, victory, timeLose (+ cine e grabbed para supremos e agarrões).
+// intro, victory, timeLose (+ cine e grabbed para supremos e agarrões; rope e zip, pendurado na corda e na
+// tirolesa, em src/engine/cordas.js; ledge e ledgeUp, pendurado na beirada e subindo, em src/engine/plataformas.js).
 'use strict';
 
-const IB_LEN = 32;
+const IB_LEN = 32, IB_MASK = IB_LEN - 1;   // potência de 2: o anel anda com máscara
 const BUFFER = 7;          // quadros de buffer de entrada para golpes
 const PARRY_WIN = 7;       // janela curta do aparo perfeito
 const GROUND_FRICTION = 3400;
@@ -61,17 +62,19 @@ function delayInput(F, bits) {
   F.inLast = out;
   return out;
 }
-function inAt(F, k) { return F.ib[(F.ibh - k + IB_LEN * 4) % IB_LEN]; }
+function inAt(F, k) { return F.ib[(F.ibh - k) & IB_MASK]; }
 function held(F, mask) { return (inAt(F, 0) & mask) !== 0; }
 const fwdBit = F => (F.face > 0 ? IN.RIGHT : IN.LEFT);
 const backBit = F => (F.face > 0 ? IN.LEFT : IN.RIGHT);
 
 // borda de pressionamento ainda não consumida nos últimos n quadros (retorna o bit)
 // botão apertado nos últimos n quadros e ainda não usado: o bit e há quantos quadros (k)
+// (é a função mais chamada da simulação: lê o anel direto)
 function pressedAt(M, F, mask, n, fifo) {
+  const ib = F.ib, head = F.ibh;
   for (let i = 0; i < n; i++) {
     const k = fifo ? n - 1 - i : i;
-    const edge = inAt(F, k) & ~inAt(F, k + 1) & mask;
+    const edge = ib[(head - k) & IB_MASK] & ~ib[(head - k - 1) & IB_MASK] & mask;
     if (!edge) continue;
     const fr = M.frame - k;
     for (let b = edge; b; b &= b - 1) {
@@ -115,11 +118,15 @@ function playAnim(F, id, restart = true) {
   F.anim = id; F.af = 0; F.aseq++;
 }
 function go(F, st, anim) { setState(F, st); playAnim(F, anim || st); }
+// chão sob o lutador: 0, ou o topo da plataforma em que ele pousaria agora (F.pltG, escrito só por
+// src/engine/plataformas.js com a chave Regras de palco; sem ela F.pltG não existe e o chão é sempre 0)
+function pisoY(F) { return F.pltG || 0; }
+
 function toNeutral(F, O) {
   F.mv = null; F.stunT = 0; F.juggle = 0; F.wb = false; F.gb = false; F.wbUsed = false; F.gbUsed = false;
   F.comboHits = 0; F.comboDmg = 0; F.grav = 1; F.noPush = 0; F.str = [];
   if (O) faceOpponent(F, O);
-  if (F.y < 0) go(F, 'air', 'fall');
+  if (F.y < pisoY(F)) go(F, 'air', 'fall');
   else go(F, 'idle');
 }
 
@@ -164,6 +171,8 @@ function canSupreme(F) { return F.meter >= 100; }
 function moveInput(M, F, air, allow, chain, buf = BUFFER) {
   const C = charOf(F);
   const slots = air ? AIR_SLOTS : GROUND_SLOTS;
+  const fifo = buf > BUFFER; // fila da sequência: entre soco e chute sai primeiro o toque mais antigo
+  let first = null;
   for (const [slot, mask, req] of slots) {
     const id = (chain && chain[slot]) || slot; // leve > leve: L1 vira L2 durante o L1
     const mv = C.moves[id];
@@ -180,20 +189,25 @@ function moveInput(M, F, air, allow, chain, buf = BUFFER) {
       if (pressed(M, F, IN.SPECIAL, 3) && pressed(M, F, IN.HEAVY, 3)) return { id, mask };
       continue;
     }
-    const p = pressedAt(M, F, mask, buf, buf > BUFFER);
+    const p = pressedAt(M, F, mask, buf, fifo);
     if (!p) continue;
     // vale a direção que estava apertada junto com o botão (a fila do golpe pode ter alguns quadros)
     if (req && req !== relDirAt(F, p.k)) continue;
-    return { id, mask: p.bit, k: p.k };
+    const r = { id, mask: p.bit, k: p.k };
+    // pesado, especial e supremo continuam com prioridade; soco e chute seguem a ordem dos toques
+    if (!fifo || (mask !== IN.LIGHT && mask !== IN.KICK)) return r;
+    if (!first || r.k > first.k) first = r;
   }
-  return null;
+  return first;
 }
 
 // k = idade do toque usado: toques mais novos que ele continuam na fila para o próximo golpe
 function startMove(M, F, id, mask, k = 0) {
   const mv = charOf(F).moves[id];
-  consume(M, F, IN_ATK & ~(mask || 0));
-  if (mask) consumeAt(F, mask, M.frame - k);
+  // soco ou chute tirado da fila: o toque mais novo do outro botão continua valendo
+  const keep = k > 0 && (mask === IN.LIGHT || mask === IN.KICK) ? IN.LIGHT | IN.KICK : mask || 0;
+  consume(M, F, IN_ATK & ~keep);
+  if (keep) consumeAt(F, keep, M.frame - k);
   if (mv.cost) F.meter = Math.max(0, F.meter - mv.cost);
   if (F.st !== 'attack') { F.str = []; F.strAt = M.frame; }
   F.str.push(id);
@@ -223,6 +237,8 @@ function cancelTargets(F, mv) {
     if (set.has(id)) return true;
     if (set.has('S') && m.special) return true;
     if (set.has('X') && (id === 'X' || id === 'JX')) return true;
+    // no chão, soco e chute emendam um no outro nas duas ordens (o soco depois do chute também)
+    if (mv.tierCancel && !mv.air && !m.air && mv.tier === 2 && m.tier === 1) return true;
     return mv.tierCancel && m.tier >= mv.tier && m.tier > 0;
   };
 }
@@ -288,7 +304,7 @@ ST.blockstun = (M, F, O) => {
 ST.parry = (M, F, O) => {
   F.vx = approach(F.vx, 0, GROUND_FRICTION * DT);
   // o aparo libera a punição quase na hora
-  if (F.sf >= 2 && tryAttack(M, F, F.y < 0)) return;
+  if (F.sf >= 2 && tryAttack(M, F, F.y < pisoY(F))) return;
   if (F.sf >= 10) toNeutral(F, O);
 };
 
@@ -448,7 +464,8 @@ ST.airdash = (M, F) => {
 
 // encostado na parede: desliza devagar; pular chuta a parede, golpe sai virado para a arena
 ST.wall = (M, F) => {
-  const side = sgn(F.x) || 1;
+  // F.wall: o lado da parede (na da arena é sgn(F.x); na coluna de src/engine/obstaculos.js pode ser o outro)
+  const side = F.wall || sgn(F.x) || 1;
   F.face = -side;
   F.vx = side * 40;
   F.vy = Math.min(F.vy, 150 + F.sf * 7);
@@ -520,7 +537,7 @@ ST.attack = (M, F, O) => {
   if (f >= mv.total - 1) {
     F.mv = null;
     F.chargeDone = false;
-    if (F.y < 0) go(F, 'air', 'fall');
+    if (F.y < pisoY(F)) go(F, 'air', 'fall');
     else { faceOpponent(F, O); go(F, 'idle'); }
   }
 };
@@ -639,7 +656,7 @@ function onLand(M, F, impact, O) {
     if (F.gb && !F.gbUsed && st === 'juggle') {
       F.gbUsed = true; F.gb = false;
       F.vy = -Math.max(560, impact * 0.55); F.vx *= 0.6;
-      F.y = -1;
+      F.y = pisoY(F) - 1;
       playAnim(F, 'airHit');
       emit(M, 'groundBounce', F, { v: impact });
       return;
@@ -671,24 +688,30 @@ function onLand(M, F, impact, O) {
 // ---------- física ----------
 function integrate(M, F, O) {
   const s = statsOf(F);
-  const airborne = F.y < 0 || F.vy < 0;
+  // chão como função (src/engine/plataformas.js): sem plataformas no palco é sempre 0
+  const gy0 = M.pltS ? pltFloor(M, F, F.y) : 0;
+  const airborne = F.y < gy0 || F.vy < 0;
   if (airborne) {
     let g = s.gravity * F.grav;
     if (F.st === 'juggle') g *= 0.92 + F.juggle * 0.045;
-    if (F.st === 'cine' || F.st === 'cineVictim' || F.st === 'grabbed') g = 0;
+    // pendurado na corda ou na tirolesa (src/engine/cordas.js): quem segura o corpo é a corda, não a gravidade
+    if (F.st === 'cine' || F.st === 'cineVictim' || F.st === 'grabbed' || F.st === 'rope' || F.st === 'zip' || F.st === 'ledge' || F.st === 'ledgeUp') g = 0;
     if (F.st === 'airdash') g *= 0.12;
     if (F.anim === 'glide' && F.st === 'air') g *= s.glide.g;
     F.vy = Math.min(s.fallMax * (F.st === 'juggle' || F.st === 'ko' ? 1.4 : 1), F.vy + g * DT);
   }
+  const y0 = F.y;
   F.x += F.vx * DT;
   F.y += F.vy * DT;
-  if (F.y >= 0) {
-    F.y = 0;
+  // pousa no topo de uma plataforma só quem estava acima dele no começo do quadro (mão única)
+  const gy = M.pltS ? pltFloor(M, F, y0) : 0;
+  if (F.y >= gy) {
+    F.y = gy;
     if (F.vy > 0) { const v = F.vy; F.vy = 0; onLand(M, F, v, O); }
   }
   const lim = ARENA.half - ARENA.wallPad;
   // encostado numa parede no ar (pulo na parede / deslizar)
-  F.wall = F.y < -2 && Math.abs(F.x) >= lim - 1 ? sgn(F.x) : 0;
+  F.wall = F.y < pisoY(F) - 2 && Math.abs(F.x) >= lim - 1 ? sgn(F.x) : 0;
   if (Math.abs(F.x) > lim) {
     const side = sgn(F.x);
     F.x = side * lim;
@@ -705,6 +728,8 @@ function integrate(M, F, O) {
 }
 
 function fighterStep(M, F, O) {
+  if (F.mxHost || F.mxEcho) mxHostTick(M, F, O);   // golpe emprestado (src/matrix/mx-host.js)
+  if (F.mxZ) F.mxZ = Math.abs(F.mxZ) < 2 ? 0 : F.mxZ * 0.8;   // profundidade (3DMatrix): quem carrega escreve todo quadro; solto, volta ao plano
   F.sf++;
   F.af++;
   const C = charOf(F);
@@ -722,10 +747,13 @@ function fighterStep(M, F, O) {
   if (F.counter > 0) F.counter--;
   if (F.noJump > 0) F.noJump--;
   if (F.noTurnT > 0) F.noTurnT--;
+  // itens do cenário na mão (src/engine/itens.js): pegar, soltar e usar antes do estado; desligado, nada muda
+  if (M.itm && M.itm.on) itmPre(M, F, O);
   const fn = ST[F.st];
   if (!fn) throw new Error('estado sem tratamento ' + F.st);
   fn(M, F, O);
   // gancho aditivo: o lutador pode corrigir a velocidade depois do estado (os patins da Faísca têm inércia própria)
   if (C.afterState) C.afterState(M, F, O);
   integrate(M, F, O);
+  if (F.mxHost) mxHostSettle(M, F);
 }

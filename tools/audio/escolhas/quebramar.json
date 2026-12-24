@@ -1,0 +1,44 @@
+{
+  "id": "quebramar",
+  "tema": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "emenda": 0.896,
+        "loop_s": 84.0
+      },
+      {
+        "seed": 1001,
+        "emenda": 0.635,
+        "loop_s": 82.29
+      }
+    ],
+    "criterio": "maior parecença da emenda do loop"
+  },
+  "tenso": {
+    "escolhida": 1000,
+    "tomadas": [
+      {
+        "seed": 1000,
+        "desvio_ms": 0,
+        "ataques": 0.67
+      }
+    ],
+    "criterio": "desvio de ritmo <= 10 ms"
+  },
+  "ambiencia": {
+    "ressaca": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "boia": {
+      "seed": 2000,
+      "steps": 80
+    },
+    "estouro": {
+      "seed": 2000,
+      "steps": 80
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "storm",
+  "nome": "Planície da Tempestade",
+  "music": {
+    "caption": "instrumental fighting game stage theme, dark taiko war drums, distorted erhu, low brass drones, E minor pentatonic, stormy plain, fast and heavy, epic tension, clean mix, loopable, no vocals",
+    "bpm": 146,
+    "keyscale": "E minor",
+    "timesignature": "4",
+    "duration": 96
+  },
+  "intense": {
+    "caption": "same theme, more intense: heavier drums, double-time percussion, louder lead, urgent and climactic, no vocals",
+    "strength": 0.55
+  },
+  "ambience": [
+    {
+      "name": "chuva",
+      "prompt": "heavy rain on an open grass plain, strong gusting wind, distant rolling thunder, no music, no voices, high quality field recording",
+      "seconds": 45,
+      "gain": 0.6
+    }
+  ],
+  "events": [
+    {
+      "name": "trovao",
+      "prompt": "a single loud close thunderclap with long rumbling decay, no music",
+      "seconds": 9,
+      "every": [
+        14,
+        30
+      ],
+      "gain": 0.55
+    },
+    {
+      "name": "rajada",
+      "prompt": "sudden strong gust of wind whistling through ruined wooden tower, no music",
+      "seconds": 6,
+      "every": [
+        10,
+        22
+      ],
+      "gain": 0.45
+    }
+  ]
+}

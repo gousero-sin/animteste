@@ -53,7 +53,7 @@ const PHONK = {
 };
 
 const Music = {
-  on: true, style: 'auto', // 'auto' (taiko do cenário) ou 'phonk'
+  on: true, style: 'auto', // 'auto' (gravada do cenário, senão sintetizada), 'synth' (sempre sintetizada) ou 'phonk'
   playing: false, song: null, songId: null,
   next: 0, step: 0, bar: 0, intensity: 1,
   gain: null, duckLevel: 1,
@@ -70,6 +70,12 @@ const Music = {
 
   start(stageId) {
     if (!this.on || !Sound.ready) { this.pending = stageId; return; }
+    // tema gravado do Bastidor (src/audio/stage-audio.js) assume no lugar da síntese; a ambiência toca nos dois casos
+    if (typeof StageAudio !== 'undefined' && StageAudio.start(stageId, this.style)) {
+      this.songId = stageId; this.playing = false; this.pending = null;
+      if (this.gain) { const t = Sound.ac.currentTime; this.gain.gain.cancelScheduledValues(t); this.gain.gain.setValueAtTime(0.0001, t); }
+      return;
+    }
     const X = Sound.X, g = this.bus();
     this.songId = stageId;
     this.song = this.style === 'phonk' ? PHONK : (SONGS[stageId] || SONGS.temple);
@@ -86,6 +92,7 @@ const Music = {
   },
 
   stop(hard) {
+    if (typeof StageAudio !== 'undefined') StageAudio.stop(hard);
     this.playing = false;
     if (!this.gain || !Sound.ready) return;
     const t = Sound.ac.currentTime;
@@ -96,6 +103,7 @@ const Music = {
 
   duck(level, secs) {
     this.duckLevel = level;
+    if (typeof StageAudio !== 'undefined') StageAudio.duck(level, secs);
     if (!this.gain || !Sound.ready || !this.playing) return;
     const t = Sound.ac.currentTime;
     this.gain.gain.cancelScheduledValues(t);
@@ -106,6 +114,7 @@ const Music = {
   // agenda os próximos passos com antecedência (chamado todo quadro)
   update() {
     if (this.pending && Sound.ready) this.start(this.pending);
+    if (typeof StageAudio !== 'undefined') StageAudio.update(this.intensity);
     if (!this.playing || !Sound.ready) return;
     const ac = Sound.ac, st = 60 / this.song.bpm / 4;
     if (this.next < ac.currentTime - 0.3) this.next = ac.currentTime + 0.05; // aba voltou do segundo plano

@@ -15,11 +15,12 @@ import { loadSim, simFiles, playMatch } from './harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const NEW = ['alga', 'koi', 'crab', 'ipu', 'levi'];
+// a levi (Tiamara) saiu daqui em 22/12/2026: refeita no 5.0 + 3DMatrix, com testes próprios (tests/levi*.test.mjs)
+const NEW = ['alga', 'koi', 'crab', 'ipu'];
 const SIX = [...NEW, 'hex'];
 // a hex foi refeita de novo na versão final, com o prefixo fcx
-const PREFIX = { alga: 'alg', koi: 'koi', crab: 'crb', ipu: 'ipu', levi: 'lvt', hex: 'fcx' };
-const HOME = { alga: 'recife', koi: 'quebramar', crab: 'recife', ipu: 'quebramar', levi: 'conves' };
+const PREFIX = { alga: 'alg', koi: 'koi', crab: 'crb', ipu: 'ipu', hex: 'fcx' };
+const HOME = { alga: 'recife', koi: 'quebramar', crab: 'recife', ipu: 'quebramar' };
 const STAGE_RULE = { conves: 'pvvList', recife: 'pvvTide', quebramar: 'pvvBreak' };
 const FULL_SET = ['L1', 'L2', 'H', 'HF', 'HU', 'K', 'KD', 'SN', 'SF', 'SD', 'SU', 'JL', 'JK', 'JH', 'X',
   'LF', 'LU', 'LD', 'LB', 'HD', 'HB', 'KF', 'KU', 'KB', 'SB', 'JLD', 'JHD', 'JKD', 'JSD', 'JS', 'LC',
@@ -34,15 +35,17 @@ const ownerOf = f => SIX.find(id => new RegExp(`^src/(fighters|moves|fx|audio)/(
 const S = loadSim();
 
 // ---------------------------------------------------------------- elenco e seleção
-test('os cinco estão no fim de ROSTER_ORDER, a hex no mesmo lugar, e cada um tem o cenário de casa da §4.2', () => {
+test('os cinco estão juntos em ROSTER_ORDER, seguidos da Crisol e das Mergies, a hex com os arcanos, e cada um tem o cenário de casa da §4.2', () => {
   const R = vm.runInNewContext(`${read('src/ui/menus.js')}\n;${read('src/ui/select.js')}\n;({ ROSTER_ORDER, HOME_STAGE })`,
     { SCREENS: {}, Display: { W: 390, H: 844, portrait: true } });
   const CRUCIBLE = ['pirra', 'vitra', 'merc', 'kane', 'pavio'];
-  // versão final: as cinco Mergies vêm depois da Crisol; saíram cinco antes da hex e entrou a Névoa (15º cartão)
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-15, -10)], NEW);
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-10, -5)], CRUCIBLE);
-  assert.deepEqual([...R.ROSTER_ORDER.slice(-5)], ['sanctum', 'magnus', 'dormam', 'samael', 'decker']);
-  assert.equal(R.ROSTER_ORDER.indexOf('hex'), 14, 'a hex fica no 15º cartão');
+  // versão final: as cinco Mergies vêm logo depois da Crisol. Os lutadores seguintes entraram no fim da lista
+  const o = R.ROSTER_ORDER.indexOf('alga');
+  assert.deepEqual([...R.ROSTER_ORDER.slice(o, o + 15)], [...NEW, 'levi', ...CRUCIBLE, 'sanctum', 'magnus', 'dormam', 'samael', 'decker']);
+  // a hex foi refeita no lugar dela, entre o Mestre do Relógio e o Mestre dos Portais (os quatro monges feiticeiros, que
+  // entraram antes, só empurraram o número do cartão)
+  const h = R.ROSTER_ORDER.indexOf('hex');
+  assert.deepEqual([...R.ROSTER_ORDER.slice(h - 1, h + 2)], ['chrono', 'hex', 'gate'], 'a hex no lugar dela');
   assert.equal(new Set(R.ROSTER_ORDER).size, R.ROSTER_ORDER.length, 'id repetido no elenco');
   for (const id of R.ROSTER_ORDER) assert.ok(S.CHARS[id], `${id} está no elenco mas não existe`);
   for (const id of NEW) assert.equal(R.HOME_STAGE[id], HOME[id], `cenário de casa de ${id}`);
@@ -176,8 +179,9 @@ function stageContext() {
 const ST = stageContext();
 
 test('os três cenários estão no carrossel, com música própria com voz, sons e a regra de cada um', () => {
-  // 13 desde as Mergies (santuario e lux)
-  assert.equal(ST.STAGE_ORDER.length, 13, `carrossel com ${ST.STAGE_ORDER.join(', ')}`);
+  // 13 antigos desde as Mergies (santuario e lux); os nascidos no Bastidor (F5 em diante: mercado, telhados) somam por cima
+  const bastidor = ST.STAGE_ORDER.filter(id => ST.STAGES[id].bastidor);
+  assert.equal(ST.STAGE_ORDER.length - bastidor.length, 13, `carrossel com ${ST.STAGE_ORDER.join(', ')}`);
   for (const id in STAGE_RULE) {
     assert.ok(ST.STAGE_ORDER.includes(id), `${id} fora do carrossel`);
     const st = ST.STAGES[id];
